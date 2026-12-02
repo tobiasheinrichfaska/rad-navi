@@ -153,19 +153,20 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 
 ### Colours and drawing (colors.ts from farben.ts, wheelDrawing.ts from radZeichnung.ts)
 
-| Old                                 | New                         | Meaning                                                                                                         |
-| ----------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `useDunkel`                         | `useDark`                   | Device prefers dark (false when server rendering)                                                               |
-| `useWenigBewegung`                  | `useReducedMotion`          | Device prefers reduced motion (false when server rendering)                                                     |
-| `bereichsfarbe`                     | `areaColor`                 | One of nine area colours                                                                                        |
-| `feldfarbe`                         | `fieldColor`                | Area colour, darker per field                                                                                   |
-| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`     | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`) |
-| `farbeIn`                           | `colorOf`                   | Colour of a node in a tree                                                                                      |
-| `OHNE_KASTEN`                       | `NO_BOX`                    | Style that switches off tap highlight and focus ring                                                            |
-| `tastaturFokus`                     | `keyboardFocus`             | Focus came from the keyboard                                                                                    |
-| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors` | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)            |
-| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF`    | Drawing units of the small wheel                                                                                |
-| `punkt`                             | `pointAt`                   | Point on a circle for an angle                                                                                  |
+| Old                                 | New                         | Meaning                                                                                                                       |
+| ----------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `useDunkel`                         | `useDark`                   | Device prefers dark (false when server rendering)                                                                             |
+| `useWenigBewegung`                  | `useReducedMotion`          | Device prefers reduced motion (false when server rendering)                                                                   |
+| `bereichsfarbe`                     | `areaColor`                 | One of nine area colours                                                                                                      |
+| `feldfarbe`                         | `fieldColor`                | Area colour, darker per field                                                                                                 |
+| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`     | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
+| `farbeIn`                           | `colorOf`                   | Colour of a node in a tree                                                                                                    |
+| `OHNE_KASTEN`                       | `NO_BOX`                    | Style that switches off tap highlight and focus ring                                                                          |
+| `tastaturFokus`                     | `keyboardFocus`             | Focus came from the keyboard                                                                                                  |
+| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors` | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                          |
+| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF`    | Drawing units of the small wheel                                                                                              |
+| `punkt`                             | `pointAt`                   | Point on a circle for an angle                                                                                                |
+| (none, new)                         | `useMedia`                  | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion` |
 
 ### Not ported (app specific)
 
@@ -209,3 +210,25 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 | `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`         | Start value, change callback, key for the package's own localStorage                                 |
 | `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns |
 | `GripWheel.zone`                                                                 | `'turn' \| 'piece'` (new field), `useGrip().busy()`                                                  |
+
+### lastNode.ts
+
+New, no old counterpart (the original kept the page in app code).
+
+| New                                               | Meaning                                                                                                   |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `loadLastNode`                                    | Remembered node id from a storage under a key, or none when missing, invalid (`isValid`) or storage fails |
+| `saveLastNode`                                    | Stores the node id only (optionally only if `isValid`); errors swallowed                                  |
+| `NodeStorage`                                     | Injected storage (`getItem` / `setItem`) for the two functions                                            |
+| `WheelNav` props `rememberKey`, `rememberStorage` | Opt-in wiring: key and optional storage (default `browserStorage()`)                                      |
+
+### scroll.ts
+
+New, no old counterpart (mouse wheel support).
+
+| New               | Meaning                                                                        |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up) |
+| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                   |
+| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line |
+| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)            |
