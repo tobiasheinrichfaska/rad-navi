@@ -36,7 +36,6 @@ export {
   colorOf,
   fieldColor,
   gearColors,
-  keyboardFocus,
   surfaces,
   useDark,
   useMedia,

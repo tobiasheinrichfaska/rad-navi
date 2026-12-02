@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 105 tests; not yet consumed by an app, not published to npm.** Old → new names:
+English API, 122 tests; not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -48,9 +48,9 @@ Public entry: `src/index.ts`.
 | `README.md` | Short description, install, usage, license section |
 | `FEATURES_REQUIRED.md` | Critical user paths (target; only the logic and first render are covered by tests) |
 | `docs/wochenpruefung.md` | Instructions for the scheduled weekly check (build, audit, secrets/private names, code, config) |
-| `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs |
+| `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs (minor+patch grouped per ecosystem, at most 3 open) |
 | `docs/api-mapping.md` | Every exported name: old German name → new English name → file (for migrating apps) |
-| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`) |
+| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
 | `src/logic/tree.ts` | `NavNode`, `PageTable`, `areaNode`, `distributor`, `pagesIn`, `nodesWithPage`, `pathTo`, `areaOf` — the tree is an input |
 | `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up), `turnAngle` (direction by the pointer's side, dead zone on the middle line) |
@@ -62,7 +62,7 @@ Public entry: `src/index.ts`.
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
 | `src/ui/useHubGrab.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
 | `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
-| `tests/logic/`, `tests/ui/` | Unit tests (`lastNode`, `remember-ui`); guards (no tap boxes, light sheet), `renderToString` smoke tests, coupling guard (no app words, no foreign imports) |
+| `tests/logic/`, `tests/ui/` | Unit tests (`lastNode`, `remember-ui`); guards (no tap boxes, light sheet), `renderToString` smoke tests, coupling guard (no app words, no foreign imports); `tests/ui/api-mapping.test.ts`: every name exported by `src/index.ts` appears in `docs/api-mapping.md` |
 | `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
 | `.gitattributes`, `.gitignore` | LF line endings; ignore rules |
 | `LICENSE`, `LICENSE_COMMERCIAL.md`, `CONTRIBUTING.md` | AGPLv3 + commercial |
@@ -79,7 +79,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 115 tests on 2026-11-25 (logic 77, ui 38)
+npm test            # 122 tests on 2026-12-02 (logic 80, ui 42)
 npm run format:check
 ```
 
@@ -126,8 +126,10 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   page; its "Test" hub is now the optional `extraAction`. `data-*` attributes were renamed
   (`data-contact`, `data-gear`, `data-sheet="light"` …): local checks reading the old names need
   updating.
-- Found in the original and kept as is: `onOpenChange` fires once with `null` on mount;
-  `keyboardFocus` is exported but unused; `Placeholder`'s back button can never show.
+- Found in the original and kept as is: `onOpenChange` fires once with `null` on mount.
+- Dead parts removed (2026-12-02, breaking before the first tag; nothing consumes the package yet):
+  export `keyboardFocus`, the never-visible back button of `Placeholder` (props `back`/`onBack`) and
+  the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-11-25 (opt-in `rememberKey`)*
+*Last updated: 2026-12-02 (dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*

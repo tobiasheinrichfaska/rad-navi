@@ -1,0 +1,70 @@
+# 02 Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area
+
+## MT-02: System-Zurück-Geste geht eine Ebene zurück
+
+**Vorbedingungen:** Handy (iOS und Android, je mit System-Zurück-Geste bzw. Zurück-Taste); eine App mit Räderwerk, die eine Seite mit Unterebenen (innere Ansichten) hat.
+
+**Schritte:**
+
+1. Auf dem Rad eine Seite mit Unterebene öffnen, darin eine innere Ansicht öffnen.
+2. System-Zurück-Geste ausführen.
+3. Noch einmal Zurück.
+4. Noch einmal Zurück (das Rad ist sichtbar).
+5. Mehrere Seiten nacheinander öffnen und wieder verlassen, dann prüfen, wie oft Zurück nötig ist, bis die App verlassen wird.
+
+**Erwartet:**
+
+- Schritt 2: die innere Ansicht schließt, die Seite bleibt offen.
+- Schritt 3: die Seite schließt, das Rad ist sichtbar.
+- Schritt 4: die App bzw. der Browser verlässt die Seite wie gewohnt, nichts hängt.
+- Schritt 5: der Verlauf wächst nicht mit jeder geöffneten Seite; es sind nicht viele Zurück-Gesten nötig.
+
+## MT-03: Hell und Dunkel
+
+**Vorbedingungen:** Gerät mit umschaltbarem Hell-/Dunkelmodus (Systemeinstellung).
+
+**Schritte:**
+
+1. Systemmodus Hell: Rad, Zahnräder, Namen und eine geöffnete Seite ansehen.
+2. Systemmodus auf Dunkel stellen, App im Vordergrund lassen.
+3. Eine Nabe ziehen (Kopie) und eine Kurzbefehl-Zuweisung ansehen.
+4. Modus wieder auf Hell stellen.
+
+**Erwartet:**
+
+- Hell und Dunkel folgen dem System, auch beim Umschalten bei laufender App.
+- Namen auf den Rädern sind in beiden Modi lesbar; eine echte Seite steht auf hellem Blatt.
+- Kopie und Hervorhebung beim Ziehen sind in Dunkel gut lesbar.
+- Um die Radstücke erscheint in Safari/iOS kein Tipp-Kasten und kein Fokusrahmen.
+
+## MT-04: Reduzierte Bewegung
+
+**Vorbedingungen:** Systemeinstellung „Bewegung reduzieren“ (iOS) bzw. „Animationen entfernen“ (Android) ist an.
+
+**Schritte:**
+
+1. Eine Seite antippen, dann Zurück.
+2. Eine Nabe als Kurzbefehl zuweisen (Antippen einer leeren Nabe).
+3. Nabe ziehen und loslassen.
+4. Einstellung ausschalten und Schritte 1 bis 3 wiederholen.
+
+**Erwartet:**
+
+- Mit reduzierter Bewegung: Übergänge und Einblenden laufen ohne lange Animation, das blaue Aufleuchten der Nabe entfällt, die Kopie erscheint ohne Animation. Alles funktioniert weiterhin.
+- Ohne: Animationen wie gewohnt.
+
+## MT-05: Safe-Area
+
+**Vorbedingungen:** Gerät mit Notch/Home-Indikator (iPhone); App im Hoch- und im Querformat, wenn möglich als zum Home-Bildschirm hinzugefügte Web-App.
+
+**Schritte:**
+
+1. Rad im Hochformat ansehen: oberer und unterer Rand.
+2. Gerät ins Querformat drehen.
+3. Eine Seite öffnen, am Rand tippen und wischen.
+
+**Erwartet:**
+
+- Räder, Namen und Naben liegen nicht unter Notch, Statusleiste oder Home-Indikator und sind dort nicht abgeschnitten.
+- Im Querformat bleiben die seitlichen Ränder frei; nichts wird von der Notch verdeckt.
+- Tippen und Wischen am Rand funktionieren, auch am unteren Bereich.
