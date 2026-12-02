@@ -87,15 +87,6 @@ export function colorOf(tree: NavNode, node: NavNode): string {
  */
 export const NO_BOX = { WebkitTapHighlightColor: 'transparent', outline: 'none' } as const;
 
-/** Focus from the keyboard (not from a tap), which deserves a visible mark. */
-export function keyboardFocus(el: Element): boolean {
-  try {
-    return el.matches(':focus-visible');
-  } catch {
-    return false;
-  }
-}
-
 export interface GearColors {
   readonly light: string;
   readonly middle: string;

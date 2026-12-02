@@ -118,23 +118,23 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 
 ### Props, texts
 
-| Old                                           | New                                                  | File       | Meaning                                                                                                                   |
-| --------------------------------------------- | ---------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `NaviProps`                                   | `WheelNavProps`                                      | `props.ts` | Props of `WheelNav`                                                                                                       |
-| `baum`                                        | `tree`                                               | `props.ts` | The tree (`NavNode`)                                                                                                      |
-| (`SEITEN`, imported)                          | `pages`                                              | `props.ts` | The app's `PageTable` (name of the jump target)                                                                           |
-| `seiteZeigen`                                 | `pageFor`                                            | `props.ts` | Real page for a page id, or none (placeholder)                                                                            |
-| `seiteGanz`                                   | `fullHeight`                                         | `props.ts` | Page divides the whole height itself                                                                                      |
-| `startBereich`                                | `startArea`                                          | `props.ts` | Id of the area the wheels open on                                                                                         |
-| `startKnoten`                                 | `startNode`                                          | `props.ts` | Node id of a page open from the start                                                                                     |
-| `sprungziel`                                  | `jumpTarget`                                         | `props.ts` | Node id the lower hub jumps to                                                                                            |
-| `onOrt`                                       | `onOpenChange`                                       | `props.ts` | Open page changed (node id, null = wheel)                                                                                 |
-| `onSchritt`                                   | `onStep`                                             | `props.ts` | Every way forward or back (now optional)                                                                                  |
-| `onSeite`                                     | `onPage`                                             | `props.ts` | A page at the end of the tree is shown (now optional)                                                                     |
-| `status`                                      | `status`                                             | `props.ts` | Short line in the top bar                                                                                                 |
-| `onTest` + built-in test page + `TEST_REITER` | `extraAction` (`ExtraAction`: `label`, `onActivate`) | `props.ts` | Optional extra hub button, label from the app                                                                             |
-| (inline German picker selector)               | `ownGestureSelector`                                 | `props.ts` | Fields on a page that handle touch themselves                                                                             |
-| (German strings)                              | `texts` / `WheelTexts` / `DEFAULT_TEXTS`             | `props.ts` | `navigation`, `path`, `jumpToTarget`, `planned`, `neighbour`, `backTo`, `placeholderPlanned`, `placeholder`, `backButton` |
+| Old                                           | New                                                  | File       | Meaning                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| `NaviProps`                                   | `WheelNavProps`                                      | `props.ts` | Props of `WheelNav`                                                                                         |
+| `baum`                                        | `tree`                                               | `props.ts` | The tree (`NavNode`)                                                                                        |
+| (`SEITEN`, imported)                          | `pages`                                              | `props.ts` | The app's `PageTable` (name of the jump target)                                                             |
+| `seiteZeigen`                                 | `pageFor`                                            | `props.ts` | Real page for a page id, or none (placeholder)                                                              |
+| `seiteGanz`                                   | `fullHeight`                                         | `props.ts` | Page divides the whole height itself                                                                        |
+| `startBereich`                                | `startArea`                                          | `props.ts` | Id of the area the wheels open on                                                                           |
+| `startKnoten`                                 | `startNode`                                          | `props.ts` | Node id of a page open from the start                                                                       |
+| `sprungziel`                                  | `jumpTarget`                                         | `props.ts` | Node id the lower hub jumps to                                                                              |
+| `onOrt`                                       | `onOpenChange`                                       | `props.ts` | Open page changed (node id, null = wheel)                                                                   |
+| `onSchritt`                                   | `onStep`                                             | `props.ts` | Every way forward or back (now optional)                                                                    |
+| `onSeite`                                     | `onPage`                                             | `props.ts` | A page at the end of the tree is shown (now optional)                                                       |
+| `status`                                      | `status`                                             | `props.ts` | Short line in the top bar                                                                                   |
+| `onTest` + built-in test page + `TEST_REITER` | `extraAction` (`ExtraAction`: `label`, `onActivate`) | `props.ts` | Optional extra hub button, label from the app                                                               |
+| (inline German picker selector)               | `ownGestureSelector`                                 | `props.ts` | Fields on a page that handle touch themselves                                                               |
+| (German strings)                              | `texts` / `WheelTexts` / `DEFAULT_TEXTS`             | `props.ts` | `navigation`, `path`, `jumpToTarget`, `planned`, `neighbour`, `backTo`, `placeholderPlanned`, `placeholder` |
 
 ### Position, grip, history (position.ts, from lage.ts)
 
@@ -162,7 +162,6 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`     | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
 | `farbeIn`                           | `colorOf`                   | Colour of a node in a tree                                                                                                    |
 | `OHNE_KASTEN`                       | `NO_BOX`                    | Style that switches off tap highlight and focus ring                                                                          |
-| `tastaturFokus`                     | `keyboardFocus`             | Focus came from the keyboard                                                                                                  |
 | `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors` | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                          |
 | `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF`    | Drawing units of the small wheel                                                                                              |
 | `punkt`                             | `pointAt`                   | Point on a circle for an angle                                                                                                |

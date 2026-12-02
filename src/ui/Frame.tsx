@@ -130,17 +130,12 @@ export function FadeIn({ children }: { children: ReactNode }) {
 export function Placeholder({
   node,
   color,
-  back,
-  onBack,
   texts = DEFAULT_TEXTS,
 }: {
   node: NavNode;
   color: string;
-  back: NavNode | undefined;
-  onBack: () => void;
-  texts?: Pick<WheelTexts, 'placeholder' | 'placeholderPlanned' | 'backButton'>;
+  texts?: Pick<WheelTexts, 'placeholder' | 'placeholderPlanned'>;
 }) {
-  const f = surfaces(useDark());
   return (
     <div
       style={{
@@ -168,23 +163,6 @@ export function Placeholder({
       <p style={{ margin: 0, fontSize: 17 }}>
         {node.planned ? texts.placeholderPlanned : texts.placeholder(node.name)}
       </p>
-      <div style={{ flex: 1 }} />
-      {back && (
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            padding: '16px',
-            fontSize: 18,
-            borderRadius: 12,
-            border: 'none',
-            background: f.back,
-            color: f.text,
-          }}
-        >
-          {texts.backButton(back.name)}
-        </button>
-      )}
     </div>
   );
 }

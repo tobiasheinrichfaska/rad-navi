@@ -21,8 +21,6 @@ export interface WheelTexts {
   readonly placeholderPlanned: string;
   /** Placeholder of a page the app does not draw yet. */
   readonly placeholder: (name: string) => string;
-  /** The button on a placeholder that goes back. */
-  readonly backButton: (name: string) => string;
   /** Label of a hub that holds a shortcut to the page `name`. */
   readonly shortcutFor: (name: string) => string;
   /** Label of a hub with nothing to do yet: a tap makes the page at the contact its shortcut. */
@@ -42,7 +40,6 @@ export const DEFAULT_TEXTS: WheelTexts = {
   backTo: (name) => `Back to ${name}`,
   placeholderPlanned: 'This page is planned and will come later.',
   placeholder: (name) => `The page “${name}” will go here.`,
-  backButton: (name) => `↩ Back to ${name}`,
   shortcutFor: (name) => `Shortcut to ${name}`,
   shortcutAssign: (name) => `Set shortcut to ${name}`,
   shortcutEmpty: 'Set shortcut to the current page',

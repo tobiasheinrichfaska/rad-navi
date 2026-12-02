@@ -48,7 +48,7 @@ Public entry: `src/index.ts`.
 | `README.md` | Short description, install, usage, license section |
 | `FEATURES_REQUIRED.md` | Critical user paths (target; only the logic and first render are covered by tests) |
 | `docs/wochenpruefung.md` | Instructions for the scheduled weekly check (build, audit, secrets/private names, code, config) |
-| `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs |
+| `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs (minor+patch grouped per ecosystem, at most 3 open) |
 | `docs/api-mapping.md` | Every exported name: old German name → new English name → file (for migrating apps) |
 | `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
@@ -126,8 +126,10 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   page; its "Test" hub is now the optional `extraAction`. `data-*` attributes were renamed
   (`data-contact`, `data-gear`, `data-sheet="light"` …): local checks reading the old names need
   updating.
-- Found in the original and kept as is: `onOpenChange` fires once with `null` on mount;
-  `keyboardFocus` is exported but unused; `Placeholder`'s back button can never show.
+- Found in the original and kept as is: `onOpenChange` fires once with `null` on mount.
+- Dead parts removed (2026-12-02, breaking before the first tag; nothing consumes the package yet):
+  export `keyboardFocus`, the never-visible back button of `Placeholder` (props `back`/`onBack`) and
+  the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-02 (audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*
+*Last updated: 2026-12-02 (dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*

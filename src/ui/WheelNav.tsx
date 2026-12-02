@@ -428,13 +428,7 @@ export function WheelNav({
                   </div>
                 </div>
               ) : (
-                <Placeholder
-                  node={here.node}
-                  color={colorOf(tree, here.node)}
-                  back={undefined}
-                  onBack={oneLevel}
-                  texts={texts}
-                />
+                <Placeholder node={here.node} color={colorOf(tree, here.node)} texts={texts} />
               )}
             </FadeIn>
           </div>
