@@ -1,4 +1,4 @@
-# 02 Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area
+# 02 Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area, Tastaturfokus, Nachbarseite, Sprungziel
 
 ## MT-02: System-Zurück-Geste geht eine Ebene zurück
 

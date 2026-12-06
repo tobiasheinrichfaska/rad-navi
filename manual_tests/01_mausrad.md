@@ -30,6 +30,7 @@
 - Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
 - Schritt 9 (Ctrl+Mausrad): Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen oder auf dem Touchpad zusammenziehen: der Browser zoomt weiter, das Rad dreht sich nicht.
-- Schritt 10 bis 12: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
+- Schritt 10 und 11 (Umschalt+Rad, horizontales Scrollen): `deltaY` ist 0, also keine Drehung, die Seite scrollt (falls scrollbar); browserabhängig, denn der Code sperrt Umschalt nicht (nur Strg/Cmd über `wheelIsZoom`). Dreht ein Browser Umschalt+Rad in `deltaY` um, darf das Rad drehen.
+- Schritt 12: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
 - Schritt 13: genau fünf Seiten, unabhängig von der Rastengröße.
 - Auf einem Touchpad drehen kleine Wischbewegungen erst nach einer gewissen Strecke weiter.

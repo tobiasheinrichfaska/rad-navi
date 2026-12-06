@@ -7,9 +7,7 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
 Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
-`02_zurueck_dunkel.md`. Weitere Fälle (kein Tipp-Kasten in Safari) entstehen mit der ersten
-Beispiel-App, die das Paket einbindet. Jede App, die das Paket
-nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
+`02_zurueck_dunkel.md`. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Testdateien
 

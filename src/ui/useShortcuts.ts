@@ -35,7 +35,9 @@ export function useShortcuts(
   const change = useRef(onChange);
   change.current = onChange;
   const given = initial !== undefined;
-  // Loading waits for the mount: server rendering and the first client render agree.
+  // Loading waits for the mount: for the shortcuts, server rendering and the first client render agree
+  // (not for the whole wheel: dark mode and `rememberKey` read the browser while rendering, see
+  // CLAUDE.md, Known Limitations, client-side rendering only).
   useEffect(() => {
     if (given || !storageKey) return;
     const stored = loadShortcuts(storage ?? browserStorage(), storageKey);
