@@ -30,4 +30,5 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Declarations must not point at .ts/.tsx files
-        run: "! grep -rEn \"from '\\.{1,2}/[^']+\\.tsx?'\" dist"
+        run: |
+          ! grep -rEn "(from|import\()\s*(['\"])\.{1,2}/[^'\"]+\.tsx?\2" dist

@@ -30,3 +30,24 @@ it('fix-declarations.mjs rewrites .d.ts imports under a path with spaces and uml
     "import type { X } from './b.js';\nexport * from '../c.js';\n",
   );
 });
+
+it('fix-declarations.mjs rewrites double-quoted and dynamic import() specifiers too', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  copyFileSync(
+    join(process.cwd(), 'scripts', 'fix-declarations.mjs'),
+    join(base, 'scripts', 'fix-declarations.mjs'),
+  );
+  const decl = join(base, 'dist', 'a.d.ts');
+  writeFileSync(
+    decl,
+    'export * from "./x.tsx";\nexport type T = import("./y.ts").Y;\nexport type U = typeof import(\'./z.tsx\');\n',
+  );
+  execFileSync(process.execPath, [join(base, 'scripts', 'fix-declarations.mjs')], {
+    encoding: 'utf8',
+  });
+  expect(readFileSync(decl, 'utf8')).toBe(
+    'export * from "./x.js";\nexport type T = import("./y.js").Y;\nexport type U = typeof import(\'./z.js\');\n',
+  );
+});

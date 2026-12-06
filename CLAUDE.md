@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 214 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 215 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -48,7 +48,7 @@ Public entry: `src/index.ts`.
 | `README.md` | Short description, install, usage, license section |
 | `FEATURES_REQUIRED.md` | Critical user paths (target; only the logic and first render are covered by tests) |
 | `docs/wochenpruefung.md` | Instructions for the scheduled weekly check (build, audit, secrets/private names, code, config) |
-| `.github/workflows/tests.yml` | CI on push to main and PRs: Node 22 and 24; `npm ci`, `npm audit --audit-level=high`, typecheck, format check, test, build, grep that declarations do not point at `.ts`/`.tsx` |
+| `.github/workflows/tests.yml` | CI on push to main and PRs: Node 22 and 24; `npm ci`, `npm audit --audit-level=high`, typecheck, format check, test, build, grep that declarations do not point at `.ts`/`.tsx` (static `from`/`export … from` and `import("…")`, single or double quotes; pattern in the workflow file) |
 | `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs (minor+patch grouped per ecosystem, at most 3 open) |
 | `docs/api-mapping.md` | Every exported name: old German name → new English name → file (for migrating apps) |
 | `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area, keyboard focus (MT-06), neighbour onto a ring (MT-07), hub whose jump target is not on the level (MT-08; see section Hub shortcuts)) |
@@ -63,7 +63,7 @@ Public entry: `src/index.ts`.
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
 | `src/ui/useHubGrab.ts`, `hubGrabMachine.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy; `hubGrabMachine.ts` is the pure state machine behind it, without DOM); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
 | `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
-| `tests/logic/` | `round5.test.ts` (neighbour move, ring snap), `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests, `fix-declarations` (runs the build script on a dist copy under a path with spaces and umlauts), `no-url-pathname` (guard: no `.pathname` on `import.meta.url` URLs in src/tests/scripts; use `fileURLToPath`) |
+| `tests/logic/` | `round5.test.ts` (neighbour move, ring snap), `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests, `fix-declarations` (runs the build script on a dist copy under a path with spaces and umlauts; single and double quotes, `import(…)`), `no-url-pathname` (guard: no `.pathname` on `import.meta.url` URLs in src/tests/scripts; use `fileURLToPath`) |
 | `tests/ui/` | `navigation-ui.test.ts` (guard: no tap boxes), `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guard: light sheet), `shortcuts-ui.test.tsx` (guard: no tap box on the hubs, `NO_BOX`), `remember-ui.test.tsx`, `review-fixes.test.tsx` (audit fixes: focus, primary button, `TAP_MS`), `focus-contrast.test.ts` (WCAG contrast of the focus contour), `hub-grab-machine.test.ts` (grab state machine with fake events), `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`) |
 | `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations; paths via `fileURLToPath`, so spaces/umlauts in the checkout path work; the whole suite also runs there) into `dist/` |
 | `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
@@ -82,7 +82,7 @@ no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treat
 ```bash
 npm install
 npm run typecheck
-npm test            # 214 tests on 2026-12-06 (logic 134, ui 80; 213 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 215 tests on 2026-12-06 (logic 135, ui 80; 214 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -157,4 +157,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
+*Last updated: 2026-12-06 (CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
