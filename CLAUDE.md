@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 213 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 214 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -75,14 +75,14 @@ Public entry: `src/index.ts`.
 ## Data Model
 
 No persisted data. The package's input is the tree (`NavNode`, `PageTable` in `src/logic/tree.ts`);
-no factory defaults.
+no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treats `''` as no page).
 
 ## Tests
 
 ```bash
 npm install
 npm run typecheck
-npm test            # 213 tests on 2026-12-06 (logic 133, ui 80; 212 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 214 tests on 2026-12-06 (logic 134, ui 80; 213 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -157,4 +157,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
+*Last updated: 2026-12-06 (audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*

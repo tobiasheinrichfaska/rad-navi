@@ -169,6 +169,10 @@ describe('areaNode edge cases', () => {
   it('rejects the same page twice in one area', () => {
     expect(() => areaNode(table, 'x', 'X', ['a', 'b', 'a'])).toThrow(/Duplicate page "a"/);
   });
+  it('rejects an empty page id, even when the table has an entry for it', () => {
+    const t: PageTable = { '': { name: 'X' }, b: { name: 'B' } };
+    expect(() => areaNode(t, 'a', 'A', ['', 'b'])).toThrow(/Empty page id/);
+  });
   it('an empty area stays planned', () => {
     expect(areaNode(table, 'x', 'X', []).planned).toBe(true);
   });
