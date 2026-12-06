@@ -29,7 +29,7 @@ import {
   swipe,
   type Placement,
 } from '../logic/ring.ts';
-import { turnAngle, wheelSteps } from '../logic/scroll.ts';
+import { restAfter, turnAngle, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
 import {
   assign,
@@ -345,7 +345,7 @@ export function WheelNav({
 
   // The mouse wheel turns the wheel under the pointer (or a gear), as a roller laid on from above:
   // scrolling down on a wheel's right half turns it anticlockwise. Not on the vertical middle line.
-  const wheelState = useRef({ rest: 0, target: 0, at: 0 });
+  const wheelState = useRef({ rest: 0, target: 0, at: 0, seen: 0 });
   const onMouseWheel = useRef<(e: WheelEvent) => void>(() => undefined);
   onMouseWheel.current = (e) => {
     const el = area.current;
@@ -356,8 +356,9 @@ export function WheelNav({
     if (!wheel) return;
     e.preventDefault();
     const w = wheelState.current;
-    const turn = wheelSteps(e.timeStamp - w.at > 400 ? 0 : w.rest, e.deltaY, e.deltaMode);
+    const turn = wheelSteps(restAfter(w, e.timeStamp), e.deltaY, e.deltaMode);
     w.rest = turn.rest;
+    w.seen = e.timeStamp;
     const angle = turnAngle(turn.steps, e.clientX - box.left - wheel.cx, pageWidth(layout));
     if (angle === 0) return;
     // notches in quick succession add up to the place already on its way
@@ -655,6 +656,7 @@ export function WheelNav({
           width={size.w}
           height={size.h}
           viewBox={`0 0 ${size.w} ${size.h}`}
+          className="rn-wheel"
           style={{
             display: 'block',
             touchAction: 'none',

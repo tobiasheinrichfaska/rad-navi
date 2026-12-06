@@ -56,6 +56,17 @@ export type ZoneKind = Zone['zone'];
 export const MIN_HUB_RADIUS = 32;
 /** Movement (px) inside a hub or a piece that is still a tap; beyond it a grab or a turn. */
 export const TAP_SLOP = 8;
+
+/** A touch shorter than this (ms) that stayed within `TAP_SLOP` is a tap. */
+export const TAP_MS = 500;
+
+/** Does this press count? A mouse only with its primary button; touch and pen always. */
+export function isPrimaryPress(e: {
+  readonly pointerType: string;
+  readonly button?: number;
+}): boolean {
+  return e.pointerType !== 'mouse' || (e.button ?? 0) === 0;
+}
 /** Movement (px) on the turn zone from which the wheel follows (it has no tap to tell apart). */
 export const TURN_SLOP = 2;
 

@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type FocusEvent, type KeyboardEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
 import { wedgePath, type Wedge } from '../logic/wheel.ts';
 import { fontSizeForRay, rayTextRotation } from '../logic/ring.ts';
@@ -64,6 +64,7 @@ export function Ring({
   seeThrough = 1,
   plannedLabel = DEFAULT_TEXTS.planned,
   surfaces,
+  initialFocusedId,
 }: {
   pieces: readonly RingPiece[];
   cx: number;
@@ -75,7 +76,11 @@ export function Ring({
   seeThrough?: number;
   plannedLabel?: string;
   surfaces: Surfaces;
+  /** Start value of the keyboard-focused piece (for rendering checks). */
+  initialFocusedId?: string;
 }) {
+  // the focused piece's contour is drawn after all pieces, so no neighbour covers it
+  const [focusedId, setFocusedId] = useState<string | undefined>(initialFocusedId);
   const middle = (inner + outer) / 2;
   return (
     <g transform={`translate(${cx} ${cy})`}>
@@ -93,6 +98,16 @@ export function Ring({
                   s.choose?.();
                 }
               },
+              onFocus: (e: FocusEvent) => {
+                let visible = true;
+                try {
+                  visible = (e.currentTarget as Element).matches(':focus-visible');
+                } catch {
+                  // no :focus-visible support: treat every focus as keyboard focus
+                }
+                if (visible) setFocusedId(s.id);
+              },
+              onBlur: () => setFocusedId((id) => (id === s.id ? undefined : id)),
               onClick: (e: { detail: number }) => {
                 if (e.detail === 0) s.choose?.();
               },
@@ -108,17 +123,6 @@ export function Ring({
               strokeWidth={s.wedge.width > 6.2 ? 0 : 1.5}
               strokeLinejoin="round"
             />
-            {s.choose &&
-              ['rn-focus rn-focus-out', 'rn-focus rn-focus-in'].map((cls) => (
-                <path
-                  key={cls}
-                  className={cls}
-                  d={wedgePath(s.wedge, outer, inner)}
-                  fill="none"
-                  strokeLinejoin="round"
-                  style={{ pointerEvents: 'none' }}
-                />
-              ))}
             {(s.labelOpacity ?? 1) > 0 && (
               <text
                 x={text.x}
@@ -138,6 +142,26 @@ export function Ring({
           </g>
         );
       })}
+      {pieces
+        .filter((s) => s.choose && s.id === focusedId)
+        .map((s) => (
+          <g
+            key={`focus-${s.id}`}
+            opacity={(s.opacity ?? 1) * (s.node.planned ? 0.5 : 1)}
+            style={{ pointerEvents: 'none' }}
+          >
+            {['rn-focus rn-focus-out', 'rn-focus rn-focus-in'].map((cls) => (
+              <path
+                key={cls}
+                className={`${cls} rn-focus-on`}
+                d={wedgePath(s.wedge, outer, inner)}
+                fill="none"
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              />
+            ))}
+          </g>
+        ))}
       {pieces
         .filter((s) => s.marked)
         .map((s) => (

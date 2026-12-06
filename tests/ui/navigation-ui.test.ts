@@ -42,7 +42,7 @@ describe('Navigation: no boxes around fields', () => {
     expect(FOCUS_CSS).not.toMatch(/outline|animation|transition/);
     const ring = source('Ring.tsx');
     expect(ring).toMatch(/'rn-focus rn-focus-out', 'rn-focus rn-focus-in'/);
-    expect(ring).toMatch(/className=\{cls\}\s+d=\{wedgePath/);
+    expect(ring).toMatch(/className=\{`\$\{cls\} rn-focus-on`\}\s+d=\{wedgePath/);
     const nav = source('WheelNav.tsx');
     expect(nav).toMatch(/className="rn-focus rn-focus-out"[^>]*r=\{r \+ 2\}/);
     expect(nav).toMatch(/className="rn-focus rn-focus-in"[^>]*r=\{r \+ 2\}/);
