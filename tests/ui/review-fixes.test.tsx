@@ -118,3 +118,12 @@ describe('focus contour of a ring piece', () => {
     expect(out.match(/rn-focus-out/g)?.length).toBe(1);
   });
 });
+
+describe('jump target interval (audit round 3)', () => {
+  it('the minute interval reads the current jumpTarget through a ref, not the first-render closure', () => {
+    const nav = src('ui/WheelNav.tsx');
+    expect(nav).toContain('jumpTargetRef.current = jumpTarget');
+    expect(nav).toMatch(/setInterval\(\(\) => setTarget\(jumpTargetRef\.current\?\.\(\)\)/);
+    expect(nav).not.toMatch(/setInterval\(\(\) => setTarget\(jumpTarget\?\.\(\)\)/);
+  });
+});

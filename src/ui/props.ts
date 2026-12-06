@@ -55,7 +55,11 @@ export interface ExtraAction {
 
 /** What the wheel navigation takes. Everything of the app comes in here; nothing is imported. */
 export interface WheelNavProps {
-  /** The tree: root, its children are the areas, theirs the pages (see `distributor`/`areaNode`). */
+  /**
+   * The tree: root, its children are the areas, theirs the pages (see `distributor`/`areaNode`).
+   * A start value only: the way through the rings keeps the first tree, so a later new tree is not
+   * fully taken over. To show a new tree, remount the component with a new `key`.
+   */
   readonly tree: NavNode;
   /** The app's pages by id; used for the name of the jump target on the lower hub. */
   readonly pages?: PageTable | undefined;

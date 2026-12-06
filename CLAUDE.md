@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 185 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 186 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 185 tests on 2026-12-06 (logic 114, ui 71; 184 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 186 tests on 2026-12-06 (logic 114, ui 72; 185 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -126,6 +126,8 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   cleared, dark mode and reduced motion need the manual tests. A shortcut only resolves on the level
   shown (a page of another ring level of a nested tree is not found: the hub falls back). `shortcuts`
   is a start value only (later prop changes are ignored). Behaviour change for apps without shortcuts: the two hubs are now always tab stops with a label, and an otherwise inert hub assigns on tap (before, it did nothing). `shortcutEmpty` is also the fallback label of a hub whose old action has no label. Hand-test only: the flash and the tap-assign on a real device (checked in Chromium with mouse and keyboard). The hub grab ends cleanly on a lost pointer capture, window blur or the grabbing pointer's cancel (another finger's cancel is ignored); a stale hold is dropped at the next pointer-down.
+- **`tree` is a start value only (2026-12-06):** `useRingPath` keeps the first tree in its way (`path[0].node`); a later new `tree` prop is only partly taken over (colours and start pages follow it, the rings do not). For a new tree remount `WheelNav` with a new `key`. Noted in `WheelNavProps.tree` and the README.
+- **Keyboard focus is lost when a page opens or closes (2026-12-06):** the focusable pieces (`role=button` in `Ring.tsx`) are rebuilt, so focus falls back to the document; Tab starts again. Not fixed without a browser test; check step in `manual_tests/02_zurueck_dunkel.md` (MT-06).
 - **Not consumed by any app yet**; not published to npm. Git tags v0.1.0, v0.1.1 and v0.2.0 exist (v0.2.0 breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
 - Dropped from the original: the practice run, the hint line, the close button and the built-in test
   page; its "Test" hub is now the optional `extraAction`. `data-*` attributes were renamed
@@ -137,4 +139,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*
+*Last updated: 2026-12-06 (audit round 3: jump-target interval reads the current function, `tree` start-value and focus-loss limitations documented; Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*

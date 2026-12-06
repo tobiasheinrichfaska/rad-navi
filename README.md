@@ -55,6 +55,8 @@ exists in the tree, otherwise on the first page. `startNode` takes precedence; `
 replaces localStorage. Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
 
+`tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
+
 All props and texts: `src/ui/props.ts`. Names of the original German API and their English
 equivalents: [docs/api-mapping.md](docs/api-mapping.md). Gestures and look can only be checked on a
 device: see `manual_tests/`.

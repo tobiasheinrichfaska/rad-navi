@@ -138,11 +138,13 @@ export function WheelNav({
   const runExtra = () => extraAction?.onActivate();
   // The target by the clock: once a minute is enough (reading every frame would cost while turning).
   const [target, setTarget] = useState(() => jumpTarget?.());
+  // Read through a ref: the interval must call the current function, not the one of the first render.
+  const jumpTargetRef = useRef(jumpTarget);
+  jumpTargetRef.current = jumpTarget;
   useEffect(() => {
     if (!withJump) return;
-    const clock = window.setInterval(() => setTarget(jumpTarget?.()), 60000);
+    const clock = window.setInterval(() => setTarget(jumpTargetRef.current?.()), 60000);
     return () => window.clearInterval(clock);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the function is new on every render
   }, [withJump]);
   const targetId = withJump ? target : undefined;
   const { state: transition, start } = useProgress<Transition>(reducedMotion);
