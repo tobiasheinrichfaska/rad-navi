@@ -51,3 +51,11 @@ export function turnAngle(steps: number, dx: number, pageAngle: number): number 
   if (steps === 0 || Math.abs(dx) < DEAD_ZONE) return 0;
   return -Math.sign(dx) * steps * pageAngle;
 }
+
+/**
+ * Wheel events with Ctrl or Meta held are the browser's zoom (also a touchpad pinch, which arrives
+ * as Ctrl+wheel): the wheel navigation must neither turn on them nor block them.
+ */
+export function wheelIsZoom(e: { readonly ctrlKey: boolean; readonly metaKey: boolean }): boolean {
+  return e.ctrlKey || e.metaKey;
+}

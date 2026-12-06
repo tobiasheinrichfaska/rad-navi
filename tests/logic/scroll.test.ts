@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_ZONE, turnAngle, wheelSteps } from '../../src/logic/scroll.ts';
+import { DEAD_ZONE, turnAngle, wheelIsZoom, wheelSteps } from '../../src/logic/scroll.ts';
 
 describe('wheelSteps', () => {
   it('turns one page per mouse notch, either way', () => {
@@ -63,5 +63,13 @@ describe('wheelSteps non-finite input', () => {
   it('resets a non-finite rest', () => {
     expect(wheelSteps(NaN, NaN, 0)).toEqual({ steps: 0, rest: 0 });
     expect(wheelSteps(Infinity, 10, 0)).toEqual({ steps: 0, rest: 10 });
+  });
+});
+
+describe('wheelIsZoom', () => {
+  it('is true with Ctrl or Meta (browser zoom, touchpad pinch), false otherwise', () => {
+    expect(wheelIsZoom({ ctrlKey: true, metaKey: false })).toBe(true);
+    expect(wheelIsZoom({ ctrlKey: false, metaKey: true })).toBe(true);
+    expect(wheelIsZoom({ ctrlKey: false, metaKey: false })).toBe(false);
   });
 });
