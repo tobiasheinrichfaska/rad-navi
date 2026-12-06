@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 122 tests; not yet consumed by an app, not published to npm.** Old → new names:
+English API, 156 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 122 tests on 2026-12-06 (logic 80, ui 42); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 156 tests on 2026-12-06 (logic 94, ui 62; 155 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -137,4 +137,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed)*
+*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated)*
