@@ -90,3 +90,29 @@
 **Zusatzschritt (Fokus beim Öffnen/Schließen):** Ein Stück per Tastatur (Enter) öffnen, dann mit der Zurück-Geste oder dem Zurück-Weg schließen; beobachten, wo der Fokus danach liegt.
 
 **Bekannte Einschränkung:** Der Tastaturfokus geht beim Öffnen und Schließen einer Seite verloren (die Stücke werden neu aufgebaut); danach muss mit Tab neu eingestiegen werden. Nur notieren, ob der Fokus irgendwo sinnvoll landet oder im Dokument beginnt.
+
+## MT-07: Nachbarseite, die einen Ring hat
+
+**Vorbedingungen:** Baum, in dem eine Nachbarseite selbst Unterseiten hat (ein Container).
+
+**Schritte:**
+
+1. Auf einer Seite zur Nachbarseite wischen, die Unterseiten hat; ebenso den Nachbar-Button nutzen.
+2. Dasselbe zu einer Nachbarseite ohne Unterseiten.
+
+**Erwartet:**
+
+- Zum Container öffnet sich sein Ring (die Seite wird nicht einfach getauscht), der Ring steht auf einer ganzen Seite.
+- Zur Nachbarseite ohne Unterseiten wird die Seite getauscht.
+
+## MT-08: Nabe, wenn das Sprungziel nicht auf der gezeigten Ebene liegt
+
+**Vorbedingungen:** App mit `jumpTarget`, dessen Seite in einer anderen Ringebene liegt als der gezeigten.
+
+**Schritte:**
+
+1. Auf die untere und die obere Nabe tippen.
+
+**Erwartet:**
+
+- Die Nabe fällt auf ihr altes Verhalten zurück (Kurzbefehl, sonst `extraAction`, sonst Zuweisen); sie springt nicht zu einer nicht sichtbaren Seite und tut nicht nichts.

@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 198 tests on 2026-12-06 (logic 120, ui 78; 197 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 204 tests on 2026-12-06 (logic 126, ui 78; 203 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -151,6 +151,7 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Dead parts removed (2026-12-02, breaking before the first tag; nothing consumes the package yet):
   export `keyboardFocus`, the never-visible back button of `Placeholder` (props `back`/`onBack`) and
   the text `WheelTexts.backButton`.
+- Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 5: neighbour swipe opens containers, hub falls back for a jump target off the level, rings snap to a page, `@types/react` optional peer; audit round 4: hub label derived from `jumpTarget` at each render, empty `children` is a page, mouse wheel ignored during a finger drag, SSR and unmount-history limitations and manual-test docs; audit round 3: jump-target interval reads the current function, `tree` start-value and focus-loss limitations documented; Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*
+*Last updated: 2026-12-06 (version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*

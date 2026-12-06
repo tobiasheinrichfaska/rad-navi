@@ -26,12 +26,32 @@ describe('neighbour move', () => {
   });
 });
 
-describe('a ring opened on an even number of pages settles on a page', () => {
-  it('snapToPage(groupMiddle) is whole where the middle is a half', () => {
+describe('a ring opened on any number of pages settles on a page', () => {
+  for (const count of [1, 2, 3, 4, 5, 6]) {
+    it(`${count} page(s): snapToPage(groupMiddle) is whole and inside the group`, () => {
+      const pages = Array.from({ length: count }, (_, k) => leaf(`p${k}`));
+      const layout = layoutOf(container('r', container('g', ...pages)));
+      const snapped = snapToPage(groupMiddle(layout, 0));
+      expect(Number.isInteger(snapped)).toBe(true);
+      expect(snapped).toBeGreaterThanOrEqual(0);
+      expect(snapped).toBeLessThanOrEqual(count - 1);
+    });
+  }
+  it('every group of a mixed layout snaps to one of its own pages', () => {
+    const sizes = [1, 2, 3, 4];
     const layout = layoutOf(
-      container('r', container('g', leaf('a'), leaf('b'), leaf('c'), leaf('d'))),
+      container(
+        'r',
+        ...sizes.map((n, g) =>
+          container(`g${g}`, ...Array.from({ length: n }, (_, k) => leaf(`g${g}p${k}`))),
+        ),
+      ),
     );
-    expect(groupMiddle(layout, 0)).toBe(1.5);
-    expect(Number.isInteger(snapToPage(groupMiddle(layout, 0)))).toBe(true);
+    layout.groups.forEach((group, i) => {
+      const snapped = snapToPage(groupMiddle(layout, i));
+      expect(Number.isInteger(snapped)).toBe(true);
+      expect(snapped).toBeGreaterThanOrEqual(group.start);
+      expect(snapped).toBeLessThanOrEqual(group.start + group.count - 1);
+    });
   });
 });
