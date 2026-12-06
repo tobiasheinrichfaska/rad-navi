@@ -62,8 +62,8 @@ the UI: `loadLastNode` / `saveLastNode`.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 
 All props and texts: `src/ui/props.ts`. Names of the original German API and their English
-equivalents: [docs/api-mapping.md](docs/api-mapping.md). Gestures and look can only be checked on a
-device: see `manual_tests/`.
+equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a
+device: see [`manual_tests/`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/manual_tests/README.md).
 
 Bug reports and ideas: [GitHub Issues](https://github.com/tobiasheinrichfaska/rad-navi/issues).
 
@@ -79,5 +79,5 @@ of your modifications available to users of that service.
 **Commercial License:** If you wish to use this software in a closed-source or proprietary
 product, a commercial license is available. Contact: tobias.a.w.heinrich@gmail.com
 
-See [LICENSE](LICENSE) for the full AGPLv3 text.
-See [LICENSE_COMMERCIAL.md](LICENSE_COMMERCIAL.md) for commercial licensing terms.
+See [LICENSE](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/LICENSE) for the full AGPLv3 text.
+See [LICENSE_COMMERCIAL.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/LICENSE_COMMERCIAL.md) for commercial licensing terms.

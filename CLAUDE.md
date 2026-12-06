@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 198 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 206 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 204 tests on 2026-12-06 (logic 126, ui 78; 203 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 206 tests on 2026-12-06 (logic 126, ui 80; 205 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -154,4 +154,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
+*Last updated: 2026-12-06 (audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
