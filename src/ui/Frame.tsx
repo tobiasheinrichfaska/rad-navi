@@ -30,7 +30,7 @@ export function Frame({
   const f = surfaces(useDark());
   return (
     <div
-      role="dialog"
+      role="region"
       aria-label={texts.navigation}
       style={{
         position: 'fixed',

@@ -42,6 +42,8 @@ import {
 } from '../logic/shortcuts.ts';
 import { dropTarget, zoneAt, type Hub, type Zone, type ZoneGeometry } from '../logic/zones.ts';
 import {
+  FOCUS_CSS,
+  focusColors,
   NO_BOX,
   colorOf,
   surfaces,
@@ -66,7 +68,7 @@ const OPEN_MS = 260;
 const AREA_OUTLINED = false;
 const CLOSE_MS = 280;
 /** How long a hub gear stays lit after a tap gave it a shortcut. */
-const FLASH_MS = 500;
+export const FLASH_MS = 500;
 /** The page wheel touches the area wheel with its bottom and turns the other way. */
 const PAGE_WHEEL: Placement = { offset: Math.PI, direction: -1 };
 
@@ -152,7 +154,10 @@ export function WheelNav({
     startPage,
   );
   const openNode = here.type === 'page' ? here.node.id : null;
-  useEffect(() => onOpenChange?.(openNode), [openNode, onOpenChange]);
+  // The callback is read through a ref: a new function on every render must not fire it again.
+  const openChange = useRef(onOpenChange);
+  openChange.current = onOpenChange;
+  useEffect(() => openChange.current?.(openNode), [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)
@@ -542,6 +547,8 @@ export function WheelNav({
         style={NO_BOX}
         opacity={cover * (dragging?.hub === hub ? FADED : 1)}
       >
+        <circle className="rn-focus rn-focus-out" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
+        <circle className="rn-focus rn-focus-in" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
         {(hub === 'bottom' || shown) && (
           <circle cx={gear.x} cy={gear.y} r={r} fill={f.ground} opacity={0.9} />
         )}
@@ -654,6 +661,8 @@ export function WheelNav({
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
+            ['--rn-focus-out' as string]: focusColors(dark).outer,
+            ['--rn-focus-in' as string]: focusColors(dark).inner,
           }}
           // where the wheels stand, for the local checks
           data-contact={contact}
@@ -673,10 +682,14 @@ export function WheelNav({
             if (!hubs.onPointerUp(e)) grip.onPointerUp(e);
           }}
           onPointerCancel={(e) => {
-            if (!hubs.onPointerCancel(e)) grip.onPointerCancel();
+            if (!hubs.onPointerCancel(e)) grip.onPointerCancel(e);
           }}
-          onLostPointerCapture={(e) => hubs.onLostPointerCapture(e)}
+          onLostPointerCapture={(e) => {
+            hubs.onLostPointerCapture(e);
+            grip.onLostPointerCapture(e);
+          }}
         >
+          <style>{FOCUS_CSS}</style>
           {/* the works behind the wheels, seen through the rings */}
           <GearsBehind
             train={train}
