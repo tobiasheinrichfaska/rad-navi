@@ -10,8 +10,8 @@
 Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupled wheels (areas below,
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
-of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 217 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+of it. **Status (2026-12-06): logic (`src/logic/`) and React components (`src/ui/`) ported with an
+English API, 219 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -82,7 +82,7 @@ no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treat
 ```bash
 npm install
 npm run typecheck
-npm test            # 217 tests on 2026-12-06 (logic 135, ui 82; 216 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 219 tests on 2026-12-06 (logic 137, ui 82; 218 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -160,4 +160,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
+*Last updated: 2026-12-06 (audit round 23: `fitLabel` cuts by code points, `turnFor` with no fields returns 0, MT-06 focus-visible fallback text corrected, README landscape note; audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*

@@ -133,9 +133,13 @@ export function fitLabel(
   size: number,
   minSize = 8,
 ): { readonly text: string; readonly size: number } {
-  const chars = Math.max(1, name.length);
+  const letters = Array.from(name); // by code points, so a surrogate pair is never cut in half
+  const chars = Math.max(1, letters.length);
   const fitting = Math.min(size, width / (0.58 * chars));
   if (fitting >= minSize) return { text: name, size: fitting };
   const room = Math.max(1, Math.floor(width / (0.58 * minSize)));
-  return { text: room >= chars ? name : `${name.slice(0, Math.max(1, room - 1))}…`, size: minSize };
+  return {
+    text: room >= chars ? name : `${letters.slice(0, Math.max(1, room - 1)).join('')}…`,
+    size: minSize,
+  };
 }

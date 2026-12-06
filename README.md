@@ -64,6 +64,7 @@ the UI: `loadLastNode` / `saveLastNode`.
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
+On a short viewport (a phone in landscape) the upper hub lies above the screen and cannot be tapped or grabbed by touch (the keyboard still reaches it); see the known limitations in CLAUDE.md.
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
