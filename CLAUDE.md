@@ -32,7 +32,7 @@ Public entry: `src/index.ts`.
   files and in git history (the neutralised first commit replaced an earlier history, kept as a
   bundle in the private companion repo).
 - **Nothing is published to npm or tagged without Tobias' OK.**
-- Apps take it by Git tag (v0.1.0, v0.1.1 exist; v0.2.0 follows after the merge of its PR, with Tobias' OK); a change here is a change in several apps, so semantic
+- Apps take it by Git tag (tags v0.1.0, v0.1.1 and v0.2.0 exist); a change here is a change in several apps, so semantic
   versioning, and each app switches over on its own.
 - Do not change other apps' navigation code from here.
 - Every extracted rule keeps the tests that guard it (arcs in pieces ≤ a quarter turn, no run-on after
@@ -62,7 +62,9 @@ Public entry: `src/index.ts`.
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
 | `src/ui/useHubGrab.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
 | `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
-| `tests/logic/`, `tests/ui/` | Unit tests (`lastNode`, `remember-ui`); guards (no tap boxes, light sheet), `renderToString` smoke tests, coupling guard (no app words, no foreign imports); `tests/ui/api-mapping.test.ts`: every name exported by `src/index.ts` appears in `docs/api-mapping.md` |
+| `tests/logic/` | `fixtures.ts`, `lastNode`, `navigation`, `scroll`, `shortcuts`, `tree`, `zones` tests |
+| `tests/ui/` | `navigation-ui.test.ts`, `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guards: no tap boxes, light sheet), `shortcuts-ui.test.tsx`, `remember-ui.test.tsx`, `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`) |
+| `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations) into `dist/` |
 | `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
 | `.gitattributes`, `.gitignore` | LF line endings; ignore rules |
 | `LICENSE`, `LICENSE_COMMERCIAL.md`, `CONTRIBUTING.md` | AGPLv3 + commercial |
@@ -121,7 +123,7 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   cleared, dark mode and reduced motion need the manual tests. A shortcut only resolves on the level
   shown (a page of another ring level of a nested tree is not found: the hub falls back). `shortcuts`
   is a start value only (later prop changes are ignored). Behaviour change for apps without shortcuts: the two hubs are now always tab stops with a label, and an otherwise inert hub assigns on tap (before, it did nothing). `shortcutEmpty` is also the fallback label of a hub whose old action has no label. Hand-test only: the flash and the tap-assign on a real device (checked in Chromium with mouse and keyboard). The hub grab ends cleanly on a lost pointer capture, window blur or the grabbing pointer's cancel (another finger's cancel is ignored); a stale hold is dropped at the next pointer-down.
-- **Not consumed by any app yet**; not published to npm. Git tags v0.1.0 and v0.1.1 exist, v0.2.0 follows after the merge (breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
+- **Not consumed by any app yet**; not published to npm. Git tags v0.1.0, v0.1.1 and v0.2.0 exist (v0.2.0 breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
 - Dropped from the original: the practice run, the hint line, the close button and the built-in test
   page; its "Test" hub is now the optional `extraAction`. `data-*` attributes were renamed
   (`data-contact`, `data-gear`, `data-sheet="light"` …): local checks reading the old names need
@@ -132,4 +134,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*
+*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed)*
