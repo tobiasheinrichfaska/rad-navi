@@ -66,4 +66,12 @@ describe('remembered page', () => {
       }),
     ).toBe(false);
   });
+
+  it('an id longer than the load limit is not stored and the stored one stays', () => {
+    const { map, storage } = memory();
+    expect(saveLastNode(storage, 'k', 'x'.repeat(300))).toBe(true);
+    expect(saveLastNode(storage, 'k', 'y'.repeat(301))).toBe(false);
+    expect(map.get('k')).toBe('x'.repeat(300));
+    expect(loadLastNode(storage, 'k', () => true)).toBe('x'.repeat(300));
+  });
 });

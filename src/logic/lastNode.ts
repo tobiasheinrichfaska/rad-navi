@@ -30,7 +30,7 @@ export function loadLastNode(
 }
 
 /**
- * Stores the node id; the wheel (null), an empty id and, with `isValid`, an id it does not accept
+ * Stores the node id; the wheel (null), an empty id, one longer than `loadLastNode` reads back and, with `isValid`, an id it does not accept
  * (one the start could not open again, so the stored one stays) are ignored. False when nothing was
  * stored; a throwing `isValid` stores nothing.
  */
@@ -40,7 +40,7 @@ export function saveLastNode(
   nodeId: string | null,
   isValid?: (nodeId: string) => boolean,
 ): boolean {
-  if (!storage || !nodeId) return false;
+  if (!storage || !nodeId || nodeId.length > MAX_ID) return false;
   try {
     if (isValid && !isValid(nodeId)) return false;
     storage.setItem(key, nodeId);
