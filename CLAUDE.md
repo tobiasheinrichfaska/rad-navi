@@ -85,6 +85,9 @@ npm test            # 122 tests on 2026-12-06 (logic 80, ui 42); CI: Node 22 and
 npm run format:check
 ```
 
+The app-word check in `tests/ui/coupling.test.ts` reads its word list at run time (never from the repo): locally
+`RAD_NAVI_FORBIDDEN_WORDS_FILE=<path outside the repo> npm test` (one word per line) or `RAD_NAVI_FORBIDDEN_WORDS=a,b`; without a list (CI) that one test is reported as skipped.
+
 ## Hub shortcuts (2026-11-22)
 
 Each hub gear (lower, upper) can point to one page. Tap chain (`hubTapAction`): 1. a resolvable
