@@ -179,8 +179,7 @@ export function fontSizeForRay(name: string, length: number, base = 16): number 
  * 0 = no swipe (too short, too slow, or more up/down than sideways).
  */
 export function swipe(dx: number, dy: number, ms: number): -1 | 0 | 1 {
-  if (!Number.isFinite(dx)) return 0;
-  if (!Number.isFinite(dy)) dy = 0;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(ms) || ms < 0) return 0;
   if (ms > 800 || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return 0;
   return dx < 0 ? 1 : -1;
 }

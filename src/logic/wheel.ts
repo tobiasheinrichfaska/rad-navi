@@ -124,7 +124,8 @@ export function throwOff(
 
 /**
  * One step of the wheel running on after a flick: speed `v` (rad/ms) falls by `friction` per ms.
- * Returns the new turn and speed; speed 0 once below `stop`.
+ * Returns the new turn and speed; speed 0 once below `stop`. Non-finite speed/ms/stop give the turn
+ * unchanged and speed 0; a friction that is non-finite or <= 1e-9 glides straight and stops.
  */
 export function momentum(
   turn: number,
@@ -133,7 +134,13 @@ export function momentum(
   friction = 0.004,
   stop = 0.0004,
 ): { turn: number; v: number } {
-  if (friction <= 0) return { turn: turn + v * ms, v };
+  const base = Number.isFinite(turn) ? turn : 0;
+  if (!Number.isFinite(v) || !Number.isFinite(ms) || !Number.isFinite(stop)) {
+    return { turn: base, v: 0 };
+  }
+  // No usable friction (NaN, Infinity, <= 1e-9, negative): glide the straight distance and stop, so
+  // a caller running until v === 0 ends and nothing becomes NaN.
+  if (!Number.isFinite(friction) || friction <= 1e-9) return { turn: base + v * ms, v: 0 };
   const further = v * Math.exp(-friction * ms);
-  return { turn: turn + (v - further) / friction, v: Math.abs(further) < stop ? 0 : further };
+  return { turn: base + (v - further) / friction, v: Math.abs(further) < stop ? 0 : further };
 }

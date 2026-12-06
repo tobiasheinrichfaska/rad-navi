@@ -34,7 +34,11 @@ export function distributor(id: string, name: string, children: readonly NavNode
   };
 }
 
-/** An area of any number of pages; a page standing in several areas gets the area in its node id. */
+/**
+ * An area of any number of pages; a page standing in several areas gets the area in its node id.
+ * `pages` needs its OWN keys (`Object.hasOwn`): inherited entries (`toString`, prototype members)
+ * count as unknown and throw. A page id listed twice in one area throws too.
+ */
 export function areaNode(
   pages: PageTable,
   id: string,

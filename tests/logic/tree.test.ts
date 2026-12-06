@@ -178,7 +178,7 @@ describe('neighbour and swipe edge cases', () => {
   it('swipe treats non-finite distances as 0', () => {
     expect(swipe(NaN, 0, 100)).toBe(0);
     expect(swipe(-Infinity, 0, 100)).toBe(0);
-    expect(swipe(-100, NaN, 100)).toBe(1);
-    expect(swipe(-100, Infinity, 100)).toBe(1);
+    expect(swipe(-100, NaN, 100)).toBe(0);
+    expect(swipe(-100, Infinity, 100)).toBe(0);
   });
 });
