@@ -19,7 +19,7 @@ export interface NavNode {
   readonly id: string;
   readonly name: string;
   readonly children?: readonly NavNode[];
-  /** Page id, for a leaf. */
+  /** Page id, for a leaf. Must not be empty (`''` counts as no page). */
   readonly page?: string;
   readonly planned?: true;
 }
@@ -37,7 +37,8 @@ export function distributor(id: string, name: string, children: readonly NavNode
 /**
  * An area of any number of pages; a page standing in several areas gets the area in its node id.
  * `pages` needs its OWN keys (`Object.hasOwn`): inherited entries (`toString`, prototype members)
- * count as unknown and throw. A page id listed twice in one area throws too.
+ * count as unknown and throw. A page id listed twice in one area throws too, and so does an empty
+ * page id: page ids must not be empty (`''` is "no page" for `NavNode.page` checks in the UI).
  */
 export function areaNode(
   pages: PageTable,
@@ -51,6 +52,7 @@ export function areaNode(
     id,
     name,
     pageIds.map((page) => {
+      if (page === '') throw new Error(`Empty page id in area "${id}"`);
       if (seen.has(page)) throw new Error(`Duplicate page "${page}" in area "${id}"`);
       seen.add(page);
       const info = Object.hasOwn(pages, page) ? pages[page] : undefined;
