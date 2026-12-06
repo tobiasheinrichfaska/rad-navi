@@ -43,6 +43,7 @@ import {
 import { dropTarget, zoneAt, type Hub, type Zone, type ZoneGeometry } from '../logic/zones.ts';
 import {
   FOCUS_CSS,
+  focusColors,
   NO_BOX,
   colorOf,
   surfaces,
@@ -546,7 +547,8 @@ export function WheelNav({
         style={NO_BOX}
         opacity={cover * (dragging?.hub === hub ? FADED : 1)}
       >
-        <circle className="rn-focus" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
+        <circle className="rn-focus rn-focus-out" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
+        <circle className="rn-focus rn-focus-in" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
         {(hub === 'bottom' || shown) && (
           <circle cx={gear.x} cy={gear.y} r={r} fill={f.ground} opacity={0.9} />
         )}
@@ -659,7 +661,8 @@ export function WheelNav({
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
-            ['--rn-focus' as string]: f.text,
+            ['--rn-focus-out' as string]: focusColors(dark).outer,
+            ['--rn-focus-in' as string]: focusColors(dark).inner,
           }}
           // where the wheels stand, for the local checks
           data-contact={contact}

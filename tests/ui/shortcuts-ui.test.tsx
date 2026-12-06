@@ -182,12 +182,9 @@ describe('zones: source guards', () => {
   });
 
   it('the hub grab ends only for its own pointer and survives no lost events', () => {
-    const cancel = grab.slice(
-      grab.indexOf('onPointerCancel'),
-      grab.indexOf('onLostPointerCapture'),
-    );
-    expect(cancel).toMatch(/pointerId/);
-    expect(grab).toMatch(/onLostPointerCapture/);
+    // the behaviour is tested on the machine (hub-grab-machine.test.ts); here only the wiring
+    expect(grab).toMatch(/onPointerCancel: .*machine\.cancel\(e\)/);
+    expect(grab).toMatch(/onLostPointerCapture: .*machine\.lostCapture\(e\)/);
     expect(grab).toMatch(/addEventListener\('blur'/);
     expect(grab).toMatch(/addEventListener\('pointercancel'/);
     expect(grab).toMatch(/hasPointerCapture/);

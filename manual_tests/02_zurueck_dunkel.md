@@ -83,3 +83,4 @@
 - Das fokussierte Stück zeigt eine Kontur in seiner eigenen Form (Keilform, bei der Nabe ein Kreis), nie ein Rechteck; hell dunkel auf hellem Grund, im Dunkelmodus hell.
 - Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
 - Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
+- Bekannte Einschränkung: Browser ohne `:focus-visible` (Safari vor 15.4) zeigen die Kontur nie; einen `:focus:not(:focus-visible)`-Ersatz gibt es nicht.

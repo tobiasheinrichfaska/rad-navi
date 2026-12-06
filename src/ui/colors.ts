@@ -88,11 +88,23 @@ export function colorOf(tree: NavNode, node: NavNode): string {
 export const NO_BOX = { WebkitTapHighlightColor: 'transparent', outline: 'none' } as const;
 
 /**
- * Keyboard focus without a box: the piece's own outline (a wedge, or the hub's circle) appears on
- * `:focus-visible` only, in the `--rn-focus` colour the wheel sets for light or dark. No animation.
+ * Colours of the two-line focus contour: the inner line sits on the piece (white: at least 3:1 on
+ * every area and field colour), the outer line on the ground around it (dark on the light sheet,
+ * light on the dark one: at least 3:1 on every ground). Whatever lies behind, one of the two shows.
+ */
+export function focusColors(dark: boolean): { readonly inner: string; readonly outer: string } {
+  return { inner: '#ffffff', outer: dark ? '#e6edf3' : '#1d232a' };
+}
+
+/**
+ * Keyboard focus without a box: the piece's own outline (a wedge, or the hub's circle), drawn twice
+ * (wide outer line, narrow inner line) on `:focus-visible` only, in the `--rn-focus-out` and
+ * `--rn-focus-in` colours the wheel sets for light or dark. No animation.
  */
 export const FOCUS_CSS =
-  '.rn-focus{stroke:var(--rn-focus,#1d232a);stroke-width:3.5;stroke-opacity:0;pointer-events:none}' +
+  '.rn-focus{stroke-width:2;stroke-opacity:0;pointer-events:none}' +
+  '.rn-focus-out{stroke:var(--rn-focus-out,#1d232a);stroke-width:6}' +
+  '.rn-focus-in{stroke:var(--rn-focus-in,#ffffff)}' +
   '[role="button"]:focus-visible>.rn-focus{stroke-opacity:1}';
 
 export interface GearColors {

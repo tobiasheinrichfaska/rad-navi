@@ -38,9 +38,17 @@ describe('Navigation: no boxes around fields', () => {
 
   it('the keyboard focus is a contour of the shape, never a box', () => {
     expect(FOCUS_CSS).toMatch(/:focus-visible>\.rn-focus\{stroke-opacity:1\}/);
+    expect(FOCUS_CSS).toMatch(/\.rn-focus-out\{[^}]*stroke-width:6/);
     expect(FOCUS_CSS).not.toMatch(/outline|animation|transition/);
-    expect(source('Ring.tsx')).toMatch(/className="rn-focus"\s+d=\{wedgePath/);
-    expect(source('WheelNav.tsx')).toMatch(/className="rn-focus"[^>]*<?[^>]*r=\{r \+ 2\}/);
+    const ring = source('Ring.tsx');
+    expect(ring).toMatch(/'rn-focus rn-focus-out', 'rn-focus rn-focus-in'/);
+    expect(ring).toMatch(/className=\{cls\}\s+d=\{wedgePath/);
+    const nav = source('WheelNav.tsx');
+    expect(nav).toMatch(/className="rn-focus rn-focus-out"[^>]*r=\{r \+ 2\}/);
+    expect(nav).toMatch(/className="rn-focus rn-focus-in"[^>]*r=\{r \+ 2\}/);
+    expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
+    // the open-page callback is read through a ref: it must not be a dependency of its effect
+    expect(nav).toMatch(/useEffect\(\(\) => openChange\.current\?\.\(openNode\), \[openNode\]\)/);
   });
 });
 
