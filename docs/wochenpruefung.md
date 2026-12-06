@@ -16,7 +16,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    ungeprüftes `JSON.parse` und Speicherzugriffe ohne try/catch prüfen
    (`src/logic/shortcuts.ts`, `src/ui/useShortcuts.ts`). Kopplungs-Guard `tests/ui/coupling.test.ts`
    muss grün sein.
-5. **Konfiguration:** `.github/workflows/` (Rechte, gepinnte Action-Versionen, keine
+5. **Konfiguration:** `.github/workflows/` (Rechte, feste Major-Version der Actions (z. B. `@v7`), keine
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
 

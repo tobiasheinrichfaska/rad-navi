@@ -15,6 +15,8 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
+Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer).
+
 ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so a TypeScript app without `skipLibCheck` needs `@types/react` (optional peer, `^19.2.0`) installed; with `skipLibCheck` it can omit it only if it uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
 
 ## Test (in this repo)
