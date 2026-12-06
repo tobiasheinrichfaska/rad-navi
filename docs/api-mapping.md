@@ -169,8 +169,8 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 
 ### Not ported (app specific)
 
-`AppRad.tsx`, `appSeiten.ts`, `NaviProbe.tsx`, `FreigabeWarnung.tsx`, `useFreigabeWarnung.ts`,
-`useHintergrundAbgleich.ts`. Also dropped from the props: the probe's `uebung`, `hinweis`,
+The original app's own shell, page-table, probe and update-notice files (original files, not
+listed by name). Also dropped from the props: the probe's `uebung`, `hinweis`,
 `onSchliessen`, and the "Bis zum Umbau" notes (`heuteIn`).
 
 ## Not ported (app specific)
