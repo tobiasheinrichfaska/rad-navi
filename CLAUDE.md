@@ -32,7 +32,7 @@ Public entry: `src/index.ts`.
   files and in git history (the neutralised first commit replaced an earlier history, kept as a
   bundle in the private companion repo).
 - **Nothing is published to npm or tagged without Tobias' OK.**
-- Apps take it by Git tag (planned); a change here is a change in several apps, so semantic
+- Apps take it by Git tag (v0.1.0, v0.1.1 exist; v0.2.0 follows after the merge of its PR, with Tobias' OK); a change here is a change in several apps, so semantic
   versioning, and each app switches over on its own.
 - Do not change other apps' navigation code from here.
 - Every extracted rule keeps the tests that guard it (arcs in pieces ≤ a quarter turn, no run-on after
@@ -121,7 +121,7 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   cleared, dark mode and reduced motion need the manual tests. A shortcut only resolves on the level
   shown (a page of another ring level of a nested tree is not found: the hub falls back). `shortcuts`
   is a start value only (later prop changes are ignored). Behaviour change for apps without shortcuts: the two hubs are now always tab stops with a label, and an otherwise inert hub assigns on tap (before, it did nothing). `shortcutEmpty` is also the fallback label of a hub whose old action has no label. Hand-test only: the flash and the tap-assign on a real device (checked in Chromium with mouse and keyboard). The hub grab ends cleanly on a lost pointer capture, window blur or the grabbing pointer's cancel (another finger's cancel is ignored); a stale hold is dropped at the next pointer-down.
-- **Not consumed by any app yet**; not published to npm; no Git tag. Apps would take it by Git tag.
+- **Not consumed by any app yet**; not published to npm. Git tags v0.1.0 and v0.1.1 exist, v0.2.0 follows after the merge (breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
 - Dropped from the original: the practice run, the hint line, the close button and the built-in test
   page; its "Test" hub is now the optional `extraAction`. `data-*` attributes were renamed
   (`data-contact`, `data-gear`, `data-sheet="light"` …): local checks reading the old names need
@@ -132,4 +132,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-02 (dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*
+*Last updated: 2026-12-06 (version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise)*
