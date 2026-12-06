@@ -5,9 +5,19 @@ swipe to the neighbouring page, back gesture goes one level back, remembers the 
 areas and pages, the page contents, start/jump targets and all texts come from your app; the package
 holds no app data.
 
-**Status:** early (0.1.1), not published to npm. Web only (SVG/DOM), not for React Native builds.
+**Status:** early (0.2.0), not published to npm. Web only (SVG/DOM), not for React Native builds.
 
-## Install and test
+## Install
+
+Not on npm; take it by Git tag (it is built on install via `prepare`):
+
+```bash
+npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
+```
+
+ESM only. React `^19.2.6` and react-dom are peer dependencies. Node `>=22 <25`.
+
+## Test (in this repo)
 
 ```bash
 npm install
@@ -39,11 +49,11 @@ the other hub gear to point it to the page at the contact, onto the small idler 
 `shortcuts` / `onShortcutsChange` and store them yourself). A hub that has a jump target or extra
 action keeps doing that on a tap (assign by drag or Shift+Enter).
 
-**Letzte Seite merken (optional):** `rememberKey="meine-app-seite"` übergeben, dann merkt sich das
-Paket die zuletzt offene Seite (nur deren Knoten-ID) im localStorage und öffnet beim nächsten Start
-dort, sofern die Seite im Baum noch existiert, sonst auf der ersten. `startNode` hat Vorrang;
-`rememberStorage` ersetzt localStorage. Blockierter Speicher wird still toleriert; ohne Schlüssel wird
-nichts gespeichert. Ohne UI: `loadLastNode` / `saveLastNode`.
+**Remember the last page (optional):** pass `rememberKey="my-app-page"` and the package stores the
+last open page (its node id only) in localStorage and reopens it on the next start if the page still
+exists in the tree, otherwise on the first page. `startNode` takes precedence; `rememberStorage`
+replaces localStorage. Blocked storage is tolerated silently; without a key nothing is stored. Without
+the UI: `loadLastNode` / `saveLastNode`.
 
 All props and texts: `src/ui/props.ts`. Names of the original German API and their English
 equivalents: [docs/api-mapping.md](docs/api-mapping.md). Gestures and look can only be checked on a
