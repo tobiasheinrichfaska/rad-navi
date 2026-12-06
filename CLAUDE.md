@@ -63,9 +63,9 @@ Public entry: `src/index.ts`.
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
 | `src/ui/useHubGrab.ts`, `hubGrabMachine.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy; `hubGrabMachine.ts` is the pure state machine behind it, without DOM); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
 | `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
-| `tests/logic/` | `round5.test.ts` (neighbour move, ring snap), `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests |
+| `tests/logic/` | `round5.test.ts` (neighbour move, ring snap), `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests, `fix-declarations` (runs the build script on a dist copy under a path with spaces and umlauts) |
 | `tests/ui/` | `navigation-ui.test.ts` (guard: no tap boxes), `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guard: light sheet), `shortcuts-ui.test.tsx` (guard: no tap box on the hubs, `NO_BOX`), `remember-ui.test.tsx`, `review-fixes.test.tsx` (audit fixes: focus, primary button, `TAP_MS`), `focus-contrast.test.ts` (WCAG contrast of the focus contour), `hub-grab-machine.test.ts` (grab state machine with fake events), `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`) |
-| `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations) into `dist/` |
+| `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations; paths via `fileURLToPath`, so spaces/umlauts in the checkout path work) into `dist/` |
 | `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
 | `.gitattributes`, `.gitignore` | LF line endings; ignore rules |
 | `LICENSE`, `LICENSE_COMMERCIAL.md`, `CONTRIBUTING.md` | AGPLv3 + commercial |
@@ -82,7 +82,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 211 tests on 2026-12-06 (logic 131, ui 80; 210 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 212 tests on 2026-12-06 (logic 132, ui 80; 211 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -157,4 +157,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 13: start-area render test no longer vacuous, MT-01 steps 10-12 and manual-test docs corrected, README `@types/react` note, SSR comment narrowed, CI file in the directory table; audit round 12: test guards in the directory table attributed to the right files; audit round 11: README `onOpenChange` example takes the node id and checks `null`, `blob/main` links noted; `.gitignore` had no such lines, unchanged; audit round 10: 120 px wheel notch no longer drifts, docs; audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
+*Last updated: 2026-12-06 (audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
