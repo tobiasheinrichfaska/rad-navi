@@ -133,6 +133,7 @@ export function momentum(
   friction = 0.004,
   stop = 0.0004,
 ): { turn: number; v: number } {
+  if (friction <= 0) return { turn: turn + v * ms, v };
   const further = v * Math.exp(-friction * ms);
   return { turn: turn + (v - further) / friction, v: Math.abs(further) < stop ? 0 : further };
 }

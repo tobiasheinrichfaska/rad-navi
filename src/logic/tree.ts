@@ -41,11 +41,15 @@ export function areaNode(
   name: string,
   pageIds: readonly string[],
 ): NavNode {
+  const seen = new Set<string>();
+  // An area without pages stays `planned` (distributor: every() of nothing is true) — on purpose.
   return distributor(
     id,
     name,
     pageIds.map((page) => {
-      const info = pages[page];
+      if (seen.has(page)) throw new Error(`Duplicate page "${page}" in area "${id}"`);
+      seen.add(page);
+      const info = Object.hasOwn(pages, page) ? pages[page] : undefined;
       if (!info) throw new Error(`Unknown page "${page}" in area "${id}"`);
       return {
         id: `${id}/${page}`,

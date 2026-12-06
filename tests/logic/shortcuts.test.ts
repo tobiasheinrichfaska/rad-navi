@@ -112,13 +112,13 @@ describe('shortcuts: the text form (restart survival)', () => {
       '{"v":1,"top":["a"]}',
       '{"v":1,"top":"a","extra":1}',
       '{"v":1,"__proto__":{"top":"a"}}',
-      '{"v":1,"top":"a","bottom":{}}',
       `{"v":1,"top":"${'x'.repeat(1000)}"}`,
       '\u0000￿',
     ];
     for (const text of bad) expect(parseShortcuts(text), String(text)).toEqual({});
-    // a whole value is dropped, not half of it: one bad field spoils the lot
-    expect(parseShortcuts('{"v":1,"top":"a","bottom":3}')).toEqual({});
+    // an invalid hub is dropped on its own; the valid one stays
+    expect(parseShortcuts('{"v":1,"top":"a","bottom":3}')).toEqual({ top: 'a' });
+    expect(parseShortcuts('{"v":1,"top":"a","bottom":{}}')).toEqual({ top: 'a' });
   });
 
   it('cleans what an app passes in (only top and bottom, only valid ids)', () => {
@@ -193,5 +193,23 @@ describe('hubTapAction: the fallback chain of a hub tap', () => {
   });
   it('with neither, a tap assigns the page at the contact', () => {
     expect(hubTapAction(false, false)).toBe('assign');
+  });
+});
+
+describe('edge cases (assign, cleanShortcuts)', () => {
+  it('assign with an id too long to be stored clears the hub instead', () => {
+    expect(assign({ top: 'a', bottom: 'b' }, 'top', 'x'.repeat(301))).toEqual({ bottom: 'b' });
+    expect(assign({}, 'top', 'x'.repeat(300))).toEqual({ top: 'x'.repeat(300) });
+  });
+  it('assign with a non-string id clears the hub', () => {
+    expect(assign({ top: 'a' }, 'top', 42 as unknown as string)).toEqual({});
+  });
+  it('cleanShortcuts drops only the invalid hub and keeps the valid one', () => {
+    expect(cleanShortcuts({ top: 'a', bottom: 5 })).toEqual({ top: 'a' });
+    expect(cleanShortcuts({ top: '', bottom: 'b' })).toEqual({ bottom: 'b' });
+    expect(cleanShortcuts({ top: 'x'.repeat(301), bottom: 'b' })).toEqual({ bottom: 'b' });
+  });
+  it('cleanShortcuts stays strict about unknown fields', () => {
+    expect(cleanShortcuts({ top: 'a', other: 1 })).toEqual({});
   });
 });

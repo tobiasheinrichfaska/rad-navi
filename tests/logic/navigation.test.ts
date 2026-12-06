@@ -477,3 +477,10 @@ describe('wheel to choose from a list', () => {
     }
   });
 });
+
+describe('momentum without friction', () => {
+  it('keeps the speed and never divides by zero', () => {
+    expect(momentum(1, 0.01, 100, 0)).toEqual({ turn: 2, v: 0.01 });
+    expect(momentum(1, 0.01, 100, -1)).toEqual({ turn: 2, v: 0.01 });
+  });
+});

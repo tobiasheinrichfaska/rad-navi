@@ -23,7 +23,7 @@ const MAX_ID = 300;
 
 /** The shortcuts with `hub` pointing to `nodeId`. */
 export function assign(shortcuts: HubShortcuts, hub: Hub, nodeId: string): HubShortcuts {
-  return nodeId ? { ...shortcuts, [hub]: nodeId } : clear(shortcuts, hub);
+  return validId(nodeId) ? { ...shortcuts, [hub]: nodeId } : clear(shortcuts, hub);
 }
 
 /** The shortcuts without the one of `hub`. */
@@ -58,7 +58,8 @@ const validId = (v: unknown): v is string =>
 
 /**
  * Takes anything (an app's value, parsed text) and returns clean shortcuts: only `top` and `bottom`,
- * only valid ids. Anything else — wrong type, unknown field, bad id — gives empty shortcuts.
+ * only valid ids (an invalid hub is left out, the other stays). A wrong type or an unknown field
+ * gives empty shortcuts.
  */
 export function cleanShortcuts(value: unknown): HubShortcuts {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
@@ -67,10 +68,10 @@ export function cleanShortcuts(value: unknown): HubShortcuts {
     if (key !== 'top' && key !== 'bottom') return {};
   }
   const { top, bottom } = record;
-  if ((top !== undefined && !validId(top)) || (bottom !== undefined && !validId(bottom))) return {};
+  // each hub on its own: an invalid one is left out, the other stays
   return {
-    ...(top !== undefined ? { top: top as string } : {}),
-    ...(bottom !== undefined ? { bottom: bottom as string } : {}),
+    ...(validId(top) ? { top } : {}),
+    ...(validId(bottom) ? { bottom } : {}),
   };
 }
 
