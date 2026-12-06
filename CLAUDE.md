@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 156 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 185 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -53,17 +53,17 @@ Public entry: `src/index.ts`.
 | `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
 | `src/logic/tree.ts` | `NavNode`, `PageTable`, `areaNode`, `distributor`, `pagesIn`, `nodesWithPage`, `pathTo`, `areaOf` — the tree is an input |
-| `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up), `turnAngle` (direction by the pointer's side, dead zone on the middle line) |
-| `src/logic/zones.ts` | `zoneAt`: every point of the wheel screen is exactly one zone (`hub` / `turn` / `piece` / `none`), fixed at pointer-down; `hubRadius`, `gesture` (tap slop 8 px, turn slop 2 px), `dropTarget`, `copyPoint` |
+| `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up; `restAfter`: a pause after a gesture starts a fresh count), `turnAngle` (direction by the pointer's side, dead zone on the middle line) |
+| `src/logic/zones.ts` | `zoneAt`: every point of the wheel screen is exactly one zone (`hub` / `turn` / `piece` / `none`), fixed at pointer-down; `hubRadius`, `gesture` (tap slop 8 px, turn slop 2 px), `TAP_MS` (one tap duration for pieces and hubs), `isPrimaryPress` (primary mouse button only), `dropTarget`, `copyPoint` |
 | `src/logic/shortcuts.ts` | Hub shortcuts: `HubShortcuts`, `assign`, `clear`, `resolveShortcut`, versioned strict `serializeShortcuts`/`parseShortcuts`, storage wrapper `loadShortcuts`/`saveShortcuts` (takes a `StorageLike`), `fitLabel` |
 | `src/logic/lastNode.ts` | Opt-in memory of the open page: `loadLastNode(storage, key, isValid)` / `saveLastNode(storage, key, id, isValid?)` (node id only, errors swallowed, `NodeStorage`); wired by `WheelNav` props `rememberKey` / `rememberStorage` (`startNode` wins when the tree has it, a stale one falls back to the remembered page; only pages of the top ring are stored and reopened, an inner-ring page leaves the stored one; unknown id → first page) |
 | `src/logic/ring.ts`, `wheel.ts`, `gears.ts`, `picker.ts` | Layout of areas/pages on the wheels, geometry (arcs, settle, throw), gear train (ratio −1), choice wheel |
 | `src/ui/WheelNav.tsx`, `props.ts` | The navigation component and its props/texts (`WheelNavProps`, `WheelTexts`, `DEFAULT_TEXTS`) |
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
-| `src/ui/useHubGrab.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
+| `src/ui/useHubGrab.ts`, `hubGrabMachine.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy; `hubGrabMachine.ts` is the pure state machine behind it, without DOM); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
 | `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
-| `tests/logic/` | `fixtures.ts`, `lastNode`, `navigation`, `scroll`, `shortcuts`, `tree`, `zones` tests |
-| `tests/ui/` | `navigation-ui.test.ts`, `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guards: no tap boxes, light sheet), `shortcuts-ui.test.tsx`, `remember-ui.test.tsx`, `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`) |
+| `tests/logic/` | `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests |
+| `tests/ui/` | `navigation-ui.test.ts`, `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guards: no tap boxes, light sheet), `shortcuts-ui.test.tsx`, `remember-ui.test.tsx`, `review-fixes.test.tsx` (audit fixes: focus, primary button, `TAP_MS`), `focus-contrast.test.ts` (WCAG contrast of the focus contour), `hub-grab-machine.test.ts` (grab state machine with fake events), `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`) |
 | `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations) into `dist/` |
 | `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
 | `.gitattributes`, `.gitignore` | LF line endings; ignore rules |
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 156 tests on 2026-12-06 (logic 94, ui 62; 155 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 185 tests on 2026-12-06 (logic 114, ui 71; 184 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -137,4 +137,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated)*
+*Last updated: 2026-12-06 (Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*
