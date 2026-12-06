@@ -57,6 +57,10 @@ the UI: `loadLastNode` / `saveLastNode`.
 
 `tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
 
+**Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
+`rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
+Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
+
 All props and texts: `src/ui/props.ts`. Names of the original German API and their English
 equivalents: [docs/api-mapping.md](docs/api-mapping.md). Gestures and look can only be checked on a
 device: see `manual_tests/`.

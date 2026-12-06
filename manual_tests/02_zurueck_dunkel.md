@@ -19,6 +19,8 @@
 - Schritt 4: die App bzw. der Browser verlässt die Seite wie gewohnt, nichts hängt.
 - Schritt 5: der Verlauf wächst nicht mit jeder geöffneten Seite; es sind nicht viele Zurück-Gesten nötig.
 
+**Zusatzschritt (Unmount mit offener Seite):** Eine Seite öffnen und die App so wechseln, dass `WheelNav` verschwindet (z. B. Route wechseln), ohne die Seite zu schließen. Bekannte Einschränkung: ein History-Eintrag bleibt, eine Zurück-Geste mehr bewirkt scheinbar nichts. Notieren, ob es mehr als ein Eintrag ist.
+
 ## MT-03: Hell und Dunkel
 
 **Vorbedingungen:** Gerät mit umschaltbarem Hell-/Dunkelmodus (Systemeinstellung).
@@ -80,7 +82,7 @@
 
 **Erwartet:**
 
-- Das fokussierte Stück zeigt eine Kontur in seiner eigenen Form (Keilform, bei der Nabe ein Kreis), nie ein Rechteck; hell dunkel auf hellem Grund, im Dunkelmodus hell.
+- Das fokussierte Stück zeigt eine Kontur in seiner eigenen Form (Keilform, bei der Nabe ein Kreis), nie ein Rechteck; dunkel auf hellem Grund, im Dunkelmodus hell.
 - Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
 - Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
 - Bekannte Einschränkung: Browser ohne `:focus-visible` (Safari vor 15.4) zeigen die Kontur nie; einen `:focus:not(:focus-visible)`-Ersatz gibt es nicht.

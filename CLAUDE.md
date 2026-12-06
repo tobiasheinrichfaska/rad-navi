@@ -50,7 +50,7 @@ Public entry: `src/index.ts`.
 | `docs/wochenpruefung.md` | Instructions for the scheduled weekly check (build, audit, secrets/private names, code, config) |
 | `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs (minor+patch grouped per ecosystem, at most 3 open) |
 | `docs/api-mapping.md` | Every exported name: old German name → new English name → file (for migrating apps) |
-| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area) |
+| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area, keyboard focus) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
 | `src/logic/tree.ts` | `NavNode`, `PageTable`, `areaNode`, `distributor`, `pagesIn`, `nodesWithPage`, `pathTo`, `areaOf` — the tree is an input |
 | `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up; `restAfter`: a pause after a gesture starts a fresh count), `turnAngle` (direction by the pointer's side, dead zone on the middle line) |
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 186 tests on 2026-12-06 (logic 114, ui 72; 185 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 190 tests on 2026-12-06 (logic 115, ui 75; 189 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -110,6 +110,20 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 
 ## Known Limitations
 
+- **Client-side rendering only, no SSR hydration (2026-12-06):** the first render already reads
+  `window` (`matchMedia` for dark mode, reduced motion and mouse in `src/ui/colors.ts`) and, with
+  `rememberKey`, the storage for the start page. Server output (light, no reduced motion, first page)
+  can differ from the first client render, so hydrating server-rendered markup may mismatch. Render
+  `WheelNav` on the client only (e.g. after mount). `renderToString` works, as in the tests, but is not
+  a supported deployment. Not changed on purpose.
+- **Unmounting with a page open leaves one history entry (2026-12-06):** `useBackGesture` pushes one
+  entry when a page opens and removes it when the page closes inside the app. If `WheelNav` is
+  unmounted while a page is open (route change, conditional render), that entry stays: one extra Back
+  press does nothing visible. A cleanup calling `history.back()` would be wrong when the app itself has
+  just navigated (it would undo the app's step), so it is not done. Close the page first or accept the
+  extra Back press; check step in `manual_tests/02_zurueck_dunkel.md` (MT-02).
+- **Empty `children` (2026-12-06):** a node with `children: []` is a page piece like one without
+  `children` (`hasChildren` in `src/logic/ring.ts`), never an empty ring.
 - **Gestures, animation and look are only verifiable on a device** (turning, flick and run-on,
   swipe to the neighbour page, back gesture, dark mode/reduced motion, no tap box in Safari,
   safe-area insets); the tests cover geometry, the first render and source guards. Each consuming
@@ -139,4 +153,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   the text `WheelTexts.backButton`.
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 3: jump-target interval reads the current function, `tree` start-value and focus-loss limitations documented; Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*
+*Last updated: 2026-12-06 (audit round 4: hub label derived from `jumpTarget` at each render, empty `children` is a page, mouse wheel ignored during a finger drag, SSR and unmount-history limitations and manual-test docs; audit round 3: jump-target interval reads the current function, `tree` start-value and focus-loss limitations documented; Node 23 dropped from CI; vitest 5, TypeScript 7, @types/node 26, prettier 3.10.2, @types/react 19.3.3 adopted; version 0.2.0, tag notes corrected; 2026-12-02: dead parts removed, Dependabot grouped; audit: api-mapping guard test, manual tests 02, stricter arc/ray-fit tests, `FEATURES_REQUIRED` made precise; audit docs hygiene: tag notes, directory table, README install/English, internal work order removed; audit round 2026-12-06: fixes #19-#22 merged, test counts updated; audit round 2: touchpad rest, non-primary mouse buttons, focus contour drawn last, scoped focus CSS, TAP_MS, pure-function tests)*
