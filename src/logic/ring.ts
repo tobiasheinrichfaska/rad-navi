@@ -179,6 +179,7 @@ export function fontSizeForRay(name: string, length: number, base = 16): number 
  * 0 = no swipe (too short, too slow, or more up/down than sideways).
  */
 export function swipe(dx: number, dy: number, ms: number): -1 | 0 | 1 {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(ms) || ms < 0) return 0;
   if (ms > 800 || Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return 0;
   return dx < 0 ? 1 : -1;
 }
@@ -186,6 +187,6 @@ export function swipe(dx: number, dy: number, ms: number): -1 | 0 | 1 {
 /** The page beside `page` in its area, or none at the area's end (no wrap around). */
 export function neighbour(area: NavNode, page: NavNode, direction: -1 | 1): NavNode | undefined {
   const pages = area.children ?? [];
-  const i = pages.indexOf(page);
+  const i = pages.findIndex((p) => p.id === page.id);
   return i < 0 ? undefined : pages[i + direction];
 }

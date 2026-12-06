@@ -15,6 +15,8 @@ export function wheelSteps(
   mode: number,
 ): { readonly steps: number; readonly rest: number } {
   const pixels = delta * (mode === 1 ? LINE_PIXELS : mode === 2 ? PAGE_PIXELS : 1);
+  if (!Number.isFinite(rest)) rest = 0;
+  if (!Number.isFinite(pixels)) return { steps: 0, rest };
   // a change of direction drops the leftover of the other direction
   const sum = (Math.sign(rest) === -Math.sign(pixels) ? 0 : rest) + pixels;
   const steps = Math.trunc(sum / PIXELS_PER_PAGE) + 0; // + 0: no negative zero

@@ -75,6 +75,15 @@ describe('wheel geometry', () => {
     expect(run.turn).toBeGreaterThan(2);
     expect(run.turn).toBeLessThan(0.01 / 0.004);
     expect(momentum(1, 0, 16)).toEqual({ turn: 1, v: 0 });
+    // unusable friction or input: no NaN, speed stops so a run-until-0 loop ends
+    for (const f of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1e-10]) {
+      const r = momentum(1, 0.5, 16, f);
+      expect(Number.isFinite(r.turn)).toBe(true);
+      expect(r.v).toBe(0);
+    }
+    expect(momentum(1, Number.NaN, 16)).toEqual({ turn: 1, v: 0 });
+    expect(momentum(1, 0.5, Number.POSITIVE_INFINITY)).toEqual({ turn: 1, v: 0 });
+    expect(momentum(1, 0.5, 16, 0.004, Number.NaN)).toEqual({ turn: 1, v: 0 });
   });
 
   it('morph: the fields unfold out of the field opened, side by side, into the wheel', () => {
@@ -443,6 +452,14 @@ describe('friction wheels', () => {
 });
 
 describe('swiping between the pages of an area', () => {
+  it('a swipe with non-finite or negative dx, dy or ms is no swipe', () => {
+    expect(swipe(-120, Number.NaN, 250)).toBe(0);
+    expect(swipe(-120, 0, Number.NaN)).toBe(0);
+    expect(swipe(-120, 0, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(swipe(-120, 0, -5)).toBe(0);
+    expect(swipe(Number.NaN, 0, 100)).toBe(0);
+  });
+
   it('a quick sideways swipe goes on; short, slow or up/down ones do not', () => {
     expect(swipe(-120, 10, 250)).toBe(1);
     expect(swipe(120, -20, 250)).toBe(-1);
@@ -475,5 +492,12 @@ describe('wheel to choose from a list', () => {
       expect(topIndex(target, 14)).toBe(i);
       expect(Math.abs(target - from)).toBeLessThanOrEqual(Math.PI + 1e-9);
     }
+  });
+});
+
+describe('momentum without friction', () => {
+  it('glides straight, stops and never divides by zero', () => {
+    expect(momentum(1, 0.01, 100, 0)).toEqual({ turn: 2, v: 0 });
+    expect(momentum(1, 0.01, 100, -1)).toEqual({ turn: 2, v: 0 });
   });
 });

@@ -53,3 +53,15 @@ describe('turnAngle', () => {
     expect(turnAngle(0, 50, 0.5)).toBe(0);
   });
 });
+
+describe('wheelSteps non-finite input', () => {
+  it('ignores a non-finite delta and keeps a finite rest', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      expect(wheelSteps(30, bad, 0)).toEqual({ steps: 0, rest: 30 });
+    }
+  });
+  it('resets a non-finite rest', () => {
+    expect(wheelSteps(NaN, NaN, 0)).toEqual({ steps: 0, rest: 0 });
+    expect(wheelSteps(Infinity, 10, 0)).toEqual({ steps: 0, rest: 10 });
+  });
+});

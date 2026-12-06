@@ -8,8 +8,9 @@ import {
   pagesIn,
   pathTo,
   type NavNode,
+  type PageTable,
 } from '../../src/logic/tree.ts';
-import { layoutOf, neighbour, pageWidth, groupWedge } from '../../src/logic/ring.ts';
+import { layoutOf, neighbour, pageWidth, groupWedge, swipe } from '../../src/logic/ring.ts';
 import { SMALL_PAGES, evenTree, smallTree } from './fixtures.ts';
 
 const allNodes = (k: NavNode): NavNode[] => [k, ...(k.children ?? []).flatMap(allNodes)];
@@ -149,5 +150,35 @@ describe('the tree as wheel layout', () => {
     });
     expect(flat.groups[0]?.count).toBe(1);
     expect(flat.pages[0]?.node.id).toBe('a');
+  });
+});
+
+describe('areaNode edge cases', () => {
+  const table: PageTable = { a: { name: 'A' }, b: { name: 'B' } };
+  it('rejects names inherited from Object.prototype as unknown pages', () => {
+    expect(() => areaNode(table, 'x', 'X', ['toString'])).toThrow(/Unknown page/);
+    expect(() => areaNode(table, 'x', 'X', ['constructor'])).toThrow(/Unknown page/);
+  });
+  it('rejects the same page twice in one area', () => {
+    expect(() => areaNode(table, 'x', 'X', ['a', 'b', 'a'])).toThrow(/Duplicate page "a"/);
+  });
+  it('an empty area stays planned', () => {
+    expect(areaNode(table, 'x', 'X', []).planned).toBe(true);
+  });
+});
+
+describe('neighbour and swipe edge cases', () => {
+  it('neighbour compares by id, not identity', () => {
+    const p = { id: 'p', name: 'P', page: 'p' };
+    const q = { id: 'q', name: 'Q', page: 'q' };
+    const area = distributor('x', 'X', [p, q]);
+    expect(neighbour(area, { ...p }, 1)).toBe(q);
+    expect(neighbour(area, { id: 'zzz', name: 'Z', page: 'z' }, 1)).toBeUndefined();
+  });
+  it('swipe treats non-finite distances as 0', () => {
+    expect(swipe(NaN, 0, 100)).toBe(0);
+    expect(swipe(-Infinity, 0, 100)).toBe(0);
+    expect(swipe(-100, NaN, 100)).toBe(0);
+    expect(swipe(-100, Infinity, 100)).toBe(0);
   });
 });

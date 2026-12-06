@@ -253,3 +253,12 @@ describe('drop targets', () => {
     expect(copyPoint(100, 300, 'touch')).toEqual({ x: 100, y: 300 - TOUCH_LIFT });
   });
 });
+
+describe('touch lift value', () => {
+  it('is 56 px: a finger lifts the carried copy 56 px, a mouse not at all', () => {
+    expect(TOUCH_LIFT).toBe(56);
+    expect(copyPoint(10, 100, 'touch')).toEqual({ x: 10, y: 44 });
+    expect(copyPoint(10, 100, 'pen')).toEqual({ x: 10, y: 44 });
+    expect(copyPoint(10, 100, 'mouse')).toEqual({ x: 10, y: 100 });
+  });
+});
