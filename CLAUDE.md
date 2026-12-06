@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 215 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 216 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -82,7 +82,7 @@ no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treat
 ```bash
 npm install
 npm run typecheck
-npm test            # 215 tests on 2026-12-06 (logic 135, ui 80; 214 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 216 tests on 2026-12-06 (logic 135, ui 81; 215 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -143,6 +143,7 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   shown (a page of another ring level of a nested tree is not found: the hub falls back). `shortcuts`
   is a start value only (later prop changes are ignored). Behaviour change for apps without shortcuts: the two hubs are now always tab stops with a label, and an otherwise inert hub assigns on tap (before, it did nothing). `shortcutEmpty` is also the fallback label of a hub whose old action has no label. Hand-test only: the flash and the tap-assign on a real device (checked in Chromium with mouse and keyboard). The hub grab ends cleanly on a lost pointer capture, window blur or the grabbing pointer's cancel (another finger's cancel is ignored); a stale hold is dropped at the next pointer-down.
 - **`tree` is a start value only (2026-12-06):** `useRingPath` keeps the first tree in its way (`path[0].node`); a later new `tree` prop is only partly taken over (colours and start pages follow it, the rings do not). For a new tree remount `WheelNav` with a new `key`. Noted in `WheelNavProps.tree` and the README.
+- **Back gesture does not climb ring levels (2026-12-06):** `useBackGesture` only gets an `openNode` while a page is open (`here.type === 'page'`). While an inner ring of a nested tree is shown with no page open, the system Back gesture leaves the app instead of going one level up; the app's own back (path bar, small wheel) works. Only open pages own a history entry; giving rings one would rebuild the history logic, so not done. Check step in `manual_tests/02_zurueck_dunkel.md` (MT-02).
 - **Keyboard focus is lost when a page opens or closes (2026-12-06):** the focusable pieces (`role=button` in `Ring.tsx`) are rebuilt, so focus falls back to the document; Tab starts again. Not fixed without a browser test; check step in `manual_tests/02_zurueck_dunkel.md` (MT-06).
 - **Not consumed by any app yet**; not published to npm. Git tags v0.1.0, v0.1.1 and v0.2.0 exist (v0.2.0 breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
 - Dropped from the original: the practice run, the hint line, the close button and the built-in test

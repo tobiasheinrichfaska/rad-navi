@@ -92,7 +92,8 @@ export function useRingPath(
     if (target.type === 'group') {
       const gi = layoutNew.groups.findIndex((g) => g.node === target.node);
       const stands = layoutNew.pages[pageAtPointer(layoutNew, position.now.current)]?.group === gi;
-      if (gi >= 0 && !stands) position.glide(toGroup(layoutNew, gi, position.now.current));
+      if (gi >= 0 && !stands)
+        position.glide(snapToPage(toGroup(layoutNew, gi, position.now.current)));
     }
     return page >= 0 ? page : undefined;
   };
