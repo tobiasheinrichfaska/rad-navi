@@ -46,6 +46,8 @@ describe('WheelNav server render', () => {
   it('the wheel opens on the start area', () => {
     const html = render({ startArea: 'three' });
     expect(html).toContain('>Three<');
+    // The rendering differs from the default one (the wheels are turned to the start area).
+    expect(html).not.toBe(render());
   });
 
   it('shows the status line, the jump target name and the extra action label', () => {
