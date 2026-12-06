@@ -261,7 +261,11 @@ export function useGrip(
         samples: [{ t: e.timeStamp, turn: position.now.current }],
       };
       grip.current = g;
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // the pointer is already gone: no capture, but the grip still ends on up/cancel
+      }
     },
     onPointerMove: (e: PointerEvent<SVGSVGElement>) => {
       const g = grip.current;
@@ -310,10 +314,19 @@ export function useGrip(
       if (Math.abs(v) * w < 0.0008) position.glide(g.wheel.snap(position.now.current), 160);
       else position.coast(v, 0.015 / w, g.wheel.snap);
     },
-    onPointerCancel: () => {
+    /** Only the holding pointer's cancel ends the grip; another finger's is ignored. */
+    onPointerCancel: (e: PointerEvent<SVGSVGElement>) => {
       const g = grip.current;
+      if (!g || g.id !== e.pointerId) return;
       grip.current = null;
-      if (g) position.glide(g.wheel.snap(position.now.current), 160);
+      position.glide(g.wheel.snap(position.now.current), 160);
+    },
+    /** The holding pointer lost its capture without up/cancel: settle like a cancel. */
+    onLostPointerCapture: (e: PointerEvent<SVGSVGElement>) => {
+      const g = grip.current;
+      if (!g || g.id !== e.pointerId) return;
+      grip.current = null;
+      position.glide(g.wheel.snap(position.now.current), 160);
     },
   };
 }

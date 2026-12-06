@@ -108,6 +108,15 @@ export function Ring({
               strokeWidth={s.wedge.width > 6.2 ? 0 : 1.5}
               strokeLinejoin="round"
             />
+            {s.choose && (
+              <path
+                className="rn-focus"
+                d={wedgePath(s.wedge, outer, inner)}
+                fill="none"
+                strokeLinejoin="round"
+                style={{ pointerEvents: 'none' }}
+              />
+            )}
             {(s.labelOpacity ?? 1) > 0 && (
               <text
                 x={text.x}

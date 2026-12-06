@@ -87,6 +87,14 @@ export function colorOf(tree: NavNode, node: NavNode): string {
  */
 export const NO_BOX = { WebkitTapHighlightColor: 'transparent', outline: 'none' } as const;
 
+/**
+ * Keyboard focus without a box: the piece's own outline (a wedge, or the hub's circle) appears on
+ * `:focus-visible` only, in the `--rn-focus` colour the wheel sets for light or dark. No animation.
+ */
+export const FOCUS_CSS =
+  '.rn-focus{stroke:var(--rn-focus,#1d232a);stroke-width:3.5;stroke-opacity:0;pointer-events:none}' +
+  '[role="button"]:focus-visible>.rn-focus{stroke-opacity:1}';
+
 export interface GearColors {
   readonly light: string;
   readonly middle: string;

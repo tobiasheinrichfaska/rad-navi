@@ -68,3 +68,18 @@
 - Räder, Namen und Naben liegen nicht unter Notch, Statusleiste oder Home-Indikator und sind dort nicht abgeschnitten.
 - Im Querformat bleiben die seitlichen Ränder frei; nichts wird von der Notch verdeckt.
 - Tippen und Wischen am Rand funktionieren, auch am unteren Bereich.
+
+## MT-06: Tastaturfokus
+
+**Vorbedingungen:** Gerät oder Browser mit Tastatur; einmal hell, einmal dunkel (und einmal mit reduzierter Bewegung).
+
+**Schritte:**
+
+1. Mit Tab durch die Räder gehen: Stücke beider Ringe und die beiden Naben.
+2. Mit der Maus oder dem Finger ein Stück antippen.
+
+**Erwartet:**
+
+- Das fokussierte Stück zeigt eine Kontur in seiner eigenen Form (Keilform, bei der Nabe ein Kreis), nie ein Rechteck; hell dunkel auf hellem Grund, im Dunkelmodus hell.
+- Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
+- Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
