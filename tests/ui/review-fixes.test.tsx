@@ -216,3 +216,11 @@ describe('back to an area via the path bar', () => {
     for (const c of toGroupCalls) expect(c).toMatch(/snapToPage\(toGroup\(/);
   });
 });
+
+describe('neighbour buttons', () => {
+  it('the empty placeholder button is hidden from screen readers', () => {
+    expect(src('ui/WheelNav.tsx')).toMatch(
+      /disabled=\{!node\}\s*aria-hidden=\{node \? undefined : true\}/,
+    );
+  });
+});

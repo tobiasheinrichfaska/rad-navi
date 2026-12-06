@@ -68,12 +68,14 @@
 1. Rad im Hochformat ansehen: oberer und unterer Rand.
 2. Gerät ins Querformat drehen.
 3. Eine Seite öffnen, am Rand tippen und wischen.
+4. Im Querformat (Handy, z. B. 667×335) die obere Nabe antippen, ziehen und etwas darauf ablegen.
 
 **Erwartet:**
 
 - Räder, Namen und Naben liegen nicht unter Notch, Statusleiste oder Home-Indikator und sind dort nicht abgeschnitten.
 - Im Querformat bleiben die seitlichen Ränder frei; nichts wird von der Notch verdeckt.
 - Tippen und Wischen am Rand funktionieren, auch am unteren Bereich.
+- Bekannte Einschränkung: Im Querformat auf kurzem Bildschirm liegt die obere Nabe über dem sichtbaren Bereich und lässt sich per Touch nicht antippen, ziehen oder als Ziel nutzen (per Tastatur schon). Nur notieren, was passiert.
 
 ## MT-06: Tastaturfokus
 
@@ -93,7 +95,7 @@
 
 **Zusatzschritt (Fokus beim Öffnen/Schließen):** Ein Stück per Tastatur (Enter) öffnen, dann mit der Zurück-Geste oder dem Zurück-Weg schließen; beobachten, wo der Fokus danach liegt.
 
-**Bekannte Einschränkung:** Der Tastaturfokus geht beim Öffnen und Schließen einer Seite verloren (die Stücke werden neu aufgebaut); danach muss mit Tab neu eingestiegen werden. Nur notieren, ob der Fokus irgendwo sinnvoll landet oder im Dokument beginnt.
+**Bekannte Einschränkung:** Der Tastaturfokus geht beim Öffnen und Schließen einer Seite verloren (die Stücke werden neu aufgebaut); danach muss mit Tab neu eingestiegen werden. Nur notieren, ob der Fokus irgendwo sinnvoll landet oder im Dokument beginnt. Dasselbe gilt beim Seitenwechsel über die Nachbar-Schaltflächen (Fokus geht verloren).
 
 ## MT-07: Nachbarseite, die einen Ring hat
 

@@ -71,7 +71,7 @@ export interface WheelNavProps {
   readonly startArea?: string | undefined;
   /** Node id of a page open from the start (where the app was); wins over `startArea`. */
   readonly startNode?: string | undefined;
-  /** Node id of the page the lower hub jumps to now; none = no jump (the hub is inert). */
+  /** Node id of the page the lower hub jumps to now; none = no jump (the hub then falls back to its shortcut, `extraAction`, or assigns the page at the contact on a tap). */
   readonly jumpTarget?: (() => string | undefined) | undefined;
   /** The open page changed (node id, null = the wheel): keep it so a restarted app opens there. */
   readonly onOpenChange?: ((node: string | null) => void) | undefined;

@@ -865,6 +865,7 @@ function Neighbours({
     <button
       type="button"
       disabled={!node}
+      aria-hidden={node ? undefined : true}
       aria-label={node ? texts.neighbour(node.name) : undefined}
       onClick={() => node && onChange(node)}
       style={{
