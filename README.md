@@ -61,7 +61,7 @@ the UI: `loadLastNode` / `saveLastNode`.
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 
-All props and texts: `src/ui/props.ts`. Names of the original German API and their English
+All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
 equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a
 device: see [`manual_tests/`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/manual_tests/README.md).
 
