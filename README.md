@@ -37,7 +37,9 @@ const tree = distributor('root', 'Root', [areaNode(pages, 'home', 'Home', ['toda
   tree={tree}
   pages={pages}
   pageFor={(page) => <MyPage id={page} />}
-  onOpenChange={(node) => remember(node)}
+  onOpenChange={(id) => {
+    if (id !== null) remember(id); // id: the node id (string); null on mount and on the wheel
+  }}
 />;
 ```
 

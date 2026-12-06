@@ -149,10 +149,11 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   (`data-contact`, `data-gear`, `data-sheet="light"` …): local checks reading the old names need
   updating.
 - Found in the original and kept as is: `onOpenChange` fires once with `null` on mount.
+- **README links point to `blob/main` (2026-12-06):** the install and usage links in README.md (props, api-mapping, manual tests, LICENSE) show the `main` branch, so users on the `#v0.2.0` tag see docs that may differ from the tag. Not changed on purpose: waits for Tobias' tag decision (v0.2.1).
 - Dead parts removed (2026-12-02, breaking before the first tag; nothing consumes the package yet):
   export `keyboardFocus`, the never-visible back button of `Placeholder` (props `back`/`onBack`) and
   the text `WheelTexts.backButton`.
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 10: 120 px wheel notch no longer drifts, docs; audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
+*Last updated: 2026-12-06 (audit round 11: README `onOpenChange` example takes the node id and checks `null`, `blob/main` links noted; `.gitignore` had no such lines, unchanged; audit round 10: 120 px wheel notch no longer drifts, docs; audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
