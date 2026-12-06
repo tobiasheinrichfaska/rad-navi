@@ -176,7 +176,7 @@ describe('a jump target that is not on the level shown (audit round 5)', () => {
 });
 
 describe('ring opened or left stands on a whole page (audit round 5)', () => {
-  it('position.ts snaps every ring position it sets', () => {
+  it('guard: position.ts snaps every ring position it sets', () => {
     const pos = src('ui/position.ts');
     expect(pos).toContain('position.setT(snapToPage(groupMiddle(layoutOf(s.node), 0)))');
     expect(pos).toContain('snapToPage(groupMiddle(layoutNew, 0))');
