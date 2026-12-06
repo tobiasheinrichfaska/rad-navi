@@ -195,3 +195,17 @@ export function neighbour(area: NavNode, page: NavNode, direction: -1 | 1): NavN
   const i = pages.findIndex((p) => p.id === page.id);
   return i < 0 ? undefined : pages[i + direction];
 }
+
+/**
+ * What a swipe or a neighbour button does with the page beside the open one: a page takes its
+ * place (`swap`); a node with children is a ring of its own and opens like a tap on it (`open`).
+ * Nothing when the node is not on this level.
+ */
+export function neighbourMove(
+  layout: Layout,
+  node: NavNode,
+): { readonly k: number; readonly move: 'swap' | 'open' } | undefined {
+  const k = layout.pages.findIndex((s) => s.node === node);
+  if (k < 0) return undefined;
+  return { k, move: hasChildren(node) ? 'open' : 'swap' };
+}

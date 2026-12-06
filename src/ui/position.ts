@@ -5,7 +5,9 @@ import { throwOff, wheelAngle, angleDiff, momentum } from '../logic/wheel.ts';
 import {
   layoutOf,
   hasChildren,
+  neighbourMove,
   groupMiddle,
+  snapToPage,
   pageAtPointer,
   positionForTurn,
   toGroup,
@@ -61,8 +63,8 @@ export function useRingPath(
     if (g && g.node !== s.node) next.push({ node: g.node, type: 'group' });
     next.push({ node: s.node, type: hasChildren(s.node) ? 'ring' : 'page' });
     if (hasChildren(s.node)) {
-      tStack.current[ringIndex] = position.now.current;
-      position.setT(groupMiddle(layoutOf(s.node), 0));
+      tStack.current[ringIndex] = snapToPage(position.now.current);
+      position.setT(snapToPage(groupMiddle(layoutOf(s.node), 0)));
     }
     setPath(next);
     onStep();
@@ -79,7 +81,8 @@ export function useRingPath(
     const toRing = target.type === 'group' ? i - 1 : i;
     const newRing = path[toRing]?.node ?? tree;
     const layoutNew = layoutOf(newRing);
-    if (toRing < ringIndex) position.setT(tStack.current[toRing] ?? groupMiddle(layoutNew, 0));
+    if (toRing < ringIndex)
+      position.setT(tStack.current[toRing] ?? snapToPage(groupMiddle(layoutNew, 0)));
     const page =
       here.type === 'page' && toRing === ringIndex
         ? layoutNew.pages.findIndex((s) => s.node === here.node)
@@ -96,8 +99,14 @@ export function useRingPath(
 
   /** Another page of the same area in place of the open one (a swipe); the wheel turns along. */
   const change = (node: NavNode) => {
-    const k = layout.pages.findIndex((s) => s.node === node);
-    if (k < 0 || here.type !== 'page') return;
+    const target = neighbourMove(layout, node);
+    if (!target || here.type !== 'page') return;
+    // a neighbour with children is a ring, not a page: open it as a tap would
+    if (target.move === 'open') {
+      open(target.k);
+      return;
+    }
+    const k = target.k;
     position.setT(k);
     setPath([...path.slice(0, -1), { node, type: 'page' }]);
     onStep();

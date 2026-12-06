@@ -226,14 +226,19 @@ export function WheelNav({
     position.glide(k + Math.round((position.now.current - k) / n) * n, OPEN_MS);
     start({ type: 'open', k }, OPEN_MS, () => open(k));
   };
+  // The jump target as a page of the level shown; -1 when there is none or it is not on this level
+  // (inner ring, removed node): then the hub falls back as if there were no target.
+  const jumpIndex = (): number => {
+    const id = jumpTarget?.();
+    return id ? layout.pages.findIndex((s) => s.node.id === id) : -1;
+  };
   const tapLowerHub = () => {
-    const nowTarget = jumpTarget?.();
-    if (!nowTarget) {
+    const k = jumpIndex();
+    if (k < 0) {
       runExtra();
       return;
     }
-    const k = layout.pages.findIndex((s) => s.node.id === nowTarget);
-    if (k >= 0) openPage(k);
+    openPage(k);
   };
   const back = (i: number) => {
     if (transition) return;
@@ -325,7 +330,7 @@ export function WheelNav({
   const tapHub = (hub: Hub) => {
     const k = resolveShortcut(layout, shortcutsNow.current[hub]);
     const oldAction =
-      hub === 'bottom' ? !!jumpTarget?.() || !!extraAction : withJump && !!extraAction;
+      hub === 'bottom' ? jumpIndex() >= 0 || !!extraAction : withJump && !!extraAction;
     const what = hubTapAction(k !== undefined, oldAction);
     if (what === 'shortcut') {
       if (k !== undefined) openPage(k);
@@ -497,8 +502,8 @@ export function WheelNav({
     const here = pageHere();
     const assignAria = here ? texts.shortcutAssign(nameOf(here)) : texts.shortcutEmpty;
     if (hub === 'bottom') {
-      const old = !!targetId || !!extraAction;
-      const aria = targetId ? texts.jumpToTarget : extraAction?.label;
+      const old = !!targetNode || !!extraAction;
+      const aria = targetNode ? texts.jumpToTarget : extraAction?.label;
       return {
         label: targetName ?? extraAction?.label,
         aria: old ? aria || texts.shortcutEmpty : assignAria,
