@@ -14,6 +14,7 @@
 6. Mauszeiger auf ein sichtbares Zahnrad zwischen den Rädern setzen (rechts und links der Mitte) und das Mausrad drehen.
 7. Mauszeiger auf eine freie Fläche ohne Rad und Zahnrad setzen und das Mausrad drehen.
 8. Eine Seite öffnen, Mauszeiger darauf setzen, Mausrad drehen.
+9. Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen (Touchpad: Pinch-Zoom).
 
 **Erwartet:**
 
@@ -24,4 +25,5 @@
 - Schritt 6: das Zahnrad dreht sich mit seinem Übersetzungsverhältnis, die Räder laufen mit und rasten auf einer Seite ein; es kann sein, dass eine einzelne Raste an einem kleinen Zahnrad erst die nächste Seite erreicht.
 - Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
+- Schritt 9 (Ctrl+Mausrad): Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen oder auf dem Touchpad zusammenziehen: der Browser zoomt weiter, das Rad dreht sich nicht.
 - Auf einem Touchpad drehen kleine Wischbewegungen erst nach einer gewissen Strecke weiter.

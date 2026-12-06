@@ -31,7 +31,7 @@ import {
   type Placement,
   hasChildren,
 } from '../logic/ring.ts';
-import { restAfter, turnAngle, wheelSteps } from '../logic/scroll.ts';
+import { restAfter, turnAngle, wheelIsZoom, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
 import {
   assign,
@@ -360,17 +360,18 @@ export function WheelNav({
   onMouseWheel.current = (e) => {
     const el = area.current;
     if (!el || transition || hubs.held() || grip.busy()) return;
+    if (wheelIsZoom(e)) return; // Ctrl/Meta+wheel and pinch stay the browser's zoom
     const box = el.getBoundingClientRect();
     // over a hub the roller still turns its wheel (a hub only reacts to tap and drag)
     const wheel = wheelFor(zoneOf(e.clientX - box.left, e.clientY - box.top));
     if (!wheel) return;
-    e.preventDefault();
     const w = wheelState.current;
     const turn = wheelSteps(restAfter(w, e.timeStamp), e.deltaY, e.deltaMode);
     w.rest = turn.rest;
     w.seen = e.timeStamp;
     const angle = turnAngle(turn.steps, e.clientX - box.left - wheel.cx, pageWidth(layout));
-    if (angle === 0) return;
+    if (angle === 0) return; // nothing turns: the event stays untouched, the page scrolls as usual
+    e.preventDefault();
     // notches in quick succession add up to the place already on its way
     const quick = e.timeStamp - w.at < 250;
     const base = quick ? w.target : position.now.current;

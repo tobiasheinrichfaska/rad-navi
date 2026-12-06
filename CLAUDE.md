@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 207 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 208 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 207 tests on 2026-12-06 (logic 127, ui 80; 206 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 208 tests on 2026-12-06 (logic 128, ui 80; 207 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -133,7 +133,7 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   on a wheel's right half turns it anticlockwise, on the left half clockwise; nothing within 6 px of
   the vertical middle line. One notch = one page of that wheel (gears at their ratio, settling on a
   page). Only if a mouse exists (`(any-hover: hover) and (any-pointer: fine)`; a touchpad counts
-  too). Outside wheels/gears and on open pages the wheel scrolls as before. Hand-test only.
+  too). Outside wheels/gears and on open pages the wheel scrolls as before. Ctrl/Meta+wheel (browser zoom, touchpad pinch) is left to the browser: no turn, no `preventDefault`; `preventDefault` only when the event really turns a wheel (not on deltaY 0, Shift+wheel or the dead zone, which scroll as before). Hand-test only.
 - **Hub shortcuts (2026-11-22):** the drag, drop highlight, carried copy and restart survival were
   checked in Chromium with mouse and touch events (Playwright), but not on a real device: the lift of
   the copy above a finger, drop on the small lower gear with a thumb, Safari/iOS storage that may be
@@ -154,4 +154,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
+*Last updated: 2026-12-06 (audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
