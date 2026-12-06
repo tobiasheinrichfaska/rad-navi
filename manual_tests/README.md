@@ -9,6 +9,11 @@ Testfälle (Rad dreht, Seite öffnet, Wischen zur Nachbarseite, Zurück-Geste, H
 Tipp-Kasten in Safari) entstehen mit der ersten Beispiel-App, die das Paket einbindet. Jede App,
 die das Paket nutzt, wiederholt sie nach der Einbindung auf einem Gerät.
 
+## Testdateien
+
+- [`01_mausrad.md`](01_mausrad.md): Mausrad dreht das Rad unter dem Mauszeiger
+- [`02_zurueck_dunkel.md`](02_zurueck_dunkel.md): System-Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area
+
 ## Umgebung
 
 Wird mit der ersten Beispiel-App ergänzt (Gerät, Browser).

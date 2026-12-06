@@ -109,7 +109,7 @@ describe('wheel geometry', () => {
     expect(smooth(2)).toBe(1);
   });
 
-  it('a field path never draws an arc of half a turn or more (regression: curves flipping)', () => {
+  it('a field path is drawn in ceil(width / quarter turn) arcs per side (regression: curves flipping)', () => {
     const arcs = (path: string) => path.match(/A[^A-Z]+/g) ?? [];
     for (const width of [0.3, Math.PI / 2, Math.PI, Math.PI + 1e-12, 4, 2 * Math.PI]) {
       const path = wedgePath({ middle: 1.1, width }, 96, 36);
@@ -125,6 +125,69 @@ describe('wheel geometry', () => {
     expect(
       wedgePath({ middle: 0, width: Math.PI / 2 }, 100, 40).startsWith('M-70.711 -70.711'),
     ).toBe(true);
+  });
+
+  it('every single arc of a field path sweeps at most a quarter turn', () => {
+    const widths = [
+      Number.MIN_VALUE,
+      1e-9,
+      0.01,
+      0.3,
+      Math.PI / 4,
+      Math.PI / 2 - 1e-12,
+      Math.PI / 2,
+      Math.PI / 2 + 1e-12,
+      Math.PI / 2 + 1e-6,
+      Math.PI / 2 + 0.01,
+      1.6,
+      2,
+      Math.PI - 1e-12,
+      Math.PI,
+      Math.PI + 1e-12,
+      4,
+      3 * (Math.PI / 2),
+      5,
+      2 * Math.PI - 1e-9,
+      2 * Math.PI,
+      7, // wider than a full circle: clamped
+    ];
+    for (let i = 1; i <= 200; i += 1) widths.push((i / 200) * 2 * Math.PI);
+    const outer = 96;
+    const inner = 36;
+    for (const width of widths) {
+      for (const middle of [0, 1.1, -2, 5]) {
+        const path = wedgePath({ middle, width }, outer, inner);
+        // walk the path: M x y, A r r 0 0 1 x y ..., L x y, A ... Z
+        const tokens = path.match(/[MLA][^MLAZ]*/g) ?? [];
+        let at: [number, number] | undefined;
+        let sweptOuter = 0;
+        let sweptInner = 0;
+        for (const token of tokens) {
+          const numbers = token.slice(1).trim().split(/\s+/).map(Number);
+          const end: [number, number] = [
+            numbers[numbers.length - 2]!,
+            numbers[numbers.length - 1]!,
+          ];
+          if (token[0] === 'A' && at) {
+            const r = numbers[0]!;
+            const a = Math.atan2(at[0], -at[1]);
+            const b = Math.atan2(end[0], -end[1]);
+            const sweep = Math.abs(angleDiff(a, b));
+            // the arc is the small one: its real sweep is the angle between its ends
+            expect(sweep).toBeLessThanOrEqual(Math.PI / 2 + 1e-3);
+            if (r === outer) sweptOuter += sweep;
+            else sweptInner += sweep;
+          }
+          at = end;
+        }
+        const expected = Math.min(width, 2 * Math.PI);
+        // pieces add up to the field's width (a full circle ends where it began: 0 or 2π)
+        if (expected < 2 * Math.PI - 1e-3) {
+          expect(Math.abs(sweptOuter - expected)).toBeLessThan(2e-3);
+          expect(Math.abs(sweptInner - expected)).toBeLessThan(2e-3);
+        }
+      }
+    }
   });
 
   it('letting go after a rest throws nothing (regression: the wheel ran on)', () => {
@@ -355,8 +418,27 @@ describe('friction wheels', () => {
     for (let a = 0; a < 2 * Math.PI; a += 0.05) {
       expect(Math.abs(rayTextRotation(a))).toBeLessThanOrEqual(135);
     }
-    expect(fontSizeForRay('Veranstaltungen', 150) * 0.58 * 15).toBeLessThanOrEqual(138);
     expect(fontSizeForRay('QR', 150)).toBe(16);
+  });
+
+  it('a name written along a ray fits into the ring for many ring sizes and name lengths', () => {
+    // Average glyph width as a share of the font size: the assumption the layout documents; the
+    // size itself always comes from fontSizeForRay.
+    const glyph = 0.58;
+    const margin = 12; // the ray keeps this much free
+    for (const length of [24, 40, 60, 96, 138, 150, 220, 400]) {
+      for (const chars of [0, 1, 2, 5, 10, 15, 25, 40, 80]) {
+        for (const base of [12, 16, 24]) {
+          const name = 'W'.repeat(chars);
+          const size = fontSizeForRay(name, length, base);
+          expect(size).toBeGreaterThan(0);
+          expect(size).toBeLessThanOrEqual(base);
+          expect(size * glyph * Math.max(1, chars)).toBeLessThanOrEqual(length - margin + 1e-9);
+          // never smaller than needed: a longer name gets a size that is not larger
+          expect(fontSizeForRay(name + 'W', length, base)).toBeLessThanOrEqual(size);
+        }
+      }
+    }
   });
 });
 
