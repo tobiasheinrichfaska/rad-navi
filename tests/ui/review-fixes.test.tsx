@@ -4,6 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FOCUS_CSS, surfaces } from '../../src/ui/colors.ts';
 import { WheelNav } from '../../src/ui/WheelNav.tsx';
+import { DEFAULT_TEXTS } from '../../src/ui/props.ts';
 import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { Ring, type RingPiece } from '../../src/ui/Ring.tsx';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
@@ -155,5 +156,30 @@ describe('a node with `children: []` is a page everywhere (audit round 4)', () =
     for (const f of ['ui/position.ts', 'ui/WheelNav.tsx']) {
       expect(src(f), f).not.toMatch(/\.node\.children/);
     }
+  });
+});
+
+describe('a jump target that is not on the level shown (audit round 5)', () => {
+  const html = (props: Record<string, unknown>) =>
+    renderToString(createElement(WheelNav, { tree: smallTree(), pages: SMALL_PAGES, ...props }));
+  it('the hub does not promise a jump it cannot make', () => {
+    const out = html({ jumpTarget: () => 'no/such/node' });
+    expect(out).not.toContain(DEFAULT_TEXTS.jumpToTarget);
+    expect(html({ jumpTarget: () => 'two/gamma' })).toContain(DEFAULT_TEXTS.jumpToTarget);
+  });
+  it('falls back to the extra action label like a hub without target', () => {
+    const extraAction = { label: 'Extra', onActivate: () => undefined };
+    const out = html({ jumpTarget: () => 'no/such/node', extraAction });
+    expect(out).toContain('aria-label="Extra"');
+    expect(out).not.toContain(DEFAULT_TEXTS.jumpToTarget);
+  });
+});
+
+describe('ring opened or left stands on a whole page (audit round 5)', () => {
+  it('position.ts snaps every ring position it sets', () => {
+    const pos = src('ui/position.ts');
+    expect(pos).toContain('position.setT(snapToPage(groupMiddle(layoutOf(s.node), 0)))');
+    expect(pos).toContain('snapToPage(groupMiddle(layoutNew, 0))');
+    expect(pos).toContain('tStack.current[ringIndex] = snapToPage(position.now.current)');
   });
 });
