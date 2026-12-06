@@ -181,6 +181,16 @@ describe('shortcuts: label fitting', () => {
     expect(cut.size).toBe(8);
     expect(fitLabel('', 40, 14).text).toBe('');
   });
+
+  it('never cuts a surrogate pair in half', () => {
+    for (const width of [10, 20, 40, 60, 100]) {
+      const { text } = fitLabel('\u{1F4C5}'.repeat(10), width, 12);
+      expect(text).not.toMatch(
+        /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+      );
+    }
+    expect(fitLabel('\u{1F4C5}'.repeat(10), 40, 12).text.endsWith('\u2026')).toBe(true);
+  });
 });
 
 describe('hubTapAction: the fallback chain of a hub tap', () => {

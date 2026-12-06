@@ -481,6 +481,12 @@ describe('wheel to choose from a list', () => {
     expect(topIndex(0, 0)).toBe(0);
   });
 
+  it('turnFor with no fields is 0, never NaN', () => {
+    expect(turnFor(0, 0, 0)).toBe(0);
+    expect(turnFor(2, 0, 1)).toBe(0);
+    expect(turnFor(1, -3, 5)).toBe(0);
+  });
+
   it('turning to a field takes the short way and lands exactly on it', () => {
     for (const [i, from] of [
       [3, 0],
