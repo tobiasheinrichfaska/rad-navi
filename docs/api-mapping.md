@@ -231,3 +231,4 @@ New, no old counterpart (mouse wheel support).
 | `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                   |
 | `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line |
 | `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)            |
+| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms  |

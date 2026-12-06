@@ -1,4 +1,4 @@
-import { copyPoint, gesture, type Hub, type Zone } from '../logic/zones.ts';
+import { copyPoint, gesture, isPrimaryPress, TAP_MS, type Hub, type Zone } from '../logic/zones.ts';
 
 /** A hub gear in the hand: which one, and where its copy is drawn (SVG pixels). */
 export interface HubDrag {
@@ -11,6 +11,8 @@ export interface HubDrag {
 export interface GripEvent {
   readonly pointerId: number;
   readonly pointerType: string;
+  /** Mouse button of the press (0 = primary); absent counts as primary. */
+  readonly button?: number;
   readonly timeStamp: number;
   readonly x: number;
   readonly y: number;
@@ -51,6 +53,7 @@ export function createHubGrab(deps: HubGrabDeps) {
   return {
     held: () => hold !== null,
     down(e: GripEvent): boolean {
+      if (!isPrimaryPress(e)) return false;
       if (hold) {
         // a hold whose pointer is gone (lost up/cancel) is stale: drop it and start afresh
         const alive = hold.id !== e.pointerId && deps.hasCapture(hold.id);
@@ -86,7 +89,7 @@ export function createHubGrab(deps: HubGrabDeps) {
       if (h.grabbed) {
         const at = copyPoint(e.x, e.y, e.pointerType);
         deps.onDrop(h.hub, at.x, at.y);
-      } else if (e.timeStamp - h.since < 500) {
+      } else if (e.timeStamp - h.since < TAP_MS) {
         deps.onTap(h.hub);
       }
       return true;

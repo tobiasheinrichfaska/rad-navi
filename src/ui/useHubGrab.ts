@@ -38,6 +38,7 @@ export function useHubGrab(options: {
     return {
       pointerId: e.pointerId,
       pointerType: e.pointerType,
+      button: e.button,
       timeStamp: e.timeStamp,
       x: e.clientX - r.left,
       y: e.clientY - r.top,

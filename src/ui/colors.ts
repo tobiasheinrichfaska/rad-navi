@@ -102,10 +102,11 @@ export function focusColors(dark: boolean): { readonly inner: string; readonly o
  * `--rn-focus-in` colours the wheel sets for light or dark. No animation.
  */
 export const FOCUS_CSS =
-  '.rn-focus{stroke-width:2;stroke-opacity:0;pointer-events:none}' +
-  '.rn-focus-out{stroke:var(--rn-focus-out,#1d232a);stroke-width:6}' +
-  '.rn-focus-in{stroke:var(--rn-focus-in,#ffffff)}' +
-  '[role="button"]:focus-visible>.rn-focus{stroke-opacity:1}';
+  '.rn-wheel .rn-focus{stroke-width:2;stroke-opacity:0;pointer-events:none}' +
+  '.rn-wheel .rn-focus-out{stroke:var(--rn-focus-out,#1d232a);stroke-width:6}' +
+  '.rn-wheel .rn-focus-in{stroke:var(--rn-focus-in,#ffffff)}' +
+  '.rn-wheel .rn-focus-on{stroke-opacity:1}' +
+  '.rn-wheel [role="button"]:focus-visible>.rn-focus{stroke-opacity:1}';
 
 export interface GearColors {
   readonly light: string;

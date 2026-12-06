@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
-import { gesture } from '../logic/zones.ts';
+import { gesture, isPrimaryPress, TAP_MS } from '../logic/zones.ts';
 import { throwOff, wheelAngle, angleDiff, momentum } from '../logic/wheel.ts';
 import {
   layoutOf,
@@ -245,7 +245,7 @@ export function useGrip(
     /** True while a finger holds a wheel. */
     busy: () => grip.current !== null,
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => {
-      if (locked) return;
+      if (locked || !isPrimaryPress(e)) return;
       const { x, y } = point(e);
       const wheel = wheelAt(x, y);
       if (!wheel) return;
@@ -301,7 +301,7 @@ export function useGrip(
         position.glide(g.wheel.snap(position.now.current), 160);
         return;
       }
-      if (!g.far && e.timeStamp - g.since < 500) {
+      if (!g.far && e.timeStamp - g.since < TAP_MS) {
         g.wheel.tap(
           wheelAngle(x, y, g.wheel.cx, g.wheel.cy),
           Math.hypot(x - g.wheel.cx, y - g.wheel.cy),

@@ -23,6 +23,21 @@ export function wheelSteps(
   return { steps, rest: sum - steps * PIXELS_PER_PAGE };
 }
 
+/** A pause between wheel events longer than this (ms) drops the leftover travel. */
+export const WHEEL_PAUSE_MS = 400;
+
+/**
+ * The leftover travel (px) to carry into the next wheel event: the previous rest, or 0 after a
+ * pause. `prev.seen` is the time of the previous wheel event (any event, not only one that turned),
+ * `t` that of the current one, so slow touchpad deltas keep adding up.
+ */
+export function restAfter(
+  prev: { readonly rest: number; readonly seen: number },
+  t: number,
+): number {
+  return t - prev.seen > WHEEL_PAUSE_MS ? 0 : prev.rest;
+}
+
 /** Pointer this close (px) to a wheel's vertical middle line turns nothing. */
 export const DEAD_ZONE = 6;
 

@@ -156,7 +156,7 @@ export {
 export { loadLastNode, saveLastNode, type NodeStorage } from './logic/lastNode.ts';
 
 // Logic: mouse wheel
-export { DEAD_ZONE, PIXELS_PER_PAGE, turnAngle, wheelSteps } from './logic/scroll.ts';
+export { DEAD_ZONE, PIXELS_PER_PAGE, restAfter, turnAngle, wheelSteps } from './logic/scroll.ts';
 
 // Logic: choice wheel
 export { topIndex, turnFor } from './logic/picker.ts';
