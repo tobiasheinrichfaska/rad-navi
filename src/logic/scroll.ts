@@ -6,7 +6,8 @@ const PAGE_PIXELS = 800;
 
 /**
  * Adds a wheel event's travel to what is left over from before and returns the whole pages to turn
- * (positive = forward) and the rest. Fine touchpad deltas add up; a mouse notch is one page.
+ * (positive = forward) and the rest. Fine touchpad deltas add up; a mouse notch (an event of 100 px or more, e.g. 120) is its whole pages
+ * and drops the leftover.
  * `mode` is `WheelEvent.deltaMode` (0 pixels, 1 lines, 2 pages).
  */
 export function wheelSteps(
@@ -17,6 +18,11 @@ export function wheelSteps(
   const pixels = delta * (mode === 1 ? LINE_PIXELS : mode === 2 ? PAGE_PIXELS : 1);
   if (!Number.isFinite(rest)) rest = 0;
   if (!Number.isFinite(pixels)) return { steps: 0, rest };
+  // an event of a whole notch or more (any size: 100, 120 ...) stands alone: whole pages, no leftover,
+  // so a 120 px notch never drifts; only smaller touchpad deltas add up
+  if (Math.abs(pixels) >= PIXELS_PER_PAGE) {
+    return { steps: Math.trunc(pixels / PIXELS_PER_PAGE) + 0, rest: 0 };
+  }
   // a change of direction drops the leftover of the other direction
   const sum = (Math.sign(rest) === -Math.sign(pixels) ? 0 : rest) + pixels;
   const steps = Math.trunc(sum / PIXELS_PER_PAGE) + 0; // + 0: no negative zero
