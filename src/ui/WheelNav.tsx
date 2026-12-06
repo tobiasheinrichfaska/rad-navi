@@ -159,7 +159,10 @@ export function WheelNav({
   // The callback is read through a ref: a new function on every render must not fire it again.
   const openChange = useRef(onOpenChange);
   openChange.current = onOpenChange;
-  useEffect(() => openChange.current?.(openNode), [openNode]);
+  // Block body: an effect must not hand the app callback's return value (e.g. a Promise) to React as cleanup.
+  useEffect(() => {
+    openChange.current?.(openNode);
+  }, [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)

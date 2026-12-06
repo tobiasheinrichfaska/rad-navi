@@ -48,7 +48,9 @@ describe('Navigation: no boxes around fields', () => {
     expect(nav).toMatch(/className="rn-focus rn-focus-in"[^>]*r=\{r \+ 2\}/);
     expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
     // the open-page callback is read through a ref: it must not be a dependency of its effect
-    expect(nav).toMatch(/useEffect\(\(\) => openChange\.current\?\.\(openNode\), \[openNode\]\)/);
+    expect(nav).toMatch(
+      /useEffect\(\(\) => \{\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
+    );
   });
 });
 

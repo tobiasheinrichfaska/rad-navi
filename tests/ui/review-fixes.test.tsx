@@ -183,3 +183,26 @@ describe('ring opened or left stands on a whole page (audit round 5)', () => {
     expect(pos).toContain('tStack.current[ringIndex] = snapToPage(position.now.current)');
   });
 });
+
+describe('effects hand no value to React as cleanup', () => {
+  it('onOpenChange effect has a block body (a callback result must not become a cleanup)', () => {
+    const src = readFileSync('src/ui/WheelNav.tsx', 'utf8');
+    expect(src).not.toMatch(/useEffect\(\(\) => openChange\.current/);
+    expect(src).toMatch(
+      /useEffect\(\(\) => \{\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
+    );
+  });
+  it('no src effect has an expression body except the two intended cleanup returns', () => {
+    for (const f of [
+      'WheelNav.tsx',
+      'position.ts',
+      'innerLevels.ts',
+      'Frame.tsx',
+      'useShortcuts.ts',
+    ]) {
+      const src = readFileSync(`src/ui/${f}`, 'utf8');
+      const hits = [...src.matchAll(/useEffect\(\(\) => (?!\{)([^\n]*)/g)].map((m) => m[1]);
+      for (const h of hits) expect(h).toMatch(/^stop,|^\(isOpen \? registerLevel/);
+    }
+  });
+});
