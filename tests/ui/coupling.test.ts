@@ -8,6 +8,7 @@
 // (imports only inside src and react packages) always run. Matching is case-insensitive substring.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 function loadForbiddenWords(): string[] {
@@ -18,14 +19,14 @@ function loadForbiddenWords(): string[] {
 }
 const forbiddenWords = loadForbiddenWords();
 
-const root = new URL('../../src', import.meta.url);
+const root = fileURLToPath(new URL('../../src', import.meta.url));
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
   );
 }
-const sources = files(root.pathname.replace(/^\/([A-Za-z]:)/, '$1')).map((path) => ({
+const sources = files(root).map((path) => ({
   path,
   text: readFileSync(path, 'utf8'),
 }));
