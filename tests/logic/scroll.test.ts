@@ -23,6 +23,32 @@ describe('wheelSteps', () => {
   it('drops the leftover when the direction changes', () => {
     expect(wheelSteps(80, -30, 0)).toEqual({ steps: 0, rest: -30 });
   });
+  it('counts every 120 px notch as exactly one page (no drift)', () => {
+    let rest = 0;
+    const steps: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = wheelSteps(rest, 120, 0);
+      rest = r.rest;
+      steps.push(r.steps);
+    }
+    expect(steps).toEqual([1, 1, 1, 1, 1]);
+    expect(rest).toBe(0);
+  });
+  it('counts every 100 px notch as exactly one page, backwards too', () => {
+    expect(wheelSteps(0, -120, 0)).toEqual({ steps: -1, rest: 0 });
+    expect(wheelSteps(60, 100, 0)).toEqual({ steps: 1, rest: 0 });
+  });
+  it('keeps adding up touchpad deltas below a notch', () => {
+    let rest = 0;
+    let total = 0;
+    for (const d of [40, 40, 40, 40, 40]) {
+      const r = wheelSteps(rest, d, 0);
+      rest = r.rest;
+      total += r.steps;
+    }
+    expect(total).toBe(2);
+    expect(rest).toBe(0);
+  });
   it('turns several pages for a big jump', () => {
     expect(wheelSteps(0, 250, 0).steps).toBe(2);
   });

@@ -15,6 +15,10 @@
 7. Mauszeiger auf eine freie Fläche ohne Rad und Zahnrad setzen und das Mausrad drehen.
 8. Eine Seite öffnen, Mauszeiger darauf setzen, Mausrad drehen.
 9. Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen (Touchpad: Pinch-Zoom).
+10. Mauszeiger auf ein Rad setzen, Umschalt halten und das Mausrad drehen.
+11. Mauszeiger auf ein Rad setzen und horizontal scrollen (Touchpad seitwärts oder Kipp-Rad; deltaY 0).
+12. Mauszeiger bis etwa 5 px neben die senkrechte Mittellinie eines Rads setzen und das Mausrad drehen.
+13. Mauszeiger auf ein Rad setzen und fünf Rasten schnell nacheinander drehen (bei einer Maus mit 120-px-Rasten, falls vorhanden).
 
 **Erwartet:**
 
@@ -26,4 +30,6 @@
 - Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
 - Schritt 9 (Ctrl+Mausrad): Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen oder auf dem Touchpad zusammenziehen: der Browser zoomt weiter, das Rad dreht sich nicht.
+- Schritt 10 bis 12: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
+- Schritt 13: genau fünf Seiten, unabhängig von der Rastengröße.
 - Auf einem Touchpad drehen kleine Wischbewegungen erst nach einer gewissen Strecke weiter.

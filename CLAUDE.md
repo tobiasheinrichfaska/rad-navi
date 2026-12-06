@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-11-24): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 208 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 211 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -53,7 +53,7 @@ Public entry: `src/index.ts`.
 | `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area, keyboard focus) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
 | `src/logic/tree.ts` | `NavNode`, `PageTable`, `areaNode`, `distributor`, `pagesIn`, `nodesWithPage`, `pathTo`, `areaOf` — the tree is an input |
-| `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up; `restAfter`: a pause after a gesture starts a fresh count), `turnAngle` (direction by the pointer's side, dead zone on the middle line) |
+| `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up; `restAfter`: a pause after a gesture starts a fresh count), `turnAngle` (direction by the pointer's side, dead zone on the middle line), `wheelIsZoom` (Ctrl/Meta+wheel stays the browser's zoom) |
 | `src/logic/zones.ts` | `zoneAt`: every point of the wheel screen is exactly one zone (`hub` / `turn` / `piece` / `none`), fixed at pointer-down; `hubRadius`, `gesture` (tap slop 8 px, turn slop 2 px), `TAP_MS` (one tap duration for pieces and hubs), `isPrimaryPress` (primary mouse button only), `dropTarget`, `copyPoint` |
 | `src/logic/shortcuts.ts` | Hub shortcuts: `HubShortcuts`, `assign`, `clear`, `resolveShortcut`, versioned strict `serializeShortcuts`/`parseShortcuts`, storage wrapper `loadShortcuts`/`saveShortcuts` (takes a `StorageLike`), `fitLabel` |
 | `src/logic/lastNode.ts` | Opt-in memory of the open page: `loadLastNode(storage, key, isValid)` / `saveLastNode(storage, key, id, isValid?)` (node id only, errors swallowed, `NodeStorage`); wired by `WheelNav` props `rememberKey` / `rememberStorage` (`startNode` wins when the tree has it, a stale one falls back to the remembered page; only pages of the top ring are stored and reopened, an inner-ring page leaves the stored one; unknown id → first page) |
@@ -81,12 +81,12 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 208 tests on 2026-12-06 (logic 128, ui 80; 207 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 211 tests on 2026-12-06 (logic 131, ui 80; 210 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
 The app-word check in `tests/ui/coupling.test.ts` reads its word list at run time (never from the repo): locally
-`RAD_NAVI_FORBIDDEN_WORDS_FILE=<path outside the repo> npm test` (one word per line) or `RAD_NAVI_FORBIDDEN_WORDS=a,b`; without a list (CI) that one test is reported as skipped.
+`RAD_NAVI_FORBIDDEN_WORDS_FILE=<path outside the repo> npm test` (one word per line) or `RAD_NAVI_FORBIDDEN_WORDS=a,b`; without a list (CI) that one test is reported as skipped. So CI does not run the app-word check; the weekly check (`docs/wochenpruefung.md`) does it by hand.
 
 ## Hub shortcuts (2026-11-22)
 
@@ -131,9 +131,10 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - **Mouse wheel (2026-11-21):** on the wheel view the scroll wheel turns the wheel (or visible
   background gear) under the pointer like a touch would, a roller laid on from above: scrolling down
   on a wheel's right half turns it anticlockwise, on the left half clockwise; nothing within 6 px of
-  the vertical middle line. One notch = one page of that wheel (gears at their ratio, settling on a
+  the vertical middle line. One notch = one page of that wheel (a single pixel event of 100 px or more, e.g. a 120 px notch, counts its whole pages and drops the leftover; smaller touchpad deltas add up; gears at their ratio, settling on a
   page). Only if a mouse exists (`(any-hover: hover) and (any-pointer: fine)`; a touchpad counts
   too). Outside wheels/gears and on open pages the wheel scrolls as before. Ctrl/Meta+wheel (browser zoom, touchpad pinch) is left to the browser: no turn, no `preventDefault`; `preventDefault` only when the event really turns a wheel (not on deltaY 0, Shift+wheel or the dead zone, which scroll as before). Hand-test only.
+- **Back gesture (2026-12-06):** closing a page and reopening one before the `popstate` of the closing `history.back()` arrives would leave the entry flag set, so the next back gesture skips one level. The transition lock (no open during a close animation) practically rules the window out; not reproducible without a browser, so not rebuilt. Hand-test: `manual_tests/02_zurueck_dunkel.md` (quick close + open, then back).
 - **Hub shortcuts (2026-11-22):** the drag, drop highlight, carried copy and restart survival were
   checked in Chromium with mouse and touch events (Playwright), but not on a real device: the lift of
   the copy above a finger, drop on the small lower gear with a thumb, Safari/iOS storage that may be
@@ -154,4 +155,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-06 (audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*
+*Last updated: 2026-12-06 (audit round 10: 120 px wheel notch no longer drifts, docs; audit round 9: Ctrl/Meta+wheel stays the browser's zoom, `preventDefault` only when a wheel turns; audit round 8: `saveLastNode` skips ids over the load limit, README props link absolute; audit round 7: `onOpenChange` effect no longer returns the callback's value, README links absolute; version 0.2.0; audit rounds 2-6: neighbour swipe opens containers, rings snap to a page, hub falls back off the level, `@types/react` optional peer, `react-dom` dev-only, dead parts removed, Dependabot grouped, Node 23 dropped, toolchain bumps, manual tests MT-07/08)*

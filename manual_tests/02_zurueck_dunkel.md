@@ -19,6 +19,8 @@
 - Schritt 4: die App bzw. der Browser verlässt die Seite wie gewohnt, nichts hängt.
 - Schritt 5: der Verlauf wächst nicht mit jeder geöffneten Seite; es sind nicht viele Zurück-Gesten nötig.
 
+**Zusatzschritt (schnell schließen und öffnen):** Eine Seite öffnen, per App-Zurück schließen und sofort (so schnell wie möglich) eine Seite öffnen, dann die System-Zurück-Geste. Erwartet: die Seite schließt (eine Ebene), keine Ebene wird übersprungen. Bekannte, praktisch ausgeschlossene Lücke: Öffnen vor dem `popstate` des Schließens; notieren, falls sie doch auftritt.
+
 **Zusatzschritt (Unmount mit offener Seite):** Eine Seite öffnen und die App so wechseln, dass `WheelNav` verschwindet (z. B. Route wechseln), ohne die Seite zu schließen. Bekannte Einschränkung: ein History-Eintrag bleibt, eine Zurück-Geste mehr bewirkt scheinbar nichts. Notieren, ob es mehr als ein Eintrag ist.
 
 ## MT-03: Hell und Dunkel
