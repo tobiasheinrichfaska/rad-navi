@@ -81,7 +81,7 @@ no factory defaults.
 ```bash
 npm install
 npm run typecheck
-npm test            # 190 tests on 2026-12-06 (logic 115, ui 75; 189 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 198 tests on 2026-12-06 (logic 120, ui 78; 197 pass, 1 skipped); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
