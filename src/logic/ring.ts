@@ -21,12 +21,17 @@ export interface Layout {
   readonly pages: readonly { readonly node: NavNode; readonly group: number }[];
 }
 
+/** A node that opens as a ring of its own: it has at least one child (`children: []` is a page). */
+export function hasChildren(node: NavNode): boolean {
+  return (node.children?.length ?? 0) > 0;
+}
+
 /** Areas = the level's fields; their fields are the pages (a field without any is its own page). */
 export function layoutOf(level: NavNode): Layout {
   const groups: Group[] = [];
   const pages: { node: NavNode; group: number }[] = [];
   for (const node of level.children ?? []) {
-    const parts = node.children?.length ? node.children : [node];
+    const parts = hasChildren(node) ? (node.children ?? []) : [node];
     groups.push({ node, start: pages.length, count: parts.length });
     for (const part of parts) pages.push({ node: part, group: groups.length - 1 });
   }

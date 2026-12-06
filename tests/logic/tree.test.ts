@@ -10,7 +10,14 @@ import {
   type NavNode,
   type PageTable,
 } from '../../src/logic/tree.ts';
-import { layoutOf, neighbour, pageWidth, groupWedge, swipe } from '../../src/logic/ring.ts';
+import {
+  hasChildren,
+  layoutOf,
+  neighbour,
+  pageWidth,
+  groupWedge,
+  swipe,
+} from '../../src/logic/ring.ts';
 import { SMALL_PAGES, evenTree, smallTree } from './fixtures.ts';
 
 const allNodes = (k: NavNode): NavNode[] => [k, ...(k.children ?? []).flatMap(allNodes)];
@@ -180,5 +187,20 @@ describe('neighbour and swipe edge cases', () => {
     expect(swipe(-Infinity, 0, 100)).toBe(0);
     expect(swipe(-100, NaN, 100)).toBe(0);
     expect(swipe(-100, Infinity, 100)).toBe(0);
+  });
+});
+
+describe('a node with an empty children list (audit round 4)', () => {
+  it('counts as a page, not as a ring: one piece, no empty ring', () => {
+    expect(hasChildren({ id: 'a', name: 'A', children: [] })).toBe(false);
+    expect(hasChildren({ id: 'a', name: 'A' })).toBe(false);
+    expect(hasChildren({ id: 'a', name: 'A', children: [{ id: 'b', name: 'B', page: 'b' }] })).toBe(
+      true,
+    );
+    const empty = areaNode({}, 'empty', 'Empty', []);
+    const root = distributor('root', 'Root', [empty, distributor('d', 'D', [])]);
+    const layout = layoutOf(root);
+    expect(layout.pages.map((p) => p.node.id)).toEqual(['empty', 'd']);
+    expect(layout.groups.map((g) => g.count)).toEqual([1, 1]);
   });
 });

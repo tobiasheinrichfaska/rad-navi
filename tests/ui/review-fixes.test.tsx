@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FOCUS_CSS, surfaces } from '../../src/ui/colors.ts';
+import { WheelNav } from '../../src/ui/WheelNav.tsx';
+import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { Ring, type RingPiece } from '../../src/ui/Ring.tsx';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
 import { TAP_MS, type Hub } from '../../src/logic/zones.ts';
@@ -119,11 +121,39 @@ describe('focus contour of a ring piece', () => {
   });
 });
 
-describe('jump target interval (audit round 3)', () => {
-  it('the minute interval reads the current jumpTarget through a ref, not the first-render closure', () => {
+describe('jump target label and tap agree (audit round 4)', () => {
+  it('the target is derived at every render, not cached in state between minute ticks', () => {
     const nav = src('ui/WheelNav.tsx');
-    expect(nav).toContain('jumpTargetRef.current = jumpTarget');
-    expect(nav).toMatch(/setInterval\(\(\) => setTarget\(jumpTargetRef\.current\?\.\(\)\)/);
-    expect(nav).not.toMatch(/setInterval\(\(\) => setTarget\(jumpTarget\?\.\(\)\)/);
+    expect(nav).toContain('const targetId = withJump ? jumpTarget?.() : undefined;');
+    expect(nav).not.toContain('setTarget');
+    expect(nav).toMatch(/setInterval\(\(\) => tick\(\), 60000\)/);
+  });
+  it('a render shows the target the function returns now', () => {
+    let id = 'two/gamma';
+    const html = () =>
+      renderToString(
+        createElement(WheelNav, { tree: smallTree(), pages: SMALL_PAGES, jumpTarget: () => id }),
+      );
+    const hubText = (out: string) =>
+      /data-hub="bottom"[\s\S]*?<text[^>]*>([^<]*)<\/text>/.exec(out)?.[1];
+    expect(hubText(html())).toBe('Gamma');
+    id = 'one/alpha';
+    expect(hubText(html())).toBe('Alpha');
+  });
+});
+
+describe('mouse wheel during a finger drag (audit round 4)', () => {
+  it('the wheel handler ignores the wheel while a grip is busy', () => {
+    expect(src('ui/WheelNav.tsx')).toMatch(
+      /!el \|\| transition \|\| hubs\.held\(\) \|\| grip\.busy\(\)/,
+    );
+  });
+});
+
+describe('a node with `children: []` is a page everywhere (audit round 4)', () => {
+  it('no UI file tests `children` for truthiness to decide on a ring', () => {
+    for (const f of ['ui/position.ts', 'ui/WheelNav.tsx']) {
+      expect(src(f), f).not.toMatch(/\.node\.children/);
+    }
   });
 });

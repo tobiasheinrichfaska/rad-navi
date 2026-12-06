@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useReducer,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -28,6 +29,7 @@ import {
   neighbour,
   swipe,
   type Placement,
+  hasChildren,
 } from '../logic/ring.ts';
 import { restAfter, turnAngle, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
@@ -136,17 +138,15 @@ export function WheelNav({
   // a jump target the lower one runs the extra action itself.
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
-  // The target by the clock: once a minute is enough (reading every frame would cost while turning).
-  const [target, setTarget] = useState(() => jumpTarget?.());
-  // Read through a ref: the interval must call the current function, not the one of the first render.
-  const jumpTargetRef = useRef(jumpTarget);
-  jumpTargetRef.current = jumpTarget;
+  // The target is read at every render, so the hub's label and a tap can never disagree. A minute
+  // tick re-renders to pick up a target that changed without any other render.
+  const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!withJump) return;
-    const clock = window.setInterval(() => setTarget(jumpTargetRef.current?.()), 60000);
+    const clock = window.setInterval(() => tick(), 60000);
     return () => window.clearInterval(clock);
   }, [withJump]);
-  const targetId = withJump ? target : undefined;
+  const targetId = withJump ? jumpTarget?.() : undefined;
   const { state: transition, start } = useProgress<Transition>(reducedMotion);
   const { path, here, ringIndex, layout, open, backTo, change } = useRingPath(
     tree,
@@ -214,9 +214,10 @@ export function WheelNav({
   };
 
   const openPage = (k: number) => {
-    if (transition || !layout.pages[k]) return;
+    const page = layout.pages[k];
+    if (transition || !page) return;
     position.stop();
-    if (layout.pages[k]?.node.children) {
+    if (hasChildren(page.node)) {
       open(k);
       return;
     }
@@ -231,7 +232,6 @@ export function WheelNav({
       runExtra();
       return;
     }
-    setTarget(nowTarget);
     const k = layout.pages.findIndex((s) => s.node.id === nowTarget);
     if (k >= 0) openPage(k);
   };
@@ -351,7 +351,7 @@ export function WheelNav({
   const onMouseWheel = useRef<(e: WheelEvent) => void>(() => undefined);
   onMouseWheel.current = (e) => {
     const el = area.current;
-    if (!el || transition || hubs.held()) return;
+    if (!el || transition || hubs.held() || grip.busy()) return;
     const box = el.getBoundingClientRect();
     // over a hub the roller still turns its wheel (a hub only reacts to tap and drag)
     const wheel = wheelFor(zoneOf(e.clientX - box.left, e.clientY - box.top));

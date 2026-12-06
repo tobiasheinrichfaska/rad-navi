@@ -4,6 +4,7 @@ import { gesture, isPrimaryPress, TAP_MS } from '../logic/zones.ts';
 import { throwOff, wheelAngle, angleDiff, momentum } from '../logic/wheel.ts';
 import {
   layoutOf,
+  hasChildren,
   groupMiddle,
   pageAtPointer,
   positionForTurn,
@@ -34,7 +35,7 @@ export function useRingPath(
   const [path, setPath] = useState<readonly Step[]>(() => {
     const layout0 = layoutOf(tree);
     const s = startPage === undefined ? undefined : layout0.pages[startPage];
-    if (!s || s.node.children) return [{ node: tree, type: 'ring' }];
+    if (!s || hasChildren(s.node)) return [{ node: tree, type: 'ring' }];
     const g = layout0.groups[s.group];
     return [
       { node: tree, type: 'ring' },
@@ -58,8 +59,8 @@ export function useRingPath(
     const g = layout.groups[s.group];
     const next: Step[] = path.slice(0, ringIndex + 1);
     if (g && g.node !== s.node) next.push({ node: g.node, type: 'group' });
-    next.push({ node: s.node, type: s.node.children ? 'ring' : 'page' });
-    if (s.node.children) {
+    next.push({ node: s.node, type: hasChildren(s.node) ? 'ring' : 'page' });
+    if (hasChildren(s.node)) {
       tStack.current[ringIndex] = position.now.current;
       position.setT(groupMiddle(layoutOf(s.node), 0));
     }

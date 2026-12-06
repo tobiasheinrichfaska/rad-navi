@@ -5,18 +5,19 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 ## Stand
 
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
-Testfälle (Rad dreht, Seite öffnet, Wischen zur Nachbarseite, Zurück-Geste, Hell/Dunkel, kein
-Tipp-Kasten in Safari) entstehen mit der ersten Beispiel-App, die das Paket einbindet. Jede App,
-die das Paket nutzt, wiederholt sie nach der Einbindung auf einem Gerät.
+Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
+Tastaturfokus) stehen in den Dateien unten. Weitere Fälle (Wischen zur Nachbarseite, kein Tipp-Kasten
+in Safari) entstehen mit der ersten Beispiel-App, die das Paket einbindet. Jede App, die das Paket
+nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Testdateien
 
 - [`01_mausrad.md`](01_mausrad.md): Mausrad dreht das Rad unter dem Mauszeiger
-- [`02_zurueck_dunkel.md`](02_zurueck_dunkel.md): System-Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area
+- [`02_zurueck_dunkel.md`](02_zurueck_dunkel.md): System-Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area, Tastaturfokus
 
 ## Umgebung
 
-Wird mit der ersten Beispiel-App ergänzt (Gerät, Browser).
+Gerät und Browser trägt jede App beim Testen selbst ein; die Beispiel-App ergänzt hier die getesteten Kombinationen.
 
 ## Hub-Kurzbefehle (Nabenräder)
 
