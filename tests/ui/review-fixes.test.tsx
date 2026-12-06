@@ -206,3 +206,13 @@ describe('effects hand no value to React as cleanup', () => {
     }
   });
 });
+
+describe('back to an area via the path bar', () => {
+  it('glides to a whole page, like every other jump to an area', () => {
+    const code = src('ui/position.ts');
+    const calls = code.match(/position\.glide\([^;]*;/g) ?? [];
+    const toGroupCalls = calls.filter((c) => c.includes('toGroup('));
+    expect(toGroupCalls.length).toBeGreaterThan(0);
+    for (const c of toGroupCalls) expect(c).toMatch(/snapToPage\(toGroup\(/);
+  });
+});

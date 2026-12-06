@@ -21,6 +21,8 @@
 
 **Zusatzschritt (schnell schließen und öffnen):** Eine Seite öffnen, per App-Zurück schließen und sofort (so schnell wie möglich) eine Seite öffnen, dann die System-Zurück-Geste. Erwartet: die Seite schließt (eine Ebene), keine Ebene wird übersprungen. Bekannte, praktisch ausgeschlossene Lücke: Öffnen vor dem `popstate` des Schließens; notieren, falls sie doch auftritt.
 
+**Zusatzschritt (innerer Ring ohne offene Seite):** In einem verschachtelten Baum ein Stück mit Kindern antippen (innerer Ring, keine Seite offen), dann die System-Zurück-Geste. Bekannte Einschränkung: die App wird verlassen statt eine Ebene hochzugehen (nur offene Seiten haben einen History-Eintrag); der Zurück-Weg in der App funktioniert. Notieren, falls abweichend.
+
 **Zusatzschritt (Unmount mit offener Seite):** Eine Seite öffnen und die App so wechseln, dass `WheelNav` verschwindet (z. B. Route wechseln), ohne die Seite zu schließen. Bekannte Einschränkung: ein History-Eintrag bleibt, eine Zurück-Geste mehr bewirkt scheinbar nichts. Notieren, ob es mehr als ein Eintrag ist.
 
 ## MT-03: Hell und Dunkel
