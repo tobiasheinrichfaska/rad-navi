@@ -30,8 +30,19 @@ describe('docs/api-mapping.md', () => {
     expect(names.length).toBeGreaterThan(100);
   });
 
-  it('mentions every exported name', () => {
+  /** Names that appear as inline code (`Name`, `Name(...)`, `a / b`) or table cell, not in prose. */
+  const codeTokens = new Set<string>();
+  for (const m of mapping.matchAll(/`([^`]+)`/g)) {
+    for (const t of m[1]!.split(/[^\w]+/)) if (t) codeTokens.add(t);
+  }
+
+  it('mentions every exported name as a whole word', () => {
     const missing = names.filter((n) => !new RegExp(`(?<![\\w])${n}(?![\\w])`).test(mapping));
     expect(missing).toEqual([]);
+  });
+
+  it('lists every exported name in backticks, not only in prose', () => {
+    const prose = names.filter((n) => !codeTokens.has(n));
+    expect(prose).toEqual([]);
   });
 });
