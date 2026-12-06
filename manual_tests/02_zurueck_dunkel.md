@@ -84,3 +84,7 @@
 - Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
 - Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
 - Bekannte Einschränkung: Browser ohne `:focus-visible` (Safari vor 15.4) zeigen die Kontur nie; einen `:focus:not(:focus-visible)`-Ersatz gibt es nicht.
+
+**Zusatzschritt (Fokus beim Öffnen/Schließen):** Ein Stück per Tastatur (Enter) öffnen, dann mit der Zurück-Geste oder dem Zurück-Weg schließen; beobachten, wo der Fokus danach liegt.
+
+**Bekannte Einschränkung:** Der Tastaturfokus geht beim Öffnen und Schließen einer Seite verloren (die Stücke werden neu aufgebaut); danach muss mit Tab neu eingestiegen werden. Nur notieren, ob der Fokus irgendwo sinnvoll landet oder im Dokument beginnt.
