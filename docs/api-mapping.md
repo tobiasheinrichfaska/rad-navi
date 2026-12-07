@@ -136,7 +136,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | (inline German picker selector)               | `ownGestureSelector`                                 | `props.ts` | Fields on a page that handle touch themselves                                                               |
 | (German strings)                              | `texts` / `WheelTexts` / `DEFAULT_TEXTS`             | `props.ts` | `navigation`, `path`, `jumpToTarget`, `planned`, `neighbour`, `backTo`, `placeholderPlanned`, `placeholder` |
 
-### Position, grip, history (position.ts, useBackGesture.ts, innerLevels.ts; from lage.ts)
+### Position, grip, history (position.ts, useBackGesture.ts, backEntry.ts, innerLevels.ts; from lage.ts)
 
 | Old                                                | New                                            | Meaning                                                                                                     |
 | -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -150,6 +150,8 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                 |
 | `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                           |
 | `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                          |
+
+`backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `isEntryState`, `isFragmentStep`, `locateEntry`, `currentEntryKey`, `browserNavigation`, `NavigationLike`); apps do not use it.
 
 ### Colours and drawing (colors.ts from farben.ts, wheelDrawing.ts from radZeichnung.ts)
 

@@ -19,11 +19,57 @@ function withoutHash(href: string): string {
   return i < 0 ? href : href.slice(0, i);
 }
 
+/** The part of the Navigation API the back gesture reads (Chromium, recent Safari; not everywhere). */
+export interface NavigationLike {
+  currentEntry: { key: string; index: number } | null;
+  entries(): Array<{ key: string; index: number; url: string | null }>;
+}
+
+/** The Navigation API of this window, or undefined where the browser has none. */
+export function browserNavigation(): NavigationLike | undefined {
+  return (globalThis as { navigation?: NavigationLike }).navigation;
+}
+
+/** The key of the current history entry (stays the same when the app replaces its state or url). */
+export function currentEntryKey(nav: NavigationLike | undefined): string | undefined {
+  return nav?.currentEntry?.key;
+}
+
+/**
+ * Where the page's entry (found by its key) is now: its current url (also after the app's
+ * `replaceState`) and how many entries the current one lies after it (negative: before it).
+ * Undefined without the Navigation API or when the entry is gone (e.g. dropped by the browser).
+ */
+export function locateEntry(
+  nav: NavigationLike | undefined,
+  key: string | undefined,
+): { url: string; steps: number } | undefined {
+  const current = nav?.currentEntry;
+  if (!nav || !current || key === undefined) return undefined;
+  const entry = nav.entries().find((e) => e.key === key);
+  if (!entry || entry.url === null) return undefined;
+  return { url: entry.url, steps: current.index - entry.index };
+}
+
 /**
  * True when the popstate came from moving between the page's own entry and fragment entries of the
- * same document, so it is not the back gesture. `entryHref` is `location.href` at the push.
+ * same document, so it is not the back gesture. `entryHref` is the page entry's url (`location.href`
+ * at the push, or its current url from `locateEntry`). `stepsFromEntry` (from `locateEntry`, when the
+ * Navigation API exists) tells the position exactly: before the page's entry is always a real back,
+ * even onto an earlier entry of the same document that differs only by its hash (`history.go(-2)`);
+ * on the entry itself is always inside the page. Without it the url decides, which cannot tell
+ * those entries apart.
  */
-export function isFragmentStep(entryHref: string, href: string, state: unknown): boolean {
+export function isFragmentStep(
+  entryHref: string,
+  href: string,
+  state: unknown,
+  stepsFromEntry?: number,
+): boolean {
+  if (stepsFromEntry !== undefined) {
+    if (stepsFromEntry < 0) return false;
+    if (stepsFromEntry === 0) return true;
+  }
   if (isEntryState(state)) return true; // landed on the page's entry itself: still inside the page
   return href !== entryHref && withoutHash(href) === withoutHash(entryHref);
 }
