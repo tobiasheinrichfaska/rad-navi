@@ -98,6 +98,13 @@ export const KEY_OWNERS = [
  */
 export const OPEN_POPOVER = '[popover]:popover-open';
 
+/**
+ * An open popover that Esc closes: `auto` (also `popover` without a value or with an unknown value,
+ * which count as `auto`) and `hint`. A `popover="manual"` (a toast, a tooltip the app manages itself)
+ * is not closed by Esc, so it must not swallow the key.
+ */
+export const OPEN_ESC_POPOVER = '[popover]:not([popover="manual" i]):popover-open';
+
 /** `fn` for a selector the browser may not know: an unknown selector counts as no match. */
 function safely(fn: () => unknown): boolean {
   try {
@@ -121,14 +128,15 @@ export function ownsKeys(target: unknown): boolean {
 }
 
 /**
- * Is any popover open in the target's document? Esc closes it (light dismiss) even when the focus sits
- * outside it, e.g. on the button that opened it, so this Esc is the popover's, not the navigation's.
+ * Is any popover open in the target's document that Esc closes (`OPEN_ESC_POPOVER`; not `manual`)? Esc
+ * closes it (light dismiss) even when the focus sits outside it, e.g. on the button that opened it, so
+ * this Esc is the popover's, not the navigation's.
  */
 function popoverOpenFor(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false;
   const doc = (target as Partial<KeyTarget>).ownerDocument;
   if (!doc || typeof doc.querySelector !== 'function') return false;
-  return safely(() => doc.querySelector(OPEN_POPOVER));
+  return safely(() => doc.querySelector(OPEN_ESC_POPOVER));
 }
 
 /**

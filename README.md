@@ -27,10 +27,26 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 - `tree` is a start value only (a later new `tree` prop is ignored; remount with a new `key`).
 - Back gesture: `#fragment` links inside an open page no longer close it; the page's history entry is
   found through the Navigation API and reused after a reload.
+- The frame around the wheels and an open page is now `role="region"` (labelled `texts.navigation`),
+  no longer `role="dialog"`: it is not a modal dialog (the page behind stays reachable and the back
+  gesture, not a focus trap, leaves it). App tests or selectors that look for `role=dialog` need
+  `role=region` (`getByRole('region', { name: 'Navigation' })`). The last entry of the path carries
+  `aria-current` (`page` on an open page, `location` on the wheels; `Frame` prop `current`).
+- `WheelTexts.badged` (optional label of a piece with a badge, `Name, 7`) and `DEFAULT_TEXTS` typed as
+  `Required<WheelTexts>`; hooks and types `useNavigateTo`, `NavigateTo`, `useKeyboardNav`,
+  `KeyboardNav` exported (they back the props `navigateTo` and `keyboardEscape` / `keyboardArrows`).
+- The two neighbour buttons next to an open page now say their direction to a screen reader:
+  `WheelTexts.neighbour(name, direction)` gets `'previous'` or `'next'` as a second argument and the
+  default reads `Previous page: Name` / `Next page: Name` (before: `Next to: Name` for both). A text of
+  your own that ignores the argument keeps labelling both alike. The name is the one the wheels show
+  (`pages[...].name` before the tree's).
+- Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
+  popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
+  container opens its ring and Esc comes back standing on that container.
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
-Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer).
+Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
 
 ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so a TypeScript app without `skipLibCheck` needs `@types/react` (optional peer, `^19.2.0`) installed; with `skipLibCheck` it can omit it only if it uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
 
@@ -50,17 +66,27 @@ npm run e2e         # browser tests in Chromium (Playwright; `npx playwright ins
 ```tsx
 import { WheelNav, areaNode, distributor } from 'rad-navi';
 
+// your own page component and storage of the last page, stand-ins here
+function MyPage({ id }: { id: string }) {
+  return <p>Page {id}</p>;
+}
+const remember = (id: string) => localStorage.setItem('last-page', id);
+
 const pages = { today: { name: 'Today' }, list: { name: 'List' } };
 const tree = distributor('root', 'Root', [areaNode(pages, 'home', 'Home', ['today', 'list'])]);
 
-<WheelNav
-  tree={tree}
-  pages={pages}
-  pageFor={(page) => <MyPage id={page} />}
-  onOpenChange={(id) => {
-    if (id !== null) remember(id); // id: the node id (string); null on mount and on the wheel
-  }}
-/>;
+export function App() {
+  return (
+    <WheelNav
+      tree={tree}
+      pages={pages}
+      pageFor={(page) => <MyPage id={page} />}
+      onOpenChange={(id) => {
+        if (id !== null) remember(id); // id: the node id (string); null on mount and on the wheel
+      }}
+    />
+  );
+}
 ```
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
@@ -221,7 +247,7 @@ runs, when the focus is in another part of your app outside the navigation, and 
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
 `radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more,
-an open `popover` (also when the focus sits on the button that opened it: Esc closes the popover and nothing else), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
+an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, does not hold Esc back), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse

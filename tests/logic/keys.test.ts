@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   KEY_OWNERS,
+  OPEN_ESC_POPOVER,
   OPEN_POPOVER,
   keyboardAction,
   ownsKeys,
@@ -235,12 +236,16 @@ describe('ownsKeys and KEY_OWNERS', () => {
   it("Esc with a popover open elsewhere in the document is the popover's", () => {
     const open = (isOpen: boolean) => ({
       closest: () => null,
-      ownerDocument: { querySelector: (s: string) => (isOpen && s === OPEN_POPOVER ? {} : null) },
+      ownerDocument: {
+        querySelector: (s: string) => (isOpen && s === OPEN_ESC_POPOVER ? {} : null),
+      },
     });
     expect(act('Escape', {}, { target: open(true) })).toBeNull();
     expect(act('Escape', {}, { target: open(false) })).toBe('back');
     // arrows are not the popover's
     expect(act('ArrowRight', {}, { target: open(true) })).toBe('next');
+    // the document-wide question skips `popover="manual"`: Esc does not close those
+    expect(OPEN_ESC_POPOVER).toContain(':not([popover="manual" i])');
     const throwing = {
       closest: () => null,
       ownerDocument: {

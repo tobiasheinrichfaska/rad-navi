@@ -27,6 +27,21 @@ test.describe('keyboardEscape', () => {
     await nav.expectOpen(false);
   });
 
+  test('Right onto a container opens its ring; Esc comes back standing on that container', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=c/c2');
+    await nav.expectOpen(true);
+    await page.keyboard.press('ArrowRight'); // the neighbour is the container "Box"
+    await nav.expectOpen(false);
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.settled();
+    await page.keyboard.press('Escape');
+    await expect(nav.piece('Apple')).toBeAttached();
+    await nav.expectCurrent('Box'); // not "Cocoa", where the wheel stood before the neighbour step
+  });
+
   test('Esc is left alone in a field', async ({ nav, page }) => {
     await nav.goto('keys=1&start=a/a2');
     await page.getByLabel('Notes').focus();

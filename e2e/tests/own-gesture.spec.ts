@@ -100,6 +100,18 @@ test.describe('open popover', () => {
     await nav.expectOpen(false);
   });
 
+  test('an open popover="manual" does not hold Esc back: Esc closes the page, the toast stays', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await page.getByRole('button', { name: 'Show toast' }).click();
+    await expect(page.locator('#toast')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+  });
+
   test("arrows are not the popover's: Right still moves the page", async ({ nav, page }) => {
     await nav.goto('own=1&keys=1&start=a/a2');
     await page.getByRole('button', { name: 'Show popover' }).click();

@@ -109,7 +109,9 @@ export function useRingPath(
     const target = neighbourMove(layout, node);
     if (!target || here.type !== 'page') return;
     // a neighbour with children is a ring, not a page: open it as a tap would
+    // (the wheel stands on it first, so the way back to this ring finds the container at the contact)
     if (target.move === 'open') {
+      position.setT(target.k);
       open(target.k);
       return;
     }

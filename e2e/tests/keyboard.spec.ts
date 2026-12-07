@@ -51,6 +51,23 @@ test.describe('keyboard', () => {
     await nav.expectOpen(false);
   });
 
+  test('a held Enter on a hub acts once: it assigns, it does not also open the new shortcut', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    await page.keyboard.down('Enter'); // the key goes down ...
+    await page.keyboard.down('Enter'); // ... and repeats (repeat: true), twice
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await nav.quiet(20);
+    await nav.expectOpen(false);
+    await page.keyboard.press('Enter'); // a fresh press opens it
+    await nav.expectOpen(true);
+  });
+
   test('Shift+Enter assigns the page at the contact even when the hub has a shortcut', async ({
     nav,
     page,

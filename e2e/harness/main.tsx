@@ -1,5 +1,6 @@
 // Test harness: mounts WheelNav with the fixed tree. Options come from the query string:
-//   remember=1   rememberKey set      shortcuts=1   shortcutsStorageKey set
+//   remember=1   rememberKey set (remember=inline: with a rememberStorage made anew on every render,
+//                its writes counted in window.__storeWrites)      shortcuts=1   shortcutsStorageKey set
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
@@ -77,6 +78,12 @@ function OwnThings() {
       <div id="pop" popover="auto">
         Popover text
       </div>
+      <button type="button" popoverTarget="toast" popoverTargetAction="show">
+        Show toast
+      </button>
+      <div id="toast" popover="manual">
+        Toast text
+      </div>
       <p data-testid="plain" tabIndex={0} style={{ height: 60 }}>
         plain text
       </p>
@@ -96,7 +103,7 @@ function pageFor(page: string) {
   );
 }
 
-type LeaveMode = 'yes' | 'no' | 'async-yes' | 'async-no' | 'slow-yes';
+type LeaveMode = 'yes' | 'no' | 'async-yes' | 'async-no' | 'held-yes';
 
 declare global {
   interface Window {
@@ -109,14 +116,19 @@ declare global {
       setBadges: (badges: Record<string, string>) => void;
       /** How canLeave answers from now on. */
       setLeave: (mode: LeaveMode) => void;
+      /** Answers the oldest question that 'held-yes' keeps waiting: "yes". */
+      resolve: () => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
     /** How many slow (async) canLeave answers have been given. */
     __leaveAnswers: number;
+    /** Writes seen by the inline `rememberStorage` of `remember=inline`. */
+    __storeWrites: number;
   }
 }
 window.__leaveCalls = [];
+window.__storeWrites = 0;
 window.__leaveAnswers = 0;
 
 function App() {
@@ -127,6 +139,8 @@ function App() {
     q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
   );
   const leave = useRef<LeaveMode>('yes');
+  // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
+  const held = useRef<Array<() => void>>([]);
   const nonce = useRef(q.get('nav') ? 1 : 0);
   window.__app = {
     navigate: (node, force) =>
@@ -134,19 +148,26 @@ function App() {
     request: (node, n, force) => setNav({ node, nonce: n, ...(force ? { force } : {}) }),
     setBadges,
     setLeave: (m) => (leave.current = m),
+    resolve: () => held.current.shift()?.(),
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
     const m = leave.current;
     if (m === 'yes') return true;
     if (m === 'no') return false;
-    // 'slow-yes' answers late enough for a test to do something else meanwhile
-    const ms = m === 'slow-yes' ? 400 : 60;
+    // 'held-yes' waits for `window.__app.resolve()`: the test does something else meanwhile
+    if (m === 'held-yes')
+      return new Promise<boolean>((resolve) =>
+        held.current.push(() => {
+          window.__leaveAnswers++;
+          resolve(true);
+        }),
+      );
     return new Promise<boolean>((resolve) =>
       setTimeout(() => {
         window.__leaveAnswers++;
-        resolve(m === 'async-yes' || m === 'slow-yes');
-      }, ms),
+        resolve(m === 'async-yes');
+      }, 60),
     );
   };
   return (
@@ -159,6 +180,17 @@ function App() {
       onPage={(p) => log(`page:${p}`)}
       {...(q.get('start') ? { startNode: q.get('start') as string } : {})}
       {...(q.get('remember') ? { rememberKey: 'e2e-last' } : {})}
+      {...(q.get('remember') === 'inline'
+        ? {
+            rememberStorage: {
+              getItem: (k: string) => localStorage.getItem(k),
+              setItem: (k: string, v: string) => {
+                window.__storeWrites++;
+                localStorage.setItem(k, v);
+              },
+            },
+          }
+        : {})}
       {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
       {...(q.get('leave') ? { canLeave } : {})}

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useReducer,
@@ -215,17 +216,22 @@ export function WheelNav({
   const openNode = here.type === 'page' ? here.node.id : null;
   // The callback is read through a ref: a new function on every render must not fire it again.
   const openChange = useRef(onOpenChange);
-  openChange.current = onOpenChange;
   // Block body: an effect must not hand the app callback's return value (e.g. a Promise) to React as cleanup.
   useEffect(() => {
     openChange.current?.(openNode);
   }, [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).
+  // The storage is read through a ref: an object made inline (a new one every render) must not write
+  // again on every render while a page is open; the page is written when it changes.
+  const storageNow = useRef(rememberStorage);
+  useLayoutEffect(() => {
+    storageNow.current = rememberStorage;
+  });
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)
     if (rememberKey)
-      saveLastNode(rememberStorage ?? browserStorage(), rememberKey, openNode, isStartPage);
-  }, [openNode, rememberKey, rememberStorage, isStartPage]);
+      saveLastNode(storageNow.current ?? browserStorage(), rememberKey, openNode, isStartPage);
+  }, [openNode, rememberKey, isStartPage]);
   const area = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 390, h: 700 });
   useEffect(() => {
@@ -306,17 +312,20 @@ export function WheelNav({
     return gate.connect();
   }, [gate]);
   const leaveCheck = useRef(canLeave);
-  leaveCheck.current = canLeave;
   // `way` counts every change of the way: a "yes" that comes after the way changed (a forced request
   // left the page and another one came back to the same page) belongs to a page that is gone.
   const wayChanges = useRef(0);
-  const wayLast = useRef(path);
-  if (wayLast.current !== path) {
-    wayLast.current = path;
+  const live = useRef({ openNode, busy: !!transition, way: 0 });
+  // The refs are written when a render is committed (a layout effect), not while rendering: a render
+  // that React starts and throws away (concurrent rendering) must not change what the handlers read.
+  useLayoutEffect(() => {
     wayChanges.current++;
-  }
-  const live = useRef({ openNode, busy: !!transition, way: wayChanges.current });
-  live.current = { openNode, busy: !!transition, way: wayChanges.current };
+  }, [path]);
+  useLayoutEffect(() => {
+    openChange.current = onOpenChange;
+    leaveCheck.current = canLeave;
+    live.current = { openNode, busy: !!transition, way: wayChanges.current };
+  });
   const requestLeave = (to: string | null, action: () => void): LeaveOutcome => {
     const from = openNode;
     const way = wayChanges.current;
@@ -596,7 +605,14 @@ export function WheelNav({
             if (target) changeTo(target);
           }}
         >
-          <Neighbours previous={previous} next={next} onChange={changeTo} f={f} texts={texts} />
+          <Neighbours
+            previous={previous}
+            next={next}
+            onChange={changeTo}
+            f={f}
+            texts={texts}
+            nameOf={nameOf}
+          />
           <div style={{ flex: 1, minHeight: 0 }}>
             <FadeIn>
               {real ? (
@@ -715,15 +731,17 @@ export function WheelNav({
   const dragTarget = dragging ? dropTarget(train, dragging.hub, dragging.x, dragging.y) : undefined;
   const gearOf = (name: string) => train.gears.find((g) => g.name === name);
   const hubKeys = (hub: Hub) => (e: KeyboardEvent) => {
+    // a held key repeats keydown: it still must not scroll (Space), but it acts once, not once per repeat
+    // (a held Enter would assign and then open the new shortcut, or fire `extraAction` again and again)
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
-      assignHere(hub);
+      if (!e.repeat) assignHere(hub);
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      tapHub(hub);
+      if (!e.repeat) tapHub(hub);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      commitShortcuts(clear(shortcutsNow.current, hub));
+      if (!e.repeat) commitShortcuts(clear(shortcutsNow.current, hub));
     }
   };
   /** One hub: a round label over the gear, a button for screen readers and the keyboard. */
@@ -1061,20 +1079,28 @@ function Neighbours({
   onChange,
   f,
   texts,
+  nameOf,
 }: {
   previous: NavNode | undefined;
   next: NavNode | undefined;
   onChange: (node: NavNode) => void;
   f: Surfaces;
   texts: Pick<typeof DEFAULT_TEXTS, 'neighbour'>;
+  /** The name shown for a node (the page table's name wins over the tree's, as on the wheels). */
+  nameOf: (node: NavNode) => string;
 }) {
   if (!previous && !next) return null;
-  const button = (node: NavNode | undefined, text: string, right: boolean) => (
+  const button = (
+    node: NavNode | undefined,
+    text: string,
+    right: boolean,
+    direction: 'previous' | 'next',
+  ) => (
     <button
       type="button"
       disabled={!node}
       aria-hidden={node ? undefined : true}
-      aria-label={node ? texts.neighbour(node.name) : undefined}
+      aria-label={node ? texts.neighbour(nameOf(node), direction) : undefined}
       onClick={() => node && onChange(node)}
       style={{
         ...NO_BOX,
@@ -1096,8 +1122,8 @@ function Neighbours({
   );
   return (
     <div style={{ display: 'flex', maxWidth: 680, width: '100%', margin: '0 auto', flexShrink: 0 }}>
-      {button(previous, previous ? `‹ ${previous.name}` : '', false)}
-      {button(next, next ? `${next.name} ›` : '', true)}
+      {button(previous, previous ? `‹ ${nameOf(previous)}` : '', false, 'previous')}
+      {button(next, next ? `${nameOf(next)} ›` : '', true, 'next')}
     </div>
   );
 }

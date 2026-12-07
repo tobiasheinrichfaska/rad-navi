@@ -35,12 +35,12 @@ test.describe('canLeave', () => {
   test('the neighbour button is asked with the target page', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
-    await page.getByRole('button', { name: 'Next to: Avocado' }).click();
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
     await nav.quiet(10);
     await expect(nav.sheet).toContainText('Page Apricot');
     await nav.app('setLeave', 'yes');
-    await page.getByRole('button', { name: 'Next to: Avocado' }).click();
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click();
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -96,14 +96,15 @@ test.describe('canLeave', () => {
     page,
   }) => {
     await nav.goto('leave=1&start=a/a2');
-    await nav.app('setLeave', 'slow-yes');
-    await page.getByRole('button', { name: 'Next to: Avocado' }).click(); // asks, answers in 400 ms
+    await nav.app('setLeave', 'held-yes');
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click(); // asks, the answer is held back
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
     await nav.app('navigate', 'a/a4', true); // forced: no question
     await expect(nav.sheet).toContainText('Page Almond');
     await nav.app('navigate', 'a/a2', true); // the same page is open again
     await expect(nav.sheet).toContainText('Page Apricot');
-    await nav.answered(1); // the old "yes" has come
+    await nav.app('resolve'); // now the old "yes" comes
+    await nav.answered(1);
     await nav.quiet(10);
     await expect(nav.sheet).toContainText('Page Apricot');
   });

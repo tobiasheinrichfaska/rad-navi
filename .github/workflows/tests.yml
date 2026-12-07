@@ -54,5 +54,7 @@ jobs:
         with:
           name: playwright-output
           path: e2e/.output
-          if-no-files-found: ignore
+          # e2e/.output is a hidden directory: without this the action leaves everything in it out
+          include-hidden-files: true
+          if-no-files-found: warn
           retention-days: 7

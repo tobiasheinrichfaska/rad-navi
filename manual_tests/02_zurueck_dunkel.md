@@ -33,6 +33,8 @@
 
 **Zusatzschritt (Neuladen mit offener Seite):** Mit `rememberKey` eine Seite öffnen, die Seite neu laden (sie öffnet wieder), dann Zurück. Erwartet: die Seite schließt mit einer Geste, kein wirkungsloser Zurück-Druck.
 
+**Zusatzschritt (Neuladen mit offener Seite, ohne `rememberKey`):** Eine Seite öffnen, die Seite neu laden (das Rad ist zu sehen, keine Seite offen), dann Zurück. Bekannte Einschränkung: der Verlaufseintrag der Seite überlebt das Neuladen, ein erster Zurück-Druck bewirkt scheinbar nichts (er geht auf den Eintrag davor, dieselbe Ansicht), erst der zweite verlässt die App. Öffnet man danach wieder eine Seite, wird dieser Eintrag wiederverwendet; Zurück und App-Schließen verhalten sich dann wie gewohnt (kein zusätzlicher Eintrag). Notieren, falls abweichend.
+
 ## MT-03: Hell und Dunkel
 
 **Vorbedingungen:** Gerät mit umschaltbarem Hell-/Dunkelmodus (Systemeinstellung).
@@ -113,11 +115,13 @@
 
 1. Auf einer Seite zur Nachbarseite wischen, die Unterseiten hat; ebenso den Nachbar-Button nutzen.
 2. Dasselbe zu einer Nachbarseite ohne Unterseiten.
+3. Nach Schritt 1 (Ring des Containers ist offen) einen Schritt zurück zum Ring davor gehen (Pfadleiste oder Zurück-Geste).
 
 **Erwartet:**
 
 - Zum Container öffnet sich sein Ring (die Seite wird nicht einfach getauscht), der Ring steht auf einer ganzen Seite.
 - Zur Nachbarseite ohne Unterseiten wird die Seite getauscht.
+- Schritt 3: Das äußere Rad steht auf dem Container, den man gerade geöffnet hat (nicht auf der Seite, von der man gewischt hat).
 
 ## MT-08: Nabe, wenn das Sprungziel nicht auf der gezeigten Ebene liegt
 

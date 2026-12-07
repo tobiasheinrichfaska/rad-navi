@@ -77,6 +77,36 @@ test.describe('back gesture', () => {
     await nav.expectOpen(false);
   });
 
+  test('reload with a page open and no rememberKey: the wheel shows, the old entry is reused, one dead Back (known limitation)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await nav.entryIndex).toBe(1);
+
+    await page.reload(); // the page is gone, the browser keeps its history entry (state and all)
+    await nav.frame.waitFor();
+    await nav.expectOpen(false);
+    expect(await nav.entryIndex).toBe(1);
+    expect(await page.evaluate(() => history.state?.radNavi)).toBe('page');
+
+    // opening again reuses that entry (no push), closing by the app goes one entry back: consistent
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await nav.entryIndex).toBe(1);
+    await page.goBack(); // the back gesture closes it, as ever
+    await nav.expectOpen(false);
+    expect(await nav.entryIndex).toBe(0);
+
+    await page.goForward(); // the stale entry again: the wheel, nothing open
+    await nav.expectOpen(false);
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await nav.entryIndex).toBe(1);
+  });
+
   test('reload after closing: the remembered page opens again (the wheel itself is not stored)', async ({
     nav,
     page,

@@ -17,9 +17,9 @@
 9. Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen (Touchpad: Pinch-Zoom).
 10. Mauszeiger auf ein Rad setzen, Umschalt halten und das Mausrad drehen.
 11. Mauszeiger auf ein Rad setzen und horizontal scrollen (Touchpad seitwärts oder Kipp-Rad; deltaY 0).
-    11a. Mauszeiger auf ein Rad setzen und auf dem Touchpad seitwärts wischen, auch schräg mit kleinem senkrechtem Anteil (deltaX deutlich größer als deltaY); danach eine normale senkrechte Raste.
-12. Mauszeiger bis etwa 5 px neben die senkrechte Mittellinie eines Rads setzen und das Mausrad drehen.
-13. Mauszeiger auf ein Rad setzen und fünf Rasten schnell nacheinander drehen (bei einer Maus mit 120-px-Rasten, falls vorhanden).
+12. Mauszeiger auf ein Rad setzen und auf dem Touchpad seitwärts wischen, auch schräg mit kleinem senkrechtem Anteil (deltaX deutlich größer als deltaY); danach eine normale senkrechte Raste.
+13. Mauszeiger bis etwa 5 px neben die senkrechte Mittellinie eines Rads setzen und das Mausrad drehen.
+14. Mauszeiger auf ein Rad setzen und fünf Rasten schnell nacheinander drehen (bei einer Maus mit 120-px-Rasten, falls vorhanden).
 
 **Erwartet:**
 
@@ -32,7 +32,7 @@
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
 - Schritt 9 (Ctrl+Mausrad): Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen oder auf dem Touchpad zusammenziehen: der Browser zoomt weiter, das Rad dreht sich nicht.
 - Schritt 10 (Umschalt+Rad): das Rad dreht sich nicht und das Ereignis wird nicht abgefangen (`preventDefault` bleibt aus), der Browser macht daraus sein seitliches Scrollen oder gar nichts. `wheelIsSideways` prüft dafür `shiftKey`, denn Chromium unter Linux und Windows meldet Umschalt+Rad als `deltaX` 0 und `deltaY` 120; unter macOS kommt es als `deltaX`.
-- Schritt 11 und 11a (horizontales Scrollen, Touchpad seitwärts): keine Drehung, die Seite oder der Browser behält das Ereignis (seitliches Scrollen, Verlaufs-Wischen), auch der kleine senkrechte Anteil zählt nicht als Raste und summiert sich nicht zu einer Seite auf. Ein schräges Wischen mit gleich großen Anteilen zählt als senkrecht. Die nächste normale senkrechte Raste dreht wieder genau eine Seite.
-- Schritt 12: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
-- Schritt 13: genau fünf Seiten, unabhängig von der Rastengröße.
+- Schritt 11 und 12 (horizontales Scrollen, Touchpad seitwärts): keine Drehung, die Seite oder der Browser behält das Ereignis (seitliches Scrollen, Verlaufs-Wischen), auch der kleine senkrechte Anteil zählt nicht als Raste und summiert sich nicht zu einer Seite auf. Ein schräges Wischen mit gleich großen Anteilen zählt als senkrecht. Die nächste normale senkrechte Raste dreht wieder genau eine Seite.
+- Schritt 13: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
+- Schritt 14: genau fünf Seiten, unabhängig von der Rastengröße.
 - Auf einem Touchpad drehen kleine Wischbewegungen erst nach einer gewissen Strecke weiter.
