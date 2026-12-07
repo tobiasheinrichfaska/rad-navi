@@ -10,8 +10,8 @@
 Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupled wheels (areas below,
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
-of it. **Status (2026-12-06): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 222 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+of it. **Status (2026-12-07): logic (`src/logic/`) and React components (`src/ui/`) ported with an
+English API, 223 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -51,7 +51,7 @@ Public entry: `src/index.ts`.
 | `.github/workflows/tests.yml` | CI on push to main and PRs: Node 22 and 24; `npm ci`, `npm audit --audit-level=high`, typecheck, format check, test, build, grep that declarations do not point at `.ts`/`.tsx` (static `from`/`export … from` and `import("…")`, single or double quotes; pattern in the workflow file) |
 | `SECURITY.md`, `.github/dependabot.yml` | Reporting channel; weekly dependency/action update PRs (minor+patch grouped per ecosystem, at most 3 open) |
 | `docs/api-mapping.md` | Every exported name: old German name → new English name → file (for migrating apps) |
-| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area, keyboard focus (MT-06), neighbour onto a ring (MT-07), hub whose jump target is not on the level (MT-08; see section Hub shortcuts)) |
+| `manual_tests/` | Human-tester instructions (`README.md`, `01_mausrad.md`, `02_zurueck_dunkel.md`: back gesture, light/dark, reduced motion, safe area, keyboard focus (MT-06), neighbour onto a ring (MT-07), hub whose jump target is not on the level (MT-08; see section Hub shortcuts); the hub shortcuts section of `README.md` is MT-09) |
 | `src/index.ts` | Public entry: components, hooks, types, logic |
 | `src/logic/tree.ts` | `NavNode`, `PageTable`, `areaNode`, `distributor`, `pagesIn`, `nodesWithPage`, `pathTo`, `areaOf` — the tree is an input |
 | `src/logic/scroll.ts` | Mouse wheel → pages: `wheelSteps` (notch = one page, touchpad deltas add up; `restAfter`: a pause after a gesture starts a fresh count), `turnAngle` (direction by the pointer's side, dead zone on the middle line), `wheelIsZoom` (Ctrl/Meta+wheel stays the browser's zoom) |
@@ -82,7 +82,7 @@ no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treat
 ```bash
 npm install
 npm run typecheck
-npm test            # 222 tests on 2026-12-07 (logic 137, ui 85; 221 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build) and from other working directories (`cd tests && npx vitest run --root ..`); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 223 tests on 2026-12-07 (logic 137, ui 86; 222 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build) and from other working directories (`cd tests && npx vitest run --root ..`); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -160,4 +160,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-07 (audit round 25: tests read files relative to `import.meta.url`, not the working directory; `api-mapping.test.ts` also checks the New column of docs/api-mapping.md against src; api-mapping sections corrected; MT-06 Safari note matches the README baseline; audit round 23: `fitLabel` cuts by code points, `turnFor` with no fields returns 0, MT-06 focus-visible fallback text corrected, README landscape note; audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
+*Last updated: 2026-12-07 (audit round 26: a page piece's aria-label names the area only when the area is another node with another name (no "X · X", no dangling " · "), render test; api-mapping files for `closeInnerLevel`, `useInnerLevel`, `OUTER`, `INNER`, `HALF`, `pointAt`; hub shortcuts manual test has the ID MT-09; audit round 25: tests read files relative to `import.meta.url`, not the working directory; `api-mapping.test.ts` also checks the New column of docs/api-mapping.md against src; api-mapping sections corrected; MT-06 Safari note matches the README baseline; audit round 23: `fitLabel` cuts by code points, `turnFor` with no fields returns 0, MT-06 focus-visible fallback text corrected, README landscape note; audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
