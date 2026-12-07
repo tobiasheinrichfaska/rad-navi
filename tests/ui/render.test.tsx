@@ -5,11 +5,27 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { WheelNav, DEFAULT_TEXTS, layoutOf } from '../../src/index.ts';
 import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
+import { areaNode, distributor } from '../../src/logic/tree.ts';
 
 const render = (props: Partial<Parameters<typeof WheelNav>[0]> = {}) =>
   renderToString(createElement(WheelNav, { tree: smallTree(), ...props }));
 
 describe('WheelNav server render', () => {
+  it('names a page piece with its area only when the area is another node', () => {
+    const html = render();
+    expect(html).toContain('aria-label="Alpha · One"');
+    expect(html).toContain('aria-label="Alpha · Three"');
+    // a page that is its own area (no children): no "Solo · Solo", no dangling separator
+    const solo = distributor('root', 'Root', [
+      { id: 'solo', name: 'Solo', page: 'alpha' },
+      areaNode(SMALL_PAGES, 'one', 'One', ['beta', 'gamma']),
+    ]);
+    const soloHtml = render({ tree: solo });
+    expect(soloHtml).toContain('aria-label="Solo"');
+    expect(soloHtml).not.toContain('Solo · Solo');
+    expect(soloHtml).not.toMatch(/aria-label="[^"]* · "/);
+  });
+
   it('renders the wheels with the area names without throwing', () => {
     const html = render();
     for (const name of ['One', 'Two', 'Three', 'Four']) expect(html).toContain(`>${name}<`);

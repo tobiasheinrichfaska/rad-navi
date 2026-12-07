@@ -136,7 +136,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | (inline German picker selector)               | `ownGestureSelector`                                 | `props.ts` | Fields on a page that handle touch themselves                                                               |
 | (German strings)                              | `texts` / `WheelTexts` / `DEFAULT_TEXTS`             | `props.ts` | `navigation`, `path`, `jumpToTarget`, `planned`, `neighbour`, `backTo`, `placeholderPlanned`, `placeholder` |
 
-### Position, grip, history (position.ts, from lage.ts)
+### Position, grip, history (position.ts, useBackGesture.ts, innerLevels.ts; from lage.ts)
 
 | Old                                                | New                                            | Meaning                                                                                                     |
 | -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -148,24 +148,24 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `useGriff`                                         | `useGrip`                                      | Pointer handling for the wheels in one SVG                                                                  |
 | `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                               |
 | `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                 |
-| `innereEbeneSchliessen`                            | `closeInnerLevel`                              | Closes the inner view opened last                                                                           |
-| `useInnereEbene`                                   | `useInnerLevel`                                | While open, the back gesture closes the inner view                                                          |
+| `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                           |
+| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                          |
 
 ### Colours and drawing (colors.ts from farben.ts, wheelDrawing.ts from radZeichnung.ts)
 
-| Old                                 | New                         | Meaning                                                                                                                       |
-| ----------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `useDunkel`                         | `useDark`                   | Device prefers dark (false when server rendering)                                                                             |
-| `useWenigBewegung`                  | `useReducedMotion`          | Device prefers reduced motion (false when server rendering)                                                                   |
-| `bereichsfarbe`                     | `areaColor`                 | One of nine area colours                                                                                                      |
-| `feldfarbe`                         | `fieldColor`                | Area colour, darker per field                                                                                                 |
-| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`     | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
-| `farbeIn`                           | `colorOf`                   | Colour of a node in a tree                                                                                                    |
-| `OHNE_KASTEN`                       | `NO_BOX`                    | Style that switches off tap highlight and focus ring                                                                          |
-| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors` | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                          |
-| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF`    | Drawing units of the small wheel                                                                                              |
-| `punkt`                             | `pointAt`                   | Point on a circle for an angle                                                                                                |
-| (none, new)                         | `useMedia`                  | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion` |
+| Old                                 | New                                          | Meaning                                                                                                                       |
+| ----------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `useDunkel`                         | `useDark`                                    | Device prefers dark (false when server rendering)                                                                             |
+| `useWenigBewegung`                  | `useReducedMotion`                           | Device prefers reduced motion (false when server rendering)                                                                   |
+| `bereichsfarbe`                     | `areaColor`                                  | One of nine area colours                                                                                                      |
+| `feldfarbe`                         | `fieldColor`                                 | Area colour, darker per field                                                                                                 |
+| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`                      | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
+| `farbeIn`                           | `colorOf`                                    | Colour of a node in a tree                                                                                                    |
+| `OHNE_KASTEN`                       | `NO_BOX`                                     | Style that switches off tap highlight and focus ring                                                                          |
+| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors`                  | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                          |
+| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF` (`wheelDrawing.ts`) | Drawing units of the small wheel                                                                                              |
+| `punkt`                             | `pointAt` (`wheelDrawing.ts`)                | Point on a circle for an angle                                                                                                |
+| (none, new)                         | `useMedia`                                   | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion` |
 
 ### Not ported (app specific)
 

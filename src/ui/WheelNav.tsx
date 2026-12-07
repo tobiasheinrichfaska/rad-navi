@@ -475,8 +475,8 @@ export function WheelNav({
     opacity: k === moving ? 0 : cover,
     marked: !transition && k === pageNow,
     choose: () => openPage(k),
-    // a page standing in two areas: say which one
-    label: `${s.node.name} · ${layout.groups[s.group]?.node.name ?? ''}`,
+    // a page standing in two areas: say which one (not when the page is its own area)
+    label: pageLabel(s.node, layout.groups[s.group]?.node),
   }));
   const ghost = (() => {
     if (!transition || moving === undefined) return undefined;
@@ -793,6 +793,12 @@ export function WheelNav({
  * A page's area for swiping to the page beside it. Not when the finger starts on something that
  * scrolls sideways itself (a wide table) or takes text.
  */
+/** Accessible name of a page piece: with its area when that is a different node with another name. */
+function pageLabel(page: NavNode, area: NavNode | undefined): string {
+  if (!area || area.id === page.id || area.name === page.name) return page.name;
+  return `${page.name} · ${area.name}`;
+}
+
 function SwipeArea({
   onSwipe,
   ownGestureSelector,
