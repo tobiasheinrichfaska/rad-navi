@@ -195,31 +195,51 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### shortcuts.ts
 
+| New                                                      | Meaning                                                                |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `HubShortcuts`                                           | `{ top?: string; bottom?: string }` node ids                           |
+| `assign`, `clear`, `isEmpty`                             | Pure changes of the shortcuts                                          |
+| `resolveShortcut`                                        | Index of the shortcut's page in a layout, or none (unset / stale)      |
+| `serializeShortcuts`, `parseShortcuts`, `cleanShortcuts` | Versioned JSON text form; strict, garbage gives `{}`                   |
+| `loadShortcuts`, `saveShortcuts`, `StorageLike`          | Storage wrapper over an injected storage (try/catch inside)            |
+| `fitLabel`                                               | A name fitted to a hub (shrunk, then cut)                              |
+| `hubTapAction`, `HubTapAction`                           | Tap chain of a hub: `'shortcut'`, else `'old'` action, else `'assign'` |
+
+### Hub shortcuts, UI (useShortcuts.ts, useHubGrab.ts, GearTrain.tsx)
+
+| New                                                                  | Meaning                                                                                                                                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useShortcuts`, `browserStorage`, `useHubGrab`, `HubDrag`, `HubCopy` | Shortcut state with storage (`useShortcuts.ts`), grab of a hub gear (`useHubGrab.ts`; `HubDrag` is defined in `hubGrabMachine.ts` and re-exported), the carried copy (`HubCopy`, `GearTrain.tsx`) |
+
+### gears.ts (additions)
+
+| New                        | Meaning                                            |
+| -------------------------- | -------------------------------------------------- |
+| `rootRadius`, `ringRadius` | Root radius of a gear and the ring drawn inside it |
+
+### position.ts (additions)
+
+| New              | Meaning                                             |
+| ---------------- | --------------------------------------------------- |
+| `GripWheel.zone` | `'turn' \| 'piece'` (new field), `useGrip().busy()` |
+
+### props.ts (additions: new `WheelNav` props and texts)
+
 | New                                                                              | Meaning                                                                                              |
 | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `HubShortcuts`                                                                   | `{ top?: string; bottom?: string }` node ids                                                         |
-| `assign`, `clear`, `isEmpty`                                                     | Pure changes of the shortcuts                                                                        |
-| `resolveShortcut`                                                                | Index of the shortcut's page in a layout, or none (unset / stale)                                    |
-| `serializeShortcuts`, `parseShortcuts`, `cleanShortcuts`                         | Versioned JSON text form; strict, garbage gives `{}`                                                 |
-| `loadShortcuts`, `saveShortcuts`, `StorageLike`                                  | Storage wrapper over an injected storage (try/catch inside)                                          |
-| `fitLabel`                                                                       | A name fitted to a hub (shrunk, then cut)                                                            |
-| `hubTapAction`, `HubTapAction`                                                   | Tap chain of a hub: `'shortcut'`, else `'old'` action, else `'assign'`                               |
-| `useShortcuts`, `browserStorage`, `useHubGrab`, `HubDrag`, `HubCopy`             | UI hooks and the carried copy                                                                        |
-| `gears.ts`: `rootRadius`, `ringRadius`                                           | Root radius of a gear and the ring drawn inside it                                                   |
 | `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`         | Start value, change callback, key for the package's own localStorage                                 |
 | `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns |
-| `GripWheel.zone`                                                                 | `'turn' \| 'piece'` (new field), `useGrip().busy()`                                                  |
+| `WheelNav` props `rememberKey`, `rememberStorage`                                | Opt-in wiring: key and optional storage (default `browserStorage()`)                                 |
 
 ### lastNode.ts
 
 New, no old counterpart (the original kept the page in app code).
 
-| New                                               | Meaning                                                                                                   |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `loadLastNode`                                    | Remembered node id from a storage under a key, or none when missing, invalid (`isValid`) or storage fails |
-| `saveLastNode`                                    | Stores the node id only (optionally only if `isValid`); errors swallowed                                  |
-| `NodeStorage`                                     | Injected storage (`getItem` / `setItem`) for the two functions                                            |
-| `WheelNav` props `rememberKey`, `rememberStorage` | Opt-in wiring: key and optional storage (default `browserStorage()`)                                      |
+| New            | Meaning                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `loadLastNode` | Remembered node id from a storage under a key, or none when missing, invalid (`isValid`) or storage fails |
+| `saveLastNode` | Stores the node id only (optionally only if `isValid`); errors swallowed                                  |
+| `NodeStorage`  | Injected storage (`getItem` / `setItem`) for the two functions                                            |
 
 ### scroll.ts
 

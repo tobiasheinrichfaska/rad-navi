@@ -186,9 +186,9 @@ describe('ring opened or left stands on a whole page (audit round 5)', () => {
 
 describe('effects hand no value to React as cleanup', () => {
   it('onOpenChange effect has a block body (a callback result must not become a cleanup)', () => {
-    const src = readFileSync('src/ui/WheelNav.tsx', 'utf8');
-    expect(src).not.toMatch(/useEffect\(\(\) => openChange\.current/);
-    expect(src).toMatch(
+    const text = src('ui/WheelNav.tsx');
+    expect(text).not.toMatch(/useEffect\(\(\) => openChange\.current/);
+    expect(text).toMatch(
       /useEffect\(\(\) => \{\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
     );
   });
@@ -200,8 +200,8 @@ describe('effects hand no value to React as cleanup', () => {
       'Frame.tsx',
       'useShortcuts.ts',
     ]) {
-      const src = readFileSync(`src/ui/${f}`, 'utf8');
-      const hits = [...src.matchAll(/useEffect\(\(\) => (?!\{)([^\n]*)/g)].map((m) => m[1]);
+      const text = src(`ui/${f}`);
+      const hits = [...text.matchAll(/useEffect\(\(\) => (?!\{)([^\n]*)/g)].map((m) => m[1]);
       for (const h of hits) expect(h).toMatch(/^stop,|^\(isOpen \? registerLevel/);
     }
   });
