@@ -65,3 +65,18 @@ export function turnAngle(steps: number, dx: number, pageAngle: number): number 
 export function wheelIsZoom(e: { readonly ctrlKey: boolean; readonly metaKey: boolean }): boolean {
   return e.ctrlKey || e.metaKey;
 }
+
+/** Notches closer together than this (ms) add up to the place already on its way. */
+export const QUICK_MS = 250;
+
+/** `wheelState.at` before the first notch: no earlier notch, so the first one is never "quick". */
+export const NO_NOTCH_YET = -Infinity;
+
+/**
+ * Does a notch at time `t` follow the previous one (at `at`) quickly? With `NO_NOTCH_YET` it never
+ * does. A plain 0 would count a notch within 250 ms of the page load as a follow-up and start from
+ * a target that was never set.
+ */
+export function followsQuickly(at: number, t: number): boolean {
+  return t - at < QUICK_MS;
+}

@@ -1,0 +1,92 @@
+import { expect, test } from './fixtures.ts';
+
+test.describe('canLeave', () => {
+  test('system back with a veto stays, history as it was; with consent it closes', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    const base = await nav.entryIndex;
+    await nav.app('setLeave', 'no');
+    await page.goBack();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await expect.poll(() => nav.entryIndex).toBe(base); // the entry was put back
+    await nav.app('setLeave', 'yes');
+    await page.goBack();
+    await nav.expectOpen(false);
+  });
+
+  test('an async answer: "no" stays, "yes" leaves', async ({ nav, page }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'async-no');
+    await page.goBack();
+    await expect.poll(() => nav.leaveCalls).toHaveLength(1);
+    await page.waitForTimeout(250); // longer than the app's answer time
+    await nav.expectOpen(true);
+    await nav.app('setLeave', 'async-yes');
+    await page.goBack();
+    await nav.expectOpen(false);
+    expect(await nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>null']);
+  });
+
+  test('the neighbour button is asked with the target page', async ({ nav, page }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await page.getByRole('button', { name: 'Next to: Avocado' }).click();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await page.waitForTimeout(150);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('setLeave', 'yes');
+    await page.getByRole('button', { name: 'Next to: Avocado' }).click();
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('the small wheel (back to the wheel) is asked too', async ({ nav, page }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await nav.expectOpen(true);
+    await nav.app('setLeave', 'async-yes');
+    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await nav.expectOpen(false);
+  });
+
+  test('navigateTo is asked unless it is forced', async ({ nav }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await nav.app('navigate', 'a/a4');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a4']);
+    await nav.page.waitForTimeout(150);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('navigate', 'a/a4', true); // force: no question, goes
+    await expect(nav.sheet).toContainText('Page Almond');
+    expect(await nav.leaveCalls).toEqual(['a/a2>a/a4']);
+  });
+
+  test('opening a page from the wheel and turning the wheels are not asked', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1');
+    await nav.app('setLeave', 'no');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Almond');
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await nav.leaveCalls).toEqual([]);
+  });
+
+  test('a view inside the page closes without asking', async ({ nav, page }) => {
+    await nav.goto('leave=1&start=b/b3');
+    await nav.app('setLeave', 'no');
+    await page.getByRole('button', { name: 'Open detail' }).click();
+    await page.goBack();
+    await expect(page.getByTestId('detail')).toBeHidden();
+    expect(await nav.leaveCalls).toEqual([]);
+  });
+});

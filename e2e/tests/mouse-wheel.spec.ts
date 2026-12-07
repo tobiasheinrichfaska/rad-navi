@@ -15,6 +15,16 @@ async function recordPrevented(nav: Nav): Promise<void> {
 }
 
 test.describe('mouse wheel', () => {
+  test('the very first notch after the load turns exactly one page', async ({ nav, page }) => {
+    // regression: a notch within 250 ms of the load used to count as a follow-up of an earlier one
+    await page.goto('http://harness.test/');
+    await nav.frame.waitFor();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Apricot');
+  });
+
   test('upper wheel: down on the right half turns back one page, on the left half forward', async ({
     nav,
     page,

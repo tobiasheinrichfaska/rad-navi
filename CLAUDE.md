@@ -91,7 +91,7 @@ npm install
 npm run typecheck
 npm test            # 396 tests on 2026-12-07 (logic 217, ui 179; 395 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build) and from other working directories (`cd tests && npx vitest run --root ..`); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
-npm run e2e         # browser tests, NOT part of `npm test` (45 tests on 2026-12-07, about 25 s)
+npm run e2e         # browser tests, NOT part of `npm test` (73 tests on 2026-12-07, about 40 s)
 ```
 
 The app-word check in `tests/ui/coupling.test.ts` reads its word list at run time (never from the repo): locally
@@ -104,8 +104,8 @@ keyboard, system back, small wheel), back gesture (hash link, inner level, reloa
 no extra history entry), mouse wheel (direction, notch = one page, touchpad sums, Ctrl+wheel left to
 the browser), drag and touch swipe, hub shortcuts (tap, drag/drop, idler delete, reload survival,
 finger lift of the copy), keyboard (Tab, Enter/Space, Shift+Enter, Delete), reduced motion and dark
-mode (also switched while running), landscape 667x335. The suite is in `e2e/` so `vitest` never
-collects it; `npm test` does not depend on it and is not slower. Counted separately: 45 e2e tests.
+mode (also switched while running), landscape 667x335, and the opt-in props `navigateTo` (page, area, container, nonce), `badge` (pill, tap through, run-time change), `canLeave` (veto/consent, sync and async, neighbour button, small wheel, `force`), `keyboardEscape` / `keyboardArrows` (Esc, arrows, fields left alone). The harness switches them by query string (`badge=1`, `leave=1`, `keys=1`) and `window.__app`. The suite is in `e2e/` so `vitest` never
+collects it; `npm test` does not depend on it and is not slower. Counted separately: 73 e2e tests in 12 files.
 
 - Needs a Chromium: `npx playwright install chromium` once, or `PLAYWRIGHT_CHROMIUM_PATH=<chrome binary>`
   to use an existing one (the Playwright version in `package-lock.json` expects the matching build
@@ -295,12 +295,11 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - **`canLeave` limits (2026-12-07):** no timeout (a never-settling promise blocks leaving; the app's dialog must end); no `beforeunload` (closing the tab, reload); after a "no" to a multi-step `history.go(-n)` the page stays but its entry sits after the entry jumped to (the url is that entry's, the entries after it are gone); a request to leave while a question is open is dropped, also a `navigateTo` without `force` (its nonce is spent: the app asks again); iOS edge-swipe preview and the shape of the dialog are hand-test only (MT-12). `canLeave` is read at the time of the request (a prop change during an open question does not affect it). Esc and the arrow keys go through the same check (see Keyboard).
 - **`navigateTo` and a finger on a wheel (2026-12-07):** a request is only held back while an open/close animation runs, not while a finger holds a wheel; the wheel then jumps under the finger. Rare, not changed. A request that targets a page of a ring other than the one shown is set without the opening animation. The remembered page (`rememberKey`) stores only top-ring pages, as for a tap.
 - **Badge pills are best effort on small screens (2026-12-07):** the pill is left out where its piece or ring is too small (the label still has the text), so on a phone in landscape or with many pages some pieces show none. Pill and name sizes are fixed estimates (text width by character class), not measured. The two pills at the contact of the two rings can sit next to each other. Looks and legibility on a device: MT-11 only. The app's `badge` function runs on every render (also while turning): no caching in the package.
-- **First mouse-wheel notch right after the page load (2026-12-07, found by the e2e suite):** the
-  quick-succession check in `WheelNav` (`e.timeStamp - w.at < 250`, `w.at` starts at 0) treats a notch
-  within 250 ms of the page load as a follow-up of an earlier one and starts from `w.target` (0)
-  instead of the shown position, so it can turn by several pages. Observed: the first notch 0.4 s
-  after load jumped Avocado to Cashew (three pages back). Not reachable by a person; the e2e helper
-  waits 600 ms after load. Not changed here.
+- **First mouse-wheel notch right after the page load (fixed 2026-12-07, found by the e2e suite):** the
+  quick-succession check in `WheelNav` used `e.timeStamp - w.at < 250` with `w.at` starting at 0, so a
+  notch within 250 ms of the page load counted as a follow-up and started from a target that was never
+  set (observed: Avocado to Cashew, three pages). `w.at` now starts at `NO_NOTCH_YET` (`-Infinity`,
+  `followsQuickly` in `src/logic/scroll.ts`); guarded by unit tests and an e2e test, no waiting in the helper.
 - **Keyboard limits (2026-12-07):** the keys do not move focus: after the wheels turn, Enter does not open the page at the contact (Tab to its piece, as before); after a page opens or closes focus is on the document (MT-06). Directions follow the tree order, no mirroring for RTL. Screen readers in browse mode keep the arrows (normal). An app handler on `document` that reads Esc without `preventDefault` gets Esc as well (leave `keyboardEscape` off, or register the view with `useInnerLevel`). Custom widgets that read these keys but have no role from the list (a plain `div` with a key handler that does not call `preventDefault`) are not recognised: mark them with `ownGestureSelector`. Real keyboards, screen readers and the Esc/arrow feel on devices: MT-13 only.
 - **Not consumed by any app yet**; not published to npm. Git tags v0.1.0, v0.1.1 and v0.2.0 exist (v0.2.0 breaking: `keyboardFocus`, the back button of `Placeholder` and `WheelTexts.backButton` removed). Apps take it by Git tag.
 - Dropped from the original: the practice run, the hint line, the close button and the built-in test

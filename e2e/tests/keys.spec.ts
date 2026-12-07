@@ -1,0 +1,111 @@
+import { expect, test } from './fixtures.ts';
+
+test.describe('keyboardEscape', () => {
+  test('Esc closes a view inside the page first, then the page', async ({ nav, page }) => {
+    await nav.goto('keys=1&start=b/b3');
+    await page.getByRole('button', { name: 'Open detail' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('detail')).toBeHidden();
+    await nav.expectOpen(true);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test('Esc on an inner ring goes up one ring; on the top wheel nothing happens', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.app('navigate', 'c/box');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.settled();
+    await page.keyboard.press('Escape');
+    await expect(nav.piece('Apple')).toBeAttached();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await expect(nav.piece('Apple')).toBeAttached();
+    await nav.expectOpen(false);
+  });
+
+  test('Esc is left alone in a field', async ({ nav, page }) => {
+    await nav.goto('keys=1&start=a/a2');
+    await page.getByLabel('Notes').focus();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await nav.expectOpen(true);
+  });
+
+  test('Esc asks canLeave and a veto keeps the page', async ({ nav, page }) => {
+    await nav.goto('keys=1&leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await nav.expectOpen(true);
+    await nav.app('setLeave', 'yes');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test('without the props the keys do nothing', async ({ nav, page }) => {
+    await nav.goto('start=a/a2');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+});
+
+test.describe('keyboardArrows', () => {
+  test('on an open page Left/Right show the page before/after, Up/Down stay free', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=a/a2');
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await page.keyboard.press('ArrowLeft');
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await page.keyboard.press('ArrowLeft');
+    await expect(nav.sheet).toContainText('Page Apple');
+    await page.keyboard.press('ArrowLeft'); // area ends: nothing
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(200);
+    await expect(nav.sheet).toContainText('Page Apple');
+  });
+
+  test('in a field the arrows keep their own job', async ({ nav, page }) => {
+    await nav.goto('keys=1&start=a/a2');
+    const input = page.getByLabel('Notes');
+    await input.fill('abc');
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(200);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    const caret = await input.evaluate((el: HTMLInputElement) => el.selectionStart);
+    expect(caret).toBe(2); // the caret moved: the field got the key
+  });
+
+  test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond');
+    await page.keyboard.press('ArrowLeft');
+    await nav.expectCurrent('Avocado');
+    await page.keyboard.press('ArrowDown');
+    await expect
+      .poll(async () => ['Beet', 'Anchors', 'Details', 'Bean'].includes(await nav.current()))
+      .toBe(true);
+    await page.keyboard.press('ArrowUp');
+    await expect
+      .poll(async () => ['Apple', 'Apricot', 'Avocado', 'Almond'].includes(await nav.current()))
+      .toBe(true);
+  });
+
+  test('with canLeave a neighbour by key is asked', async ({ nav, page }) => {
+    await nav.goto('keys=1&leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+});

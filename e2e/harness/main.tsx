@@ -1,10 +1,12 @@
 // Test harness: mounts WheelNav with the fixed tree. Options come from the query string:
 //   remember=1   rememberKey set      shortcuts=1   shortcutsStorageKey set
+//   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
+//   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { WheelNav, useInnerLevel } from '../../src/index.ts';
+import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
 
 declare global {
@@ -55,21 +57,71 @@ function pageFor(page: string) {
   return (
     <div>
       <h2>Page {PAGES[page]?.name}</h2>
+      <input aria-label="Notes" />
     </div>
   );
 }
 
+type LeaveMode = 'yes' | 'no' | 'async-yes' | 'async-no';
+
+declare global {
+  interface Window {
+    __app: {
+      /** A navigateTo request (a new nonce each call; `force` skips canLeave). */
+      navigate: (node: string, force?: boolean) => void;
+      /** The same with an explicit nonce (to repeat one). */
+      request: (node: string, nonce: number, force?: boolean) => void;
+      /** Replaces the badge texts by node id. */
+      setBadges: (badges: Record<string, string>) => void;
+      /** How canLeave answers from now on. */
+      setLeave: (mode: LeaveMode) => void;
+    };
+    /** Every canLeave question: `from>to`. */
+    __leaveCalls: string[];
+  }
+}
+window.__leaveCalls = [];
+
 const q = new URLSearchParams(location.search);
-createRoot(document.getElementById('root')!).render(
-  <WheelNav
-    tree={buildTree()}
-    pages={PAGES}
-    pageFor={pageFor}
-    onOpenChange={(n) => log(`open:${n}`)}
-    onStep={() => log('step')}
-    onPage={(p) => log(`page:${p}`)}
-    {...(q.get('start') ? { startNode: q.get('start') as string } : {})}
-    {...(q.get('remember') ? { rememberKey: 'e2e-last' } : {})}
-    {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
-  />,
-);
+
+function App() {
+  const [nav, setNav] = useState<NavigateTo | undefined>(undefined);
+  const [badges, setBadges] = useState<Record<string, string>>(
+    q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
+  );
+  const leave = useRef<LeaveMode>('yes');
+  const nonce = useRef(0);
+  window.__app = {
+    navigate: (node, force) =>
+      setNav({ node, nonce: ++nonce.current, ...(force ? { force } : {}) }),
+    request: (node, n, force) => setNav({ node, nonce: n, ...(force ? { force } : {}) }),
+    setBadges,
+    setLeave: (m) => (leave.current = m),
+  };
+  const canLeave = (change: { from: string; to: string | null }) => {
+    window.__leaveCalls.push(`${change.from}>${change.to}`);
+    const m = leave.current;
+    if (m === 'yes') return true;
+    if (m === 'no') return false;
+    return new Promise<boolean>((resolve) => setTimeout(() => resolve(m === 'async-yes'), 60));
+  };
+  return (
+    <WheelNav
+      tree={buildTree()}
+      pages={PAGES}
+      pageFor={pageFor}
+      onOpenChange={(n) => log(`open:${n}`)}
+      onStep={() => log('step')}
+      onPage={(p) => log(`page:${p}`)}
+      {...(q.get('start') ? { startNode: q.get('start') as string } : {})}
+      {...(q.get('remember') ? { rememberKey: 'e2e-last' } : {})}
+      {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
+      {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
+      {...(q.get('leave') ? { canLeave } : {})}
+      {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
+      {...(nav ? { navigateTo: nav } : {})}
+    />
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

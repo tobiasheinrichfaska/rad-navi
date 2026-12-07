@@ -57,16 +57,19 @@ async function watchTransitions(nav: Nav): Promise<void> {
  * query's change event fired, then React flushed the state it set (a macro task) and painted.
  */
 async function switchReducedMotion(nav: Nav, value: 'reduce' | 'no-preference'): Promise<void> {
-  const changed = nav.page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
+  // register the listener first, so the change cannot be missed
+  await nav.page.evaluate(() => {
+    (window as unknown as { __mediaChanged: Promise<void> }).__mediaChanged = new Promise<void>(
+      (resolve) =>
         matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => resolve(), {
           once: true,
         }),
-      ),
-  );
+    );
+  });
   await nav.page.emulateMedia({ reducedMotion: value });
-  await changed;
+  await nav.page.evaluate(
+    () => (window as unknown as { __mediaChanged: Promise<void> }).__mediaChanged,
+  );
   await nav.page.evaluate(
     () =>
       new Promise<void>((resolve) =>

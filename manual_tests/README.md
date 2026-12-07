@@ -24,6 +24,11 @@ dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtes
 | MT-06 Tastaturfokus       | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf                                                                        | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
 | MT-09 Kurzbefehle         | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger                                                          | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
 
+| MT-10 `navigateTo` | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung | Aussehen der Animation, Zusammenspiel mit der echten App |
+| MT-11 `badge` | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus |
+| MT-12 `canLeave` | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force` | System-Zurück auf dem Gerät, eigener Dialog der App |
+| MT-13 Tastatur | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt | Bildschirmleser, echte Tastaturen |
+
 MT-07 und MT-08 bleiben ganz von Hand.
 
 ## Testdateien

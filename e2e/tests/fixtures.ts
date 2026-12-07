@@ -29,9 +29,6 @@ export class Nav {
   async goto(query = ''): Promise<void> {
     await this.page.goto(`${ORIGIN}/${query ? `?${query}` : ''}`);
     await this.frame.waitFor(); // the wheel, or an open page when the app starts on one
-    // Wheel events within 250 ms of the page load read a stale "quick succession" start value
-    // (known quirk of the first notch, see CLAUDE.md): real users never scroll that early.
-    await this.page.waitForFunction(() => performance.now() > 600);
   }
 
   get wheel(): Locator {
@@ -49,6 +46,19 @@ export class Nav {
   }
   hub(which: 'top' | 'bottom'): Locator {
     return this.page.locator(`svg g[data-hub="${which}"]`);
+  }
+  /** Calls the app hook: window.__app.<method>(...args). */
+  async app<K extends 'navigate' | 'request' | 'setBadges' | 'setLeave'>(
+    method: K,
+    ...args: Parameters<AppApi[K]>
+  ): Promise<void> {
+    await this.page.evaluate(
+      ([m, a]) => (window.__app[m as K] as (...x: unknown[]) => void)(...(a as unknown[])),
+      [method, args] as const,
+    );
+  }
+  get leaveCalls(): Promise<string[]> {
+    return this.page.evaluate(() => window.__leaveCalls.slice());
   }
   get log(): Promise<string[]> {
     return this.page.evaluate(() => window.__log.slice());
@@ -214,3 +224,11 @@ export const test = base.extend<{ nav: Nav }>({
 });
 
 export { expect };
+
+/** The harness' app hooks (see e2e/harness/main.tsx). */
+export interface AppApi {
+  navigate: (node: string, force?: boolean) => void;
+  request: (node: string, nonce: number, force?: boolean) => void;
+  setBadges: (badges: Record<string, string>) => void;
+  setLeave: (mode: 'yes' | 'no' | 'async-yes' | 'async-no') => void;
+}
