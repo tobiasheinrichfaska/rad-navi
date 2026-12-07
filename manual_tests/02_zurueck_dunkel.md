@@ -27,6 +27,10 @@
 
 **Zusatzschritt (Hash-Link in der offenen Seite):** Eine Seite öffnen, die einen Anker-Link (`<a href="#x">`) enthält, ihn antippen. Erwartet: die Seite bleibt offen. Danach Zurück: die Seite bleibt (Rücksprung auf ihren Eintrag), noch einmal Zurück: die Seite schließt. Bekannt: schließt man die Seite nach dem Anker in der App, bleiben zwei Einträge (Seite, Anker) im Verlauf, Zurück braucht dann ein bis zwei Gesten mehr; notieren, wie viele.
 
+**Zusatzschritt (Sprung über mehrere Einträge):** Zwei Anker-Links nacheinander in der Hauptansicht antippen (`#a`, `#b`), dann eine Seite öffnen und per Verlaufsmenü (Zurück-Taste lang drücken, falls vorhanden) zwei Einträge zurückspringen. Erwartet (Browser mit Navigation-API, z. B. Chrome, aktuelles Safari): die Seite schließt. Bekannte Einschränkung ohne Navigation-API: die Seite bleibt offen, bis ein anderes Dokument erreicht wird; notieren, welcher Browser.
+
+**Zusatzschritt (App ändert die URL bei offener Seite):** Eine Seite öffnen, die App ändert per `replaceState` die Query, dann einen Anker-Link in der Seite antippen. Erwartet (mit Navigation-API): die Seite bleibt offen. Ohne Navigation-API schließt sie (bekannt); notieren.
+
 **Zusatzschritt (Neuladen mit offener Seite):** Mit `rememberKey` eine Seite öffnen, die Seite neu laden (sie öffnet wieder), dann Zurück. Erwartet: die Seite schließt mit einer Geste, kein wirkungsloser Zurück-Druck.
 
 ## MT-03: Hell und Dunkel

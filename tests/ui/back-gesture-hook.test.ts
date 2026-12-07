@@ -1,0 +1,266 @@
+// Behaviour of useBackGesture against a fake window/history (no DOM library): React's hooks are
+// replaced by a tiny runner, `history`, `location`, `window` and `navigation` by a stub that fires
+// popstate like a browser does. Real-browser checks (Chromium) are listed in CLAUDE.md.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Ref = { current: unknown };
+const runner = {
+  refs: [] as Ref[],
+  effects: [] as Array<{ deps?: unknown[] | undefined; cleanup?: (() => void) | void | undefined }>,
+  ri: 0,
+  ei: 0,
+  pending: [] as Array<() => void>,
+};
+
+vi.mock('react', () => ({
+  useRef: (initial: unknown) => {
+    const i = runner.ri++;
+    return (runner.refs[i] ??= { current: initial });
+  },
+  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
+    const i = runner.ei++;
+    const prev = runner.effects[i];
+    const same =
+      prev &&
+      deps &&
+      prev.deps &&
+      deps.length === prev.deps.length &&
+      deps.every((d, k) => d === prev.deps![k]);
+    if (same) return;
+    runner.pending.push(() => {
+      if (prev && typeof prev.cleanup === 'function') prev.cleanup();
+      runner.effects[i] = { deps, cleanup: fn() };
+    });
+  },
+}));
+
+import { useBackGesture } from '../../src/ui/useBackGesture.ts';
+import { registerLevel } from '../../src/ui/innerLevels.ts';
+import { ENTRY } from '../../src/ui/backEntry.ts';
+
+interface Entry {
+  href: string;
+  state: unknown;
+  key: string;
+}
+
+class FakeBrowser {
+  entries: Entry[] = [];
+  idx = -1;
+  listeners: Array<() => void> = [];
+  n = 0;
+  constructor(public withNavigation: boolean) {
+    this.entries.push({ href: 'https://app.example/?r=prev', state: null, key: 'k' + this.n++ });
+    this.idx = 0;
+  }
+  get cur() {
+    return this.entries[this.idx]!;
+  }
+  pop = () => this.listeners.forEach((l) => l());
+  api() {
+    const b = this;
+    const history = {
+      get state() {
+        return b.cur.state;
+      },
+      get length() {
+        return b.entries.length;
+      },
+      pushState(state: unknown, _t: string, url?: string) {
+        b.entries.splice(b.idx + 1);
+        b.entries.push({ href: url ?? b.cur.href, state, key: 'k' + b.n++ });
+        b.idx++;
+      },
+      replaceState(state: unknown, _t: string, url?: string) {
+        b.cur.state = state;
+        if (url) b.cur.href = url;
+      },
+      back() {
+        history.go(-1);
+      },
+      go(d: number) {
+        const to = b.idx + d;
+        if (to < 0 || to >= b.entries.length) return;
+        b.idx = to;
+        queueMicrotask(b.pop); // popstate is asynchronous for a history traversal
+      },
+    };
+    const location = {
+      get href() {
+        return b.cur.href;
+      },
+    };
+    const navigation = b.withNavigation
+      ? {
+          get currentEntry() {
+            return { key: b.cur.key, index: b.idx };
+          },
+          entries: () => b.entries.map((e, i) => ({ key: e.key, index: i, url: e.href })),
+        }
+      : undefined;
+    return {
+      history,
+      location,
+      navigation,
+      window: {
+        addEventListener: (_: string, l: () => void) => b.listeners.push(l),
+        removeEventListener: (_: string, l: () => void) => {
+          b.listeners = b.listeners.filter((x) => x !== l);
+        },
+      },
+    };
+  }
+  /** a fragment link / `location.hash = …`: new entry, state null, popstate fires. */
+  hash(h: string) {
+    const base = this.cur.href.split('#')[0];
+    this.entries.splice(this.idx + 1);
+    this.entries.push({ href: `${base}#${h}`, state: null, key: 'k' + this.n++ });
+    this.idx++;
+    this.pop();
+  }
+  push(href: string) {
+    this.entries.splice(this.idx + 1);
+    this.entries.push({ href, state: null, key: 'k' + this.n++ });
+    this.idx++;
+  }
+}
+
+const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+function setup(withNavigation: boolean) {
+  const b = new FakeBrowser(withNavigation);
+  b.push('https://app.example/?r=app');
+  const api = b.api();
+  vi.stubGlobal('history', api.history);
+  vi.stubGlobal('location', api.location);
+  vi.stubGlobal('window', api.window);
+  vi.stubGlobal('navigation', api.navigation);
+  const back = vi.fn();
+  let open: string | null = null;
+  const render = () => {
+    runner.ri = 0;
+    runner.ei = 0;
+    runner.pending = [];
+    useBackGesture(open, back);
+    runner.pending.forEach((f) => f());
+  };
+  const setOpen = (o: string | null) => {
+    open = o;
+    render();
+  };
+  render();
+  return { b, back, setOpen };
+}
+
+beforeEach(() => {
+  runner.refs = [];
+  runner.effects = [];
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
+  it('opens with one entry, a real back closes the page', async () => {
+    const { b, back, setOpen } = setup(nav);
+    const before = b.entries.length;
+    setOpen('a');
+    expect(b.entries.length).toBe(before + 1);
+    expect(b.cur.state).toEqual(ENTRY);
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a fragment step and the way back keep the page, the next back closes it', async () => {
+    const { b, back, setOpen } = setup(nav);
+    setOpen('a');
+    b.hash('x');
+    expect(back).not.toHaveBeenCalled();
+    b.api().history.back(); // onto the page entry
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    b.api().history.back(); // out of the page
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('closing in the app takes the entry away and its popstate is ignored', async () => {
+    const { b, back, setOpen } = setup(nav);
+    const idx = b.idx;
+    setOpen('a');
+    setOpen(null);
+    await tick();
+    expect(b.idx).toBe(idx);
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('page to page does not add an entry; an inner level closes first and keeps the entry', async () => {
+    const { b, back, setOpen } = setup(nav);
+    setOpen('a');
+    const len = b.entries.length;
+    setOpen('b');
+    expect(b.entries.length).toBe(len);
+    const off = registerLevel(() => undefined);
+    b.api().history.back();
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    expect(b.cur.state).toEqual(ENTRY); // re-pushed
+    off();
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('F1: a surviving entry is reused and closing leads to the app entry, not further back', async () => {
+    const { b, setOpen } = setup(nav);
+    const appIdx = b.idx;
+    setOpen('a');
+    b.hash('x');
+    setOpen(null); // in-app close after a hash step: back onto the page entry
+    await tick();
+    expect(b.cur.state).toEqual(ENTRY);
+    const len = b.entries.length;
+    setOpen('a'); // reuse, no push
+    expect(b.entries.length).toBe(len);
+    setOpen(null);
+    await tick();
+    expect(b.idx).toBe(appIdx);
+    expect(b.cur.href).toBe('https://app.example/?r=app');
+  });
+});
+
+describe('useBackGesture with the Navigation API', () => {
+  it('F2: a jump over several entries onto an earlier hash entry of the same page is a real back', async () => {
+    const b0 = new FakeBrowser(true);
+    b0.push('https://app.example/?r=app#a');
+    b0.push('https://app.example/?r=app#b');
+    const api = b0.api();
+    vi.stubGlobal('history', api.history);
+    vi.stubGlobal('location', api.location);
+    vi.stubGlobal('window', api.window);
+    vi.stubGlobal('navigation', api.navigation);
+    const back = vi.fn();
+    runner.ri = 0;
+    runner.ei = 0;
+    runner.pending = [];
+    useBackGesture('a', back);
+    runner.pending.forEach((f) => f());
+    api.history.go(-2);
+    await tick();
+    expect(b0.cur.href).toBe('https://app.example/?r=app#a');
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('F3: the app replacing the url (query, state) after opening does not turn a hash step into a close', async () => {
+    const { b, back, setOpen } = setup(true);
+    setOpen('a');
+    b.api().history.replaceState(null, '', 'https://app.example/?r=app&q=2');
+    b.hash('x');
+    expect(back).not.toHaveBeenCalled();
+    b.api().history.back();
+    await tick();
+    expect(back).not.toHaveBeenCalled(); // landed on the page entry (state wiped, same position)
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+});
