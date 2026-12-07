@@ -29,9 +29,14 @@ export interface WheelTexts {
   readonly shortcutEmpty: string;
   /** Shown on the idler gear while a hub gear is carried over it: drop to remove the shortcut. */
   readonly shortcutDelete: string;
+  /**
+   * Label of a ring piece that has a badge (`WheelNavProps.badge`), with the badge in full (also when
+   * the pill shows it cut or not at all). Optional, so apps that type a complete `WheelTexts` keep compiling.
+   */
+  readonly badged?: (name: string, badge: string) => string;
 }
 
-export const DEFAULT_TEXTS: WheelTexts = {
+export const DEFAULT_TEXTS: Required<WheelTexts> = {
   navigation: 'Navigation',
   path: 'Path',
   jumpToTarget: 'Jump to the suggested page',
@@ -44,6 +49,7 @@ export const DEFAULT_TEXTS: WheelTexts = {
   shortcutAssign: (name) => `Set shortcut to ${name}`,
   shortcutEmpty: 'Set shortcut to the current page',
   shortcutDelete: 'Remove shortcut',
+  badged: (name, badge) => `${name}, ${badge}`,
 };
 
 /** An extra round button in the upper hub (and, without a jump target, the lower one). */
@@ -136,6 +142,18 @@ export interface WheelNavProps {
    * Without the prop nothing changes.
    */
   readonly navigateTo?: NavigateTo | undefined;
+  /**
+   * A short text per node shown as a small upright pill on the outer rim of its ring piece (pages
+   * above, areas below), for example a count of open items: `(node) => count > 0 ? String(count) : undefined`.
+   * `undefined` or an empty text = no badge. The pill shows at most 3 characters (longer: cut, ending
+   * with `…`); the full text always goes into the piece's screen reader label (`WheelTexts.badged`),
+   * also where the piece is too narrow for a pill. The pill takes no taps. The function runs on every
+   * render of the wheels (also while they turn): keep it cheap and pure, and give it the app's current
+   * state (a new function or new data re-renders the wheels). One that throws gives no badge. Planned
+   * pieces show it dimmed like their name. The page view (path bar, small wheel, neighbour buttons)
+   * shows none. Without the prop nothing changes.
+   */
+  readonly badge?: ((node: NavNode) => string | undefined) | undefined;
   /** Texts; missing ones come from `DEFAULT_TEXTS`. */
   readonly texts?: Partial<WheelTexts> | undefined;
 }

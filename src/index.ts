@@ -70,6 +70,19 @@ export {
   type RouteStep,
 } from './logic/route.ts';
 
+// Logic: badge pill on a ring piece (prop `badge`)
+export {
+  BADGE_FONT,
+  BADGE_HEIGHT,
+  BADGE_MAX_CHARS,
+  MIN_NAME_FONT,
+  badgeFor,
+  cleanBadge,
+  clipBadge,
+  fitBadge,
+  type BadgeBox,
+} from './logic/badge.ts';
+
 // Logic: ring layout
 export {
   TOP,

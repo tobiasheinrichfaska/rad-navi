@@ -1,6 +1,7 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
 import { wedgePath, type Wedge } from '../logic/wheel.ts';
+import { fitBadge } from '../logic/badge.ts';
 import { fontSizeForRay, rayTextRotation } from '../logic/ring.ts';
 import { NO_BOX, type Surfaces } from './colors.ts';
 import { DEFAULT_TEXTS } from './props.ts';
@@ -46,6 +47,8 @@ export interface RingPiece {
   readonly marked?: boolean;
   /** Name for screen readers when the piece's name alone is ambiguous (a page in two areas). */
   readonly label?: string;
+  /** The app's badge text for this piece (full, as given); the pill shows it cut, the label in full. */
+  readonly badge?: string | undefined;
   /** Keyboard and screen readers open it (pointer taps go through the wheel). */
   readonly choose?: () => void;
 }
@@ -63,6 +66,7 @@ export function Ring({
   baseFont,
   seeThrough = 1,
   plannedLabel = DEFAULT_TEXTS.planned,
+  badgedLabel,
   surfaces,
   initialFocusedId,
 }: {
@@ -75,23 +79,38 @@ export function Ring({
   /** Fill opacity of the pieces: below 1 something behind the ring shows through. */
   seeThrough?: number;
   plannedLabel?: string;
+  /** Label of a piece with a badge: (name, badge); default `DEFAULT_TEXTS.badged`. */
+  badgedLabel?: ((name: string, badge: string) => string) | undefined;
   surfaces: Surfaces;
   /** Start value of the keyboard-focused piece (for rendering checks). */
   initialFocusedId?: string;
 }) {
   // the focused piece's contour is drawn after all pieces, so no neighbour covers it
   const [focusedId, setFocusedId] = useState<string | undefined>(initialFocusedId);
-  const middle = (inner + outer) / 2;
+  const badged = badgedLabel ?? DEFAULT_TEXTS.badged;
+  // where each badge pill sits (none: no badge, or no room); the name makes room for it
+  const pills = new Map(
+    pieces.map(
+      (s) =>
+        [
+          s.id,
+          fitBadge(s.badge, s.wedge, inner, outer, { text: s.node.name, base: baseFont }),
+        ] as const,
+    ),
+  );
   return (
     <g transform={`translate(${cx} ${cy})`}>
       {pieces.map((s) => {
-        const text = pointAt(s.wedge.middle, middle);
+        const pill = pills.get(s.id);
+        const nameEnd = outer - (pill?.reserve ?? 0);
+        const text = pointAt(s.wedge.middle, (inner + nameEnd) / 2);
+        const baseName = `${s.label ?? s.node.name}${s.node.planned ? plannedLabel : ''}`;
         const keyboard = s.choose
           ? {
               role: 'button',
               tabIndex: 0,
               style: NO_BOX,
-              'aria-label': `${s.label ?? s.node.name}${s.node.planned ? plannedLabel : ''}`,
+              'aria-label': s.badge ? badged(baseName, s.badge) : baseName,
               onKeyDown: (e: KeyboardEvent) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
@@ -132,13 +151,48 @@ export function Ring({
                 dominantBaseline="central"
                 fill="#fff"
                 opacity={s.labelOpacity ?? 1}
-                fontSize={fontSizeForRay(s.node.name, outer - inner, baseFont)}
+                fontSize={fontSizeForRay(s.node.name, nameEnd - inner, baseFont)}
                 fontWeight={s.marked ? 700 : 600}
                 style={{ pointerEvents: 'none' }}
               >
                 {s.node.name}
               </text>
             )}
+          </g>
+        );
+      })}
+      {pieces.map((s) => {
+        const pill = pills.get(s.id);
+        if (!pill) return null;
+        return (
+          <g
+            key={`badge-${s.id}`}
+            data-badge={s.id}
+            aria-hidden="true"
+            transform={`translate(${pill.x} ${pill.y})`}
+            opacity={(s.opacity ?? 1) * (s.node.planned ? 0.5 : 1) * (s.labelOpacity ?? 1)}
+            style={{ pointerEvents: 'none' }}
+          >
+            <rect
+              x={-pill.width / 2}
+              y={-pill.height / 2}
+              width={pill.width}
+              height={pill.height}
+              rx={pill.height / 2}
+              fill={surfaces.text}
+              stroke={surfaces.ground}
+              strokeWidth={1.5}
+            />
+            <text
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={surfaces.ground}
+              fontSize={pill.fontSize}
+              fontWeight={700}
+              style={{ pointerEvents: 'none' }}
+            >
+              {pill.text}
+            </text>
           </g>
         );
       })}
