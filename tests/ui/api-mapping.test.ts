@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
@@ -44,5 +45,85 @@ describe('docs/api-mapping.md', () => {
   it('lists every exported name in backticks, not only in prose', () => {
     const prose = names.filter((n) => !codeTokens.has(n));
     expect(prose).toEqual([]);
+  });
+
+  // Reverse direction: what the document promises as "New" must still exist.
+  //
+  // Checked: every backtick token in the "New" column of every table. A token passes when it is
+  //   - an export of src/index.ts, or
+  //   - a member that is still declared in src (`name:` / `name?:` as property, parameter or
+  //     field, e.g. the `WheelNav` props, `WheelTexts` entries, `GripWheel.zone`), or
+  //   - a string literal used in src (`'ring'`, `'group'`, `'page'` of `Step.type`), or
+  //   - the name of a source file (`innerLevels`), or a file extension (`ts`).
+  // Limit: the member and literal rules only prove that the word is declared somewhere in src, not
+  // that it belongs to the type the row names (a renamed prop would pass while another type still
+  // has a member of that name). Exported names are checked exactly. The "Old" column and the
+  // "Meaning" column are free text and are not checked.
+  describe('every documented new name still exists', () => {
+    const srcDir = fileURLToPath(new URL('src/', root));
+    const srcFiles = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? srcFiles(`${dir}${e.name}/`) : [`${dir}${e.name}`],
+      );
+    const files = srcFiles(srcDir);
+    const srcText = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    const fileBases = new Set(
+      files.map((f) =>
+        f
+          .split('/')
+          .pop()!
+          .replace(/\.[^.]+$/, ''),
+      ),
+    );
+    const exported = new Set(names);
+
+    function newColumnTokens(): { token: string; line: string }[] {
+      const found: { token: string; line: string }[] = [];
+      let col = -1;
+      for (const line of mapping.split('\n')) {
+        if (!line.startsWith('|')) {
+          col = -1;
+          continue;
+        }
+        const cells = line
+          .replace(/\\\|/g, '\u0001')
+          .split('|')
+          .slice(1, -1)
+          .map((c) => c.trim());
+        const header = cells.indexOf('New');
+        if (header >= 0) {
+          col = header;
+          continue;
+        }
+        if (col < 0 || /^[-\s]+$/.test(cells[0] ?? '')) continue;
+        for (const m of (cells[col] ?? '').matchAll(/`([^`]+)`/g)) {
+          for (const token of m[1]!.split(/[^\w]+/)) if (token) found.push({ token, line });
+        }
+      }
+      return found;
+    }
+
+    const declared = (t: string): boolean =>
+      exported.has(t) ||
+      ['ts', 'tsx'].includes(t) ||
+      fileBases.has(t) ||
+      new RegExp(`(?<![\\w])${t}\\??\\s*:`).test(srcText) ||
+      srcText.includes(`'${t}'`);
+
+    it('reads the New column of the tables', () => {
+      expect(newColumnTokens().length).toBeGreaterThan(150);
+    });
+
+    it('finds each of them in src', () => {
+      const gone = newColumnTokens()
+        .filter(({ token }) => !declared(token))
+        .map(({ token }) => token);
+      expect([...new Set(gone)]).toEqual([]);
+    });
+
+    it('is not vacuous: a vanished name would be caught', () => {
+      expect(declared('noSuchExportAnywhere')).toBe(false);
+      expect(declared('WheelNav')).toBe(true);
+    });
   });
 });
