@@ -22,7 +22,7 @@ test.describe('keyboardEscape', () => {
     await page.keyboard.press('Escape');
     await expect(nav.piece('Apple')).toBeAttached();
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(200);
+    await nav.quiet(13);
     await expect(nav.piece('Apple')).toBeAttached();
     await nav.expectOpen(false);
   });
@@ -31,7 +31,7 @@ test.describe('keyboardEscape', () => {
     await nav.goto('keys=1&start=a/a2');
     await page.getByLabel('Notes').focus();
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(200);
+    await nav.quiet(13);
     await nav.expectOpen(true);
   });
 
@@ -50,7 +50,7 @@ test.describe('keyboardEscape', () => {
     await nav.goto('start=a/a2');
     await page.keyboard.press('Escape');
     await page.keyboard.press('ArrowRight');
-    await page.waitForTimeout(300);
+    await nav.quiet(19);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 });
@@ -69,7 +69,7 @@ test.describe('keyboardArrows', () => {
     await expect(nav.sheet).toContainText('Page Apple');
     await page.keyboard.press('ArrowLeft'); // area ends: nothing
     await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(200);
+    await nav.quiet(13);
     await expect(nav.sheet).toContainText('Page Apple');
   });
 
@@ -78,7 +78,7 @@ test.describe('keyboardArrows', () => {
     const input = page.getByLabel('Notes');
     await input.fill('abc');
     await page.keyboard.press('ArrowLeft');
-    await page.waitForTimeout(200);
+    await nav.quiet(13);
     await expect(nav.sheet).toContainText('Page Apricot');
     const caret = await input.evaluate((el: HTMLInputElement) => el.selectionStart);
     expect(caret).toBe(2); // the caret moved: the field got the key

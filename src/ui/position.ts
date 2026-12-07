@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
-import type { Plan } from '../logic/route.ts';
+import type { Plan, RouteStep } from '../logic/route.ts';
 import { gesture, isPrimaryPress, TAP_MS } from '../logic/zones.ts';
 import { throwOff, wheelAngle, angleDiff, momentum } from '../logic/wheel.ts';
 import {
@@ -16,11 +16,8 @@ import {
   type Placement,
 } from '../logic/ring.ts';
 
-/** A step of the way: a level shown as rings, an area on it, or a page. */
-export interface Step {
-  readonly node: NavNode;
-  readonly type: 'ring' | 'group' | 'page';
-}
+/** A step of the way: a level shown as rings, an area on it, or a page (the same type as `RouteStep`). */
+export type Step = RouteStep;
 
 /**
  * The way through a tree shown as rings: a tap opens a page of the ring shown (its area joins the
@@ -34,8 +31,11 @@ export function useRingPath(
   onPage: (page: string) => void,
   /** A page (index in the top ring's row) open from the start — where the app was. */
   startPage?: number,
+  /** The way a first `navigateTo` request leads to: it is the start, no step is taken to get there. */
+  initial?: Extract<Plan, { type: 'set' }>,
 ) {
   const [path, setPath] = useState<readonly Step[]>(() => {
+    if (initial) return initial.path;
     const layout0 = layoutOf(tree);
     const s = startPage === undefined ? undefined : layout0.pages[startPage];
     if (!s || hasChildren(s.node)) return [{ node: tree, type: 'ring' }];
@@ -48,6 +48,11 @@ export function useRingPath(
   });
   // Where each ring was turned when a deeper one opened — back there it stands as it was.
   const tStack = useRef<number[]>([]);
+  const seeded = useRef(false);
+  if (!seeded.current) {
+    seeded.current = true;
+    for (const s of initial?.stack ?? []) tStack.current[s.index] = s.t;
+  }
   let ringIndex = 0;
   path.forEach((s, i) => {
     if (s.type === 'ring') ringIndex = i;
@@ -274,6 +279,12 @@ export function useGrip(
   return {
     /** True while a finger holds a wheel. */
     busy: () => grip.current !== null,
+    /** Drops a grip whose pointer can no longer report (the wheel view was left). */
+    release: (): boolean => {
+      const held = grip.current !== null;
+      grip.current = null;
+      return held;
+    },
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => {
       if (locked || !isPrimaryPress(e)) return;
       const { x, y } = point(e);

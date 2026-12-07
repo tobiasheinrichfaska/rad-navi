@@ -6,6 +6,7 @@ import {
   NO_NOTCH_YET,
   followsQuickly,
   turnAngle,
+  wheelIsSideways,
   wheelIsZoom,
   wheelSteps,
 } from '../../src/logic/scroll.ts';
@@ -126,5 +127,15 @@ describe('followsQuickly (first notch after the page load)', () => {
     );
     expect(src).toMatch(/at: NO_NOTCH_YET/);
     expect(src).not.toMatch(/rest: 0, target: 0, at: 0/);
+  });
+});
+
+describe('wheelIsSideways', () => {
+  it('is true only when the sideways travel is the larger one', () => {
+    expect(wheelIsSideways({ deltaX: 60, deltaY: 8 })).toBe(true);
+    expect(wheelIsSideways({ deltaX: -30, deltaY: 0 })).toBe(true); // Shift+wheel
+    expect(wheelIsSideways({ deltaX: 0, deltaY: 100 })).toBe(false);
+    expect(wheelIsSideways({ deltaX: 40, deltaY: 40 })).toBe(false); // diagonal: vertical
+    expect(wheelIsSideways({ deltaX: 3, deltaY: -9 })).toBe(false);
   });
 });

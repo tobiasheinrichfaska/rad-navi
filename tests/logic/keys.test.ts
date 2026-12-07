@@ -174,8 +174,25 @@ describe('ownsKeys and KEY_OWNERS', () => {
   it('the selector names the usual users of Esc and the arrows', () => {
     for (const part of ['input', 'textarea', 'select', 'dialog', '[aria-modal="true"]'])
       expect(KEY_OWNERS).toContain(part);
-    for (const role of ['dialog', 'alertdialog', 'listbox', 'menu', 'combobox', 'slider', 'tab'])
+    for (const role of [
+      'dialog',
+      'alertdialog',
+      'listbox',
+      'menu',
+      'combobox',
+      'slider',
+      'tab',
+      'toolbar',
+      'menuitem',
+      'menuitemcheckbox',
+      'menuitemradio',
+      'switch',
+      'scrollbar',
+    ])
       expect(KEY_OWNERS).toContain(`[role="${role}"]`);
+    // only a focusable separator (a splitter) is one; a plain rule is not
+    expect(KEY_OWNERS).toContain('[role="separator"][tabindex]');
+    expect(KEY_OWNERS).not.toContain('[role="separator"],');
     expect(KEY_OWNERS).toContain('[contenteditable]:not([contenteditable="false"])');
   });
 

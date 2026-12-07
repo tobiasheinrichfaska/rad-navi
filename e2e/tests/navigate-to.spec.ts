@@ -52,7 +52,7 @@ test.describe('navigateTo', () => {
     await nav.expectOpen(false);
     await nav.settled();
     await nav.app('request', 'a/a1', 5); // same nonce: nothing
-    await page.waitForTimeout(500);
+    await nav.quiet(32);
     await nav.expectOpen(false);
     await nav.app('request', 'a/a1', 6); // new nonce: acts again
     await nav.expectOpen(true);
@@ -63,7 +63,7 @@ test.describe('navigateTo', () => {
     await nav.goto();
     await nav.app('navigate', 'no/such');
     await nav.app('navigate', '');
-    await nav.page.waitForTimeout(400);
+    await nav.quiet(25);
     await nav.expectOpen(false);
     await nav.expectCurrent('Avocado');
   });
@@ -73,5 +73,30 @@ test.describe('navigateTo', () => {
     await nav.goto();
     await nav.app('navigate', 'a/a4');
     await expect(nav.sheet).toContainText('Page Almond', { timeout: 500 });
+  });
+
+  test('a request on the first render is the start: no other page is open or stored first', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('nav=c/c3&start=a/a3&remember=1');
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await nav.quiet(5);
+    const log = await nav.log;
+    expect(log.filter((l) => l.startsWith('open:'))).toEqual(['open:c/c3']);
+    expect(log).toContain('page:c3');
+    expect(log.filter((l) => l === 'step')).toHaveLength(1);
+    expect(await page.evaluate(() => localStorage.getItem('e2e-last'))).toBe('c/c3');
+    await page.goBack(); // one history entry for the page, as for any open page
+    await nav.expectOpen(false);
+  });
+
+  test('a first request for an inner page starts inside the inner ring', async ({ nav, page }) => {
+    await nav.goto('nav=box/x2&start=a/a3');
+    await expect(nav.sheet).toContainText('Page Xylo');
+    expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual(['open:box/x2']);
+    await page.goBack();
+    await nav.expectOpen(false);
+    await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
   });
 });

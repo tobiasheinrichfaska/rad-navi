@@ -40,6 +40,7 @@ import {
   followsQuickly,
   restAfter,
   turnAngle,
+  wheelIsSideways,
   wheelIsZoom,
   wheelSteps,
 } from '../logic/scroll.ts';
@@ -80,8 +81,6 @@ import { Ring, RingGhost, type RingPiece } from './Ring.tsx';
 import { FadeIn, Frame, Placeholder } from './Frame.tsx';
 
 const OPEN_MS = 260;
-/** The chosen area's outline on the lower wheel — off for a try. */
-const AREA_OUTLINED = false;
 const CLOSE_MS = 280;
 /** How long a hub gear stays lit after a tap gave it a shortcut. */
 export const FLASH_MS = 500;
@@ -97,7 +96,7 @@ type Transition = { readonly type: 'open' | 'close'; readonly k: number };
  * to the contact. The tree, the pages and every text come in through the props.
  */
 export function WheelNav({
-  tree,
+  tree: treeProp,
   pages,
   pageFor,
   fullHeight,
@@ -122,6 +121,9 @@ export function WheelNav({
   keyboardArrows,
   texts: textOverrides,
 }: WheelNavProps) {
+  // `tree` is a start value only: the first one is used for everything (the way, the colours, the start
+  // pages, the routes), so an app that builds a new tree on every render sees nothing change.
+  const [tree] = useState(treeProp);
   const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
   const reducedMotion = useReducedMotion();
   const dark = useDark();
@@ -142,10 +144,20 @@ export function WheelNav({
     const r = k >= 0 || remembered === undefined ? k : startPageIds.indexOf(remembered);
     return r >= 0 ? r : undefined;
   });
+  // A `navigateTo` request that is there on the first render is the start itself (it wins over
+  // `startNode` and the remembered page): the way and the wheels begin there, so the app never sees
+  // another page open for a moment, and `rememberKey` never stores one.
+  const [initialPlan] = useState(() => {
+    if (!navigateTo) return undefined;
+    const route = routeTo(tree, navigateTo.node);
+    const plan = route && planGoTo(route, [{ node: tree, type: 'ring' }], 0, false);
+    return plan?.type === 'set' ? plan : undefined;
+  });
   // The first area stands whole at the pointer (the contact) on the start.
   const position = usePosition(
     reducedMotion,
     (() => {
+      if (initialPlan?.t !== undefined) return initialPlan.t;
       if (startPage !== undefined) return startPage;
       const start = layoutOf(tree);
       const i = start.groups.findIndex((g) => g.node.id === startArea);
@@ -172,8 +184,17 @@ export function WheelNav({
     position,
     () => onStep?.(),
     (page) => onPage?.(page),
-    startPage,
+    initialPlan ? undefined : startPage,
+    initialPlan,
   );
+  // what the first request counts as: the step and the page, told once (not twice in StrictMode)
+  const announced = useRef(false);
+  useEffect(() => {
+    if (announced.current || !initialPlan) return;
+    announced.current = true;
+    if (initialPlan.step) onStep?.();
+    if (initialPlan.page) onPage?.(initialPlan.page);
+  }, []);
   const openNode = here.type === 'page' ? here.node.id : null;
   // The callback is read through a ref: a new function on every render must not fire it again.
   const openChange = useRef(onOpenChange);
@@ -212,7 +233,6 @@ export function WheelNav({
   );
   const t = position.t;
   const pageNow = pageAtPointer(layout, t);
-  const areaNow = layout.pages[pageNow]?.group ?? 0;
   // What each hub points to: the app's value or what was stored, changed by dropping a copy.
   const {
     shortcuts,
@@ -264,38 +284,32 @@ export function WheelNav({
   };
   // "May I leave?" (`canLeave`): every way off an open page goes through `requestLeave`. The gate is
   // one per component; an answer that comes after an unmount or after the page changed is ignored.
-  const gate = useRef(createLeaveGate()).current;
+  const [gate] = useState(createLeaveGate);
   useEffect(() => {
     return gate.connect();
   }, [gate]);
   const leaveCheck = useRef(canLeave);
   leaveCheck.current = canLeave;
-  const live = useRef({ openNode, busy: !!transition });
-  live.current = { openNode, busy: !!transition };
+  // `way` counts every change of the way: a "yes" that comes after the way changed (a forced request
+  // left the page and another one came back to the same page) belongs to a page that is gone.
+  const wayChanges = useRef(0);
+  const wayLast = useRef(path);
+  if (wayLast.current !== path) {
+    wayLast.current = path;
+    wayChanges.current++;
+  }
+  const live = useRef({ openNode, busy: !!transition, way: wayChanges.current });
+  live.current = { openNode, busy: !!transition, way: wayChanges.current };
   const requestLeave = (to: string | null, action: () => void): LeaveOutcome => {
     const from = openNode;
+    const way = wayChanges.current;
     return gate.request(
       leaveCheck.current,
       { from, to },
       action,
-      () => live.current.openNode === from && !live.current.busy,
+      () => live.current.openNode === from && !live.current.busy && live.current.way === way,
     );
   };
-  // A request from outside (`navigateTo`): once per nonce, kept while a transition runs, the last one
-  // wins. The route is built on the first tree (`tree` is a start value only). Leaving an open page
-  // for it is asked (`canLeave`) unless the request says `force`.
-  useNavigateTo(navigateTo, !!transition, (id, initial, force) => {
-    const route = routeTo(path[0]?.node ?? tree, id);
-    if (!route) return;
-    const plan = planGoTo(route, path, position.now.current, !initial);
-    if (plan.type === 'none') return;
-    const apply = () => {
-      if (plan.type === 'open') openPage(plan.k);
-      else if (plan.type === 'set') goTo(plan);
-    };
-    if (initial || force || openNode === null) apply();
-    else requestLeave(id, apply);
-  });
   const back = (i: number) => {
     if (transition) return;
     const k = backTo(i);
@@ -378,9 +392,9 @@ export function WheelNav({
   const grip = useGrip(layout, position, wheelAt, !!transition);
 
   const pageHere = () => layout.pages[pageAtPointer(layout, position.now.current)]?.node;
-  /** Makes the page at the contact the hub's shortcut; false when there is none. */
+  /** Makes the page at the contact the hub's shortcut; false when there is none or a transition runs. */
   const assignHere = (hub: Hub): boolean => {
-    const node = pageHere();
+    const node = transition ? undefined : pageHere();
     if (!node) return false;
     commitShortcuts(assign(shortcutsNow.current, hub, node.id));
     return true;
@@ -397,11 +411,12 @@ export function WheelNav({
     } else if (what === 'old') {
       if (hub === 'bottom') tapLowerHub();
       else runExtra();
-    } else if (!transition && assignHere(hub) && !reducedMotion) setFlash(hub);
+    } else if (assignHere(hub) && !reducedMotion) setFlash(hub);
   };
   const hubs = useHubGrab({
     zoneOf,
     locked: () => !!transition || grip.busy(),
+    onIdle: () => gestureEnded(),
     onTap: tapHub,
     onDrop: (hub, x, y) => {
       const target = dropTarget(train, hub, x, y);
@@ -409,6 +424,35 @@ export function WheelNav({
       else if (target) assignHere(hub);
     },
   });
+
+  // A request from outside (`navigateTo`): once per nonce, kept while a transition runs or a finger
+  // (or the mouse) holds a wheel or a hub, the last one wins. A request that comes during a gesture
+  // waits for its end: the gesture's own handlers and the wheel it holds belong to this view. The
+  // route is built on the first tree. Leaving an open page for it is asked (`canLeave`) unless the
+  // request says `force`; one that is there on the first render was applied as the start already.
+  useNavigateTo(navigateTo, !!transition || grip.busy() || hubs.held(), (id, initial, force) => {
+    if (initial && initialPlan) return;
+    const route = routeTo(tree, id);
+    if (!route) return;
+    const plan = planGoTo(route, path, position.now.current, !initial);
+    if (plan.type === 'none') return;
+    const apply = () => {
+      if (plan.type === 'open') openPage(plan.k);
+      else if (plan.type === 'set') goTo(plan);
+    };
+    if (initial || force || openNode === null) apply();
+    else requestLeave(id, apply);
+  });
+  // A gesture that ends changes no state of its own (a lifted finger on a turn zone): this render
+  // lets a request that waited for it run.
+  const [, gestureEnded] = useReducer((n: number) => n + 1, 0);
+  // The pointer-up of a gesture cannot reach a wheel that is gone (the view changed under the finger,
+  // e.g. by the system's back): its hold would stay and keep the keys and the mouse wheel dead.
+  useEffect(() => {
+    const gripHeld = grip.release();
+    const hubHeld = hubs.release();
+    if (gripHeld || hubHeld) gestureEnded();
+  }, [here.type]);
 
   // The mouse wheel turns the wheel under the pointer (or a gear), as a roller laid on from above:
   // scrolling down on a wheel's right half turns it anticlockwise. Not on the vertical middle line.
@@ -418,6 +462,7 @@ export function WheelNav({
     const el = area.current;
     if (!el || transition || hubs.held() || grip.busy()) return;
     if (wheelIsZoom(e)) return; // Ctrl/Meta+wheel and pinch stay the browser's zoom
+    if (wheelIsSideways(e)) return; // a sideways swipe stays the page's (and its small deltaY is no notch)
     const box = el.getBoundingClientRect();
     // over a hub the roller still turns its wheel (a hub only reacts to tap and drag)
     const wheel = wheelFor(zoneOf(e.clientX - box.left, e.clientY - box.top));
@@ -592,7 +637,6 @@ export function WheelNav({
     color: colorOf(tree, g.node),
     opacity: cover,
     badge: badgeFor(badge, g.node),
-    marked: AREA_OUTLINED && !transition && i === areaNow,
     choose: () => position.glide(snapToPage(toGroup(layout, i, position.now.current))),
   }));
   const pagePieces: RingPiece[] = layout.pages.map((s, k) => ({
@@ -632,8 +676,8 @@ export function WheelNav({
       const name = nameOf(node);
       return { label: name, aria: texts.shortcutFor(name), fitted: true };
     }
-    const here = pageHere();
-    const assignAria = here ? texts.shortcutAssign(nameOf(here)) : texts.shortcutEmpty;
+    const atContact = pageHere();
+    const assignAria = atContact ? texts.shortcutAssign(nameOf(atContact)) : texts.shortcutEmpty;
     if (hub === 'bottom') {
       const old = !!targetNode || !!extraAction;
       const aria = targetNode ? texts.jumpToTarget : extraAction?.label;
@@ -828,13 +872,16 @@ export function WheelNav({
           }}
           onPointerUp={(e) => {
             if (!hubs.onPointerUp(e)) grip.onPointerUp(e);
+            gestureEnded();
           }}
           onPointerCancel={(e) => {
             if (!hubs.onPointerCancel(e)) grip.onPointerCancel(e);
+            gestureEnded();
           }}
           onLostPointerCapture={(e) => {
             hubs.onLostPointerCapture(e);
             grip.onLostPointerCapture(e);
+            gestureEnded();
           }}
         >
           <style>{FOCUS_CSS}</style>

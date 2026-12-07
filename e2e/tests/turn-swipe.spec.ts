@@ -83,7 +83,7 @@ test.describe('touch', () => {
     expect(await nav.entryIndex).toBe(index);
     // the area ends here: another swipe in the same direction does nothing (no wrap around)
     await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 });
-    await page.waitForTimeout(300);
+    await nav.quiet(19);
     await expect(nav.sheet).toContainText('Page Apple');
     // one Back still closes the page
     await page.goBack();
@@ -95,7 +95,7 @@ test.describe('touch', () => {
     await nav.expectOpen(true);
     await touchDrag(page, { x: 250, y: 200 }, { x: 150, y: 400 }); // more down than sideways
     await touchDrag(page, { x: 250, y: 300 }, { x: 220, y: 300 }); // 30 px only
-    await page.waitForTimeout(300);
+    await nav.quiet(19);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 

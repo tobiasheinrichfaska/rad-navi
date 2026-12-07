@@ -23,7 +23,8 @@ test.describe('canLeave', () => {
     await nav.app('setLeave', 'async-no');
     await page.goBack();
     await expect.poll(() => nav.leaveCalls).toHaveLength(1);
-    await page.waitForTimeout(250); // longer than the app's answer time
+    await nav.answered(1); // the app has answered
+    await nav.quiet(5);
     await nav.expectOpen(true);
     await nav.app('setLeave', 'async-yes');
     await page.goBack();
@@ -36,7 +37,7 @@ test.describe('canLeave', () => {
     await nav.app('setLeave', 'no');
     await page.getByRole('button', { name: 'Next to: Avocado' }).click();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
-    await page.waitForTimeout(150);
+    await nav.quiet(10);
     await expect(nav.sheet).toContainText('Page Apricot');
     await nav.app('setLeave', 'yes');
     await page.getByRole('button', { name: 'Next to: Avocado' }).click();
@@ -59,7 +60,7 @@ test.describe('canLeave', () => {
     await nav.app('setLeave', 'no');
     await nav.app('navigate', 'a/a4');
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a4']);
-    await nav.page.waitForTimeout(150);
+    await nav.quiet(10);
     await expect(nav.sheet).toContainText('Page Apricot');
     await nav.app('navigate', 'a/a4', true); // force: no question, goes
     await expect(nav.sheet).toContainText('Page Almond');
@@ -88,5 +89,22 @@ test.describe('canLeave', () => {
     await page.goBack();
     await expect(page.getByTestId('detail')).toBeHidden();
     expect(await nav.leaveCalls).toEqual([]);
+  });
+
+  test('a late "yes" for a page that was left and opened again changes nothing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'slow-yes');
+    await page.getByRole('button', { name: 'Next to: Avocado' }).click(); // asks, answers in 400 ms
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await nav.app('navigate', 'a/a4', true); // forced: no question
+    await expect(nav.sheet).toContainText('Page Almond');
+    await nav.app('navigate', 'a/a2', true); // the same page is open again
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.answered(1); // the old "yes" has come
+    await nav.quiet(10);
+    await expect(nav.sheet).toContainText('Page Apricot');
   });
 });

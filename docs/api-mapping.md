@@ -68,6 +68,10 @@ translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zae
 
 ## picker.ts (from auswahlrad.ts)
 
+Public helpers for custom choice wheels (pickers); `WheelNav` itself does not use them. The same
+holds for `snapToGroup` (ring.ts), `overallRatio` (gears.ts) and `RingPiece.labelOpacity` (Ring.tsx):
+exported for apps that build their own rings, kept for compatibility.
+
 | Old         | New        | Meaning                                                 |
 | ----------- | ---------- | ------------------------------------------------------- |
 | `obenIndex` | `topIndex` | The field at the top of a choice wheel turned by `turn` |
@@ -217,9 +221,13 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### position.ts (additions)
 
-| New              | Meaning                                             |
-| ---------------- | --------------------------------------------------- |
-| `GripWheel.zone` | `'turn' \| 'piece'` (new field), `useGrip().busy()` |
+| New                                             | Meaning                                                                                                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GripWheel.zone`                                | `'turn' \| 'piece'` (new field), `useGrip().busy()`                                                                                                    |
+| `useGrip().release()`, `useHubGrab().release()` | Drop a hold whose pointer can no longer report (the wheel view was left); true when one was held. `WheelNav` calls them on a view change               |
+| `useRingPath(…, startPage, initial)`            | New optional last argument `initial` (a `set` plan from `planGoTo`): the way and the stack the first `navigateTo` request leads to, taken as the start |
+| `useHubGrab({ onIdle })`                        | New optional callback: the window's blur or pointer cancel ended a grab without any other state change                                                 |
+| `Step`                                          | Now an alias of `RouteStep` (`route.ts`); same shape                                                                                                   |
 
 ### props.ts (additions: new `WheelNav` props and texts)
 
@@ -266,6 +274,12 @@ New, no old counterpart (mouse wheel support).
 | `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line |
 | `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)            |
 | `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms  |
+| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                |
+| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser            |
+| `wheelIsSideways` | A mostly horizontal wheel event (                                              | deltaX | >   | deltaY | ): left to the page |
+| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up        |
+| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way      |
+| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick      |
 
 ### route.ts, useNavigateTo.ts (navigation from outside)
 

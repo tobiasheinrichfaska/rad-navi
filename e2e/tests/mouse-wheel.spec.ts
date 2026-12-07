@@ -60,7 +60,7 @@ test.describe('mouse wheel', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX - 100, g.contactY - 100);
     for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 30);
-    await page.waitForTimeout(250); // glide time; the sum is only 90 px: nothing turned
+    await nav.quiet(16); // glide time; the sum is only 90 px: nothing turned
     await nav.expectCurrent('Avocado');
     await page.mouse.wheel(0, 30); // 120 in all
     await nav.expectCurrent('Almond');
@@ -86,7 +86,7 @@ test.describe('mouse wheel', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX + 2, g.contactY - 100);
     await page.mouse.wheel(0, 100);
-    await page.waitForTimeout(400); // would be long enough for a glide
+    await nav.quiet(25); // would be long enough for a glide
     await nav.expectCurrent('Avocado');
     expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false]);
   });
@@ -99,7 +99,7 @@ test.describe('mouse wheel', () => {
     await page.keyboard.down('Control');
     await page.mouse.wheel(0, 100);
     await page.keyboard.up('Control');
-    await page.waitForTimeout(400);
+    await nav.quiet(25);
     await nav.expectCurrent('Avocado');
     expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false]);
     // and a plain notch right after still turns, and is taken
@@ -121,5 +121,21 @@ test.describe('mouse wheel', () => {
       .poll(() => page.locator('[data-page-scroll]').evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
     expect((await page.evaluate(() => window.__wheelPrevented)).every((p) => !p)).toBe(true);
+  });
+
+  test('a sideways touchpad swipe with a small vertical rest turns nothing and is not taken', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await recordPrevented(nav);
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    for (let i = 0; i < 16; i++) await page.mouse.wheel(60, 8); // the rests add up to 128 px
+    await nav.quiet(25);
+    await nav.expectCurrent('Avocado');
+    expect(await page.evaluate(() => window.__wheelPrevented.some(Boolean))).toBe(false);
+    await page.mouse.wheel(0, 100); // a vertical notch still turns
+    await nav.expectCurrent('Apricot');
   });
 });

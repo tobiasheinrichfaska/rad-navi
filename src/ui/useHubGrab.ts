@@ -14,6 +14,8 @@ export function useHubGrab(options: {
   locked: () => boolean;
   onTap: (hub: Hub) => void;
   onDrop: (hub: Hub, x: number, y: number) => void;
+  /** The window ended a grab (blur, a pointer cancel that did not reach the wheel): nothing else changed. */
+  onIdle?: () => void;
 }) {
   const [drag, setDrag] = useState<HubDrag | null>(null);
   const target = useRef<SVGSVGElement | null>(null);
@@ -47,8 +49,16 @@ export function useHubGrab(options: {
   // Safety nets: if the grabbing pointer's up/cancel never arrives, the hold must not live on and
   // swallow every later pointer-down and the mouse wheel. Losing the window ends the grab too.
   useEffect(() => {
-    const cancel = (e: Event) => machine.cancel(e as globalThis.PointerEvent);
-    const blur = () => machine.blur();
+    const cancel = (e: Event) => {
+      const wasHeld = machine.held();
+      machine.cancel(e as globalThis.PointerEvent);
+      if (wasHeld && !machine.held()) opts.current.onIdle?.();
+    };
+    const blur = () => {
+      const wasHeld = machine.held();
+      machine.blur();
+      if (wasHeld) opts.current.onIdle?.();
+    };
     window.addEventListener('blur', blur);
     window.addEventListener('pointercancel', cancel);
     return () => {
@@ -60,6 +70,12 @@ export function useHubGrab(options: {
     drag,
     /** True while a hub is held (a finger on it or its copy on the way). */
     held: () => machine.held(),
+    /** Drops a hold whose pointer can no longer report (the wheel view was left). */
+    release: (): boolean => {
+      const held = machine.held();
+      machine.blur();
+      return held;
+    },
     onPointerDown: (e: PointerEvent<SVGSVGElement>): boolean => machine.down(grip(e)),
     onPointerMove: (e: PointerEvent<SVGSVGElement>): boolean => machine.move(grip(e)),
     onPointerUp: (e: PointerEvent<SVGSVGElement>): boolean => machine.up(grip(e)),

@@ -80,28 +80,30 @@ export function Frame({
                   {k.name}
                 </button>
               ) : (
-                <strong style={{ padding: '6px 4px' }}>{k.name}</strong>
+                <strong aria-current="page" style={{ padding: '6px 4px' }}>
+                  {k.name}
+                </strong>
               )}
             </span>
           ))}
         </div>
-        {status && (
-          <span
-            role="status"
-            title={status}
-            style={{
-              fontSize: 12,
-              color: f.quiet,
-              maxWidth: '45%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              padding: '0 6px',
-            }}
-          >
-            {status}
-          </span>
-        )}
+        {/* always in the page (empty without a status): a screen reader only announces a change of
+            a live region that was there before the change */}
+        <span
+          role="status"
+          title={status || undefined}
+          style={{
+            fontSize: 12,
+            color: f.quiet,
+            maxWidth: '45%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            padding: status ? '0 6px' : 0,
+          }}
+        >
+          {status}
+        </span>
       </nav>
       <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>{children}</div>
     </div>
@@ -121,7 +123,7 @@ export function FadeIn({ children }: { children: ReactNode }) {
       ],
       { duration: 200, easing: 'ease-out' },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page appears
+    // once, when the page appears
   }, []);
   return (
     <div ref={ref} style={{ height: '100%' }}>

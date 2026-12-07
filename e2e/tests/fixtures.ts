@@ -83,6 +83,27 @@ export class Nav {
       ? ''
       : ((await this.marked.first().textContent()) ?? '');
   }
+  /**
+   * For a check that something does NOT happen: there is no event to wait for, so this waits for a
+   * number of animation frames (a glide takes about 10, a page transition about 17, the app's slow
+   * answers are awaited by their own signal). Unlike a timer it cannot run out before the page has
+   * rendered, and it needs no guess in milliseconds.
+   */
+  async quiet(frames = 30): Promise<void> {
+    await this.page.evaluate(
+      (n) =>
+        new Promise<void>((resolve) => {
+          let i = 0;
+          const step = () => (++i >= n ? resolve() : requestAnimationFrame(step));
+          requestAnimationFrame(step);
+        }),
+      frames,
+    );
+  }
+  /** Waits until the app's canLeave has answered `n` slow questions (see the harness). */
+  async answered(n: number): Promise<void> {
+    await expect.poll(() => this.page.evaluate(() => window.__leaveAnswers)).toBe(n);
+  }
   /** Waits until the wheel has settled on this page. */
   async expectCurrent(name: string): Promise<void> {
     await expect.poll(() => this.current()).toBe(name);
@@ -230,5 +251,5 @@ export interface AppApi {
   navigate: (node: string, force?: boolean) => void;
   request: (node: string, nonce: number, force?: boolean) => void;
   setBadges: (badges: Record<string, string>) => void;
-  setLeave: (mode: 'yes' | 'no' | 'async-yes' | 'async-no') => void;
+  setLeave: (mode: 'yes' | 'no' | 'async-yes' | 'async-no' | 'slow-yes') => void;
 }
