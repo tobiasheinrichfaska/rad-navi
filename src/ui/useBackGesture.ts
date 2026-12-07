@@ -4,19 +4,21 @@
 // inside the page (innerLevels) closes first.
 import { useEffect, useRef } from 'react';
 import { closeInnerLevel } from './innerLevels.ts';
-
-const ENTRY = { radNavi: 'page' };
+import { ENTRY, isEntryState, isFragmentStep } from './backEntry.ts';
 
 export function useBackGesture(open: string | null, back: () => void): void {
   const entry = useRef(false);
   const ownBack = useRef(false);
+  const entryHref = useRef('');
   const current = useRef(back);
   useEffect(() => {
     current.current = back;
   });
   useEffect(() => {
     if (open && !entry.current) {
-      history.pushState(ENTRY, '');
+      // after a reload with the page open (rememberKey) the entry is still there: reuse it
+      if (!isEntryState(history.state)) history.pushState(ENTRY, '');
+      entryHref.current = location.href;
       entry.current = true;
     } else if (!open && entry.current) {
       // closed in the app: the entry goes, the popstate it causes is ours
@@ -32,6 +34,8 @@ export function useBackGesture(open: string | null, back: () => void): void {
         return;
       }
       if (!entry.current) return;
+      // a fragment navigation inside the open page is not a back gesture
+      if (isFragmentStep(entryHref.current, location.href, history.state)) return;
       if (closeInnerLevel()) {
         // a view inside the page closed — the page stays, and so does its entry
         history.pushState(ENTRY, '');
