@@ -789,16 +789,16 @@ export function WheelNav({
   );
 }
 
-/**
- * A page's area for swiping to the page beside it. Not when the finger starts on something that
- * scrolls sideways itself (a wide table) or takes text.
- */
 /** Accessible name of a page piece: with its area when that is a different node with another name. */
 function pageLabel(page: NavNode, area: NavNode | undefined): string {
   if (!area || area.id === page.id || area.name === page.name) return page.name;
   return `${page.name} · ${area.name}`;
 }
 
+/**
+ * A page's area for swiping to the page beside it. Not when the finger starts on something that
+ * scrolls sideways itself (a wide table) or takes text.
+ */
 function SwipeArea({
   onSwipe,
   ownGestureSelector,

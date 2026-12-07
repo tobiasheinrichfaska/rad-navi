@@ -11,7 +11,7 @@ Shared wheel navigation („Reibräder“) for Tobias' React web apps: two coupl
 pages above), swipe to the neighbouring page, back gesture goes one level back, remembers the last
 page. Extracted 2026-11-21 from the web app where it originated, because several apps use copies
 of it. **Status (2026-12-07): logic (`src/logic/`) and React components (`src/ui/`) ported with an
-English API, 223 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
+English API, 231 tests (1 skipped); not yet consumed by an app, not published to npm.** Old → new names:
 [`docs/api-mapping.md`](docs/api-mapping.md). The apps that use the wheel are **not** converted from
 here: they only get a note to check the package (Tobias 2026-11-21).
 
@@ -62,11 +62,11 @@ Public entry: `src/index.ts`.
 | `src/ui/WheelNav.tsx`, `props.ts` | The navigation component and its props/texts (`WheelNavProps`, `WheelTexts`, `DEFAULT_TEXTS`) |
 | `src/ui/Ring.tsx`, `MiniWheel.tsx`, `GearTrain.tsx`, `Frame.tsx` | Wheel pieces, the small wheel on a page, gears, full-screen frame |
 | `src/ui/useHubGrab.ts`, `hubGrabMachine.ts`, `useShortcuts.ts` | Tap/grab of a hub gear (carried copy; `hubGrabMachine.ts` is the pure state machine behind it, without DOM); shortcut state with `onShortcutsChange` and localStorage persistence (`browserStorage`) |
-| `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture, inner levels |
+| `src/ui/position.ts`, `colors.ts`, `wheelDrawing.ts`, `useBackGesture.ts`, `innerLevels.ts` | Pointer/position hooks, colours (light/dark, `NO_BOX`), drawing helpers, back gesture (`backEntry.ts`: pure test whether a popstate is a fragment step or a real back), inner levels |
 | `tests/logic/` | `round5.test.ts` (neighbour move, ring snap), `fixtures.ts`, `lastNode`, `navigation`, `pure-functions` (colours, point on a circle, field middle, gear meshing, hub minimum: no DOM), `scroll`, `shortcuts`, `touchpad-rest` (touchpad pauses), `tree`, `zones` tests, `fix-declarations` (runs the build script on a dist copy under a path with spaces and umlauts; single and double quotes, `import(…)`), `no-url-pathname` (guard: no `.pathname` on `import.meta.url` URLs in src/tests/scripts; use `fileURLToPath`) |
-| `tests/ui/` | `navigation-ui.test.ts` (guard: no tap boxes), `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guard: light sheet), `shortcuts-ui.test.tsx` (guard: no tap box on the hubs, `NO_BOX`), `remember-ui.test.tsx`, `review-fixes.test.tsx` (audit fixes: focus, primary button, `TAP_MS`), `focus-contrast.test.ts` (WCAG contrast of the focus contour), `hub-grab-machine.test.ts` (grab state machine with fake events), `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`, and every name in its New column still exists in `src`) |
+| `tests/ui/` | `navigation-ui.test.ts` (guard: no tap boxes), `coupling.test.ts` (no app words, no foreign imports), `render.test.tsx` (`renderToString` smoke tests, guard: light sheet), `shortcuts-ui.test.tsx` (guard: no tap box on the hubs, `NO_BOX`), `remember-ui.test.tsx`, `review-fixes.test.tsx` (audit fixes: focus, primary button, `TAP_MS`), `focus-contrast.test.ts` (WCAG contrast of the focus contour), `hub-grab-machine.test.ts` (grab state machine with fake events), `back-entry.test.ts` (fragment step vs. real back, source guard on the hook), `api-mapping.test.ts` (every name exported by `src/index.ts` appears in `docs/api-mapping.md`, and every name in its New column still exists in `src`) |
 | `scripts/fix-declarations.mjs`, `tsconfig.build.json` | Build for Git-tag installs (`prepare` → `npm run build`: `tsc -p tsconfig.build.json`, then the script fixes the emitted declarations; paths via `fileURLToPath`, so spaces/umlauts in the checkout path work; the whole suite also runs there) into `dist/` |
-| `package.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
+| `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.prettierrc.json`, `.prettierignore` | Toolchain (`"private": true` against an accidental npm publish) |
 | `.gitattributes`, `.gitignore` | LF line endings; ignore rules |
 | `LICENSE`, `LICENSE_COMMERCIAL.md`, `CONTRIBUTING.md` | AGPLv3 + commercial |
 
@@ -82,7 +82,7 @@ no factory defaults. Page ids must not be empty (`areaNode` throws; the UI treat
 ```bash
 npm install
 npm run typecheck
-npm test            # 223 tests on 2026-12-07 (logic 137, ui 86; 222 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build) and from other working directories (`cd tests && npx vitest run --root ..`); CI: Node 22 and 24 (Node 23 dropped)
+npm test            # 231 tests on 2026-12-07 (logic 137, ui 94; 230 pass, 1 skipped); verified in a copy under a path with spaces and umlauts (suite and build) and from other working directories (`cd tests && npx vitest run --root ..`); CI: Node 22 and 24 (Node 23 dropped)
 npm run format:check
 ```
 
@@ -123,6 +123,14 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
   press does nothing visible. A cleanup calling `history.back()` would be wrong when the app itself has
   just navigated (it would undo the app's step), so it is not done. Close the page first or accept the
   extra Back press; check step in `manual_tests/02_zurueck_dunkel.md` (MT-02).
+- **Fragment navigation inside an open page (2026-12-07):** a hash link or `location.hash = …` while a
+  page is open fires `popstate` too; `useBackGesture` remembers the entry's `location.href` and ignores
+  a popstate that lands on the entry itself or differs from it only by the hash (`isFragmentStep`), so
+  the page stays. The hash entries themselves stay in the history (they are the app's, not ours): Back
+  from there first returns to the page's entry (ignored), then closes the page. Closing the page in
+  the app after a hash step goes back one entry only, so the page's entry and the hash entry remain.
+  Confirmed in headless Chromium (hash link, real back, reload); hand-test in MT-02. After a reload with
+  the page open (`rememberKey`) the surviving entry is reused, so there is one entry, not two.
 - **Empty `children` (2026-12-06):** a node with `children: []` is a page piece like one without
   `children` (`hasChildren` in `src/logic/ring.ts`), never an empty ring.
 - **Gestures, animation and look are only verifiable on a device** (turning, flick and run-on,
@@ -160,4 +168,4 @@ first pixels and fired a tap action on small turns is gone), pieces tap (8 px) o
 - Neighbour swipe/button onto a container opens its ring, and the hub falls back when `jumpTarget` is not on the shown level: hand-test only (MT-07, MT-08 in `manual_tests/02_zurueck_dunkel.md`).
 - The coupling guard forbids app words in `src/`.
 
-*Last updated: 2026-12-07 (audit round 26: a page piece's aria-label names the area only when the area is another node with another name (no "X · X", no dangling " · "), render test; api-mapping files for `closeInnerLevel`, `useInnerLevel`, `OUTER`, `INNER`, `HALF`, `pointAt`; hub shortcuts manual test has the ID MT-09; audit round 25: tests read files relative to `import.meta.url`, not the working directory; `api-mapping.test.ts` also checks the New column of docs/api-mapping.md against src; api-mapping sections corrected; MT-06 Safari note matches the README baseline; audit round 23: `fitLabel` cuts by code points, `turnFor` with no fields returns 0, MT-06 focus-visible fallback text corrected, README landscape note; audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*
+*Last updated: 2026-12-07 (audit round 27: a fragment navigation (`#x`) inside an open page no longer closes it (`backEntry.ts`), a page opened after a reload reuses the surviving history entry instead of pushing a second one, JSDoc order in `WheelNav.tsx`, api-mapping headings, `package-lock.json` in the table; audit round 26: a page piece's aria-label names the area only when the area is another node with another name (no "X · X", no dangling " · "), render test; api-mapping files for `closeInnerLevel`, `useInnerLevel`, `OUTER`, `INNER`, `HALF`, `pointAt`; hub shortcuts manual test has the ID MT-09; audit round 25: tests read files relative to `import.meta.url`, not the working directory; `api-mapping.test.ts` also checks the New column of docs/api-mapping.md against src; api-mapping sections corrected; MT-06 Safari note matches the README baseline; audit round 23: `fitLabel` cuts by code points, `turnFor` with no fields returns 0, MT-06 focus-visible fallback text corrected, README landscape note; audit round 22: no-name disabled neighbour button is `aria-hidden`, stale `jumpTarget` comment, README browser baseline, limitations for short viewports/neighbour focus/choose/labels/storage; audit rounds 19/20, PR #42: path-bar back to an area snaps to a whole page (`backTo` `snapToPage`), back-gesture limitation on inner rings documented; CI guard: declaration grep also covers double quotes and dynamic `import("…")`, test for the rewrite of those; audit round 17: `areaNode` rejects an empty page id, page ids must not be empty; audit round 15: coupling test uses `fileURLToPath`, guard test, manual tests README lists MT-07/MT-08; audit round 14: build script path fix with run test; earlier: Node 23 dropped from CI, vitest 5, TypeScript 7 adopted, version 0.2.0)*

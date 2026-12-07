@@ -167,16 +167,12 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `punkt`                             | `pointAt` (`wheelDrawing.ts`)                | Point on a circle for an angle                                                                                                |
 | (none, new)                         | `useMedia`                                   | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion` |
 
-### Not ported (app specific)
-
-The original app's own shell, page-table, probe and update-notice files (original files, not
-listed by name). Also dropped from the props: the probe's `uebung`, `hinweis`,
-`onSchliessen`, and the "Bis zum Umbau" notes (`heuteIn`).
-
 ## Not ported (app specific)
 
-`start.ts` (start area by clock, jump target, remembered place) and `uebung.ts` (practice run) stay in
-the app.
+The original app's own shell, page-table, probe and update-notice files (original files, not
+listed by name) stay in the app, as do `start.ts` (start area by clock, jump target, remembered
+place) and `uebung.ts` (practice run). Also dropped from the props: the probe's `uebung`, `hinweis`,
+`onSchliessen`, and the "Bis zum Umbau" notes (`heuteIn`).
 
 ## New in the English package (no old name)
 

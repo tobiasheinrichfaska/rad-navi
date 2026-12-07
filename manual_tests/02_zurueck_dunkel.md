@@ -25,6 +25,10 @@
 
 **Zusatzschritt (Unmount mit offener Seite):** Eine Seite öffnen und die App so wechseln, dass `WheelNav` verschwindet (z. B. Route wechseln), ohne die Seite zu schließen. Bekannte Einschränkung: ein History-Eintrag bleibt, eine Zurück-Geste mehr bewirkt scheinbar nichts. Notieren, ob es mehr als ein Eintrag ist.
 
+**Zusatzschritt (Hash-Link in der offenen Seite):** Eine Seite öffnen, die einen Anker-Link (`<a href="#x">`) enthält, ihn antippen. Erwartet: die Seite bleibt offen. Danach Zurück: die Seite bleibt (Rücksprung auf ihren Eintrag), noch einmal Zurück: die Seite schließt. Bekannt: schließt man die Seite nach dem Anker in der App, bleiben zwei Einträge (Seite, Anker) im Verlauf, Zurück braucht dann ein bis zwei Gesten mehr; notieren, wie viele.
+
+**Zusatzschritt (Neuladen mit offener Seite):** Mit `rememberKey` eine Seite öffnen, die Seite neu laden (sie öffnet wieder), dann Zurück. Erwartet: die Seite schließt mit einer Geste, kein wirkungsloser Zurück-Druck.
+
 ## MT-03: Hell und Dunkel
 
 **Vorbedingungen:** Gerät mit umschaltbarem Hell-/Dunkelmodus (Systemeinstellung).
