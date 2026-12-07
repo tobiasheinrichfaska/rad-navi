@@ -1,0 +1,200 @@
+// The keyboard decision (props keyboardEscape / keyboardArrows): pure, tested with fake targets.
+import { describe, expect, it } from 'vitest';
+import {
+  KEY_OWNERS,
+  keyboardAction,
+  ownsKeys,
+  type KeyContext,
+  type KeyInput,
+  type KeyTarget,
+} from '../../src/logic/keys.ts';
+
+/** A fake element: `closest(selector)` answers from a list of the ancestors' own selectors it matches. */
+function el(...matches: string[]): KeyTarget {
+  return {
+    closest: (selector: string) => {
+      // the selector list is split the way a browser reads it: any one part may match
+      const parts = selector.split(/,\s*(?![^[]*\])/);
+      return matches.some((m) => parts.includes(m)) ? {} : null;
+    },
+  };
+}
+const body = el();
+
+const base: KeyContext = { escape: true, arrows: true, view: 'wheel', inScope: true };
+const press = (key: string, extra: Partial<KeyInput> = {}): KeyInput => ({
+  key,
+  defaultPrevented: false,
+  target: body,
+  ...extra,
+});
+const act = (key: string, ctx: Partial<KeyContext> = {}, extra: Partial<KeyInput> = {}) =>
+  keyboardAction(press(key, extra), { ...base, ...ctx });
+
+describe('keyboardAction: the keys', () => {
+  it('Esc is back in both views', () => {
+    expect(act('Escape', { view: 'wheel' })).toBe('back');
+    expect(act('Escape', { view: 'page' })).toBe('back');
+  });
+
+  it('Left/Right are previous/next in both views', () => {
+    for (const view of ['wheel', 'page'] as const) {
+      expect(act('ArrowLeft', { view })).toBe('previous');
+      expect(act('ArrowRight', { view })).toBe('next');
+    }
+  });
+
+  it('Up/Down change the area on the wheels only; on a page they stay free to scroll', () => {
+    expect(act('ArrowUp', { view: 'wheel' })).toBe('areaPrevious');
+    expect(act('ArrowDown', { view: 'wheel' })).toBe('areaNext');
+    expect(act('ArrowUp', { view: 'page' })).toBeNull();
+    expect(act('ArrowDown', { view: 'page' })).toBeNull();
+  });
+
+  it('every other key is left alone', () => {
+    for (const key of [
+      'Enter',
+      ' ',
+      'Tab',
+      'a',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+      'Esc',
+      'Left',
+    ])
+      expect(act(key)).toBeNull();
+  });
+});
+
+describe('keyboardAction: the switches', () => {
+  it('each prop switches only its own keys', () => {
+    expect(act('Escape', { escape: false })).toBeNull();
+    expect(act('Escape', { arrows: false })).toBe('back');
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      expect(act(key, { arrows: false })).toBeNull();
+      expect(act(key, { escape: false })).not.toBeNull();
+    }
+  });
+
+  it('both off: nothing at all', () => {
+    for (const key of ['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'])
+      expect(act(key, { escape: false, arrows: false })).toBeNull();
+  });
+});
+
+describe('keyboardAction: events that are not ours', () => {
+  const keys = ['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp'];
+
+  it('a held key (repeat) is ignored', () => {
+    for (const key of keys) expect(act(key, {}, { repeat: true })).toBeNull();
+    for (const key of keys) expect(act(key, {}, { repeat: false })).not.toBeNull();
+  });
+
+  it('an event somebody handled already is ignored', () => {
+    for (const key of keys) expect(act(key, {}, { defaultPrevented: true })).toBeNull();
+  });
+
+  it('a text composition is ignored', () => {
+    for (const key of keys) expect(act(key, {}, { isComposing: true })).toBeNull();
+  });
+
+  it('every modifier cancels the key', () => {
+    for (const key of keys)
+      for (const mod of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const)
+        expect(act(key, {}, { [mod]: true })).toBeNull();
+  });
+
+  it('a key outside the navigation (another part of the app) is ignored', () => {
+    for (const key of keys) expect(act(key, { inScope: false })).toBeNull();
+  });
+
+  it('a target that handles the keys itself keeps them', () => {
+    const owners = [
+      'input',
+      'textarea',
+      'select',
+      'dialog',
+      'video',
+      'audio',
+      '[contenteditable]:not([contenteditable="false"])',
+      '[aria-modal="true"]',
+      '[role="dialog"]',
+      '[role="alertdialog"]',
+      '[role="listbox"]',
+      '[role="menu"]',
+      '[role="combobox"]',
+      '[role="slider"]',
+      '[role="tab"]',
+      '[role="tablist"]',
+      '[role="radiogroup"]',
+      '[role="textbox"]',
+    ];
+    for (const owner of owners)
+      for (const key of keys)
+        expect(act(key, {}, { target: el(owner) }), `${key} in ${owner}`).toBeNull();
+  });
+
+  it('a content-editable element answers by its property too', () => {
+    const editable: KeyTarget = { closest: () => null, isContentEditable: true };
+    expect(act('Escape', {}, { target: editable })).toBeNull();
+    expect(
+      act('ArrowLeft', {}, { target: { closest: () => null, isContentEditable: false } }),
+    ).toBe('previous');
+  });
+
+  it('the app’s own check is asked last and only when the key would act', () => {
+    let asked = 0;
+    const ownGesture = () => {
+      asked++;
+      return true;
+    };
+    expect(act('ArrowLeft', { ownGesture })).toBeNull();
+    expect(asked).toBe(1);
+    // keys the decision drops earlier never reach it
+    act('Enter', { ownGesture });
+    act('ArrowLeft', { ownGesture }, { repeat: true });
+    act('ArrowLeft', { ownGesture, inScope: false });
+    act('Escape', { ownGesture, escape: false });
+    act('ArrowLeft', { ownGesture }, { target: el('input') });
+    expect(asked).toBe(1);
+    expect(act('ArrowLeft', { ownGesture: () => false })).toBe('previous');
+  });
+});
+
+describe('keyboardAction: targets that are not elements', () => {
+  it('null, window, document and nodes without closest count as the page body', () => {
+    for (const target of [null, undefined, {}, 'x', 3, { closest: 5 }])
+      expect(act('Escape', {}, { target })).toBe('back');
+  });
+});
+
+describe('ownsKeys and KEY_OWNERS', () => {
+  it('the selector names the usual users of Esc and the arrows', () => {
+    for (const part of ['input', 'textarea', 'select', 'dialog', '[aria-modal="true"]'])
+      expect(KEY_OWNERS).toContain(part);
+    for (const role of ['dialog', 'alertdialog', 'listbox', 'menu', 'combobox', 'slider', 'tab'])
+      expect(KEY_OWNERS).toContain(`[role="${role}"]`);
+    expect(KEY_OWNERS).toContain('[contenteditable]:not([contenteditable="false"])');
+  });
+
+  it('answers false for no target and for things that cannot say', () => {
+    expect(ownsKeys(null)).toBe(false);
+    expect(ownsKeys(undefined)).toBe(false);
+    expect(ownsKeys({})).toBe(false);
+    expect(ownsKeys(7)).toBe(false);
+    expect(ownsKeys(body)).toBe(false);
+  });
+
+  it('asks closest with the whole selector', () => {
+    let seen = '';
+    ownsKeys({
+      closest: (s: string) => {
+        seen = s;
+        return null;
+      },
+    });
+    expect(seen).toBe(KEY_OWNERS);
+  });
+});

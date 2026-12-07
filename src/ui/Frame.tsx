@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { NavNode } from '../logic/tree.ts';
 import { NO_BOX, surfaces, useDark, useReducedMotion } from './colors.ts';
 import { DEFAULT_TEXTS, type WheelTexts } from './props.ts';
@@ -18,6 +18,7 @@ export function Frame({
   onJump,
   status,
   texts = DEFAULT_TEXTS,
+  rootRef,
   children,
 }: {
   path: readonly NavNode[];
@@ -25,11 +26,14 @@ export function Frame({
   /** One short line at the right of the way (for example a sync in the background). */
   status?: string | undefined;
   texts?: Pick<WheelTexts, 'navigation' | 'path'>;
+  /** Gets the outer element (no markup of its own; the keyboard hook asks whether a key went inside). */
+  rootRef?: Ref<HTMLDivElement> | undefined;
   children: ReactNode;
 }) {
   const f = surfaces(useDark());
   return (
     <div
+      ref={rootRef}
       role="region"
       aria-label={texts.navigation}
       style={{

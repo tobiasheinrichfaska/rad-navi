@@ -290,3 +290,15 @@ in `leave.ts`) is asked before an open page is left. `useBackGesture` takes an o
 | `createLeaveGate`, `LeaveGate` | The state machine behind the prop (`leave.ts`, pure): one answer awaited at a time, a second request dropped, errors and "no" stay, unmount ignores |
 | `CanLeave`, `LeaveChange`      | The app's check and what it gets: `from` (the open page's node id) and `to` (the next node id, `null` = the wheel)                                  |
 | `LeaveOutcome`                 | What a request did: `passed`, `stayed`, `waiting`, `dropped`                                                                                        |
+
+### keys.ts, useKeyboardNav.ts (the keyboard)
+
+New, no old counterpart: `WheelNav` props `keyboardEscape` and `keyboardArrows` (both `boolean`, off by default; without them no
+listener is registered and nothing changes). `Frame` takes an optional `rootRef` (no markup of its own).
+
+| New                                                | Meaning                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keyboardAction`                                   | The pure decision (`keys.ts`): key event + situation → `KeyAction` or `null`. Esc is `back`, Left/Right `previous`/`next`, Up/Down `areaPrevious`/`areaNext` on the wheel view only; `null` for modifiers, a held key, a handled event, a target outside the navigation or one that uses the key itself |
+| `KeyAction`, `KeyInput`, `KeyContext`, `KeyTarget` | Types of that decision: the action, the parts of a keyboard event it reads, what the caller knows (props, view, scope), and the thing a key went to (anything with `closest`)                                                                                                                           |
+| `KEY_OWNERS`, `ownsKeys`                           | The selector of things that use Esc and the arrows themselves (fields, dialogs, menus, lists, sliders, tabs, media, `contenteditable`) and the test whether a target is (inside) one                                                                                                                    |
+| `useKeyboardNav`, `KeyboardNav`                    | The hook behind the props (`useKeyboardNav.ts`): one `keydown` listener on `window` while a prop is on, removed on unmount and when both go off; the key is cancelled only when the action did something                                                                                                |

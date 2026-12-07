@@ -11,6 +11,9 @@ import {
 } from 'react';
 import { useBackGesture } from './useBackGesture.ts';
 import { useNavigateTo } from './useNavigateTo.ts';
+import { useKeyboardNav } from './useKeyboardNav.ts';
+import { closeInnerLevel } from './innerLevels.ts';
+import type { KeyAction } from '../logic/keys.ts';
 import { ratioOf, gearTrain, tipRadius } from '../logic/gears.ts';
 import { unfold, smooth } from '../logic/wheel.ts';
 import {
@@ -35,7 +38,7 @@ import {
 import { restAfter, turnAngle, wheelIsZoom, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
 import { planGoTo, routeTo } from '../logic/route.ts';
-import { createLeaveGate } from '../logic/leave.ts';
+import { createLeaveGate, type LeaveOutcome } from '../logic/leave.ts';
 import {
   assign,
   clear,
@@ -108,6 +111,8 @@ export function WheelNav({
   navigateTo,
   badge,
   canLeave,
+  keyboardEscape,
+  keyboardArrows,
   texts: textOverrides,
 }: WheelNavProps) {
   const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
@@ -260,9 +265,9 @@ export function WheelNav({
   leaveCheck.current = canLeave;
   const live = useRef({ openNode, busy: !!transition });
   live.current = { openNode, busy: !!transition };
-  const requestLeave = (to: string | null, action: () => void) => {
+  const requestLeave = (to: string | null, action: () => void): LeaveOutcome => {
     const from = openNode;
-    gate.request(
+    return gate.request(
       leaveCheck.current,
       { from, to },
       action,
@@ -437,6 +442,64 @@ export function WheelNav({
     return () => el.removeEventListener('wheel', handler);
   }, [hasMouse, here.type]);
 
+  // The keyboard (opt-in, `keyboardEscape` / `keyboardArrows`): one window listener, see
+  // `useKeyboardNav`; what a key means is decided by `keyboardAction`. A key counts as handled (and
+  // loses its own effect) when something happened or the leave check was asked.
+  const root = useRef<HTMLDivElement>(null);
+  const keyTurn = useRef({ target: 0, at: 0 });
+  const neighbourOf = (direction: -1 | 1): NavNode | undefined =>
+    here.type === 'page'
+      ? neighbour(path[ringIndex + 1]?.node ?? here.node, here.node, direction)
+      : undefined;
+  const performKey = (action: KeyAction): boolean => {
+    if (transition || hubs.held() || grip.busy()) return false;
+    if (action === 'back') {
+      // as the back gesture: a view inside the page first, then one level
+      if (openNode !== null && closeInnerLevel()) return true;
+      if (path.length < 2) return false;
+      return requestLeave(null, oneLevel) !== 'dropped';
+    }
+    if (here.type === 'page') {
+      if (action !== 'previous' && action !== 'next') return false;
+      const target = neighbourOf(action === 'next' ? 1 : -1);
+      return target !== undefined && changeTo(target) !== 'dropped';
+    }
+    // on the wheels: keys in quick succession add up to the place already on its way
+    const at = Date.now();
+    const base = at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(t);
+    let target: number;
+    if (action === 'previous' || action === 'next') {
+      if (layout.pages.length < 2) return false;
+      target = base + (action === 'next' ? 1 : -1);
+    } else {
+      const groups = layout.groups.length;
+      if (groups < 2) return false;
+      const standing = layout.pages[pageAtPointer(layout, base)]?.group ?? 0;
+      const i = (standing + (action === 'areaNext' ? 1 : groups - 1)) % groups;
+      target = snapToPage(toGroup(layout, i, base));
+      if (target === base) return false;
+    }
+    keyTurn.current = { target, at };
+    position.glide(target, 140);
+    return true;
+  };
+  useKeyboardNav({
+    escape: keyboardEscape === true,
+    arrows: keyboardArrows === true,
+    view: here.type === 'page' ? 'page' : 'wheel',
+    perform: performKey,
+    // the page body or something inside the navigation; a key in another part of the app is not ours
+    inScope: (target) =>
+      !(target instanceof Node) ||
+      target === document.body ||
+      target === document.documentElement ||
+      !!root.current?.contains(target),
+    ownGesture: (target) =>
+      target instanceof Element &&
+      !!root.current?.contains(target) &&
+      ownGesture(target, root.current, ownGestureSelector),
+  });
+
   if (here.type === 'page') {
     const level = path[ringIndex]?.node ?? tree;
     const areaNode = path[ringIndex + 1]?.node ?? here.node;
@@ -446,10 +509,16 @@ export function WheelNav({
     const sheetSize: CSSProperties = whole
       ? { height: '100%', overflow: 'hidden' }
       : { minHeight: '100%', padding: '12px 12px 112px' };
-    const previous = neighbour(areaNode, here.node, -1);
-    const next = neighbour(areaNode, here.node, 1);
+    const previous = neighbourOf(-1);
+    const next = neighbourOf(1);
     return (
-      <Frame path={path.map((s) => s.node)} onJump={goBack} status={status} texts={texts}>
+      <Frame
+        path={path.map((s) => s.node)}
+        onJump={goBack}
+        status={status}
+        texts={texts}
+        rootRef={root}
+      >
         <SwipeArea
           key={here.node.id}
           ownGestureSelector={ownGestureSelector}
@@ -714,7 +783,13 @@ export function WheelNav({
   const copyNode = dragging ? pageHere() : undefined;
 
   return (
-    <Frame path={path.map((s) => s.node)} onJump={goBack} status={status} texts={texts}>
+    <Frame
+      path={path.map((s) => s.node)}
+      onJump={goBack}
+      status={status}
+      texts={texts}
+      rootRef={root}
+    >
       <div ref={area} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         <svg
           width={size.w}

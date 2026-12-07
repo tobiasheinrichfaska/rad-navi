@@ -168,6 +168,49 @@ export function Navigation() {
 }
 ```
 
+**Keyboard (optional, two props):** both are off by default; without them no key listener is registered
+and nothing changes.
+
+- `keyboardEscape` makes Esc go back like the back gesture: it closes a view open inside the page
+  first (`useInnerLevel`), then leaves the open page for the wheel (or an inner ring for the ring above
+  it). On the top wheel without a page it does nothing. It goes through `canLeave` like any other way
+  off an open page.
+- `keyboardArrows` moves through the pages. On an open page Left/Right show the page before or after
+  in its area (like the neighbour buttons and the swipe, also asked through `canLeave`); Up/Down stay
+  free, they scroll the page. On the wheels Left/Right turn one page back or forward and Up/Down move
+  to the area before or after; keys in quick succession add up, and the wheels wrap around. Where
+  there is no such page or area nothing happens.
+
+The keys are left alone (not even cancelled) when the key is held, when Ctrl, Meta, Alt or Shift is
+down, when somebody handled the event already (`defaultPrevented`), while a page animation or a drag
+runs, when the focus is in another part of your app outside the navigation, and when it is in
+something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
+`[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
+`radiogroup` and a few more, a `video` or `audio`, a sideways scrolling box, or something matching
+`ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
+order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse
+mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
+leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
+Focus is not moved by the keys (see the known limits in CLAUDE.md).
+
+```tsx
+import { WheelNav, type NavNode } from 'rad-navi';
+
+declare const tree: NavNode;
+
+export function Navigation() {
+  return (
+    <WheelNav
+      tree={tree}
+      keyboardEscape
+      keyboardArrows
+      // Esc and the neighbour keys ask like the back gesture does
+      canLeave={({ from, to }) => from !== to}
+    />
+  );
+}
+```
+
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
