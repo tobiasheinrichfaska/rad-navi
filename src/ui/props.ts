@@ -175,6 +175,31 @@ export interface WheelNavProps {
    * stays, but its entry now sits after the entry jumped to. Without the prop nothing changes.
    */
   readonly canLeave?: CanLeave | undefined;
+  /**
+   * Opt-in: the Esc key goes back like the back gesture does: first it closes a view open inside
+   * the page (`useInnerLevel`), else it leaves the open page for the wheel, or an inner ring for the
+   * ring above it. On the top wheel without a page nothing happens. It is asked through `canLeave`
+   * like any other way off an open page. Esc is left alone when the key is held, when Ctrl, Meta, Alt
+   * or Shift is down, when something handled it already (`defaultPrevented`), while a transition or
+   * a drag runs, and inside fields, dialogs, menus, lists and the like (`input`, `textarea`,
+   * `select`, `contenteditable`, `dialog`, `[aria-modal]`, the roles `dialog`, `listbox`, `menu`,
+   * `combobox`, `slider`, `tab` and a few more) and inside `ownGestureSelector`. The key is only
+   * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
+   * without the prop (or `false`) none is registered and nothing changes.
+   */
+  readonly keyboardEscape?: boolean | undefined;
+  /**
+   * Opt-in: the arrow keys move through the pages. On an open page Left/Right show the page before or
+   * after it in its area (like the neighbour buttons and the swipe, asked through `canLeave`), Up/Down
+   * stay free to scroll the page. On the wheels Left/Right turn the wheels one page back or forward,
+   * Up/Down to the area before or after (pressed quickly in a row they add up; with reduced motion
+   * they act at once). Nothing happens, and the key keeps its own effect, where there is no such page
+   * or area. The key is left alone in the same cases as `keyboardEscape`. The directions follow the
+   * order of the tree, not the screen's writing direction (no mirroring for right-to-left).
+   * Screen readers in browse mode keep the arrows for themselves. One listener on `window`, removed
+   * on unmount; without the prop (or `false`) none is registered and nothing changes.
+   */
+  readonly keyboardArrows?: boolean | undefined;
   /** Texts; missing ones come from `DEFAULT_TEXTS`. */
   readonly texts?: Partial<WheelTexts> | undefined;
 }

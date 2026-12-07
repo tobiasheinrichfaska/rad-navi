@@ -7,7 +7,7 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
 Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
-`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken) und MT-12 (Verlassen-Schutz `canLeave`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
+`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken), MT-12 (Verlassen-Schutz `canLeave`) und MT-13 (Tastatur `keyboardEscape` / `keyboardArrows`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Was schon automatisch im Browser läuft
 
@@ -154,3 +154,42 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 9: Die Zahl der Zurück-Schritte bis zum Verlassen der App ist nach „Bleiben“ und „Verwerfen“ die gleiche wie ohne `canLeave` (kein zusätzlicher und kein fehlender Eintrag).
 - 10: Unverändert.
 - Bekannte Grenzen: Schließen des Tabs und Neuladen werden nicht abgefangen (`beforeunload` ist Sache der App). Ein Sprung über mehrere Verlaufseinträge (lang drücken auf Zurück) wird ebenfalls gefragt; nach „Bleiben“ steht der Eintrag der Seite hinter dem Ziel des Sprungs (die Adresse zeigt dessen URL). Ein Dialog, der nie endet, sperrt jedes Verlassen. Unter iOS kann die Wisch-Vorschau kurz die vorige Seite zeigen, auch wenn dann „Bleiben“ gewählt wird.
+
+## MT-13: Tastatur (`keyboardEscape`, `keyboardArrows`)
+
+**Vorbedingungen:** App, die `keyboardEscape` und `keyboardArrows` setzt (und zum Vergleich eine Fassung ohne beide Props), mit mindestens zwei Bereichen, einem Bereich mit mehreren Seiten, einer Seite mit Eingabefeld, einer Seite mit einer eigenen Innen-Ansicht (`useInnerLevel`) und, wenn möglich, einem Container mit eigenem Ring. Rechner mit Tastatur (Windows, macOS, Linux) und, wo vorhanden, ein Tablet oder Telefon mit Hardware-Tastatur. Zusätzlich je ein Screenreader (NVDA oder JAWS unter Windows, VoiceOver unter macOS und iOS, TalkBack unter Android), jeweils im Browse-Modus und im Fokus-Modus.
+
+**Schritte:**
+
+1. Im Rad ohne offene Seite die Pfeiltasten Rechts und Links drücken, danach Runter und Hoch.
+2. Rechts oder Links dreimal schnell hintereinander drücken, dann die Taste gedrückt halten.
+3. Eine Seite öffnen (Tab zu einem Stück, Eingabe oder Antippen). Links und Rechts drücken, dann Runter und Hoch (bei einer Seite, die länger als der Bildschirm ist).
+4. Auf der offenen Seite ins Eingabefeld klicken, dort Esc, Links und Rechts drücken, danach den Fokus aus dem Feld nehmen.
+5. In der App einen Dialog oder ein Menü öffnen (falls sie eines hat) und darin Esc und die Pfeile benutzen.
+6. Auf der offenen Seite Esc drücken. Dann dieselbe Seite öffnen, die Innen-Ansicht öffnen und zweimal Esc drücken.
+7. Esc im Rad ohne offene Seite drücken; in einem Ring innerhalb eines Containers ebenfalls.
+8. Esc oder Pfeil halten und wieder loslassen.
+9. Strg, Umschalt, Alt (Option) oder Cmd zusammen mit einem Pfeil oder Esc drücken.
+10. Mit gesetztem `canLeave` Esc und Links/Rechts auf einer Seite mit ungespeicherter Eingabe benutzen („Bleiben“, danach „Verwerfen“), und während der Dialog offen ist die Taste noch einmal drücken.
+11. „Bewegung reduzieren“ einschalten und 1, 3 und 6 wiederholen.
+12. Mit einem Screenreader im Browse-Modus die Pfeile und Esc benutzen, dann im Fokus-Modus (oder nach Tab auf ein Stück).
+13. Rechts-nach-links-Sprache (RTL) einstellen, falls die App eine hat, und Links/Rechts drücken.
+14. Die Fassung ohne die beiden Props öffnen und alle Tasten aus 1 bis 6 drücken.
+
+**Erwartet:**
+
+- 1: Rechts/Links drehen die Räder um eine Seite (Rechts: die Seite danach kommt an den Berührpunkt, Links: die davor), am Ende geht es im Kreis weiter. Runter/Hoch wechseln zum nächsten/vorigen Bereich. Das Drehen ist weich, die Seite öffnet sich nicht von selbst.
+- 2: Schnelle Tasten addieren sich (drei Tasten = drei Seiten), kein Springen mitten in der Bewegung. Gehaltene Taste wirkt nur einmal.
+- 3: Links/Rechts zeigen die Seite davor/danach im selben Bereich (wie die Nachbar-Buttons), am Ende des Bereichs passiert nichts. Runter/Hoch scrollen die Seite wie ohne die Prop.
+- 4: Im Feld bleiben Esc und Pfeile Sache des Feldes (Cursor bewegt sich, Esc ändert nichts am Rad).
+- 5: Esc und Pfeile im Dialog oder Menü bleiben dort (der Dialog schließt, die Seite dahinter ändert sich nicht).
+- 6: Esc schließt die Seite und zeigt das Rad; bei geöffneter Innen-Ansicht schließt das erste Esc nur diese, das zweite die Seite. Danach ist der Zurück-Schritt des Browsers wie ohne Esc (keine zusätzliche und keine fehlende Station).
+- 7: Auf dem obersten Rad passiert nichts, im Ring eines Containers geht Esc einen Ring nach oben.
+- 8: Gehaltene Tasten wirken nur einmal, nicht mehrfach hintereinander.
+- 9: Mit einer Zusatztaste geschieht nichts (die Tastenkombination des Browsers oder Systems wirkt wie sonst).
+- 10: Bei „Bleiben“ bleibt die Seite; bei „Verwerfen“ wechselt oder schließt sie. Ein zweiter Tastendruck während der offenen Frage löst keine zweite Frage aus.
+- 11: Unverändert, nur ohne Animation.
+- 12: Im Browse-Modus fängt der Screenreader die Pfeile selbst ab (das Rad bewegt sich nicht, normal); im Fokus-Modus oder mit Fokus auf einem Stück wirken die Tasten, und der Screenreader sagt dabei nichts Falsches an (die Stücke tragen weiter ihre Namen). Esc wirkt in beiden Modi wie in 6.
+- 13: Links/Rechts folgen weiter der Reihenfolge des Baums, nicht der Schreibrichtung (kein Spiegeln).
+- 14: Keine der Tasten wirkt, Esc und Pfeile behalten ihre Browserwirkung.
+- Bekannte Grenzen: Nach dem Öffnen oder Schließen einer Seite liegt der Fokus auf dem Dokument, nicht auf einem Stück (siehe MT-06); die Tasten wirken trotzdem, aber Enter öffnet nicht das Stück am Berührpunkt, dafür ist Tab zum Stück nötig. Apps, die Esc selbst auswerten, ohne `preventDefault`, bekommen zusätzlich den Rückschritt.

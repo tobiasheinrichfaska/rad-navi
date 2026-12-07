@@ -4,8 +4,8 @@
 
 /** What is about to change: the open page and where it goes (a node id), or `null` = back to the wheel. */
 export interface LeaveChange {
-  /** The id of the open page; `null` only when no page is open (then nothing is asked). */
-  readonly from: string | null;
+  /** The id of the open page (nothing is asked when no page is open, so there is always one). */
+  readonly from: string;
   /** The node that comes next (a page, or a container whose ring opens); `null` = back to the wheel. */
   readonly to: string | null;
 }
@@ -22,13 +22,13 @@ export type LeaveOutcome = 'passed' | 'stayed' | 'waiting' | 'dropped';
 export interface LeaveGate {
   /**
    * Asks `canLeave` whether the change may happen and calls `proceed` if so. Without a check, or
-   * with no page open (`from` null), it proceeds at once. An answer that arrives later only counts
+   * with no page open (`from` null: the caller has no page to leave), it proceeds at once. An answer that arrives later only counts
    * while the gate is connected and `stillValid()` holds (the same page is open, nothing else is
    * running); otherwise it is ignored.
    */
   request(
     canLeave: CanLeave | undefined,
-    change: LeaveChange,
+    change: { readonly from: string | null; readonly to: string | null },
     proceed: () => void,
     stillValid?: () => boolean,
   ): LeaveOutcome;
@@ -64,14 +64,15 @@ export function createLeaveGate(): LeaveGate {
       };
     },
     request(canLeave, change, proceed, stillValid) {
-      if (!canLeave || change.from === null) {
+      const from = change.from;
+      if (!canLeave || from === null) {
         proceed();
         return 'passed';
       }
       if (waiting) return 'dropped';
       let answer: unknown;
       try {
-        answer = canLeave(change);
+        answer = canLeave({ from, to: change.to });
       } catch {
         return 'stayed';
       }

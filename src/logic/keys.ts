@@ -1,0 +1,125 @@
+// What a key press does to the wheels (props `keyboardEscape`, `keyboardArrows`) as a pure decision:
+// no DOM, no React. The caller says where the key went (`target`, a thing that answers `closest`), what
+// is switched on and which view is shown; the answer is an action or `null` (the key stays untouched).
+
+/**
+ * What a key asks for: `back` (Esc: the way the back gesture goes, one level back), `previous` / `next`
+ * (the page before / after: a neighbour page on an open page, one page of the wheel on the wheel view),
+ * `areaPrevious` / `areaNext` (the area before / after, wheel view only).
+ */
+export type KeyAction = 'back' | 'previous' | 'next' | 'areaPrevious' | 'areaNext';
+
+/** The element a key went to: anything that can tell whether it sits inside a selector. */
+export interface KeyTarget {
+  closest(selector: string): unknown;
+  readonly isContentEditable?: boolean | undefined;
+}
+
+/** The parts of a keyboard event the decision reads (a `KeyboardEvent` fits). */
+export interface KeyInput {
+  readonly key: string;
+  /** The key is held (auto-repeat). */
+  readonly repeat?: boolean | undefined;
+  readonly ctrlKey?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
+  readonly shiftKey?: boolean | undefined;
+  /** Text composition (an input method) is running. */
+  readonly isComposing?: boolean | undefined;
+  /** Somebody handled the event already. */
+  readonly defaultPrevented: boolean;
+  /** Where the key went; `null`, `window`, `document` or a node without `closest` count as the page body. */
+  readonly target: unknown;
+}
+
+/** What the caller knows about the situation. */
+export interface KeyContext {
+  /** Prop `keyboardEscape`. */
+  readonly escape: boolean;
+  /** Prop `keyboardArrows`. */
+  readonly arrows: boolean;
+  /** An open page (`page`) or the wheels (`wheel`). */
+  readonly view: 'wheel' | 'page';
+  /** The key went to the page body or to something inside the navigation (not to another part of the app). */
+  readonly inScope: boolean;
+  /** Called last and only when the key would act: the target sits in something that handles keys or touch itself. */
+  readonly ownGesture?: (() => boolean) | undefined;
+}
+
+/**
+ * Things that use these keys themselves: fields, dialogs, menus, lists, sliders, tabs, media. A key
+ * pressed inside one of them is theirs (Esc closes a dropdown, arrows move a caret or a choice).
+ */
+export const KEY_OWNERS = [
+  'input',
+  'textarea',
+  'select',
+  'dialog',
+  'video',
+  'audio',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[aria-modal="true"]',
+  ...[
+    'dialog',
+    'alertdialog',
+    'listbox',
+    'menu',
+    'menubar',
+    'combobox',
+    'slider',
+    'spinbutton',
+    'textbox',
+    'searchbox',
+    'tab',
+    'tablist',
+    'radiogroup',
+    'tree',
+    'treegrid',
+    'grid',
+  ].map((role) => `[role="${role}"]`),
+].join(', ');
+
+/** True when the target is (inside) a thing of `KEY_OWNERS`. Targets without `closest` (window, document) are not. */
+export function ownsKeys(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null) return false;
+  const t = target as Partial<KeyTarget>;
+  if (t.isContentEditable === true) return true;
+  if (typeof t.closest !== 'function') return false;
+  return !!t.closest(KEY_OWNERS);
+}
+
+/**
+ * The action for a key press, or `null`. Always `null` when: the matching prop is off, the event was
+ * handled already, the key is held (`repeat`), a text composition runs, Ctrl/Meta/Alt/Shift is down,
+ * the target lies outside the navigation, or the target (or something around it) uses the key itself.
+ * Esc: `back` in both views. Left/Right: `previous`/`next` in both views. Up/Down: `areaPrevious` /
+ * `areaNext` on the wheel view only; on an open page they stay free to scroll it.
+ */
+export function keyboardAction(input: KeyInput, context: KeyContext): KeyAction | null {
+  const action = actionFor(input.key, context);
+  if (action === null) return null;
+  if (input.defaultPrevented || input.repeat === true || input.isComposing === true) return null;
+  if (input.ctrlKey === true || input.metaKey === true || input.altKey === true) return null;
+  if (input.shiftKey === true) return null;
+  if (!context.inScope) return null;
+  if (ownsKeys(input.target)) return null;
+  if (context.ownGesture?.() === true) return null;
+  return action;
+}
+
+function actionFor(key: string, context: KeyContext): KeyAction | null {
+  if (key === 'Escape') return context.escape ? 'back' : null;
+  if (!context.arrows) return null;
+  switch (key) {
+    case 'ArrowLeft':
+      return 'previous';
+    case 'ArrowRight':
+      return 'next';
+    case 'ArrowUp':
+      return context.view === 'wheel' ? 'areaPrevious' : null;
+    case 'ArrowDown':
+      return context.view === 'wheel' ? 'areaNext' : null;
+    default:
+      return null;
+  }
+}
