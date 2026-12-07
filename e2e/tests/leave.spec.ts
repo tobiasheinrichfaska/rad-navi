@@ -8,12 +8,14 @@ test.describe('canLeave', () => {
     await nav.goto('leave=1&start=a/a2');
     const base = await nav.entryIndex;
     await nav.app('setLeave', 'no');
+    await nav.entryReady();
     await page.goBack();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Apricot');
     await expect.poll(() => nav.entryIndex).toBe(base); // the entry was put back
     await nav.app('setLeave', 'yes');
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
   });
@@ -21,12 +23,14 @@ test.describe('canLeave', () => {
   test('an async answer: "no" stays, "yes" leaves', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'async-no');
+    await nav.entryReady();
     await page.goBack();
     await expect.poll(() => nav.leaveCalls).toHaveLength(1);
     await nav.answered(1); // the app has answered
     await nav.quiet(5);
     await nav.expectOpen(true);
     await nav.app('setLeave', 'async-yes');
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     expect(await nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>null']);
@@ -86,6 +90,7 @@ test.describe('canLeave', () => {
     await nav.goto('leave=1&start=b/b3');
     await nav.app('setLeave', 'no');
     await page.getByRole('button', { name: 'Open detail' }).click();
+    await nav.entryReady();
     await page.goBack();
     await expect(page.getByTestId('detail')).toBeHidden();
     expect(await nav.leaveCalls).toEqual([]);
@@ -107,5 +112,25 @@ test.describe('canLeave', () => {
     await nav.answered(1);
     await nav.quiet(10);
     await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
+  test('a forced navigateTo away from a page with an open question frees the gate for the new page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&keys=1&start=a/a2');
+    await nav.app('setLeave', 'held-yes');
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click(); // asks, the answer is held back
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await nav.app('navigate', 'a/a4', true); // forced: leaves the page, no question
+    await expect(nav.sheet).toContainText('Page Almond');
+    // a new question on the new page is asked, not silently dropped by the old open one
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3', 'a/a4>null']);
+    await nav.app('resolve'); // the OLD question's yes: ignored
+    await nav.app('resolve'); // the new one's yes: the page closes
+    await nav.answered(2);
+    await nav.expectOpen(false);
   });
 });

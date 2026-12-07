@@ -10,7 +10,12 @@ export interface WheelTexts {
   readonly navigation: string;
   /** Label of the way shown at the top (screen readers). */
   readonly path: string;
-  /** Label of the lower hub when it jumps to the jump target. */
+  /**
+   * Label of the lower hub when it jumps to the jump target. The hub also shows the target's name, so
+   * the screen reader label must contain that name (WCAG 2.5.3, label in name): it is built by
+   * `jumpToTargetNamed`, whose default (and the fallback when only this text is set) is
+   * `<this text>: Name`.
+   */
   readonly jumpToTarget: string;
   /** Appended to the label of a planned piece (screen readers). */
   readonly planned: string;
@@ -41,12 +46,21 @@ export interface WheelTexts {
    * text that does (`Name, 7 unread`). Optional, so apps that type a complete `WheelTexts` keep compiling.
    */
   readonly badged?: (name: string, badge: string) => string;
+  /**
+   * Label of the lower hub that jumps to the jump target, with the name the hub shows (so the
+   * accessible name contains the visible text, WCAG 2.5.3). Unreleased. The default is
+   * `Jump to the suggested page: Name`; when an app sets only `jumpToTarget` (its own words), the label
+   * is `<jumpToTarget>: Name`. Optional, so apps that type a complete `WheelTexts` keep compiling.
+   */
+  readonly jumpToTargetNamed?: (name: string) => string;
 }
+
+const DEFAULT_JUMP_TO_TARGET = 'Jump to the suggested page';
 
 export const DEFAULT_TEXTS: Required<WheelTexts> = {
   navigation: 'Navigation',
   path: 'Path',
-  jumpToTarget: 'Jump to the suggested page',
+  jumpToTarget: DEFAULT_JUMP_TO_TARGET,
   planned: ' (planned)',
   neighbour: (name, direction) =>
     direction === 'previous'
@@ -62,7 +76,24 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
   shortcutEmpty: 'Set shortcut to the current page',
   shortcutDelete: 'Remove shortcut',
   badged: (name, badge) => `${name}, ${badge}`,
+  jumpToTargetNamed: (name) => `${DEFAULT_JUMP_TO_TARGET}: ${name}`,
 };
+
+/**
+ * The defaults with the app's overrides on top. A value that is `undefined` is no override (an app
+ * that passes `texts={{ neighbour: cond ? f : undefined }}` keeps the default). Only `jumpToTarget` set
+ * (without `jumpToTargetNamed`) makes the named label `<jumpToTarget>: Name`, so an app's own words
+ * are not lost.
+ */
+export function mergeTexts(overrides: Partial<WheelTexts> | undefined): Required<WheelTexts> {
+  const merged: Record<string, unknown> = { ...DEFAULT_TEXTS };
+  for (const [key, value] of Object.entries(overrides ?? {}))
+    if (value !== undefined) merged[key] = value;
+  const own = overrides?.jumpToTarget;
+  if (own !== undefined && overrides?.jumpToTargetNamed === undefined)
+    merged['jumpToTargetNamed'] = (name: string) => `${own}: ${name}`;
+  return merged as unknown as Required<WheelTexts>;
+}
 
 /** An extra round button in the upper hub (and, without a jump target, the lower one). */
 export interface ExtraAction {
@@ -99,7 +130,9 @@ export interface WheelNavProps {
   readonly tree: NavNode;
   /**
    * The app's pages by id; used for the names of the jump target and of the shortcuts on the hubs (and
-   * on the copy carried by a drag).
+   * on the copy carried by a drag) and of the neighbour buttons beside an open page (also in their
+   * labels): the page table's name wins over the tree's there. The rings and the path bar show the
+   * tree's `node.name`.
    */
   readonly pages?: PageTable | undefined;
   /** The real page for a page id, or none (then a placeholder shows). */
@@ -117,7 +150,11 @@ export interface WheelNavProps {
   readonly startNode?: string | undefined;
   /** Node id of the page the lower hub jumps to now; none = no jump (the hub then falls back to its shortcut, `extraAction`, or assigns the page at the contact on a tap). */
   readonly jumpTarget?: (() => string | undefined) | undefined;
-  /** The open page changed (node id, null = the wheel): keep it so a restarted app opens there. */
+  /**
+   * The open page changed (node id, null = the wheel): keep it so a restarted app opens there. It is
+   * also called once on mount with the starting state: `null` when the wheel shows, the page's id when
+   * the app starts on a page (`startNode`, `rememberKey`, or a `navigateTo` request on the first render).
+   */
   readonly onOpenChange?: ((node: string | null) => void) | undefined;
   /** Every way forward or back. */
   readonly onStep?: (() => void) | undefined;
@@ -208,7 +245,8 @@ export interface WheelNavProps {
    * includes a `navigateTo` request without `force`, whose nonce is then used up, so ask again with
    * a new one); the open page stays shown and nothing is locked, and an answer that arrives after the
    * way changed (a `force` request, even one that came back to the same page) or after an unmount is
-   * ignored. There is no timeout: a promise that never settles blocks leaving, so the
+   * ignored; a `force` request that leaves the page also ends the wait for that answer, so a question
+   * about the new page (Esc, the small wheel, back) is asked at once and not dropped. There is no timeout: a promise that never settles blocks leaving, so the
    * app's dialog must always end. After "yes" `onStep`, `onPage` and `onOpenChange` fire as for any
    * change. The system's back: the page's history entry is put back first, then the app is asked,
    * so a "no" leaves the history as it was. Closing the tab or reloading is not covered
@@ -229,7 +267,7 @@ export interface WheelNavProps {
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
-   * open). A `popover="manual"` (a toast or tooltip the app manages itself) does not hold Esc back. The key is only
+   * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are judged by the element they went to (the composed path), not by its host. The key is only
    * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
    * without the prop (or `false`) none is registered and nothing changes.
    */

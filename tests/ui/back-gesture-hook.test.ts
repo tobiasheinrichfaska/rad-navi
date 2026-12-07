@@ -12,12 +12,8 @@ const runner = {
   pending: [] as Array<() => void>,
 };
 
-vi.mock('react', () => ({
-  useRef: (initial: unknown) => {
-    const i = runner.ri++;
-    return (runner.refs[i] ??= { current: initial });
-  },
-  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
+vi.mock('react', () => {
+  const useEffect = (fn: () => void | (() => void), deps?: unknown[]) => {
     const i = runner.ei++;
     const prev = runner.effects[i];
     const same =
@@ -31,8 +27,16 @@ vi.mock('react', () => ({
       if (prev && typeof prev.cleanup === 'function') prev.cleanup();
       runner.effects[i] = { deps, cleanup: fn() };
     });
-  },
-}));
+  };
+  return {
+    useRef: (initial: unknown) => {
+      const i = runner.ri++;
+      return (runner.refs[i] ??= { current: initial });
+    },
+    useEffect,
+    useLayoutEffect: useEffect, // the runner runs both kinds after a render, in call order
+  };
+});
 
 import { useBackGesture } from '../../src/ui/useBackGesture.ts';
 import { registerLevel } from '../../src/ui/innerLevels.ts';

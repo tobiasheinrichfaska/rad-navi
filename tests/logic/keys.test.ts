@@ -214,17 +214,24 @@ describe('ownsKeys and KEY_OWNERS', () => {
         return null;
       },
     });
-    expect(seen).toEqual([KEY_OWNERS, OPEN_POPOVER]);
+    expect(seen).toEqual([KEY_OWNERS, OPEN_ESC_POPOVER]);
   });
 
   it('an open popover owns the keys; a browser that does not know :popover-open does not break the rest', () => {
-    const inPopover = { closest: (s: string) => (s === OPEN_POPOVER ? {} : null) };
+    const inPopover = { closest: (s: string) => (s === OPEN_ESC_POPOVER ? {} : null) };
     expect(ownsKeys(inPopover)).toBe(true);
     expect(act('Escape', {}, { target: inPopover })).toBeNull();
+    expect(act('ArrowRight', {}, { target: inPopover })).toBeNull();
+    // focus INSIDE an open popover="manual" (a toast): it matches OPEN_POPOVER but not OPEN_ESC_POPOVER,
+    // so it holds neither Esc nor the arrows back, as with the focus outside it
+    const inManual = { closest: (s: string) => (s === OPEN_POPOVER ? {} : null) };
+    expect(ownsKeys(inManual)).toBe(false);
+    expect(act('Escape', {}, { target: inManual })).toBe('back');
+    expect(act('ArrowRight', {}, { target: inManual })).toBe('next');
     // an old browser: the popover selector throws, everything else still answers
     const old = {
       closest: (s: string) => {
-        if (s === OPEN_POPOVER) throw new SyntaxError('not a valid selector');
+        if (s === OPEN_ESC_POPOVER) throw new SyntaxError('not a valid selector');
         return s === KEY_OWNERS ? null : {};
       },
     };
@@ -255,5 +262,30 @@ describe('ownsKeys and KEY_OWNERS', () => {
       },
     };
     expect(act('Escape', {}, { target: throwing })).toBe('back');
+  });
+});
+
+describe('the composed path (a key inside a shadow root)', () => {
+  // a window listener sees the shadow host as target; the path starts with the real element
+  const host = { closest: () => null };
+  const field = { closest: (s: string) => (s === KEY_OWNERS ? {} : null) };
+  const dialog = { closest: (s: string) => (s === KEY_OWNERS ? {} : null) };
+
+  it('a field in a shadow root owns the keys although the host (the target) does not', () => {
+    expect(ownsKeys(host)).toBe(false);
+    expect(ownsKeys(host, [field, host])).toBe(true);
+    expect(act('Escape', {}, { target: host, path: [field, host] })).toBeNull();
+    expect(act('ArrowLeft', {}, { target: host, path: [field, host] })).toBeNull();
+  });
+
+  it('a dialog around the host counts, a path of plain elements does not', () => {
+    expect(ownsKeys(host, [host, dialog])).toBe(true);
+    expect(ownsKeys(host, [{ closest: () => null }, host])).toBe(false);
+    expect(act('Escape', {}, { target: host, path: [{ closest: () => null }, host] })).toBe('back');
+  });
+
+  it('no path: only the target is asked, as before', () => {
+    expect(act('Escape', {}, { target: host })).toBe('back');
+    expect(ownsKeys(host, undefined)).toBe(false);
   });
 });

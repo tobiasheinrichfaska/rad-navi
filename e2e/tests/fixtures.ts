@@ -29,6 +29,30 @@ export class Nav {
   async goto(query = ''): Promise<void> {
     await this.page.goto(`${ORIGIN}/${query ? `?${query}` : ''}`);
     await this.frame.waitFor(); // the wheel, or an open page when the app starts on one
+    if (await this.isOpen()) await this.entryReady();
+  }
+
+  /**
+   * Waits until the open page's history entry is in place. The page (the DOM) is committed before the
+   * passive effect of `useBackGesture` pushes (or reuses) the entry and starts to listen, so a test
+   * that reads `history.length` / `entryIndex` or goes back right after the page showed would race it.
+   * Ready means: the current entry carries the page state (`{ radNavi: 'page' }`) AND the app has been
+   * told that a page is open (`onOpenChange` runs in the same effect flush as the hook, so after that
+   * the hook listens; after a reload the old entry is reused and its state alone proves nothing).
+   * Only for a moment when a page is open and its entry is the current one (not while a fragment entry
+   * of a hash link is current).
+   */
+  async entryReady(): Promise<void> {
+    await expect
+      .poll(() =>
+        this.page.evaluate(() => {
+          const state = history.state as { radNavi?: string } | null;
+          const opens = window.__log.filter((l) => l.startsWith('open:'));
+          const last = opens[opens.length - 1];
+          return state?.radNavi === 'page' && last !== undefined && last !== 'open:null';
+        }),
+      )
+      .toBe(true);
   }
 
   get wheel(): Locator {

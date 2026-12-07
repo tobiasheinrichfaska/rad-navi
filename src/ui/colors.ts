@@ -108,6 +108,17 @@ export const FOCUS_CSS =
   '.rn-wheel .rn-focus-on{stroke-opacity:1}' +
   '.rn-wheel [role="button"]:focus-visible>.rn-focus{stroke-opacity:1}';
 
+/**
+ * Keyboard focus of the neighbour buttons (real `<button>`s on the page sheet, not shapes of the
+ * wheel): a contour on `:focus-visible` only, never a box in the normal state or after a tap. Two
+ * lines as on the wheel (outer line `--rn-focus-out`, inner line `--rn-focus-in`), so one of them
+ * always stands out from the ground.
+ */
+export const NEIGHBOUR_FOCUS_CSS =
+  '.rn-neighbour{outline:none}' +
+  '.rn-neighbour:focus-visible{outline:3px solid var(--rn-focus-out,#1d232a);outline-offset:-1px;' +
+  'box-shadow:inset 0 0 0 2px var(--rn-focus-in,#ffffff)}';
+
 export interface GearColors {
   readonly light: string;
   readonly middle: string;

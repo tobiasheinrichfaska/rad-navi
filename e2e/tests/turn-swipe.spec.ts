@@ -107,6 +107,7 @@ test.describe('touch', () => {
     await nav.quiet(19);
     await expect(nav.sheet).toContainText('Page Apple');
     // one Back still closes the page
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
   });

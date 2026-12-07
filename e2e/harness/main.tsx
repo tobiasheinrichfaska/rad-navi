@@ -7,6 +7,8 @@
 //   own=1             ownGestureSelector=".own-gesture"; the pages get a sideways scrolling box, a canvas,
 //                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
 //                     popover (button "Show popover")
+//   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
+//                     "Shadow field"), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
@@ -82,12 +84,30 @@ function OwnThings() {
         Show toast
       </button>
       <div id="toast" popover="manual">
-        Toast text
+        Toast text <button type="button">Toast button</button>
       </div>
       <p data-testid="plain" tabIndex={0} style={{ height: 60 }}>
         plain text
       </p>
     </div>
+  );
+}
+
+/** A host element whose shadow root holds an input: the window sees the host as the key's target. */
+function ShadowField() {
+  const done = useRef<ShadowRoot | null>(null);
+  return (
+    <div
+      data-testid="shadow-host"
+      ref={(el) => {
+        if (el && !done.current) {
+          done.current = el.attachShadow({ mode: 'open' });
+          const input = document.createElement('input');
+          input.setAttribute('aria-label', 'Shadow field');
+          done.current.appendChild(input);
+        }
+      }}
+    />
   );
 }
 
@@ -99,6 +119,7 @@ function pageFor(page: string) {
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
       {q.get('own') && <OwnThings />}
+      {q.get('shadow') && <ShadowField />}
     </div>
   );
 }

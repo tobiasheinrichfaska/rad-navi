@@ -3,7 +3,7 @@
 // browser's history; closing it by the app's own "Back" takes that entry away again. A view open
 // inside the page (innerLevels) closes first. With a `guard` (prop `canLeave`) the entry is pushed
 // back first and the page only closes when the guard lets it.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { closeInnerLevel } from './innerLevels.ts';
 import {
   ENTRY,
@@ -31,7 +31,10 @@ export function useBackGesture(
   const entryKey = useRef<string | undefined>(undefined);
   const current = useRef(back);
   const guarding = useRef(guard);
-  useEffect(() => {
+  // A layout effect, not a passive one: `back` and `guard` close over the open page, so they are renewed
+  // when the render is committed, not a frame later. A popstate between the commit and the passive
+  // effects would otherwise ask the guard about the page that was open before.
+  useLayoutEffect(() => {
     current.current = back;
     guarding.current = guard;
   });

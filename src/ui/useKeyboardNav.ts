@@ -14,10 +14,14 @@ export interface KeyboardNav {
   readonly view: 'wheel' | 'page';
   /** Does the action; true when something happened (then the key's own effect is cancelled). */
   readonly perform: (action: KeyAction) => boolean;
-  /** The key went to the page body or to something inside the navigation. */
-  readonly inScope: (target: unknown) => boolean;
-  /** The target sits in something that handles keys or touch itself (optional extra check). */
-  readonly ownGesture?: ((target: unknown) => boolean) | undefined;
+  /**
+   * The key went to the page body or to something inside the navigation. `target` is where the key
+   * really went (the innermost element of the composed path, so a field inside a shadow root, not its
+   * host); `path` is the whole composed path, innermost first (empty when the event has none).
+   */
+  readonly inScope: (target: unknown, path: readonly EventTarget[]) => boolean;
+  /** The target sits in something that handles keys or touch itself (optional extra check; same arguments). */
+  readonly ownGesture?: ((target: unknown, path: readonly EventTarget[]) => boolean) | undefined;
 }
 
 /**
@@ -33,14 +37,31 @@ export function useKeyboardNav(options: KeyboardNav): void {
     if (!on) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const o = latest.current;
-      const target = e.target;
-      const action = keyboardAction(e, {
-        escape: o.escape,
-        arrows: o.arrows,
-        view: o.view,
-        inScope: o.inScope(target),
-        ownGesture: o.ownGesture ? () => o.ownGesture?.(target) === true : undefined,
-      });
+      // A window listener sees `e.target` rewritten to the shadow host when the key went to something
+      // inside a shadow root; the first entry of the composed path is the element itself.
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+      const target = path[0] ?? e.target;
+      const action = keyboardAction(
+        {
+          key: e.key,
+          repeat: e.repeat,
+          ctrlKey: e.ctrlKey,
+          metaKey: e.metaKey,
+          altKey: e.altKey,
+          shiftKey: e.shiftKey,
+          isComposing: e.isComposing,
+          defaultPrevented: e.defaultPrevented,
+          target,
+          path,
+        },
+        {
+          escape: o.escape,
+          arrows: o.arrows,
+          view: o.view,
+          inScope: o.inScope(target, path),
+          ownGesture: o.ownGesture ? () => o.ownGesture?.(target, path) === true : undefined,
+        },
+      );
       if (action !== null && o.perform(action)) e.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);

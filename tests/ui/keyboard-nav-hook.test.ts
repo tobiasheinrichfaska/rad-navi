@@ -53,6 +53,8 @@ interface FakeKey {
   repeat?: boolean;
   ctrlKey?: boolean;
   defaultPrevented?: boolean;
+  /** What `composedPath()` answers (innermost first); omitted: the event has no `composedPath`. */
+  path?: unknown[];
 }
 /** Sends a key to every keydown listener; returns how often preventDefault was called. */
 function press(k: FakeKey): { prevented: number } {
@@ -64,6 +66,7 @@ function press(k: FakeKey): { prevented: number } {
     ctrlKey: k.ctrlKey ?? false,
     defaultPrevented: k.defaultPrevented ?? false,
     preventDefault: () => out.prevented++,
+    ...(k.path ? { composedPath: () => k.path } : {}),
   };
   for (const l of [...listeners]) if (l.type === 'keydown') l.fn(event);
   return out;
@@ -248,5 +251,47 @@ describe('useKeyboardNav: what a key does', () => {
     press({ key: 'Escape' });
     expect(t.performed).toEqual([]);
     expect(second).toEqual(['back']);
+  });
+});
+
+describe('useKeyboardNav: shadow DOM', () => {
+  // a window listener sees the host as `target`; the composed path starts with the real element
+  const host = { closest: () => null };
+  const field = { closest: (s: string) => (s.includes('input') ? {} : null) };
+
+  it('a field inside a shadow root is recognised through the composed path', () => {
+    const t = setup();
+    expect(press({ key: 'ArrowRight', target: host, path: [field, host] }).prevented).toBe(0);
+    expect(press({ key: 'Escape', target: host, path: [field, host] }).prevented).toBe(0);
+    expect(t.performed).toEqual([]);
+    // the same host without a field inside still gets the keys
+    expect(press({ key: 'ArrowRight', target: host, path: [host] }).prevented).toBe(1);
+    expect(t.performed).toEqual(['next']);
+  });
+
+  it('inScope and ownGesture get the innermost element and the path', () => {
+    const seen: unknown[][] = [];
+    const inner = { closest: () => null };
+    const path = [inner, host];
+    setup({
+      inScope: (target, p) => (seen.push(['scope', target, p]), true),
+      ownGesture: (target, p) => (seen.push(['gesture', target, p]), false),
+    });
+    press({ key: 'ArrowLeft', target: host, path });
+    expect(seen).toEqual([
+      ['scope', inner, path],
+      ['gesture', inner, path],
+    ]);
+  });
+
+  it('without composedPath (or an empty path) it falls back to event.target', () => {
+    const seen: unknown[][] = [];
+    setup({ inScope: (target, p) => (seen.push([target, p]), true) });
+    press({ key: 'ArrowLeft', target: host });
+    press({ key: 'ArrowLeft', target: host, path: [] });
+    expect(seen).toEqual([
+      [host, []],
+      [host, []],
+    ]);
   });
 });

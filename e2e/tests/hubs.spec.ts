@@ -74,6 +74,25 @@ test.describe('hub shortcuts', () => {
     await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
   });
 
+  test('the tap flash of one hub and the marks of a carried gear can light the same hub at once', async ({
+    nav,
+    page,
+  }) => {
+    // The e2e bundle is React's development build, which reports two children with the same key on
+    // the console; the fixtures fail a test on any console error. The flash lasts 500 ms, so the
+    // drag starts right after the tap (a slow machine only makes this test pass without the overlap).
+    await nav.goto();
+    const bottom = await nav.gearCentre('bottom');
+    const top = await nav.gearCentre('top');
+    await page.mouse.click(bottom.x, bottom.y); // assigns: the bottom hub flashes
+    await page.mouse.move(top.x, top.y);
+    await page.mouse.down();
+    await page.mouse.move(top.x + 40, top.y + 80, { steps: 4 }); // carry the top gear: the bottom hub is its drop target
+    await expect(page.locator('g[data-copy="top"]')).toBeAttached();
+    await page.mouse.up();
+    await nav.quiet(5);
+  });
+
   test('dropping a hub on the idler gear removes its shortcut', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.gearCentre('bottom');

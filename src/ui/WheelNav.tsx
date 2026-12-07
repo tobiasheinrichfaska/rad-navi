@@ -60,6 +60,7 @@ import {
 import { dropTarget, zoneAt, type Hub, type Zone, type ZoneGeometry } from '../logic/zones.ts';
 import {
   FOCUS_CSS,
+  NEIGHBOUR_FOCUS_CSS,
   focusColors,
   NO_BOX,
   colorOf,
@@ -76,7 +77,7 @@ import { loadLastNode, saveLastNode } from '../logic/lastNode.ts';
 import { browserStorage, useShortcuts } from './useShortcuts.ts';
 import { useGrip, usePosition, useRingPath, useProgress, type GripWheel } from './position.ts';
 import { MiniWheel } from './MiniWheel.tsx';
-import { DEFAULT_TEXTS, type WheelNavProps } from './props.ts';
+import { DEFAULT_TEXTS, mergeTexts, type WheelNavProps } from './props.ts';
 import { badgeFor } from '../logic/badge.ts';
 import { Ring, RingGhost, type RingPiece } from './Ring.tsx';
 import { FadeIn, Frame, Placeholder } from './Frame.tsx';
@@ -125,7 +126,7 @@ export function WheelNav({
   // `tree` is a start value only: the first one is used for everything (the way, the colours, the start
   // pages, the routes), so an app that builds a new tree on every render sees nothing change.
   const [tree] = useState(treeProp);
-  const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
+  const texts = useMemo(() => mergeTexts(textOverrides), [textOverrides]);
   const reducedMotion = useReducedMotion();
   const dark = useDark();
   // a mouse is there (a touch-only device has none): its wheel may turn the wheels
@@ -272,6 +273,8 @@ export function WheelNav({
   const commitShortcuts = (next: HubShortcuts) => {
     if (serializeShortcuts(next) !== serializeShortcuts(shortcutsNow.current)) setShortcuts(next);
   };
+  // The name of the hubs, the carried copy and the neighbour buttons: the page table's name wins over the
+  // tree's. The rings and the path bar show `node.name` itself.
   const nameOf = (node: NavNode) => (node.page ? pages?.[node.page]?.name : undefined) ?? node.name;
   const shortcutNode = (hub: Hub) => {
     const k = resolveShortcut(layout, shortcuts[hub]);
@@ -316,11 +319,18 @@ export function WheelNav({
   // left the page and another one came back to the same page) belongs to a page that is gone.
   const wayChanges = useRef(0);
   const live = useRef({ openNode, busy: !!transition, way: 0 });
-  // The refs are written when a render is committed (a layout effect), not while rendering: a render
-  // that React starts and throws away (concurrent rendering) must not change what the handlers read.
+  // The refs behind `canLeave` and `onOpenChange` (the ones that decide about leaving a page) are
+  // written when a render is committed (a layout effect), not while rendering: a render that React
+  // starts and throws away (concurrent rendering) must not change what they read. The other "latest
+  // value" refs (`onMouseWheel` here, `useKeyboardNav`, `useHubGrab`, `useShortcuts`, `position`) are
+  // assigned during render on purpose: they only copy the latest props, so a thrown-away render at
+  // worst leaves a newer prop for a handler that runs before the next commit.
   useLayoutEffect(() => {
     wayChanges.current++;
-  }, [path]);
+    // a question about the page that was left is stale: its answer is ignored, and the gate is free
+    // for the next question (Esc, the small wheel, back on the page that is open now)
+    gate.invalidate();
+  }, [path, gate]);
   useLayoutEffect(() => {
     openChange.current = onOpenChange;
     leaveCheck.current = canLeave;
@@ -567,15 +577,19 @@ export function WheelNav({
     view: here.type === 'page' ? 'page' : 'wheel',
     perform: performKey,
     // the page body or something inside the navigation; a key in another part of the app is not ours
-    inScope: (target) =>
+    // `target` is the innermost element of the composed path (a field in a shadow root, not its host),
+    // so containment is asked of the path as well: `contains` does not cross a shadow boundary
+    inScope: (target, path) =>
       !(target instanceof Node) ||
       target === document.body ||
       target === document.documentElement ||
-      !!root.current?.contains(target),
-    ownGesture: (target) =>
+      !!root.current?.contains(target) ||
+      (!!root.current && path.includes(root.current)),
+    ownGesture: (target, path) =>
       target instanceof Element &&
-      !!root.current?.contains(target) &&
-      ownGesture(target, root.current, ownGestureSelector),
+      !!root.current &&
+      (root.current.contains(target) || path.includes(root.current)) &&
+      ownGesture(target, root.current, ownGestureSelector, path),
   });
 
   if (here.type === 'page') {
@@ -610,6 +624,7 @@ export function WheelNav({
             next={next}
             onChange={changeTo}
             f={f}
+            focus={focusColors(dark)}
             texts={texts}
             nameOf={nameOf}
           />
@@ -713,7 +728,8 @@ export function WheelNav({
     const assignAria = atContact ? texts.shortcutAssign(nameOf(atContact)) : texts.shortcutEmpty;
     if (hub === 'bottom') {
       const old = !!targetNode || !!extraAction;
-      const aria = targetNode ? texts.jumpToTarget : extraAction?.label;
+      // the hub shows the target's name: the label says it too (label in name)
+      const aria = targetNode ? texts.jumpToTargetNamed(targetName ?? '') : extraAction?.label;
       return {
         label: targetName ?? extraAction?.label,
         aria: old ? aria || texts.shortcutEmpty : assignAria,
@@ -797,6 +813,7 @@ export function WheelNav({
     strong: boolean,
     color: string,
     layer: 'tint' | 'mark',
+    source: 'drag' | 'flash',
     x?: string,
   ) => {
     const gear = gearOf(name);
@@ -804,7 +821,8 @@ export function WheelNav({
     const tip = tipRadius(gear, train.module);
     return (
       <g
-        key={`${name}-${layer}`}
+        // the drag marks and the tap flash may light the same gear at once: one key each
+        key={`${source}-${name}-${layer}`}
         data-drop={name}
         data-lit={strong ? '' : undefined}
         style={{ pointerEvents: 'none' }}
@@ -972,9 +990,11 @@ export function WheelNav({
             opacity={transition ? 0 : 0.5}
             style={{ pointerEvents: 'none' }}
           />
-          {dragging && otherHub && highlight(otherHub, dragTarget === otherHub, '#2563c9', 'tint')}
-          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'tint')}
-          {flash && highlight(flash, true, '#2563c9', 'tint')}
+          {dragging &&
+            otherHub &&
+            highlight(otherHub, dragTarget === otherHub, '#2563c9', 'tint', 'drag')}
+          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'tint', 'drag')}
+          {flash && highlight(flash, true, '#2563c9', 'tint', 'flash')}
           {ghost && (
             <RingGhost
               wedge={ghost.wedge}
@@ -1000,9 +1020,11 @@ export function WheelNav({
               hubRadius={hubDiscR(dragging.hub)}
             />
           )}
-          {dragging && otherHub && highlight(otherHub, dragTarget === otherHub, '#2563c9', 'mark')}
-          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'mark', '×')}
-          {flash && highlight(flash, true, '#2563c9', 'mark')}
+          {dragging &&
+            otherHub &&
+            highlight(otherHub, dragTarget === otherHub, '#2563c9', 'mark', 'drag')}
+          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'mark', 'drag', '×')}
+          {flash && highlight(flash, true, '#2563c9', 'mark', 'flash')}
         </svg>
       </div>
     </Frame>
@@ -1054,15 +1076,23 @@ function SwipeArea({
 }
 
 /** The target scrolls sideways itself or is a field to type in: its own gesture. */
-function ownGesture(target: EventTarget, until: Element, extra: string | undefined): boolean {
+function ownGesture(
+  target: EventTarget,
+  until: Element,
+  extra: string | undefined,
+  path: readonly EventTarget[] = [],
+): boolean {
   const selector = extra
     ? `input, textarea, select, canvas, video, ${extra}`
     : 'input, textarea, select, canvas, video';
-  for (
-    let el = target instanceof Element ? target : null;
-    el && el !== until;
-    el = el.parentElement
-  ) {
+  // The way up from the target: the composed path when it leads to `until` (it crosses shadow roots,
+  // `parentElement` does not), else the parents.
+  const end = path.indexOf(until);
+  const chain: Iterable<Element> =
+    end >= 0
+      ? path.slice(0, end).filter((n): n is Element => n instanceof Element)
+      : parents(target, until);
+  for (const el of chain) {
     if (el.matches(selector)) return true;
     // the page's own scroll box scrolls up and down only
     if (el.hasAttribute('data-page-scroll')) continue;
@@ -1072,12 +1102,22 @@ function ownGesture(target: EventTarget, until: Element, extra: string | undefin
   return false;
 }
 
+function* parents(target: EventTarget, until: Element): Generator<Element> {
+  for (
+    let el = target instanceof Element ? target : null;
+    el && el !== until;
+    el = el.parentElement
+  )
+    yield el;
+}
+
 /** The pages beside this one in its area, to tap as well as to swipe to. */
 function Neighbours({
   previous,
   next,
   onChange,
   f,
+  focus,
   texts,
   nameOf,
 }: {
@@ -1085,8 +1125,10 @@ function Neighbours({
   next: NavNode | undefined;
   onChange: (node: NavNode) => void;
   f: Surfaces;
+  /** The two lines of the keyboard focus contour (`focusColors`). */
+  focus: ReturnType<typeof focusColors>;
   texts: Pick<typeof DEFAULT_TEXTS, 'neighbour'>;
-  /** The name shown for a node (the page table's name wins over the tree's, as on the wheels). */
+  /** The name the buttons show and say (the page table's name wins; the wheels' rings show `node.name`). */
   nameOf: (node: NavNode) => string;
 }) {
   if (!previous && !next) return null;
@@ -1098,12 +1140,14 @@ function Neighbours({
   ) => (
     <button
       type="button"
+      className="rn-neighbour"
       disabled={!node}
       aria-hidden={node ? undefined : true}
       aria-label={node ? texts.neighbour(nameOf(node), direction) : undefined}
       onClick={() => node && onChange(node)}
       style={{
-        ...NO_BOX,
+        // the focus contour comes from NEIGHBOUR_FOCUS_CSS (:focus-visible only), not from NO_BOX
+        WebkitTapHighlightColor: NO_BOX.WebkitTapHighlightColor,
         background: 'none',
         border: 'none',
         color: node ? f.text : 'transparent',
@@ -1121,7 +1165,18 @@ function Neighbours({
     </button>
   );
   return (
-    <div style={{ display: 'flex', maxWidth: 680, width: '100%', margin: '0 auto', flexShrink: 0 }}>
+    <div
+      style={{
+        display: 'flex',
+        maxWidth: 680,
+        width: '100%',
+        margin: '0 auto',
+        flexShrink: 0,
+        ['--rn-focus-out' as string]: focus.outer,
+        ['--rn-focus-in' as string]: focus.inner,
+      }}
+    >
+      <style>{NEIGHBOUR_FOCUS_CSS}</style>
       {button(previous, previous ? `‹ ${nameOf(previous)}` : '', false, 'previous')}
       {button(next, next ? `${nameOf(next)} ›` : '', true, 'next')}
     </div>

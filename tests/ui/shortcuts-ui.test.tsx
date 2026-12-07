@@ -53,11 +53,11 @@ describe('WheelNav shortcuts: first render', () => {
     expect(aria(onlyExtra, 'top')).toMatch(/^Set shortcut to /);
     // jump target and extra action: both keep their old labels
     const both = render({ jumpTarget: () => 'a2/a2p0', extraAction: extra });
-    expect(aria(both, 'bottom')).toBe(DEFAULT_TEXTS.jumpToTarget);
+    expect(aria(both, 'bottom')).toBe(DEFAULT_TEXTS.jumpToTargetNamed('Page 2.0'));
     expect(aria(both, 'top')).toBe('Extra');
     // a jump target without an extra action: the upper hub has nothing old, it assigns
     const jumpOnly = render({ jumpTarget: () => 'a2/a2p0' });
-    expect(aria(jumpOnly, 'bottom')).toBe(DEFAULT_TEXTS.jumpToTarget);
+    expect(aria(jumpOnly, 'bottom')).toBe(DEFAULT_TEXTS.jumpToTargetNamed('Page 2.0'));
     expect(aria(jumpOnly, 'top')).toMatch(/^Set shortcut to /);
     // a shortcut on one hub: that hub opens it, the other one assigns
     const one = render({ shortcuts: { top: 'a3/a3p1' } });
@@ -88,7 +88,7 @@ describe('WheelNav shortcuts: first render', () => {
       jumpTarget: () => 'a2/a2p0',
       extraAction: { label: 'Extra', onActivate: () => undefined },
     });
-    expect(html).toContain(`aria-label="${DEFAULT_TEXTS.jumpToTarget}"`);
+    expect(html).toContain(`aria-label="${DEFAULT_TEXTS.jumpToTargetNamed('Page 2.0')}"`);
     expect(html).toContain('aria-label="Extra"');
     expect(html).not.toContain('Shortcut to');
   });
@@ -100,7 +100,7 @@ describe('WheelNav shortcuts: first render', () => {
       extraAction: { label: 'Extra', onActivate: () => undefined },
     });
     expect(html).toContain('aria-label="Shortcut to Page 1.1"');
-    expect(html).not.toContain(`aria-label="${DEFAULT_TEXTS.jumpToTarget}"`);
+    expect(html).not.toContain(`aria-label="${DEFAULT_TEXTS.jumpToTargetNamed('Page 2.0')}"`);
     expect(html).toContain('aria-label="Extra"');
   });
 

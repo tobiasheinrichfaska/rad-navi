@@ -7,7 +7,9 @@ test.describe('open and close a page', () => {
     await nav.tapCurrent();
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady();
     expect(await nav.historyLength).toBe(before + 1);
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await expect(nav.wheel).toBeVisible();
@@ -22,6 +24,7 @@ test.describe('open and close a page', () => {
     const before = await nav.entryIndex;
     await nav.tapCurrent();
     await nav.expectOpen(true);
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(before + 1);
     await page.getByRole('button', { name: 'Back to Test' }).click();
     await nav.expectOpen(false);
@@ -29,6 +32,7 @@ test.describe('open and close a page', () => {
     // and the page can be opened again: one entry above the wheel, not two
     await nav.tapCurrent();
     await nav.expectOpen(true);
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(before + 1);
   });
 
@@ -57,6 +61,7 @@ test.describe('nested container ring', () => {
     await page.keyboard.press('Enter');
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Xylo');
+    await nav.entryReady();
     await page.goBack(); // system back closes the page ...
     await nav.expectOpen(false);
     await expect(nav.piece('Xylo')).toHaveCount(2); // ... and stays on the inner ring

@@ -218,4 +218,43 @@ describe('createLeaveGate', () => {
     const text = readFileSync(new URL('../../src/logic/leave.ts', import.meta.url), 'utf8');
     expect(text).not.toMatch(/\bwindow\b|\bdocument\b|\bhistory\b|from 'react'/);
   });
+
+  it('invalidate: the awaited answer is ignored and a new question is asked at once', async () => {
+    const gate = createLeaveGate();
+    const old = deferred();
+    const go = vi.fn();
+    expect(
+      gate.request(
+        () => old.promise,
+        change,
+        go,
+        () => true,
+      ),
+    ).toBe('waiting');
+    expect(gate.pending).toBe(true);
+    // the way changed without the gate (a forced navigateTo): the gate is free again
+    gate.invalidate();
+    expect(gate.pending).toBe(false);
+    const fresh = deferred();
+    const goFresh = vi.fn();
+    expect(gate.request(() => fresh.promise, { from: 'c', to: null }, goFresh)).toBe('waiting');
+    // the old answer comes now: ignored, and it must not free the gate under the new question
+    old.resolve(true);
+    await flush();
+    expect(go).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(true);
+    expect(gate.request(() => true, change, vi.fn())).toBe('dropped');
+    fresh.resolve(true);
+    await flush();
+    expect(goFresh).toHaveBeenCalledTimes(1);
+    expect(gate.pending).toBe(false);
+  });
+
+  it('invalidate with nothing awaited changes nothing', () => {
+    const gate = createLeaveGate();
+    gate.invalidate();
+    const go = vi.fn();
+    expect(gate.request(() => true, change, go)).toBe('passed');
+    expect(go).toHaveBeenCalledTimes(1);
+  });
 });

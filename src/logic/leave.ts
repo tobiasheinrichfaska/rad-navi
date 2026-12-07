@@ -34,6 +34,12 @@ export interface LeaveGate {
   ): LeaveOutcome;
   /** An answer is awaited now. */
   readonly pending: boolean;
+  /**
+   * The way changed without the gate (a forced `navigateTo` left the page, or any other change of the
+   * path): an awaited answer is stale. It is forgotten (when it comes, it is ignored) and the gate is
+   * free again, so the next question about the new page is asked and not dropped.
+   */
+  invalidate(): void;
   /** The component is mounted: answers count. Returns the function that disconnects (unmount). */
   connect(): () => void;
 }
@@ -54,6 +60,10 @@ export function createLeaveGate(): LeaveGate {
   return {
     get pending() {
       return waiting;
+    },
+    invalidate() {
+      waiting = false;
+      serial++;
     },
     connect() {
       connected = true;

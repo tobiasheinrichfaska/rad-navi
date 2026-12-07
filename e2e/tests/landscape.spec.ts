@@ -39,6 +39,7 @@ test.describe('landscape phone 667x335', () => {
     await nav.tapCurrent();
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
   });

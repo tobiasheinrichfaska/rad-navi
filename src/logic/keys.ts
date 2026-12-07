@@ -32,6 +32,13 @@ export interface KeyInput {
   readonly defaultPrevented: boolean;
   /** Where the key went; `null`, `window`, `document` or a node without `closest` count as the page body. */
   readonly target: unknown;
+  /**
+   * The event's composed path (`composedPath()`), innermost first. The `target` a window listener sees
+   * is the shadow host when the key went to something inside a shadow root; with the path every
+   * element on the way counts (a field in a shadow root, a dialog around the host). Optional: without
+   * it only `target` is looked at.
+   */
+  readonly path?: readonly unknown[] | undefined;
 }
 
 /** What the caller knows about the situation. */
@@ -50,8 +57,8 @@ export interface KeyContext {
 
 /**
  * Things that use these keys themselves: fields, dialogs, menus, lists, sliders, tabs, toolbars,
- * switches, scrollbars, splitters (a focusable separator), media (an open `[popover]` is
- * `OPEN_POPOVER`, asked separately). A key
+ * switches, scrollbars, splitters (a focusable separator), media (an open popover is
+ * `OPEN_ESC_POPOVER`, asked separately). A key
  * pressed inside one of them is theirs (Esc closes a dropdown, arrows move a caret or a choice).
  */
 export const KEY_OWNERS = [
@@ -92,16 +99,18 @@ export const KEY_OWNERS = [
 ].join(', ');
 
 /**
- * An open popover (the `popover` attribute). Kept out of `KEY_OWNERS` on purpose: a browser that does
- * not know `:popover-open` (before Safari 17, Firefox 125) throws on the whole selector list, which
- * would kill the keys everywhere. It is asked on its own, inside a try/catch.
+ * Any open popover (the `popover` attribute), `manual` included. No longer asked by `ownsKeys` (a
+ * `manual` popover is not a key owner, see `OPEN_ESC_POPOVER`); kept as an export.
  */
 export const OPEN_POPOVER = '[popover]:popover-open';
 
 /**
- * An open popover that Esc closes: `auto` (also `popover` without a value or with an unknown value,
- * which count as `auto`) and `hint`. A `popover="manual"` (a toast, a tooltip the app manages itself)
- * is not closed by Esc, so it must not swallow the key.
+ * An open popover that owns the keys: `auto` (also `popover` without a value or with an unknown value,
+ * which count as `auto`) and `hint`. Kept out of `KEY_OWNERS` on purpose: a browser that does not know
+ * `:popover-open` (before Safari 17, Firefox 125) throws on the whole selector list, which would kill
+ * the keys everywhere, so it is asked on its own, inside a try/catch. A `popover="manual"` (a toast, a
+ * tooltip the app manages itself) is not closed by Esc and holds no keys back, whether the focus sits
+ * outside it or inside it (a real widget inside it is a key owner by its own element or role).
  */
 export const OPEN_ESC_POPOVER = '[popover]:not([popover="manual" i]):popover-open';
 
@@ -115,16 +124,23 @@ function safely(fn: () => unknown): boolean {
 }
 
 /**
- * True when the target is (inside) a thing of `KEY_OWNERS`, or inside an open popover. Targets
- * without `closest` (window, document) are not.
+ * True when the target is (inside) a thing of `KEY_OWNERS`, or inside an open `auto`/`hint` popover.
+ * Targets without `closest` (window, document) are not. With `path` (the event's composed path), every
+ * element on it is asked too, so a key that went into a shadow root is judged by what is in there and
+ * around its host.
  */
-export function ownsKeys(target: unknown): boolean {
+export function ownsKeys(target: unknown, path?: readonly unknown[]): boolean {
+  if (ownsKeysAt(target)) return true;
+  return path !== undefined && path.some((el) => el !== target && ownsKeysAt(el));
+}
+
+function ownsKeysAt(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false;
   const t = target as Partial<KeyTarget>;
   if (t.isContentEditable === true) return true;
   if (typeof t.closest !== 'function') return false;
   const closest = t.closest.bind(t);
-  return !!closest(KEY_OWNERS) || safely(() => closest(OPEN_POPOVER));
+  return !!closest(KEY_OWNERS) || safely(() => closest(OPEN_ESC_POPOVER));
 }
 
 /**
@@ -153,7 +169,7 @@ export function keyboardAction(input: KeyInput, context: KeyContext): KeyAction 
   if (input.ctrlKey === true || input.metaKey === true || input.altKey === true) return null;
   if (input.shiftKey === true) return null;
   if (!context.inScope) return null;
-  if (ownsKeys(input.target)) return null;
+  if (ownsKeys(input.target, input.path)) return null;
   if (input.key === 'Escape' && popoverOpenFor(input.target)) return null;
   if (context.ownGesture?.() === true) return null;
   return action;

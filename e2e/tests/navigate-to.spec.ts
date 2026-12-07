@@ -7,6 +7,7 @@ test.describe('navigateTo', () => {
     await nav.app('navigate', 'b/b3');
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Details page');
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(base + 1);
     expect(await nav.log).toContain('open:b/b3');
   });
@@ -20,6 +21,7 @@ test.describe('navigateTo', () => {
     await nav.app('navigate', 'c/c3');
     await expect(nav.sheet).toContainText('Page Cashew');
     expect(await nav.entryIndex).toBe(base);
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
   });
@@ -48,6 +50,7 @@ test.describe('navigateTo', () => {
     await nav.goto();
     await nav.app('request', 'a/a1', 5);
     await expect(nav.sheet).toContainText('Page Apple');
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await nav.settled();
@@ -87,6 +90,7 @@ test.describe('navigateTo', () => {
     expect(log).toContain('page:c3');
     expect(log.filter((l) => l === 'step')).toHaveLength(1);
     expect(await page.evaluate(() => localStorage.getItem('e2e-last'))).toBe('c/c3');
+    await nav.entryReady();
     await page.goBack(); // one history entry for the page, as for any open page
     await nav.expectOpen(false);
   });
@@ -95,6 +99,7 @@ test.describe('navigateTo', () => {
     await nav.goto('nav=box/x2&start=a/a3');
     await expect(nav.sheet).toContainText('Page Xylo');
     expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual(['open:box/x2']);
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
@@ -112,6 +117,7 @@ test.describe('navigateTo', () => {
     expect(log).not.toContain('step'); // a start is no step, as for a start page of the top ring
     expect(log.some((l) => l.startsWith('page:'))).toBe(false);
     expect(await page.evaluate(() => localStorage.getItem('e2e-last'))).toBeNull();
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
