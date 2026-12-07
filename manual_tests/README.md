@@ -9,6 +9,23 @@ Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewe
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
 `02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken) und MT-12 (Verlassen-Schutz `canLeave`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
+## Was schon automatisch im Browser läuft
+
+Die Browser-Tests (`npm run e2e`, Playwright mit Chromium, Anleitung in `CLAUDE.md`) prüfen Teile
+dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtest auf dem Gerät nicht.
+
+| Fall                      | Automatisiert (Chromium)                                                                                                                     | Bleibt von Hand                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| MT-01 Mausrad             | Richtung oberes/unteres Rad, Kerbe = eine Seite, kleine Touchpad-Werte addieren sich, Mittellinie, Strg+Rad bleibt beim Browser              | echtes Mausrad und Touchpad, Zoom-Verhalten des Browsers                                   |
+| MT-02 Zurück              | Seite öffnen/schließen, Anker-Link schließt nicht, innere Ansicht zuerst, Neuladen mit `rememberKey` ohne zusätzlichen Eintrag, innerer Ring | System-Zurück-Geste auf iOS/Android, Verlaufsmenü, Unmount, schnelles Schließen und Öffnen |
+| MT-03 Hell/Dunkel         | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                           | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                            |
+| MT-04 Reduzierte Bewegung | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                   | Gefühl auf dem Gerät                                                                       |
+| MT-05 Safe-Area           | nur Querformat 667×335: obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                                               | Notch, Home-Indikator, Rand                                                                |
+| MT-06 Tastaturfokus       | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf                                                                        | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
+| MT-09 Kurzbefehle         | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger                                                          | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
+
+MT-07 und MT-08 bleiben ganz von Hand.
+
 ## Testdateien
 
 - [`01_mausrad.md`](01_mausrad.md): Mausrad dreht das Rad unter dem Mauszeiger
