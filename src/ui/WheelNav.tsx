@@ -86,6 +86,8 @@ const OPEN_MS = 260;
 const CLOSE_MS = 280;
 /** How long a hub gear stays lit after a tap gave it a shortcut. */
 export const FLASH_MS = 500;
+/** How long the announcement of a set or removed shortcut stays in the status region (ms). */
+export const ANNOUNCE_MS = 4000;
 /** The page wheel touches the area wheel with its bottom and turns the other way. */
 const PAGE_WHEEL: Placement = { offset: Math.PI, direction: -1 };
 
@@ -264,14 +266,30 @@ export function WheelNav({
     set: setShortcuts,
   } = useShortcuts(initialShortcuts, shortcutsStorageKey, onShortcutsChange);
   // The hub that was just given a shortcut by a tap: lit for a moment (not with reduced motion).
-  const [flash, setFlash] = useState<Hub | null>(null);
+  // An object, so a second tap on the same hub is a new value and restarts the 500 ms.
+  const [flash, setFlash] = useState<{ hub: Hub } | null>(null);
   useEffect(() => {
     if (!flash) return;
     const id = window.setTimeout(() => setFlash(null), FLASH_MS);
     return () => window.clearTimeout(id);
   }, [flash]);
-  const commitShortcuts = (next: HubShortcuts) => {
-    if (serializeShortcuts(next) !== serializeShortcuts(shortcutsNow.current)) setShortcuts(next);
+  // What a screen reader hears when a shortcut is set or removed (the lit gear is only visual): the
+  // top bar's status region, for a few seconds, then the app's `status` is back.
+  const [announcement, setAnnouncement] = useState<{ text: string } | null>(null);
+  useEffect(() => {
+    if (!announcement) return;
+    const id = window.setTimeout(() => setAnnouncement(null), ANNOUNCE_MS);
+    return () => window.clearTimeout(id);
+  }, [announcement]);
+  /** True when the shortcuts really changed. */
+  const commitShortcuts = (next: HubShortcuts): boolean => {
+    if (serializeShortcuts(next) === serializeShortcuts(shortcutsNow.current)) return false;
+    setShortcuts(next);
+    return true;
+  };
+  const removeShortcut = (hub: Hub) => {
+    if (commitShortcuts(clear(shortcutsNow.current, hub)))
+      setAnnouncement({ text: texts.shortcutRemoved });
   };
   // The name of the hubs, the carried copy and the neighbour buttons: the page table's name wins over the
   // tree's. The rings and the path bar show `node.name` itself.
@@ -433,6 +451,7 @@ export function WheelNav({
     const node = transition ? undefined : pageHere();
     if (!node) return false;
     commitShortcuts(assign(shortcutsNow.current, hub, node.id));
+    setAnnouncement({ text: texts.shortcutAssigned(nameOf(node)) });
     return true;
   };
   // A tap on a hub, see `hubTapAction`: its shortcut; else what the hub always did; with neither,
@@ -447,7 +466,7 @@ export function WheelNav({
     } else if (what === 'old') {
       if (hub === 'bottom') tapLowerHub();
       else runExtra();
-    } else if (assignHere(hub) && !reducedMotion) setFlash(hub);
+    } else if (assignHere(hub) && !reducedMotion) setFlash({ hub });
   };
   const hubs = useHubGrab({
     zoneOf,
@@ -456,7 +475,7 @@ export function WheelNav({
     onTap: tapHub,
     onDrop: (hub, x, y) => {
       const target = dropTarget(train, hub, x, y);
-      if (target === 'delete') commitShortcuts(clear(shortcutsNow.current, hub));
+      if (target === 'delete') removeShortcut(hub);
       else if (target) assignHere(hub);
     },
   });
@@ -607,7 +626,7 @@ export function WheelNav({
       <Frame
         path={path.map((s) => s.node)}
         onJump={goBack}
-        status={status}
+        status={announcement?.text ?? status}
         texts={texts}
         rootRef={root}
       >
@@ -757,7 +776,7 @@ export function WheelNav({
       if (!e.repeat) tapHub(hub);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      if (!e.repeat) commitShortcuts(clear(shortcutsNow.current, hub));
+      if (!e.repeat) removeShortcut(hub);
     }
   };
   /** One hub: a round label over the gear, a button for screen readers and the keyboard. */
@@ -890,7 +909,7 @@ export function WheelNav({
     <Frame
       path={path.map((s) => s.node)}
       onJump={goBack}
-      status={status}
+      status={announcement?.text ?? status}
       texts={texts}
       rootRef={root}
       current="location"
@@ -994,7 +1013,7 @@ export function WheelNav({
             otherHub &&
             highlight(otherHub, dragTarget === otherHub, '#2563c9', 'tint', 'drag')}
           {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'tint', 'drag')}
-          {flash && highlight(flash, true, '#2563c9', 'tint', 'flash')}
+          {flash && highlight(flash.hub, true, '#2563c9', 'tint', 'flash')}
           {ghost && (
             <RingGhost
               wedge={ghost.wedge}
@@ -1024,7 +1043,7 @@ export function WheelNav({
             otherHub &&
             highlight(otherHub, dragTarget === otherHub, '#2563c9', 'mark', 'drag')}
           {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'mark', 'drag', '×')}
-          {flash && highlight(flash, true, '#2563c9', 'mark', 'flash')}
+          {flash && highlight(flash.hub, true, '#2563c9', 'mark', 'flash')}
         </svg>
       </div>
     </Frame>

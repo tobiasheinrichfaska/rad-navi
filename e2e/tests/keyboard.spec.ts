@@ -42,8 +42,11 @@ test.describe('keyboard', () => {
     await expect(nav.hub('top')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    // set and removed shortcuts are announced in the status region (the lit gear is only visual)
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await page.keyboard.press('Delete');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(page.getByRole('status')).toHaveText('Shortcut removed');
     await page.keyboard.press('Space');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
     await page.keyboard.press('Backspace');
@@ -97,6 +100,23 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Space');
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Almond');
+  });
+
+  test('focus falls back to the document when a page opens and when it closes (known limitation, MT-06)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    const piece = nav.piece('Almond').first();
+    await piece.focus();
+    await expect(piece).toBeFocused();
+    await page.keyboard.press('Space');
+    await nav.expectOpen(true);
+    // the pieces are rebuilt: the focused one is gone, the document has the focus (Tab starts again)
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   });
 
   test('a neighbour button shows a focus contour on keyboard focus only (WCAG 2.4.7)', async ({

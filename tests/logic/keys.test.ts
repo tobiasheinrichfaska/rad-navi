@@ -265,6 +265,53 @@ describe('ownsKeys and KEY_OWNERS', () => {
   });
 });
 
+describe('a popover inside a shadow root', () => {
+  // the key's target is the button in the shadow root; the document's querySelector cannot see the popover
+  const make = (isOpen: boolean, opts: { throwing?: boolean } = {}) => {
+    const shadow = {
+      nodeType: 11,
+      host: undefined as unknown,
+      getRootNode: () => shadow,
+      querySelector: (s: string) => {
+        if (opts.throwing) throw new SyntaxError('x');
+        return isOpen && s === OPEN_ESC_POPOVER ? {} : null;
+      },
+    };
+    const doc = { querySelector: () => null, getRootNode: () => doc };
+    const host = { getRootNode: () => doc, ownerDocument: doc, closest: () => null };
+    shadow.host = host;
+    const button = {
+      closest: () => null,
+      ownerDocument: doc,
+      getRootNode: () => shadow,
+    };
+    return { button, host, shadow };
+  };
+
+  it("Esc is the popover's when it is open in the target's shadow root", () => {
+    const { button, host } = make(true);
+    expect(act('Escape', {}, { target: button, path: [button, host] })).toBeNull();
+    // arrows are not the popover's
+    expect(act('ArrowRight', {}, { target: button, path: [button, host] })).toBe('next');
+  });
+
+  it('a closed one (or a shadow root without one) leaves Esc to the navigation', () => {
+    const { button, host } = make(false);
+    expect(act('Escape', {}, { target: button, path: [button, host] })).toBe('back');
+  });
+
+  it('a shadow root on the composed path is asked too', () => {
+    const { host, shadow } = make(true);
+    const plain = { closest: () => null, ownerDocument: undefined };
+    expect(act('Escape', {}, { target: plain, path: [plain, shadow, host] })).toBeNull();
+  });
+
+  it('a browser without :popover-open (the question throws) keeps Esc for the navigation', () => {
+    const { button, host } = make(true, { throwing: true });
+    expect(act('Escape', {}, { target: button, path: [button, host] })).toBe('back');
+  });
+});
+
 describe('the composed path (a key inside a shadow root)', () => {
   // a window listener sees the shadow host as target; the path starts with the real element
   const host = { closest: () => null };

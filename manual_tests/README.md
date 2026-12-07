@@ -64,13 +64,13 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 5. **Löschen.** Eine Nabe auf das kleine linke Zahnrad ziehen (das Zwischenrad unter dem oberen Zahnrad):
    es zeigt ein rotes ×. Loslassen: Der Kurzbefehl ist weg, die Nabe tut wieder das Gewohnte.
 6. **Daneben loslassen.** Eine Nabe irgendwo anders loslassen: nichts ändert sich.
-7. **Untermenü.** Steht am Kontakt eine Seite mit eigenen Unterseiten, ist der Kurzbefehl diese Seite.
+7. **Untermenü.** Steht am Kontakt eine Seite mit eigenen Unterseiten, ist der Kurzbefehl diese Seite selbst: Antippen der Nabe öffnet deren Ring (nicht eine Unterseite). Im Ring dieser Seite löst der Kurzbefehl nicht auf (er gehört zur Ebene, auf der er gesetzt wurde): die Nabe tut dort wieder das Gewohnte.
 8. **Neustart.** App ganz schließen und neu starten (bei Safari/iOS auch den Tab neu laden): Die
    Kurzbefehle sind noch da. Zusätzlich: Seite in privatem Fenster öffnen, die Navigation geht auch ohne
    Speicher (Kurzbefehle bleiben dann nur bis zum Neuladen).
 9. **Tastatur / Maus.** Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to …“); Eingabe
    oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu, Umschalt+Eingabe weist auch bei
-   vorhandener Aktion zu, Entf/Rücktaste löscht. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
+   vorhandener Aktion zu, Entf/Rücktaste löscht. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
 10. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung
     reduzieren“: Die Kopie erscheint ohne Animation.
 

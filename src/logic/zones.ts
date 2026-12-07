@@ -60,6 +60,9 @@ export const TAP_SLOP = 8;
 /** A touch shorter than this (ms) that stayed within `TAP_SLOP` is a tap. */
 export const TAP_MS = 500;
 
+/** Movement (px) on the turn zone from which the wheel follows (it has no tap to tell apart). */
+export const TURN_SLOP = 2;
+
 /** Does this press count? A mouse only with its primary button; touch and pen always. */
 export function isPrimaryPress(e: {
   readonly pointerType: string;
@@ -67,8 +70,6 @@ export function isPrimaryPress(e: {
 }): boolean {
   return e.pointerType !== 'mouse' || (e.button ?? 0) === 0;
 }
-/** Movement (px) on the turn zone from which the wheel follows (it has no tap to tell apart). */
-export const TURN_SLOP = 2;
 
 /**
  * Radius of a hub gear's hit zone: the drawn ring inside the gear, at least `MIN_HUB_RADIUS`, but

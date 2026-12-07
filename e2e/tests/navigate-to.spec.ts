@@ -30,7 +30,9 @@ test.describe('navigateTo', () => {
     await nav.goto('start=a/a2');
     await nav.app('navigate', 'c');
     await nav.expectOpen(false);
-    await expect.poll(() => nav.current()).toMatch(/^(Cherry|Cocoa|Box|Cashew)$/);
+    // the wheel settles on the middle of the area's four pieces; x.5 always rounds up (Math.round,
+    // whatever whole turn it stands on), so it is the third piece: Box
+    await nav.expectCurrent('Box');
     await expect(nav.piece('Cherry')).toBeAttached();
   });
 
@@ -73,9 +75,21 @@ test.describe('navigateTo', () => {
 
   test('with reduced motion the page is there at once', async ({ nav, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // no animation is started: counted, not timed (no wall-clock limit that a slow machine could miss)
+    await page.addInitScript(() => {
+      (window as unknown as { __animateCalls: number }).__animateCalls = 0;
+      const original = Element.prototype.animate;
+      Element.prototype.animate = function (...args: Parameters<Element['animate']>) {
+        (window as unknown as { __animateCalls: number }).__animateCalls++;
+        return original.apply(this, args);
+      };
+    });
     await nav.goto();
     await nav.app('navigate', 'a/a4');
-    await expect(nav.sheet).toContainText('Page Almond', { timeout: 500 });
+    await expect(nav.sheet).toContainText('Page Almond');
+    expect(
+      await page.evaluate(() => (window as unknown as { __animateCalls: number }).__animateCalls),
+    ).toBe(0);
   });
 
   test('a request on the first render is the start: no other page is open or stored first', async ({

@@ -64,6 +64,30 @@ describe('mergeTexts', () => {
   });
 });
 
+describe('mergeTexts hardening', () => {
+  it("takes only the package's own text names: __proto__ and constructor do not reach the result", () => {
+    const evil = JSON.parse(
+      '{"__proto__":{"polluted":1},"constructor":"x","navigation":"Nav","extra":1}',
+    ) as Partial<WheelTexts>;
+    const merged = mergeTexts(evil);
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect((merged as unknown as { polluted?: number }).polluted).toBeUndefined();
+    expect(Object.hasOwn(merged, 'constructor')).toBe(false);
+    expect(Object.hasOwn(merged, 'extra')).toBe(false);
+    expect(merged.navigation).toBe('Nav'); // a real key still works
+    expect(({} as { polluted?: number }).polluted).toBeUndefined(); // no global pollution either
+  });
+
+  it('has defaults for the shortcut announcements, which an app may override', () => {
+    const t = mergeTexts(undefined);
+    expect(t.shortcutAssigned('Apricot')).toBe('Shortcut set to Apricot');
+    expect(t.shortcutRemoved).toBe('Shortcut removed');
+    expect(mergeTexts({ shortcutAssigned: (n) => `Gesetzt: ${n}` }).shortcutAssigned('A')).toBe(
+      'Gesetzt: A',
+    );
+  });
+});
+
 describe('the lower hub that jumps', () => {
   it('its accessible name contains the name it shows (WCAG 2.5.3)', () => {
     const html = render();
