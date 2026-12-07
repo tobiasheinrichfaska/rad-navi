@@ -59,6 +59,37 @@ exists in the tree, otherwise on the first page. `startNode` takes precedence; `
 replaces localStorage. Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
 
+**Navigate from your code:** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
+notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
+container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
+`Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
+animation the request waits (the last one wins). A page that is open already stays; page to page adds
+no history entry, the first open from the wheel adds one like a tap. `force` is reserved for a later
+"may I leave?" check and has no effect yet. Without the prop nothing changes.
+
+```tsx
+import { useState } from 'react';
+import { WheelNav, type NavigateTo, type NavNode } from 'rad-navi';
+
+declare const tree: NavNode;
+
+export function App({ link }: { link?: string }) {
+  const [request, setRequest] = useState<NavigateTo | undefined>(
+    link ? { node: link, nonce: 0 } : undefined,
+  );
+  return (
+    <>
+      <button
+        onClick={() => setRequest((r) => ({ node: 'home/today', nonce: (r?.nonce ?? 0) + 1 }))}
+      >
+        Go to Today
+      </button>
+      <WheelNav tree={tree} navigateTo={request} />
+    </>
+  );
+}
+```
+
 `tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
 
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with

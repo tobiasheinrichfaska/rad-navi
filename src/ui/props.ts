@@ -53,6 +53,22 @@ export interface ExtraAction {
   readonly onActivate: () => void;
 }
 
+/**
+ * A request from the app to show a node (`WheelNavProps.navigateTo`). The same node again needs a
+ * new `nonce`; the same `nonce` is never acted on twice.
+ */
+export interface NavigateTo {
+  /** Node id of a page (opens it), of an area (the wheel turns to it) or of a container (its ring opens). */
+  readonly node: string;
+  /** Any number; the request acts when it differs from the last one taken (count up, or `Date.now()`). */
+  readonly nonce: number;
+  /**
+   * Reserved for a later "may I leave?" check: it will skip it. No effect in this version, so apps
+   * may already pass it.
+   */
+  readonly force?: boolean | undefined;
+}
+
 /** What the wheel navigation takes. Everything of the app comes in here; nothing is imported. */
 export interface WheelNavProps {
   /**
@@ -108,6 +124,18 @@ export interface WheelNavProps {
   readonly rememberKey?: string | undefined;
   /** Where `rememberKey` keeps the node id. Default: the browser's localStorage. */
   readonly rememberStorage?: NodeStorage | undefined;
+  /**
+   * Show a node from outside (a link, a notification, a search hit): a page opens, an area or a
+   * container turns/opens its ring, the way through the rings is the one a tap chain would have built.
+   * An unknown or empty id is ignored without an error. A request acts once per `nonce` (the same
+   * node again needs a new `nonce`); one that arrives during an open/close animation waits for its
+   * end, the last one wins. A page already open stays (no step, no history entry); page to page adds
+   * no history entry, opening from the wheel adds one like a tap. Remembered like a normal open
+   * (`rememberKey`); `onStep`, `onPage` and `onOpenChange` fire as for a tap. Set on the first render it
+   * wins over `startNode` and the remembered page. With reduced motion everything is immediate.
+   * Without the prop nothing changes.
+   */
+  readonly navigateTo?: NavigateTo | undefined;
   /** Texts; missing ones come from `DEFAULT_TEXTS`. */
   readonly texts?: Partial<WheelTexts> | undefined;
 }

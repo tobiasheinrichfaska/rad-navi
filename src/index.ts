@@ -11,6 +11,7 @@ export { Frame, FadeIn, Placeholder } from './ui/Frame.tsx';
 export {
   DEFAULT_TEXTS,
   type ExtraAction,
+  type NavigateTo,
   type WheelNavProps,
   type WheelTexts,
 } from './ui/props.ts';
@@ -27,6 +28,7 @@ export {
 export { browserStorage, useShortcuts } from './ui/useShortcuts.ts';
 export { useHubGrab, type HubDrag } from './ui/useHubGrab.ts';
 export { useBackGesture } from './ui/useBackGesture.ts';
+export { useNavigateTo } from './ui/useNavigateTo.ts';
 export { closeInnerLevel, registerLevel, useInnerLevel } from './ui/innerLevels.ts';
 
 // Colours and drawing units
@@ -57,6 +59,16 @@ export {
   type PageInfo,
   type PageTable,
 } from './logic/tree.ts';
+
+// Logic: navigation from outside (route to a node id, what the wheels do, nonce rule)
+export {
+  isNewRequest,
+  planGoTo,
+  routeTo,
+  type Plan,
+  type Route,
+  type RouteStep,
+} from './logic/route.ts';
 
 // Logic: ring layout
 export {
