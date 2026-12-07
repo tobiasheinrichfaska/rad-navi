@@ -5,14 +5,14 @@ swipe to the neighbouring page, back gesture goes one level back, remembers the 
 areas and pages, the page contents, start/jump targets and all texts come from your app; the package
 holds no app data.
 
-**Status:** early (0.2.0), not published to npm. Web only (SVG/DOM), not for React Native builds.
+**Status:** early (0.2.1), not published to npm. Web only (SVG/DOM), not for React Native builds.
 
 ## Install
 
 Not on npm; take it by Git tag (it is built on install via `prepare`):
 
 ```bash
-npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
+npm i github:tobiasheinrichfaska/rad-navi#v0.2.1
 ```
 
 Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer).
@@ -67,9 +67,9 @@ Unmounting it while a page is open leaves one history entry (one extra Back pres
 On a short viewport (a phone in landscape) the upper hub lies above the screen and cannot be tapped or grabbed by touch (the keyboard still reaches it); see the known limitations in CLAUDE.md.
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).
 
-All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
-equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a
-device: see [`manual_tests/`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/manual_tests/README.md).
+All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/v0.2.1/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
+equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/v0.2.1/docs/api-mapping.md). Gestures and look can only be checked on a
+device: see [`manual_tests/`](https://github.com/tobiasheinrichfaska/rad-navi/blob/v0.2.1/manual_tests/README.md).
 
 Bug reports and ideas: [GitHub Issues](https://github.com/tobiasheinrichfaska/rad-navi/issues).
 
@@ -85,5 +85,5 @@ of your modifications available to users of that service.
 **Commercial License:** If you wish to use this software in a closed-source or proprietary
 product, a commercial license is available. Contact: tobias.a.w.heinrich@gmail.com
 
-See [LICENSE](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/LICENSE) for the full AGPLv3 text.
-See [LICENSE_COMMERCIAL.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/LICENSE_COMMERCIAL.md) for commercial licensing terms.
+See [LICENSE](https://github.com/tobiasheinrichfaska/rad-navi/blob/v0.2.1/LICENSE) for the full AGPLv3 text.
+See [LICENSE_COMMERCIAL.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/v0.2.1/LICENSE_COMMERCIAL.md) for commercial licensing terms.
