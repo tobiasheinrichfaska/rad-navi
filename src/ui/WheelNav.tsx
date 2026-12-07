@@ -35,7 +35,14 @@ import {
   type Placement,
   hasChildren,
 } from '../logic/ring.ts';
-import { restAfter, turnAngle, wheelIsZoom, wheelSteps } from '../logic/scroll.ts';
+import {
+  NO_NOTCH_YET,
+  followsQuickly,
+  restAfter,
+  turnAngle,
+  wheelIsZoom,
+  wheelSteps,
+} from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
 import { planGoTo, routeTo } from '../logic/route.ts';
 import { createLeaveGate, type LeaveOutcome } from '../logic/leave.ts';
@@ -405,7 +412,7 @@ export function WheelNav({
 
   // The mouse wheel turns the wheel under the pointer (or a gear), as a roller laid on from above:
   // scrolling down on a wheel's right half turns it anticlockwise. Not on the vertical middle line.
-  const wheelState = useRef({ rest: 0, target: 0, at: 0, seen: 0 });
+  const wheelState = useRef({ rest: 0, target: 0, at: NO_NOTCH_YET, seen: 0 });
   const onMouseWheel = useRef<(e: WheelEvent) => void>(() => undefined);
   onMouseWheel.current = (e) => {
     const el = area.current;
@@ -423,7 +430,7 @@ export function WheelNav({
     if (angle === 0) return; // nothing turns: the event stays untouched, the page scrolls as usual
     e.preventDefault();
     // notches in quick succession add up to the place already on its way
-    const quick = e.timeStamp - w.at < 250;
+    const quick = followsQuickly(w.at, e.timeStamp);
     const base = quick ? w.target : position.now.current;
     const moved =
       base + (wheel.dt ? wheel.dt(angle) : positionForTurn(layout, angle, wheel.placement));

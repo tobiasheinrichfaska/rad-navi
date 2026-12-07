@@ -6,6 +6,9 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
 
 1. **Bauen und testen:** `npm ci`, `npm run typecheck`, `npm run format:check`, `npm test`,
    `npm run build`. Jede Abweichung melden; „nicht gelaufen“ heißt „nicht geprüft“.
+   Zusätzlich die Browser-Tests `npm run e2e` (Playwright/Chromium, nicht Teil von `npm test`;
+   braucht einen Chromium, siehe `CLAUDE.md` „Browser tests“). Ist keiner da, als „nicht gelaufen“
+   melden und den Status des CI-Jobs `E2E (Chromium)` angeben.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie

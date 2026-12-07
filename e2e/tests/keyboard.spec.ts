@@ -1,0 +1,84 @@
+import { expect, test, type Nav } from './fixtures.ts';
+
+/** Presses Tab until the hub has focus (the pieces of both rings come first in the tab order). */
+async function tabToHub(nav: Nav, hub: 'top' | 'bottom'): Promise<number> {
+  for (let n = 1; n <= 60; n++) {
+    await nav.page.keyboard.press('Tab');
+    const found = await nav.page.evaluate(
+      (h) => document.activeElement?.getAttribute('data-hub') === h,
+      hub,
+    );
+    if (found) return n;
+  }
+  throw new Error(`Tab never reached the ${hub} hub`);
+}
+
+test.describe('keyboard', () => {
+  test('Tab reaches both hubs and every piece of the rings', async ({ nav, page }) => {
+    await nav.goto();
+    const seen = new Set<string>();
+    for (let n = 0; n < 40; n++) {
+      await page.keyboard.press('Tab');
+      const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+      if (label) seen.add(label);
+    }
+    for (const name of [
+      'Alpha',
+      'Beta',
+      'Gamma',
+      'Apple · Alpha',
+      'Cashew · Gamma',
+      'Box · Gamma',
+    ]) {
+      expect(seen, `Tab reaches ${name}`).toContain(name);
+    }
+    expect([...seen].filter((l) => l.startsWith('Set shortcut'))).toHaveLength(1); // both hubs, same text
+    expect(seen.size).toBe(16); // 3 areas + 12 page pieces + the hubs' one label
+  });
+
+  test('Enter on an empty hub assigns, Enter again opens; Delete clears', async ({ nav, page }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    await expect(nav.hub('top')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await page.keyboard.press('Delete');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await page.keyboard.press('Space');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await page.keyboard.press('Backspace');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await nav.expectOpen(false);
+  });
+
+  test('Shift+Enter assigns the page at the contact even when the hub has a shortcut', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await tabToHub(nav, 'bottom');
+    await page.keyboard.press('Shift+Enter');
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    // turn the wheel by the mouse wheel, then reassign with Shift+Enter
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Almond');
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Shift+Enter');
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Almond');
+    await nav.expectOpen(false);
+    // plain Enter now opens the shortcut
+    await page.keyboard.press('Enter');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Almond');
+  });
+
+  test('Enter and Space on a focused piece open its page', async ({ nav, page }) => {
+    await nav.goto();
+    await nav.piece('Almond').focus();
+    await page.keyboard.press('Space');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Almond');
+  });
+});

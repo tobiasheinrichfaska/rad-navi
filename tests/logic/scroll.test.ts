@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { DEAD_ZONE, turnAngle, wheelIsZoom, wheelSteps } from '../../src/logic/scroll.ts';
+import {
+  DEAD_ZONE,
+  NO_NOTCH_YET,
+  followsQuickly,
+  turnAngle,
+  wheelIsZoom,
+  wheelSteps,
+} from '../../src/logic/scroll.ts';
 
 describe('wheelSteps', () => {
   it('turns one page per mouse notch, either way', () => {
@@ -97,5 +106,25 @@ describe('wheelIsZoom', () => {
     expect(wheelIsZoom({ ctrlKey: true, metaKey: false })).toBe(true);
     expect(wheelIsZoom({ ctrlKey: false, metaKey: true })).toBe(true);
     expect(wheelIsZoom({ ctrlKey: false, metaKey: false })).toBe(false);
+  });
+});
+
+describe('followsQuickly (first notch after the page load)', () => {
+  it('a notch 100 ms after the load is not a follow-up of an earlier one', () => {
+    expect(followsQuickly(NO_NOTCH_YET, 100)).toBe(false);
+    expect(followsQuickly(NO_NOTCH_YET, 0)).toBe(false);
+  });
+  it('notches within 250 ms of each other are, later ones are not', () => {
+    expect(followsQuickly(1000, 1100)).toBe(true);
+    expect(followsQuickly(1000, 1249)).toBe(true);
+    expect(followsQuickly(1000, 1250)).toBe(false);
+  });
+  it('the wheel state starts with NO_NOTCH_YET (source guard)', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../../src/ui/WheelNav.tsx', import.meta.url)),
+      'utf8',
+    );
+    expect(src).toMatch(/at: NO_NOTCH_YET/);
+    expect(src).not.toMatch(/rest: 0, target: 0, at: 0/);
   });
 });

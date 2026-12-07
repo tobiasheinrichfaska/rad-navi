@@ -1,0 +1,95 @@
+import { expect, test } from './fixtures.ts';
+
+test.describe('back gesture', () => {
+  test('a hash link in the open page does not close it; two Backs close it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b2');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Anchors page');
+    const base = await nav.entryIndex;
+
+    await page.getByRole('link', { name: 'Go one' }).click();
+    await expect.poll(() => nav.href).toContain('#one');
+    expect(await nav.entryIndex).toBe(base + 1);
+    await nav.expectOpen(true);
+
+    await page.goBack(); // back onto the page's own entry: it stays
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await nav.expectOpen(true);
+
+    await page.goBack(); // the real back gesture
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+  });
+
+  test('an inner level closes before the page', async ({ nav, page }) => {
+    await nav.goto('start=b/b3');
+    await nav.expectOpen(true);
+    await page.getByRole('button', { name: 'Open detail' }).click();
+    await expect(page.getByTestId('detail')).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByTestId('detail')).toBeHidden();
+    await nav.expectOpen(true); // the page stays
+    await expect(nav.sheet).toContainText('Details page');
+
+    await page.goBack();
+    await nav.expectOpen(false);
+  });
+
+  test('opening and closing the inner view twice keeps exactly one page entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b3');
+    const base = await nav.entryIndex;
+    await page.getByRole('button', { name: 'Open detail' }).click();
+    await page.goBack();
+    await expect(page.getByTestId('detail')).toBeHidden();
+    // the page's entry is back in place: still exactly one above the wheel
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await page.getByRole('button', { name: 'Open detail' }).click();
+    await page.goBack();
+    await expect(page.getByTestId('detail')).toBeHidden();
+    await nav.expectOpen(true);
+  });
+
+  test('reload with rememberKey reopens the same page and adds no history entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('remember=1');
+    await nav.tapCurrent(); // Avocado
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+    const length = await nav.historyLength;
+    const index = await nav.entryIndex;
+
+    await page.reload();
+    await nav.sheet.waitFor();
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(await nav.historyLength).toBe(length);
+    expect(await nav.entryIndex).toBe(index);
+
+    await page.goBack(); // one gesture closes it, not a dead one first
+    await nav.expectOpen(false);
+  });
+
+  test('reload after closing: the remembered page opens again (the wheel itself is not stored)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('remember=1');
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await page.goBack();
+    await nav.expectOpen(false);
+    await page.reload();
+    await nav.sheet.waitFor();
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await page.goBack();
+    await nav.expectOpen(false);
+  });
+});
