@@ -175,7 +175,8 @@ describe('zones: source guards', () => {
     expect(nav).toMatch(/hubTapAction\(/);
     // no assignment while a transition runs, none when there is no page at the contact, no flash
     // with reduced motion
-    expect(nav).toMatch(/!transition && assignHere\(hub\) && !reducedMotion/);
+    expect(nav).toMatch(/assignHere\(hub\) && !reducedMotion/);
+    expect(nav).toMatch(/transition \? undefined : pageHere\(\)/);
     expect(nav).toMatch(/flash && highlight\(flash/);
     // the drag never assigns by itself: only its drop does, through the drop target
     expect(grab).not.toMatch(/assign/);

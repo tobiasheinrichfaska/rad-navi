@@ -23,8 +23,11 @@ ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the p
 
 ```bash
 npm install
-npm test
+npm test            # unit and render tests (vitest)
 npm run typecheck
+npm run format:check
+npm run build       # what a Git-tag install runs (`prepare`), into dist/
+npm run e2e         # browser tests in Chromium (Playwright; `npx playwright install chromium` once)
 ```
 
 ## Usage
@@ -63,7 +66,11 @@ the UI: `loadLastNode` / `saveLastNode`.
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
-animation the request waits (the last one wins). A page that is open already stays; page to page adds
+animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
+one wins). One that is there on the first render is the start itself: it wins over `startNode` and
+the remembered page, and no other page is open or stored for a moment first. While a `canLeave`
+answer is awaited a request without `force` is dropped like any other way off the page, and its
+nonce is used up: send it again with a new one. A page that is open already stays; page to page adds
 no history entry, the first open from the wheel adds one like a tap. `force: true` skips the
 `canLeave` check (see below) for that request. Without the prop nothing changes.
 
@@ -90,7 +97,9 @@ export function App({ link }: { link?: string }) {
 }
 ```
 
-`tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
+`tree` is a start value only: the first tree is used for everything (the way, the colours, the start
+pages, the routes) and a later `tree` prop is ignored, so an app that builds an equal tree on every
+render sees nothing change. To show a new tree, remount `WheelNav` with a new `key`.
 
 **Ask before leaving a page (optional):** pass `canLeave={(change) => boolean | Promise<boolean>}` to
 be asked whenever an open page would be left for something else: the system's back (Android back,
@@ -143,7 +152,9 @@ export function Editor() {
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
 above and the area pieces below. `undefined` or an empty text shows nothing. The pill shows at most 3
 characters (a longer text is cut and ends with `…`); the full text always goes into the piece's screen
-reader label, `"Name, 3"` by default, or word it with `texts={{ badged: (name, badge) => … }}`. The pill
+reader label, `"Name, 3"` by default; that does not say what is counted, so word it with
+`texts={{ badged: (name, badge) => … }}` (as in the example below, `Name, 3 new`). The hubs say the
+name of their page only, no badge. The pill
 is text on a solid contrasting shape (not only colour), takes no taps and does not change what a tap
 does. It is left out where its piece is too narrow, or where it would push the name below 9 px; the
 label still has it. The function runs on every render of the wheels, also while they turn: keep it
@@ -186,8 +197,10 @@ down, when somebody handled the event already (`defaultPrevented`), while a page
 runs, when the focus is in another part of your app outside the navigation, and when it is in
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
-`radiogroup` and a few more, a `video` or `audio`, a sideways scrolling box, or something matching
-`ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
+`radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more,
+a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
+wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
+something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.

@@ -3,6 +3,7 @@
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
+//   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -62,7 +63,7 @@ function pageFor(page: string) {
   );
 }
 
-type LeaveMode = 'yes' | 'no' | 'async-yes' | 'async-no';
+type LeaveMode = 'yes' | 'no' | 'async-yes' | 'async-no' | 'slow-yes';
 
 declare global {
   interface Window {
@@ -78,19 +79,24 @@ declare global {
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
+    /** How many slow (async) canLeave answers have been given. */
+    __leaveAnswers: number;
   }
 }
 window.__leaveCalls = [];
+window.__leaveAnswers = 0;
 
 const q = new URLSearchParams(location.search);
 
 function App() {
-  const [nav, setNav] = useState<NavigateTo | undefined>(undefined);
+  const [nav, setNav] = useState<NavigateTo | undefined>(
+    q.get('nav') ? { node: q.get('nav') as string, nonce: 1 } : undefined,
+  );
   const [badges, setBadges] = useState<Record<string, string>>(
     q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
   );
   const leave = useRef<LeaveMode>('yes');
-  const nonce = useRef(0);
+  const nonce = useRef(q.get('nav') ? 1 : 0);
   window.__app = {
     navigate: (node, force) =>
       setNav({ node, nonce: ++nonce.current, ...(force ? { force } : {}) }),
@@ -103,7 +109,14 @@ function App() {
     const m = leave.current;
     if (m === 'yes') return true;
     if (m === 'no') return false;
-    return new Promise<boolean>((resolve) => setTimeout(() => resolve(m === 'async-yes'), 60));
+    // 'slow-yes' answers late enough for a test to do something else meanwhile
+    const ms = m === 'slow-yes' ? 400 : 60;
+    return new Promise<boolean>((resolve) =>
+      setTimeout(() => {
+        window.__leaveAnswers++;
+        resolve(m === 'async-yes' || m === 'slow-yes');
+      }, ms),
+    );
   };
   return (
     <WheelNav

@@ -44,7 +44,7 @@ export function useShortcuts(
     if (isEmpty(stored)) return;
     current.current = stored;
     setState(stored);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per key
+    // load once per key (`initial` and `storage` are start values)
   }, [storageKey]);
   const set = useCallback(
     (next: HubShortcuts) => {

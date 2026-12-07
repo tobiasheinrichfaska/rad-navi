@@ -47,7 +47,8 @@ export interface KeyContext {
 }
 
 /**
- * Things that use these keys themselves: fields, dialogs, menus, lists, sliders, tabs, media. A key
+ * Things that use these keys themselves: fields, dialogs, menus, lists, sliders, tabs, toolbars,
+ * switches, scrollbars, splitters (a focusable separator), media. A key
  * pressed inside one of them is theirs (Esc closes a dropdown, arrows move a caret or a choice).
  */
 export const KEY_OWNERS = [
@@ -76,7 +77,15 @@ export const KEY_OWNERS = [
     'tree',
     'treegrid',
     'grid',
+    'toolbar',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'switch',
+    'scrollbar',
   ].map((role) => `[role="${role}"]`),
+  // a separator is only a thing to use when it can be focused (a splitter moved by the arrows)
+  '[role="separator"][tabindex]',
 ].join(', ');
 
 /** True when the target is (inside) a thing of `KEY_OWNERS`. Targets without `closest` (window, document) are not. */

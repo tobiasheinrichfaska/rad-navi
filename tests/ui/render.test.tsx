@@ -79,6 +79,16 @@ describe('WheelNav server render', () => {
     expect(html).toContain(`aria-label="${DEFAULT_TEXTS.jumpToTarget}"`);
   });
 
+  it('the status region is always in the page; only the last path entry is the current page', () => {
+    // a live region is only announced when its content changes: it must exist before it has any
+    expect(render()).toMatch(/<span role="status"[^>]*><\/span>/);
+    expect(render({ status: 'synced' })).toMatch(/<span role="status"[^>]*>synced<\/span>/);
+    expect(render().match(/aria-current="page"/g)).toHaveLength(1); // the wheel view: the root
+    const open = render({ startNode: 'one/alpha', pageFor: () => undefined });
+    expect(open.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(open).toMatch(/<strong aria-current="page"[^>]*>Alpha<\/strong>/);
+  });
+
   it('without a jump target the extra action takes the lower hub', () => {
     const html = render({ extraAction: { label: 'Extra', onActivate: () => undefined } });
     expect(html).toContain('>Extra<');

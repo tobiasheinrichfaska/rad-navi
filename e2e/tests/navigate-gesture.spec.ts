@@ -1,0 +1,73 @@
+// A navigateTo request that comes while a pointer gesture is running waits for its end (like for a
+// transition), and a gesture that loses its view cannot leave a hold behind that kills the keys.
+import { expect, test } from './fixtures.ts';
+
+test.describe('navigateTo during a pointer gesture', () => {
+  test('a mouse held on a piece: the request waits, then wins over the tap; Esc still works', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    await page.mouse.down();
+    await nav.app('navigate', 'c/c3');
+    await nav.quiet(); // long enough for a page transition: nothing happens while the mouse is down
+    await nav.expectOpen(false);
+    await page.mouse.up(); // the tap opens Avocado, then the request shows Cashew
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await page.keyboard.press('ArrowRight'); // the wheels answer keys too: no hold is left behind
+    await expect.poll(() => nav.current()).not.toBe('Avocado');
+  });
+
+  test('a wheel dragged by the mouse: the request waits for the release', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await page.mouse.move(g.midX, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 40, y, { steps: 6 });
+    await nav.app('navigate', 'c/c3');
+    await page.mouse.move(g.midX + 65, y, { steps: 6 });
+    await nav.quiet();
+    await nav.expectOpen(false); // still being dragged
+    await page.mouse.up();
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test('a hub gear carried by the mouse: the request waits for the drop', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    const from = await nav.gearCentre('bottom');
+    const g = await nav.geometry();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 120, g.contactY + 40, { steps: 8 });
+    await nav.app('navigate', 'c/c3');
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await page.mouse.up(); // dropped on nothing
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test('a hold whose wheel is gone (the view changed under the mouse) does not kill Esc', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    await page.mouse.down(); // focuses the piece under it
+    await page.keyboard.press('Enter'); // the keyboard opens the page while the mouse is down
+    await nav.expectOpen(true);
+    await page.mouse.up(); // lands on the page: the wheel never sees it
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+});

@@ -32,7 +32,8 @@ export interface WheelTexts {
   readonly shortcutDelete: string;
   /**
    * Label of a ring piece that has a badge (`WheelNavProps.badge`), with the badge in full (also when
-   * the pill shows it cut or not at all). Optional, so apps that type a complete `WheelTexts` keep compiling.
+   * the pill shows it cut or not at all). The default, `Name, 7`, does not say what the count is: set a
+   * text that does (`Name, 7 unread`). Optional, so apps that type a complete `WheelTexts` keep compiling.
    */
   readonly badged?: (name: string, badge: string) => string;
 }
@@ -80,8 +81,10 @@ export interface NavigateTo {
 export interface WheelNavProps {
   /**
    * The tree: root, its children are the areas, theirs the pages (see `distributor`/`areaNode`).
-   * A start value only: the way through the rings keeps the first tree, so a later new tree is not
-   * fully taken over. To show a new tree, remount the component with a new `key`.
+   * A start value only: the first tree is used for everything (the way through the rings, the
+   * colours, the start pages, the routes of `navigateTo`); a later tree prop is ignored. An app that
+   * builds an equal tree on every render therefore sees nothing change. To show a new tree, remount
+   * the component with a new `key`.
    */
   readonly tree: NavNode;
   /** The app's pages by id; used for the name of the jump target on the lower hub. */
@@ -136,10 +139,16 @@ export interface WheelNavProps {
    * container turns/opens its ring, the way through the rings is the one a tap chain would have built.
    * An unknown or empty id is ignored without an error. A request acts once per `nonce` (the same
    * node again needs a new `nonce`); one that arrives during an open/close animation waits for its
-   * end, the last one wins. A page already open stays (no step, no history entry); page to page adds
-   * no history entry, opening from the wheel adds one like a tap. Remembered like a normal open
-   * (`rememberKey`); `onStep`, `onPage` and `onOpenChange` fire as for a tap. Set on the first render it
-   * wins over `startNode` and the remembered page. With reduced motion everything is immediate.
+   * end, the last one wins; the same holds while a pointer gesture runs (a wheel, a gear or a hub is
+   * held by a finger or the mouse): it is carried out when the gesture is over. A page already open
+   * stays (no step, no history entry); page to page adds no history entry, opening from the wheel
+   * adds one like a tap. Remembered like a normal open (`rememberKey`); `onStep`, `onPage` and
+   * `onOpenChange` fire as for a tap. A request that is there on the first render is the start
+   * itself: it wins over `startNode` and the remembered page, the way and the wheels begin there
+   * (the app is never told about another page first, nothing else is stored), `onStep`/`onPage` fire
+   * once and `onOpenChange` reports the target. While a `canLeave` answer is awaited a request is
+   * dropped like any other way off the page, and its nonce is used up: send it again with a new
+   * nonce when the answer is in (`force` goes through). With reduced motion everything is immediate.
    * Without the prop nothing changes.
    */
   readonly navigateTo?: NavigateTo | undefined;
@@ -152,7 +161,9 @@ export interface WheelNavProps {
    * render of the wheels (also while they turn): keep it cheap and pure, and give it the app's current
    * state (a new function or new data re-renders the wheels). One that throws gives no badge. Planned
    * pieces show it dimmed like their name. The page view (path bar, small wheel, neighbour buttons)
-   * shows none. Without the prop nothing changes.
+   * shows none. The hubs show and say the name of their page only, no badge. The default label is
+   * `Name, 7`, which does not say what the 7 counts: set your own text with `texts.badged`, for
+   * example `(name, badge) => name + ', ' + badge + ' unread'`. Without the prop nothing changes.
    */
   readonly badge?: ((node: NavNode) => string | undefined) | undefined;
   /**
@@ -165,9 +176,11 @@ export interface WheelNavProps {
    * promise or any answer other than `true` stays. Not asked: opening a page from the wheel, turning
    * the wheels, closing a view inside the page (`useInnerLevel`), a `navigateTo` that changes nothing.
    *
-   * While an answer is awaited another request to leave is dropped (the first dialog decides); the
-   * wheels stay usable, and an answer that arrives after the page changed (a `force` request, an
-   * unmount) is ignored. There is no timeout: a promise that never settles blocks leaving, so the
+   * While an answer is awaited another request to leave is dropped (the first dialog decides; this
+   * includes a `navigateTo` request without `force`, whose nonce is then used up, so ask again with
+   * a new one); the open page stays shown and nothing is locked, and an answer that arrives after the
+   * way changed (a `force` request, even one that came back to the same page) or after an unmount is
+   * ignored. There is no timeout: a promise that never settles blocks leaving, so the
    * app's dialog must always end. After "yes" `onStep`, `onPage` and `onOpenChange` fire as for any
    * change. The system's back: the page's history entry is put back first, then the app is asked,
    * so a "no" leaves the history as it was. Closing the tab or reloading is not covered
@@ -183,7 +196,10 @@ export interface WheelNavProps {
    * or Shift is down, when something handled it already (`defaultPrevented`), while a transition or
    * a drag runs, and inside fields, dialogs, menus, lists and the like (`input`, `textarea`,
    * `select`, `contenteditable`, `dialog`, `[aria-modal]`, the roles `dialog`, `listbox`, `menu`,
-   * `combobox`, `slider`, `tab` and a few more) and inside `ownGestureSelector`. The key is only
+   * `combobox`, `slider`, `tab`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable
+   * `separator` and a few more), inside a `canvas`, `video` or a box that scrolls sideways itself
+   * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
+   * page beside does), and inside `ownGestureSelector`. The key is only
    * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
    * without the prop (or `false`) none is registered and nothing changes.
    */

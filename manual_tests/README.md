@@ -14,20 +14,19 @@ Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffne
 Die Browser-Tests (`npm run e2e`, Playwright mit Chromium, Anleitung in `CLAUDE.md`) prüfen Teile
 dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtest auf dem Gerät nicht.
 
-| Fall                      | Automatisiert (Chromium)                                                                                                                     | Bleibt von Hand                                                                            |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| MT-01 Mausrad             | Richtung oberes/unteres Rad, Kerbe = eine Seite, kleine Touchpad-Werte addieren sich, Mittellinie, Strg+Rad bleibt beim Browser              | echtes Mausrad und Touchpad, Zoom-Verhalten des Browsers                                   |
-| MT-02 Zurück              | Seite öffnen/schließen, Anker-Link schließt nicht, innere Ansicht zuerst, Neuladen mit `rememberKey` ohne zusätzlichen Eintrag, innerer Ring | System-Zurück-Geste auf iOS/Android, Verlaufsmenü, Unmount, schnelles Schließen und Öffnen |
-| MT-03 Hell/Dunkel         | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                           | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                            |
-| MT-04 Reduzierte Bewegung | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                   | Gefühl auf dem Gerät                                                                       |
-| MT-05 Safe-Area           | nur Querformat 667×335: obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                                               | Notch, Home-Indikator, Rand                                                                |
-| MT-06 Tastaturfokus       | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf                                                                        | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
-| MT-09 Kurzbefehle         | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger                                                          | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
-
-| MT-10 `navigateTo` | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung | Aussehen der Animation, Zusammenspiel mit der echten App |
-| MT-11 `badge` | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus |
-| MT-12 `canLeave` | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force` | System-Zurück auf dem Gerät, eigener Dialog der App |
-| MT-13 Tastatur | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt | Bildschirmleser, echte Tastaturen |
+| Fall                      | Automatisiert (Chromium)                                                                                                                                                 | Bleibt von Hand                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| MT-01 Mausrad             | Richtung oberes/unteres Rad, Kerbe = eine Seite, kleine Touchpad-Werte addieren sich, Mittellinie, Strg+Rad bleibt beim Browser, seitliches Touchpad-Wischen dreht nicht | echtes Mausrad und Touchpad, Zoom-Verhalten des Browsers                                   |
+| MT-02 Zurück              | Seite öffnen/schließen, Anker-Link schließt nicht, innere Ansicht zuerst, Neuladen mit `rememberKey` ohne zusätzlichen Eintrag, innerer Ring                             | System-Zurück-Geste auf iOS/Android, Verlaufsmenü, Unmount, schnelles Schließen und Öffnen |
+| MT-03 Hell/Dunkel         | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                                                       | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                            |
+| MT-04 Reduzierte Bewegung | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                                               | Gefühl auf dem Gerät                                                                       |
+| MT-05 Safe-Area           | nur Querformat 667×335: obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                                                                           | Notch, Home-Indikator, Rand                                                                |
+| MT-06 Tastaturfokus       | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf                                                                                                    | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
+| MT-09 Kurzbefehle         | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger                                                                                      | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
+| MT-10 `navigateTo`        | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung, Anforderung beim Start, Anforderung während einer Zeigergeste wartet                  | Aussehen der Animation, Zusammenspiel mit der echten App                                   |
+| MT-11 `badge`             | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit                                                                                                            | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus                                           |
+| MT-12 `canLeave`          | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force`                                                                             | System-Zurück auf dem Gerät, eigener Dialog der App                                        |
+| MT-13 Tastatur            | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt                                                                                                                  | Bildschirmleser, echte Tastaturen                                                          |
 
 MT-07 und MT-08 bleiben ganz von Hand.
 
@@ -35,6 +34,8 @@ MT-07 und MT-08 bleiben ganz von Hand.
 
 - [`01_mausrad.md`](01_mausrad.md): Mausrad dreht das Rad unter dem Mauszeiger
 - [`02_zurueck_dunkel.md`](02_zurueck_dunkel.md): System-Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area, Tastaturfokus, MT-07 (Nachbarseite mit Ring), MT-08 (Nabe, Sprungziel nicht auf der Ebene)
+
+MT-09 bis MT-13 (Hub-Kurzbefehle, `navigateTo`, `badge`, `canLeave`, Tastatur) haben keine eigene Datei: sie stehen weiter unten in dieser README.
 
 ## Umgebung
 
@@ -98,9 +99,9 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 6: Nichts passiert, kein Fehler, kein Flackern.
 - 7: Die Animation läuft zu Ende, danach folgt die Anforderung; bei zwei Anforderungen gilt die letzte.
 - 8: Die Zurück-Geste schließt die Seite einmal (nicht zweimal, die App wird nicht verlassen, solange eine Seite offen war).
-- 9: Die angeforderte Seite ist offen und ersetzt die gemerkte (`rememberKey` speichert sie wie nach einem Öffnen).
+- 9: Die angeforderte Seite ist offen und ersetzt die gemerkte (`rememberKey` speichert sie wie nach einem Öffnen); es blitzt keine andere Seite kurz auf, und `onOpenChange` meldet nur die angeforderte.
 - 10: Alles geschieht ohne Animation, sonst wie oben.
-- Bekannte Grenzen: Der Tastaturfokus geht beim Seitenwechsel verloren (siehe MT-06); wird eine Anforderung ausgelöst, während ein Finger das Rad hält, springt das Rad unter dem Finger.
+- Bekannte Grenzen: Der Tastaturfokus geht beim Seitenwechsel verloren (siehe MT-06); wird eine Anforderung ausgelöst, während ein Finger oder die Maus ein Rad, ein Zahnrad oder eine Nabe hält, wartet sie, bis losgelassen wird (dann gilt sie, auch nach einem Antippen beim Loslassen).
 
 ## MT-11: Zähler (`badge`) auf den Stücken
 
