@@ -47,6 +47,23 @@ describe('docs/api-mapping.md', () => {
     expect(prose).toEqual([]);
   });
 
+  // A pipe inside a table cell (even in backticks) must be written `\|`, otherwise the row grows an
+  // extra column: every row of a table has as many columns as its header.
+  it('has the same number of columns in every row of a table', () => {
+    const bad: string[] = [];
+    let columns = -1;
+    for (const line of mapping.split('\n')) {
+      if (!line.startsWith('|')) {
+        columns = -1;
+        continue;
+      }
+      const count = line.replace(/\\\|/g, '').split('|').length - 2;
+      if (columns < 0) columns = count;
+      else if (count !== columns) bad.push(line);
+    }
+    expect(bad).toEqual([]);
+  });
+
   // Reverse direction: what the document promises as "New" must still exist.
   //
   // Checked: every backtick token in the "New" column of every table. A token passes when it is

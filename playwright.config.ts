@@ -16,8 +16,10 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   reporter: [['list']],
   use: {
-    trace: 'off',
-    screenshot: 'off',
+    // in CI a failed test leaves a trace and a screenshot in e2e/.output (the workflow uploads it);
+    // locally nothing is recorded
+    trace: process.env['CI'] ? 'retain-on-failure' : 'off',
+    screenshot: process.env['CI'] ? 'only-on-failure' : 'off',
     video: 'off',
     viewport: { width: 390, height: 700 },
     launchOptions: executablePath ? { executablePath } : {},

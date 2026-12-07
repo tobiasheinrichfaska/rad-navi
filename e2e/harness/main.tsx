@@ -3,6 +3,9 @@
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
+//   own=1             ownGestureSelector=".own-gesture"; the pages get a sideways scrolling box, a canvas,
+//                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
+//                     popover (button "Show popover")
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
@@ -15,6 +18,7 @@ declare global {
     __log: string[];
   }
 }
+const q = new URLSearchParams(location.search);
 window.__log = [];
 const log = (s: string) => window.__log.push(s);
 window.addEventListener('error', (e) => log(`error: ${e.message}`));
@@ -52,6 +56,34 @@ function Anchors() {
   );
 }
 
+/** Things that use touch and keys themselves, for the `own=1` tests (see ownGesture in WheelNav). */
+function OwnThings() {
+  return (
+    <div>
+      <div
+        data-testid="scroller"
+        tabIndex={0}
+        style={{ overflowX: 'auto', width: 300, height: 60, border: '1px solid gray' }}
+      >
+        <div style={{ width: 900, height: 30 }}>wide content</div>
+      </div>
+      <canvas data-testid="canvas" tabIndex={0} width={300} height={60} />
+      <div data-testid="own" className="own-gesture" tabIndex={0} style={{ height: 60 }}>
+        own gesture
+      </div>
+      <button type="button" popoverTarget="pop">
+        Show popover
+      </button>
+      <div id="pop" popover="auto">
+        Popover text
+      </div>
+      <p data-testid="plain" tabIndex={0} style={{ height: 60 }}>
+        plain text
+      </p>
+    </div>
+  );
+}
+
 function pageFor(page: string) {
   if (page === 'b3') return <Detail />;
   if (page === 'b2') return <Anchors />;
@@ -59,6 +91,7 @@ function pageFor(page: string) {
     <div>
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
+      {q.get('own') && <OwnThings />}
     </div>
   );
 }
@@ -85,8 +118,6 @@ declare global {
 }
 window.__leaveCalls = [];
 window.__leaveAnswers = 0;
-
-const q = new URLSearchParams(location.search);
 
 function App() {
   const [nav, setNav] = useState<NavigateTo | undefined>(
@@ -131,6 +162,7 @@ function App() {
       {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
       {...(q.get('leave') ? { canLeave } : {})}
+      {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
     />

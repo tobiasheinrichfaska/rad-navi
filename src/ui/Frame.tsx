@@ -19,6 +19,7 @@ export function Frame({
   status,
   texts = DEFAULT_TEXTS,
   rootRef,
+  current = 'page',
   children,
 }: {
   path: readonly NavNode[];
@@ -28,6 +29,11 @@ export function Frame({
   texts?: Pick<WheelTexts, 'navigation' | 'path'>;
   /** Gets the outer element (no markup of its own; the keyboard hook asks whether a key went inside). */
   rootRef?: Ref<HTMLDivElement> | undefined;
+  /**
+   * What the last entry of the way is for a screen reader: `page` (a page is open, default) or
+   * `location` (the wheels are shown, no page is open: the entry is where the wheels are, not a page).
+   */
+  current?: 'page' | 'location';
   children: ReactNode;
 }) {
   const f = surfaces(useDark());
@@ -80,7 +86,7 @@ export function Frame({
                   {k.name}
                 </button>
               ) : (
-                <strong aria-current="page" style={{ padding: '6px 4px' }}>
+                <strong aria-current={current} style={{ padding: '6px 4px' }}>
                   {k.name}
                 </strong>
               )}

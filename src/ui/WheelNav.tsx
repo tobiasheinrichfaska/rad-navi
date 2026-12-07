@@ -45,7 +45,7 @@ import {
   wheelSteps,
 } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
-import { planGoTo, routeTo } from '../logic/route.ts';
+import { isNewRequest, planGoTo, routeTo } from '../logic/route.ts';
 import { createLeaveGate, type LeaveOutcome } from '../logic/leave.ts';
 import {
   assign,
@@ -144,15 +144,32 @@ export function WheelNav({
     const r = k >= 0 || remembered === undefined ? k : startPageIds.indexOf(remembered);
     return r >= 0 ? r : undefined;
   });
-  // A `navigateTo` request that is there on the first render is the start itself (it wins over
-  // `startNode` and the remembered page): the way and the wheels begin there, so the app never sees
-  // another page open for a moment, and `rememberKey` never stores one.
-  const [initialPlan] = useState(() => {
-    if (!navigateTo) return undefined;
-    const route = routeTo(tree, navigateTo.node);
-    const plan = route && planGoTo(route, [{ node: tree, type: 'ring' }], 0, false);
-    return plan?.type === 'set' ? plan : undefined;
+  // The start by a way through the rings, not by a page of the top ring: a `navigateTo` request that is
+  // there on the first render (it wins over `startNode` and the remembered page), else a `startNode`
+  // that is a page deeper in the tree (a ring in a ring). The way and the wheels begin there, so the
+  // app never sees another page open for a moment, and `rememberKey` never stores one. Only the
+  // request counts as a step and a page; a start node is silent like any other start.
+  const [firstWay] = useState(() => {
+    const planFor = (id: string, onlyPage: boolean) => {
+      const route = routeTo(tree, id);
+      if (onlyPage && route?.kind !== 'page') return undefined;
+      const plan = route && planGoTo(route, [{ node: tree, type: 'ring' }], 0, false);
+      return plan?.type === 'set' ? plan : undefined;
+    };
+    // an invalid nonce (NaN, Infinity) is no request, here as later on
+    const request =
+      navigateTo && isNewRequest(undefined, navigateTo.nonce)
+        ? planFor(navigateTo.node, false)
+        : undefined;
+    if (request) return { plan: request, fromRequest: true };
+    const deep =
+      startNode !== undefined && !startPageIds.includes(startNode)
+        ? planFor(startNode, true)
+        : undefined;
+    return deep ? { plan: deep, fromRequest: false } : undefined;
   });
+  const initialPlan = firstWay?.plan;
+  const initialFromRequest = firstWay?.fromRequest === true;
   // The first area stands whole at the pointer (the contact) on the start.
   const position = usePosition(
     reducedMotion,
@@ -190,7 +207,7 @@ export function WheelNav({
   // what the first request counts as: the step and the page, told once (not twice in StrictMode)
   const announced = useRef(false);
   useEffect(() => {
-    if (announced.current || !initialPlan) return;
+    if (announced.current || !initialPlan || !initialFromRequest) return;
     announced.current = true;
     if (initialPlan.step) onStep?.();
     if (initialPlan.page) onPage?.(initialPlan.page);
@@ -389,7 +406,7 @@ export function WheelNav({
     return z.zone === 'hub' ? undefined : wheelFor(z);
   };
 
-  const grip = useGrip(layout, position, wheelAt, !!transition);
+  const grip = useGrip(layout, position, wheelAt, !!transition, () => gestureEnded());
 
   const pageHere = () => layout.pages[pageAtPointer(layout, position.now.current)]?.node;
   /** Makes the page at the contact the hub's shortcut; false when there is none or a transition runs. */
@@ -431,7 +448,7 @@ export function WheelNav({
   // route is built on the first tree. Leaving an open page for it is asked (`canLeave`) unless the
   // request says `force`; one that is there on the first render was applied as the start already.
   useNavigateTo(navigateTo, !!transition || grip.busy() || hubs.held(), (id, initial, force) => {
-    if (initial && initialPlan) return;
+    if (initial && initialFromRequest) return;
     const route = routeTo(tree, id);
     if (!route) return;
     const plan = planGoTo(route, path, position.now.current, !initial);
@@ -840,6 +857,7 @@ export function WheelNav({
       status={status}
       texts={texts}
       rootRef={root}
+      current="location"
     >
       <div ref={area} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         <svg

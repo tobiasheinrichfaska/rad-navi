@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    # @types/node follows the highest Node major in `engines` (>=22 <25, so 24), not the newest Node:
+    # its newer majors would describe APIs the supported Node versions do not have.
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-patch:
         update-types:

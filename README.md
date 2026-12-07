@@ -15,6 +15,21 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
+**Release state:** `v0.2.0` is the last tag and what the line above installs. `main` is ahead of it:
+everything marked **(unreleased)** below, and the list here, is only on `main` and comes with the next
+tag (Tobias sets the tags; until then it is not installable by tag, only as
+`github:tobiasheinrichfaska/rad-navi` for the branch head). Added or changed since v0.2.0 (unreleased):
+
+- New props: `navigateTo`, `canLeave`, `badge`, `keyboardEscape`, `keyboardArrows`; a `startNode` that
+  is a page deeper in the tree (a ring in a ring) now opens there.
+- Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
+  browser and the page, a 120 px notch is exactly one page, touchpad deltas add up (`restAfter`).
+- `tree` is a start value only (a later new `tree` prop is ignored; remount with a new `key`).
+- Back gesture: `#fragment` links inside an open page no longer close it; the page's history entry is
+  found through the Navigation API and reused after a reload.
+- Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
+  spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
+
 Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer).
 
 ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so a TypeScript app without `skipLibCheck` needs `@types/react` (optional peer, `^19.2.0`) installed; with `skipLibCheck` it can omit it only if it uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
@@ -56,18 +71,26 @@ the other hub gear to point it to the page at the contact, onto the small idler 
 `shortcuts` / `onShortcutsChange` and store them yourself). A hub that has a jump target or extra
 action keeps doing that on a tap (assign by drag or Shift+Enter).
 
+**Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, one
+notch one page; the pointer's side of the middle line sets the direction. The event is only cancelled
+(`preventDefault`) when a wheel really turns. It is left alone, so the page may scroll or zoom, when
+it is Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheels,
+and also while an open/close animation runs or a finger, the mouse or a carried hub gear holds a
+wheel (such an event is dropped early, it neither turns nor is cancelled).
+
 **Remember the last page (optional):** pass `rememberKey="my-app-page"` and the package stores the
 last open page (its node id only) in localStorage and reopens it on the next start if the page still
-exists in the tree, otherwise on the first page. `startNode` takes precedence; `rememberStorage`
-replaces localStorage. Blocked storage is tolerated silently; without a key nothing is stored. Without
+exists in the tree, otherwise on the first page. `startNode` takes precedence (a page of the top ring or a deeper one, unreleased: a ring in a ring); only
+pages of the top ring are stored and reopened. `rememberStorage` replaces localStorage for this
+remembered page only (the shortcuts use `shortcutsStorageKey`, i.e. localStorage, or your own store). Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
 
-**Navigate from your code:** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
+**Navigate from your code (unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
-one wins). One that is there on the first render is the start itself: it wins over `startNode` and
+one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself: it wins over `startNode` and
 the remembered page, and no other page is open or stored for a moment first. While a `canLeave`
 answer is awaited a request without `force` is dropped like any other way off the page, and its
 nonce is used up: send it again with a new one. A page that is open already stays; page to page adds
@@ -97,11 +120,11 @@ export function App({ link }: { link?: string }) {
 }
 ```
 
-`tree` is a start value only: the first tree is used for everything (the way, the colours, the start
+(Unreleased) `tree` is a start value only: the first tree is used for everything (the way, the colours, the start
 pages, the routes) and a later `tree` prop is ignored, so an app that builds an equal tree on every
 render sees nothing change. To show a new tree, remount `WheelNav` with a new `key`.
 
-**Ask before leaving a page (optional):** pass `canLeave={(change) => boolean | Promise<boolean>}` to
+**Ask before leaving a page (optional, unreleased):** pass `canLeave={(change) => boolean | Promise<boolean>}` to
 be asked whenever an open page would be left for something else: the system's back (Android back,
 iPhone swipe, the browser's back button), the path bar, the small wheel, a neighbour button or swipe,
 and `navigateTo` (unless it says `force: true`). `change` is `{ from, to }`: `from` the open page's
@@ -148,7 +171,7 @@ export function Editor() {
 }
 ```
 
-**Counters on the pieces (optional):** pass `badge={(node) => text}` to show a short text per node (a
+**Counters on the pieces (optional, unreleased):** pass `badge={(node) => text}` to show a short text per node (a
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
 above and the area pieces below. `undefined` or an empty text shows nothing. The pill shows at most 3
 characters (a longer text is cut and ends with `…`); the full text always goes into the piece's screen
@@ -179,7 +202,7 @@ export function Navigation() {
 }
 ```
 
-**Keyboard (optional, two props):** both are off by default; without them no key listener is registered
+**Keyboard (optional, two props, unreleased):** both are off by default; without them no key listener is registered
 and nothing changes.
 
 - `keyboardEscape` makes Esc go back like the back gesture: it closes a view open inside the page
@@ -198,7 +221,7 @@ runs, when the focus is in another part of your app outside the navigation, and 
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
 `radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more,
-a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
+an open `popover` (also when the focus sits on the button that opened it: Esc closes the popover and nothing else), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse

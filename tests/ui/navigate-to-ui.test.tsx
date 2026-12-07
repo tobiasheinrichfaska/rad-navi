@@ -5,14 +5,59 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { WheelNav } from '../../src/index.ts';
+import { WheelNav, areaNode, distributor, type NavNode } from '../../src/index.ts';
 import { smallTree } from '../logic/fixtures.ts';
 
 const src = (file: string) => readFileSync(new URL(`../../src/${file}`, import.meta.url), 'utf8');
 const render = (props: Partial<Parameters<typeof WheelNav>[0]> = {}) =>
   renderToString(createElement(WheelNav, { tree: smallTree(), ...props }));
 
+/** A tree with a ring in a ring: area `one`, and a container `box` (an inner ring) with pages `x1`, `x2`. */
+function nestedTree(): NavNode {
+  const pages = {
+    alpha: { name: 'Alpha' },
+    beta: { name: 'Beta' },
+    x1: { name: 'Xigua' },
+    x2: { name: 'Xylo' },
+  };
+  const box = { ...areaNode(pages, 'box', 'Box', ['x1', 'x2']), id: 'c/box' };
+  const c = distributor('c', 'Gamma', [
+    ...(areaNode(pages, 'c', 'C', ['beta']).children ?? []),
+    box,
+  ]);
+  return distributor('root', 'Root', [areaNode(pages, 'one', 'One', ['alpha']), c]);
+}
+
 describe('navigateTo', () => {
+  it('a nonce that is not a number is no request on the first render either (NaN, Infinity)', () => {
+    const pageFor = () => createElement('p', null, 'x');
+    const plain = render({ pageFor });
+    expect(plain).not.toContain('data-sheet="light"');
+    for (const nonce of [NaN, Infinity, -Infinity])
+      expect(render({ navigateTo: { node: 'two/gamma', nonce }, pageFor })).toBe(plain);
+    expect(render({ navigateTo: { node: 'two/gamma', nonce: 0 }, pageFor })).toContain(
+      'data-sheet="light"',
+    );
+  });
+
+  it('a startNode deeper in the tree (a ring in a ring) opens there, like the same request', () => {
+    const pageFor = () => createElement('p', null, 'x');
+    const tree = nestedTree();
+    const plain = renderToString(createElement(WheelNav, { tree, pageFor }));
+    const viaStart = renderToString(
+      createElement(WheelNav, { tree, pageFor, startNode: 'box/x2' }),
+    );
+    expect(plain).not.toContain('data-sheet="light"');
+    expect(viaStart).toContain('data-sheet="light"');
+    const viaRequest = renderToString(
+      createElement(WheelNav, { tree, pageFor, navigateTo: { node: 'box/x2', nonce: 1 } }),
+    );
+    expect(viaRequest).toBe(viaStart);
+    // a start node that is no page (an area, unknown) stays ignored
+    for (const startNode of ['c', 'nope'])
+      expect(renderToString(createElement(WheelNav, { tree, pageFor, startNode }))).toBe(plain);
+  });
+
   it('an unknown node or no request leaves the first render as it is', () => {
     const plain = render();
     expect(render({ navigateTo: { node: 'nope', nonce: 1, force: true } })).toBe(plain);

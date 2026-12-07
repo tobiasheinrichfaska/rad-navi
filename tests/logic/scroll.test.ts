@@ -138,4 +138,12 @@ describe('wheelIsSideways', () => {
     expect(wheelIsSideways({ deltaX: 40, deltaY: 40 })).toBe(false); // diagonal: vertical
     expect(wheelIsSideways({ deltaX: 3, deltaY: -9 })).toBe(false);
   });
+
+  it('is true with Shift held, whatever the deltas (Chromium on Linux: deltaX 0, deltaY 120)', () => {
+    expect(wheelIsSideways({ deltaX: 0, deltaY: 120, shiftKey: true })).toBe(true);
+    expect(wheelIsSideways({ deltaX: 0, deltaY: -100, shiftKey: true })).toBe(true);
+    expect(wheelIsSideways({ deltaX: 5, deltaY: 100, shiftKey: true })).toBe(true);
+    expect(wheelIsSideways({ deltaX: 0, deltaY: 120, shiftKey: false })).toBe(false);
+    expect(wheelIsSideways({ deltaX: 0, deltaY: 120 })).toBe(false); // old callers: unchanged
+  });
 });

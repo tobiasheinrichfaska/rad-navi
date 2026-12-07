@@ -83,7 +83,9 @@ describe('WheelNav server render', () => {
     // a live region is only announced when its content changes: it must exist before it has any
     expect(render()).toMatch(/<span role="status"[^>]*><\/span>/);
     expect(render({ status: 'synced' })).toMatch(/<span role="status"[^>]*>synced<\/span>/);
-    expect(render().match(/aria-current="page"/g)).toHaveLength(1); // the wheel view: the root
+    // the wheel view: the root is where the wheels are, no page is open
+    expect(render().match(/aria-current="location"/g)).toHaveLength(1);
+    expect(render()).not.toContain('aria-current="page"');
     const open = render({ startNode: 'one/alpha', pageFor: () => undefined });
     expect(open.match(/aria-current="page"/g)).toHaveLength(1);
     expect(open).toMatch(/<strong aria-current="page"[^>]*>Alpha<\/strong>/);

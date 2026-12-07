@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   KEY_OWNERS,
+  OPEN_POPOVER,
   keyboardAction,
   ownsKeys,
   type KeyContext,
@@ -205,13 +206,49 @@ describe('ownsKeys and KEY_OWNERS', () => {
   });
 
   it('asks closest with the whole selector', () => {
-    let seen = '';
+    const seen: string[] = [];
     ownsKeys({
       closest: (s: string) => {
-        seen = s;
+        seen.push(s);
         return null;
       },
     });
-    expect(seen).toBe(KEY_OWNERS);
+    expect(seen).toEqual([KEY_OWNERS, OPEN_POPOVER]);
+  });
+
+  it('an open popover owns the keys; a browser that does not know :popover-open does not break the rest', () => {
+    const inPopover = { closest: (s: string) => (s === OPEN_POPOVER ? {} : null) };
+    expect(ownsKeys(inPopover)).toBe(true);
+    expect(act('Escape', {}, { target: inPopover })).toBeNull();
+    // an old browser: the popover selector throws, everything else still answers
+    const old = {
+      closest: (s: string) => {
+        if (s === OPEN_POPOVER) throw new SyntaxError('not a valid selector');
+        return s === KEY_OWNERS ? null : {};
+      },
+    };
+    expect(ownsKeys(old)).toBe(false);
+    expect(act('Escape', {}, { target: old })).toBe('back');
+    expect(KEY_OWNERS).not.toContain('popover');
+  });
+
+  it("Esc with a popover open elsewhere in the document is the popover's", () => {
+    const open = (isOpen: boolean) => ({
+      closest: () => null,
+      ownerDocument: { querySelector: (s: string) => (isOpen && s === OPEN_POPOVER ? {} : null) },
+    });
+    expect(act('Escape', {}, { target: open(true) })).toBeNull();
+    expect(act('Escape', {}, { target: open(false) })).toBe('back');
+    // arrows are not the popover's
+    expect(act('ArrowRight', {}, { target: open(true) })).toBe('next');
+    const throwing = {
+      closest: () => null,
+      ownerDocument: {
+        querySelector: () => {
+          throw new SyntaxError('x');
+        },
+      },
+    };
+    expect(act('Escape', {}, { target: throwing })).toBe('back');
   });
 });
