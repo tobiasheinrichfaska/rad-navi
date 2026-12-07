@@ -98,4 +98,32 @@ test.describe('keyboard', () => {
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Almond');
   });
+
+  test('a neighbour button shows a focus contour on keyboard focus only (WCAG 2.4.7)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a2');
+    const next = page.getByRole('button', { name: 'Next page: Avocado' });
+    const outline = () =>
+      next.evaluate((el) => {
+        const c = getComputedStyle(el);
+        return { style: c.outlineStyle, width: c.outlineWidth, shadow: c.boxShadow };
+      });
+    // not focused: no box
+    expect((await outline()).style).toBe('none');
+    // the keyboard: Tab until the button has focus
+    let focused = false;
+    for (let n = 0; n < 12 && !focused; n++) {
+      await page.keyboard.press('Tab');
+      focused = await next.evaluate((el) => el === document.activeElement);
+    }
+    expect(focused, 'Tab reaches the neighbour button').toBe(true);
+    const seen = await outline();
+    expect(seen.style).toBe('solid');
+    expect(seen.width).toBe('3px');
+    expect(seen.shadow).not.toBe('none');
+    const shot = process.env['RAD_NAVI_FOCUS_SHOT']; // a look at it by hand: path of a PNG
+    if (shot) await page.locator('div[role="region"]').screenshot({ path: shot });
+  });
 });

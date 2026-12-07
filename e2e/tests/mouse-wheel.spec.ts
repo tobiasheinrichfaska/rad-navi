@@ -58,11 +58,29 @@ test.describe('mouse wheel', () => {
   test('small touchpad deltas add up to a page', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.geometry();
-    await page.mouse.move(g.midX - 100, g.contactY - 100);
-    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 30);
-    await nav.quiet(16); // glide time; the sum is only 90 px: nothing turned
-    await nav.expectCurrent('Avocado');
-    await page.mouse.wheel(0, 30); // 120 in all
+    // The four events are dispatched in one go inside the page: their timestamps lie microseconds
+    // apart, so the 400 ms pause that drops the leftover (WHEEL_PAUSE_MS) cannot come in between,
+    // however loaded the machine is. Nothing is waited for to "not happen": the answer to each event
+    // (taken by the wheel or not) is read from the event itself.
+    const taken = await page.evaluate(
+      ({ x, y }) => {
+        const target = document.querySelector('svg.rn-wheel') as Element;
+        return [30, 30, 30, 30].map((deltaY) => {
+          const e = new WheelEvent('wheel', {
+            deltaY,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          });
+          target.dispatchEvent(e);
+          return e.defaultPrevented;
+        });
+      },
+      { x: g.midX - 100, y: g.contactY - 100 },
+    );
+    // 30, 60, 90 px: nothing turns and the events stay the page's; the fourth makes 120 px: one page
+    expect(taken).toEqual([false, false, false, true]);
     await nav.expectCurrent('Almond');
   });
 

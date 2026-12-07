@@ -1,0 +1,81 @@
+// The texts of the wheel: defaults, overrides, `undefined` values and the label of the jump hub.
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { WheelNav as Nav } from '../../src/index.ts';
+import { DEFAULT_TEXTS, mergeTexts, type WheelTexts } from '../../src/ui/props.ts';
+import { SMALL_PAGES, smallTree } from '../logic/fixtures.ts';
+
+const render = (texts?: Partial<WheelTexts>, extra: Record<string, unknown> = {}) =>
+  renderToString(
+    createElement(Nav, {
+      tree: smallTree(),
+      pages: SMALL_PAGES,
+      jumpTarget: () => 'two/delta',
+      pageFor: (p: string) => createElement('p', null, p),
+      ...(texts ? { texts } : {}),
+      ...extra,
+    }),
+  );
+
+describe('mergeTexts', () => {
+  it('without overrides it is the defaults', () => {
+    expect(mergeTexts(undefined)).toEqual(DEFAULT_TEXTS);
+    expect(mergeTexts({})).toEqual(DEFAULT_TEXTS);
+  });
+
+  it('an override wins, the rest stays', () => {
+    const t = mergeTexts({ planned: ' (soon)' });
+    expect(t.planned).toBe(' (soon)');
+    expect(t.navigation).toBe(DEFAULT_TEXTS.navigation);
+  });
+
+  it('a value that is undefined keeps the default instead of erasing it', () => {
+    // from plain JS, or `cond ? f : undefined` (without exactOptionalPropertyTypes)
+    const t = mergeTexts({
+      neighbour: undefined,
+      navigation: undefined,
+    } as unknown as Partial<WheelTexts>);
+    expect(t.neighbour).toBe(DEFAULT_TEXTS.neighbour);
+    expect(t.navigation).toBe('Navigation');
+    expect(() => render({ neighbour: undefined } as unknown as Partial<WheelTexts>)).not.toThrow();
+    expect(
+      render({ neighbour: undefined } as unknown as Partial<WheelTexts>, {
+        startNode: 'two/gamma',
+      }),
+    ).toContain('aria-label="Previous page: Beta"');
+  });
+
+  it('the jump label has the visible name in it', () => {
+    expect(mergeTexts(undefined).jumpToTargetNamed('Apricot')).toBe(
+      'Jump to the suggested page: Apricot',
+    );
+    // only jumpToTarget set (the app's own words): they are kept, the name is appended
+    expect(mergeTexts({ jumpToTarget: 'Zum Vorschlag' }).jumpToTargetNamed('Apricot')).toBe(
+      'Zum Vorschlag: Apricot',
+    );
+    // an own named text wins
+    expect(
+      mergeTexts({
+        jumpToTarget: 'x',
+        jumpToTargetNamed: (n) => `Spring zu ${n}`,
+      }).jumpToTargetNamed('A'),
+    ).toBe('Spring zu A');
+  });
+});
+
+describe('the lower hub that jumps', () => {
+  it('its accessible name contains the name it shows (WCAG 2.5.3)', () => {
+    const html = render();
+    expect(html).toMatch(
+      /<g[^>]*aria-label="Jump to the suggested page: Delta"[^>]*data-hub="bottom"/,
+    );
+    expect(html).toContain('>Delta<');
+  });
+
+  it('own words for jumpToTarget are kept and still carry the name', () => {
+    expect(render({ jumpToTarget: 'Zum Vorschlag' })).toContain(
+      'aria-label="Zum Vorschlag: Delta"',
+    );
+  });
+});

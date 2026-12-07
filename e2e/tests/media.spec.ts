@@ -89,6 +89,7 @@ test.describe('reduced motion', () => {
     await nav.expectOpen(true);
     expect(await page.evaluate(() => window.__animateCalls)).toBe(0);
     expect(await page.evaluate(() => window.__transitionStates)).toBe(0);
+    await nav.entryReady();
     await page.goBack();
     await nav.settled();
     expect(await page.evaluate(() => window.__transitionStates)).toBe(0);

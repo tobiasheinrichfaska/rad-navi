@@ -112,6 +112,32 @@ test.describe('open popover', () => {
     await expect(nav.wheel).toBeVisible();
   });
 
+  test('focus INSIDE an open popover="manual" holds Esc back no more than outside it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await page.getByRole('button', { name: 'Show toast' }).click();
+    const inside = page.getByRole('button', { name: 'Toast button' });
+    await inside.focus();
+    await expect(inside).toBeFocused();
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test('focus INSIDE an open popover="manual" does not hold the arrows back either', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await page.getByRole('button', { name: 'Show toast' }).click();
+    const inside = page.getByRole('button', { name: 'Toast button' });
+    await inside.focus();
+    await expect(inside).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   test("arrows are not the popover's: Right still moves the page", async ({ nav, page }) => {
     await nav.goto('own=1&keys=1&start=a/a2');
     await page.getByRole('button', { name: 'Show popover' }).click();

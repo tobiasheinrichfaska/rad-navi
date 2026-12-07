@@ -30,11 +30,13 @@ test.describe('back gesture', () => {
     await page.getByRole('button', { name: 'Open detail' }).click();
     await expect(page.getByTestId('detail')).toBeVisible();
 
+    await nav.entryReady();
     await page.goBack();
     await expect(page.getByTestId('detail')).toBeHidden();
     await nav.expectOpen(true); // the page stays
     await expect(nav.sheet).toContainText('Details page');
 
+    await nav.entryReady(); // the entry the gesture popped is back
     await page.goBack();
     await nav.expectOpen(false);
   });
@@ -46,11 +48,15 @@ test.describe('back gesture', () => {
     await nav.goto('start=b/b3');
     const base = await nav.entryIndex;
     await page.getByRole('button', { name: 'Open detail' }).click();
+    await expect(page.getByTestId('detail')).toBeVisible();
+    await nav.entryReady();
     await page.goBack();
     await expect(page.getByTestId('detail')).toBeHidden();
     // the page's entry is back in place: still exactly one above the wheel
     await expect.poll(() => nav.entryIndex).toBe(base);
     await page.getByRole('button', { name: 'Open detail' }).click();
+    await expect(page.getByTestId('detail')).toBeVisible();
+    await nav.entryReady();
     await page.goBack();
     await expect(page.getByTestId('detail')).toBeHidden();
     await nav.expectOpen(true);
@@ -64,12 +70,14 @@ test.describe('back gesture', () => {
     await nav.tapCurrent(); // Avocado
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady();
     const length = await nav.historyLength;
     const index = await nav.entryIndex;
 
     await page.reload();
     await nav.sheet.waitFor();
     await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady(); // the reused entry is listened to only after the first effects
     expect(await nav.historyLength).toBe(length);
     expect(await nav.entryIndex).toBe(index);
 
@@ -83,7 +91,7 @@ test.describe('back gesture', () => {
   }) => {
     await nav.goto();
     await nav.tapCurrent();
-    await nav.expectOpen(true);
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(1);
 
     await page.reload(); // the page is gone, the browser keeps its history entry (state and all)
@@ -95,6 +103,7 @@ test.describe('back gesture', () => {
     // opening again reuses that entry (no push), closing by the app goes one entry back: consistent
     await nav.tapCurrent();
     await nav.expectOpen(true);
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(1);
     await page.goBack(); // the back gesture closes it, as ever
     await nav.expectOpen(false);
@@ -104,6 +113,7 @@ test.describe('back gesture', () => {
     await nav.expectOpen(false);
     await nav.tapCurrent();
     await nav.expectOpen(true);
+    await nav.entryReady();
     expect(await nav.entryIndex).toBe(1);
   });
 
@@ -114,11 +124,13 @@ test.describe('back gesture', () => {
     await nav.goto('remember=1');
     await nav.tapCurrent();
     await nav.expectOpen(true);
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await page.reload();
     await nav.sheet.waitFor();
     await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
   });

@@ -18,7 +18,11 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
 4. **Code-Sicherheit:** `src/` auf `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML`,
    ungeprüftes `JSON.parse` und Speicherzugriffe ohne try/catch prüfen
    (`src/logic/shortcuts.ts`, `src/ui/useShortcuts.ts`). Kopplungs-Guard `tests/ui/coupling.test.ts`
-   muss grün sein.
+   muss grün sein. Ohne Wortliste wird er übersprungen (so auch in CI); „skipped“ zählt nicht als grün.
+   Die Wortliste kommt von außerhalb des Repos (Tobias' private Liste, nie ins Repo kopieren):
+   `RAD_NAVI_FORBIDDEN_WORDS_FILE=<Pfad außerhalb des Repos> npm test` (ein Wort pro Zeile) oder
+   `RAD_NAVI_FORBIDDEN_WORDS=wort1,wort2 npm test`. Steht keine Liste zur Verfügung, den Guard als
+   „nicht geprüft“ melden und die übrigen Punkte von Nr. 3 von Hand (Dateien und Historie) ausführen.
 5. **Konfiguration:** `.github/workflows/` (Rechte, feste Major-Version der Actions (z. B. `@v7`), keine
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?

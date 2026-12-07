@@ -2,7 +2,7 @@
 // box — a rectangle around a wheel piece. Every tappable field switches both off.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FOCUS_CSS, NO_BOX } from '../../src/ui/colors.ts';
+import { FOCUS_CSS, NEIGHBOUR_FOCUS_CSS, NO_BOX } from '../../src/ui/colors.ts';
 import { FADED } from '../../src/ui/GearTrain.tsx';
 import { FLASH_MS } from '../../src/ui/WheelNav.tsx';
 
@@ -47,6 +47,24 @@ describe('Navigation: no boxes around fields', () => {
         expect(own, `${name}:${line}`).toMatch(/NO_BOX/);
       }
     }
+  });
+
+  it('the neighbour buttons have a focus contour on :focus-visible only, no box otherwise', () => {
+    // a real <button> on the sheet: no NO_BOX (its inline `outline: none` would beat the stylesheet)
+    const nav = flat(source('WheelNav.tsx'));
+    const buttons = nav.slice(nav.indexOf('function Neighbours'));
+    expect(buttons).toMatch(/className="rn-neighbour"/);
+    expect(buttons).not.toMatch(/\.\.\.NO_BOX/);
+    expect(buttons).toMatch(/<style>\{NEIGHBOUR_FOCUS_CSS\}<\/style>/);
+    expect(NEIGHBOUR_FOCUS_CSS).toMatch(/^\.rn-neighbour\{outline:none\}/);
+    // every rule that draws a line is behind :focus-visible
+    const rules = NEIGHBOUR_FOCUS_CSS.split('}').filter(Boolean);
+    expect(rules).toHaveLength(2);
+    expect(rules[1]).toMatch(
+      /^\.rn-neighbour:focus-visible\{outline:3px solid var\(--rn-focus-out/,
+    );
+    expect(rules[1]).toMatch(/inset 0 0 0 2px var\(--rn-focus-in/);
+    expect(NEIGHBOUR_FOCUS_CSS).not.toMatch(/animation|transition/);
   });
 
   it('the keyboard focus is a contour of the shape, never a box', () => {

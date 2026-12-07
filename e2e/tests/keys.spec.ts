@@ -124,3 +124,28 @@ test.describe('keyboardArrows', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 });
+
+test.describe('keys in a shadow root', () => {
+  test('a field inside a shadow root keeps Esc and the arrows (the window sees only its host)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&shadow=1&start=a/a2');
+    const field = page.getByLabel('Shadow field'); // Playwright pierces open shadow roots
+    await field.focus();
+    await expect(field).toBeFocused();
+    // a real browser rewrites the window listener's event.target to the host: that is what is tested
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
+      'shadow-host',
+    );
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await nav.quiet(13);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.expectOpen(true);
+    // outside the field the same keys work
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});

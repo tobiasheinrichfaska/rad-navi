@@ -43,6 +43,18 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.
+- `WheelTexts.jumpToTargetNamed` (optional): the lower hub that jumps shows the target's name, so its
+  label now contains it (`Jump to the suggested page: Name`; before: `Jump to the suggested page`,
+  which did not contain the visible text). An app that sets only `jumpToTarget` gets
+  `<its text>: Name`. A `texts` value that is `undefined` now keeps the default.
+- Keyboard focus: the two neighbour buttons beside an open page now show a focus contour on keyboard
+  focus (`:focus-visible` only, never after a tap). Keys inside a shadow root keep their field (the
+  window only sees the host, so the composed path is read), and focus inside an open
+  `popover="manual"` holds neither Esc nor the arrows back (as outside it).
+- `canLeave`: a `force` request that leaves the page now also ends the wait for a still open question,
+  so Esc, the small wheel or back on the new page are asked at once instead of being dropped.
+- `Frame` takes a `rootRef` prop (no markup of its own); the `role="status"` element is always in the
+  page, empty without `status` (a live region must exist before it has content).
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
@@ -82,7 +94,7 @@ export function App() {
       pages={pages}
       pageFor={(page) => <MyPage id={page} />}
       onOpenChange={(id) => {
-        if (id !== null) remember(id); // id: the node id (string); null on mount and on the wheel
+        if (id !== null) remember(id); // the open page's node id; null while the wheel shows
       }}
     />
   );
@@ -247,7 +259,7 @@ runs, when the focus is in another part of your app outside the navigation, and 
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
 `radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more,
-an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, does not hold Esc back), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
+an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse

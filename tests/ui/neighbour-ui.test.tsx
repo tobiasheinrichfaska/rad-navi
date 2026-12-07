@@ -23,7 +23,7 @@ describe('neighbour buttons', () => {
     expect(html).not.toContain('Next to:');
   });
 
-  it('the name is the one the page table gives, as on the wheels', () => {
+  it("the name is the one the page table gives (the rings show the tree's name)", () => {
     const html = render({ pages: { beta: { name: 'Beta, renamed' }, delta: { name: 'Delta!' } } });
     expect(html).toContain('aria-label="Previous page: Beta, renamed"');
     expect(html).toContain('aria-label="Next page: Delta!"');

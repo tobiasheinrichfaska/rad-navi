@@ -239,12 +239,13 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### props.ts (additions: new `WheelNav` props and texts)
 
-| New                                                                              | Meaning                                                                                              |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`         | Start value, change callback, key for the package's own localStorage                                 |
-| `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns |
-| `WheelNav` props `rememberKey`, `rememberStorage`                                | Opt-in wiring: key and optional storage (default `browserStorage()`)                                 |
-| `WheelNav` prop `badge`, `WheelTexts.badged`                                     | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)       |
+| New                                                                              | Meaning                                                                                                 |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`         | Start value, change callback, key for the package's own localStorage                                    |
+| `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns    |
+| `WheelNav` props `rememberKey`, `rememberStorage`                                | Opt-in wiring: key and optional storage (default `browserStorage()`)                                    |
+| `WheelTexts.jumpToTargetNamed`                                                   | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`) |
+| `WheelNav` prop `badge`, `WheelTexts.badged`                                     | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)          |
 
 ### badge.ts (counter pill on a ring piece)
 

@@ -76,7 +76,8 @@ describe('WheelNav server render', () => {
     expect(html).toContain('synced');
     expect(html).toContain('>Gamma<');
     expect(html).toContain('aria-label="Extra"');
-    expect(html).toContain(`aria-label="${DEFAULT_TEXTS.jumpToTarget}"`);
+    // label in name (WCAG 2.5.3): the hub shows "Gamma", so its accessible name contains it
+    expect(html).toContain(`aria-label="${DEFAULT_TEXTS.jumpToTarget}: Gamma"`);
   });
 
   it('the status region is always in the page; only the last path entry is the current page', () => {

@@ -16,7 +16,12 @@ export async function buildHarness(outDir: string) {
     format: 'esm',
     jsx: 'automatic',
     target: 'es2022',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    // React's development build by default: it reports what the production build hides (two children
+    // with the same key, a bad prop), and the fixtures fail a test on any console error or warning.
+    // RAD_NAVI_E2E_NODE_ENV=production tests the minified build instead.
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(process.env['RAD_NAVI_E2E_NODE_ENV'] ?? 'development'),
+    },
     logLevel: 'warning',
   });
   await copyFile(join(here, 'harness', 'index.html'), join(outDir, 'index.html'));
