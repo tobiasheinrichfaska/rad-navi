@@ -1,0 +1,101 @@
+// The "may I leave?" check (`WheelNavProps.canLeave`) as a pure state machine: no DOM, no React.
+// One request at a time; a second one while an answer is awaited is dropped. A "no", a thrown error
+// and a rejected promise all mean: stay. The check never touches the wheels' own lock.
+
+/** What is about to change: the open page and where it goes (a node id), or `null` = back to the wheel. */
+export interface LeaveChange {
+  /** The id of the open page; `null` only when no page is open (then nothing is asked). */
+  readonly from: string | null;
+  /** The node that comes next (a page, or a container whose ring opens); `null` = back to the wheel. */
+  readonly to: string | null;
+}
+
+/** The app's check: `true` leaves, anything else stays. May answer later (a dialog). */
+export type CanLeave = (change: LeaveChange) => boolean | Promise<boolean>;
+
+/**
+ * What `request` did: `passed` (the change ran now: no check, or an immediate yes), `stayed` (an
+ * immediate no or an error), `waiting` (the app answers later), `dropped` (another answer is awaited).
+ */
+export type LeaveOutcome = 'passed' | 'stayed' | 'waiting' | 'dropped';
+
+export interface LeaveGate {
+  /**
+   * Asks `canLeave` whether the change may happen and calls `proceed` if so. Without a check, or
+   * with no page open (`from` null), it proceeds at once. An answer that arrives later only counts
+   * while the gate is connected and `stillValid()` holds (the same page is open, nothing else is
+   * running); otherwise it is ignored.
+   */
+  request(
+    canLeave: CanLeave | undefined,
+    change: LeaveChange,
+    proceed: () => void,
+    stillValid?: () => boolean,
+  ): LeaveOutcome;
+  /** An answer is awaited now. */
+  readonly pending: boolean;
+  /** The component is mounted: answers count. Returns the function that disconnects (unmount). */
+  connect(): () => void;
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
+}
+
+export function createLeaveGate(): LeaveGate {
+  let waiting = false;
+  let connected = true;
+  // a number per request: an answer of an older one (after a disconnect and reconnect) is stale
+  let serial = 0;
+  return {
+    get pending() {
+      return waiting;
+    },
+    connect() {
+      connected = true;
+      return () => {
+        connected = false;
+        waiting = false;
+        serial++;
+      };
+    },
+    request(canLeave, change, proceed, stillValid) {
+      if (!canLeave || change.from === null) {
+        proceed();
+        return 'passed';
+      }
+      if (waiting) return 'dropped';
+      let answer: unknown;
+      try {
+        answer = canLeave(change);
+      } catch {
+        return 'stayed';
+      }
+      if (!isPromiseLike(answer)) {
+        if (answer !== true) return 'stayed';
+        proceed();
+        return 'passed';
+      }
+      waiting = true;
+      const mine = ++serial;
+      const done = (yes: boolean) => {
+        if (mine !== serial) return; // unmounted meanwhile (or reconnected): ignore
+        waiting = false;
+        if (yes && connected && (stillValid?.() ?? true)) proceed();
+      };
+      try {
+        answer.then(
+          (v) => done(v === true),
+          () => done(false),
+        );
+      } catch {
+        done(false); // a broken thenable: stay
+      }
+      return 'waiting';
+    },
+  };
+}

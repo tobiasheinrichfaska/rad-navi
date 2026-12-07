@@ -127,7 +127,7 @@ class FakeBrowser {
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-function setup(withNavigation: boolean) {
+function setup(withNavigation: boolean, guard?: (go: () => void) => void) {
   const b = new FakeBrowser(withNavigation);
   b.push('https://app.example/?r=app');
   const api = b.api();
@@ -141,7 +141,7 @@ function setup(withNavigation: boolean) {
     runner.ri = 0;
     runner.ei = 0;
     runner.pending = [];
-    useBackGesture(open, back);
+    useBackGesture(open, back, guard);
     runner.pending.forEach((f) => f());
   };
   const setOpen = (o: string | null) => {
@@ -262,5 +262,107 @@ describe('useBackGesture with the Navigation API', () => {
     b.api().history.back();
     await tick();
     expect(back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each([true, false])('useBackGesture with a guard (Navigation API: %s)', (nav) => {
+  it('a "no" puts the entry back and leaves the history as it was', async () => {
+    const ask = vi.fn();
+    const { b, back, setOpen } = setup(nav, ask);
+    setOpen('a');
+    const len = b.entries.length;
+    const idx = b.idx;
+    b.api().history.back();
+    await tick();
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(back).not.toHaveBeenCalled();
+    expect(b.entries.length).toBe(len);
+    expect(b.idx).toBe(idx);
+    expect(b.cur.state).toEqual(ENTRY);
+    // the guard is still in force: the next back asks again, with the entry still there
+    b.api().history.back();
+    await tick();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(b.cur.state).toEqual(ENTRY);
+    expect(b.entries.length).toBe(len);
+  });
+
+  it('a "yes" closes through the usual path: the page closes, the entry goes, one real step back', async () => {
+    let go: () => void = () => undefined;
+    const ask = vi.fn((g: () => void) => {
+      go = g;
+    });
+    const s = setup(nav, ask);
+    const appIdx = s.b.idx;
+    s.setOpen('a');
+    s.b.api().history.back();
+    await tick();
+    // the app's answer arrives later (a dialog): the entry is already back
+    expect(s.b.cur.state).toEqual(ENTRY);
+    // closing is the app's own back (the wired callback), then the open page becomes null
+    go();
+    expect(s.back).toHaveBeenCalledTimes(1);
+    s.setOpen(null);
+    await tick();
+    expect(s.b.idx).toBe(appIdx);
+    expect(s.b.cur.href).toBe('https://app.example/?r=app');
+  });
+
+  it('a delayed "yes" after a "no" of another request still finds the entry in place', async () => {
+    const answers: Array<() => void> = [];
+    const s = setup(nav, (go) => answers.push(go));
+    s.setOpen('a');
+    s.b.api().history.back();
+    await tick();
+    s.b.api().history.back(); // quick second back: asked again (the gate of the app drops it)
+    await tick();
+    expect(answers.length).toBe(2);
+    expect(s.b.cur.state).toEqual(ENTRY);
+    expect(s.back).not.toHaveBeenCalled();
+  });
+
+  it('an inner level still closes first and is not asked', async () => {
+    const ask = vi.fn();
+    const { b, back, setOpen } = setup(nav, ask);
+    setOpen('a');
+    const off = registerLevel(() => undefined);
+    b.api().history.back();
+    await tick();
+    expect(ask).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    off();
+    b.api().history.back();
+    await tick();
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('a fragment step inside the page is not asked', async () => {
+    const ask = vi.fn();
+    const { b, setOpen } = setup(nav, ask);
+    setOpen('a');
+    b.hash('x');
+    b.api().history.back(); // back onto the page entry
+    await tick();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('closing in the app (no gesture) is not asked and takes the entry away', async () => {
+    const ask = vi.fn();
+    const { b, setOpen } = setup(nav, ask);
+    const idx = b.idx;
+    setOpen('a');
+    setOpen(null);
+    await tick();
+    expect(ask).not.toHaveBeenCalled();
+    expect(b.idx).toBe(idx);
+  });
+});
+
+describe('useBackGesture without a guard', () => {
+  it('the source keeps the unguarded path as it was (entry flag cleared, back called)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const text = readFileSync(new URL('../../src/ui/useBackGesture.ts', import.meta.url), 'utf8');
+    expect(text).toMatch(/if \(ask\) \{/);
+    expect(text).toMatch(/entry\.current = false;\s+current\.current\(\);/);
   });
 });

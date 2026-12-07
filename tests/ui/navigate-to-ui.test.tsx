@@ -43,10 +43,12 @@ describe('navigateTo', () => {
     expect(src('logic/route.ts')).not.toMatch(/history\.|pushState|popstate|window\.|document\./);
   });
 
-  it('documents force as reserved and keeps it without effect', () => {
+  it('documents force as skipping canLeave', () => {
     const props = src('ui/props.ts');
-    expect(props).toMatch(/Reserved for a later/);
-    for (const f of ['ui/WheelNav.tsx', 'ui/useNavigateTo.ts', 'ui/position.ts', 'logic/route.ts'])
-      expect(src(f)).not.toMatch(/\bforce\b/);
+    expect(props).not.toMatch(/Reserved for a later/);
+    expect(props).toMatch(/skips the `canLeave` check/);
+    // the flag is read in the hook and acted on only in WheelNav's request, not in the route logic
+    expect(src('ui/WheelNav.tsx')).toMatch(/initial \|\| force \|\| openNode === null/);
+    for (const f of ['ui/position.ts', 'logic/route.ts']) expect(src(f)).not.toMatch(/\bforce\b/);
   });
 });

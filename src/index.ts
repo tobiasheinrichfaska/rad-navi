@@ -70,6 +70,15 @@ export {
   type RouteStep,
 } from './logic/route.ts';
 
+// Logic: the "may I leave?" check (prop `canLeave`)
+export {
+  createLeaveGate,
+  type CanLeave,
+  type LeaveChange,
+  type LeaveGate,
+  type LeaveOutcome,
+} from './logic/leave.ts';
+
 // Logic: badge pill on a ring piece (prop `badge`)
 export {
   BADGE_FONT,

@@ -35,6 +35,7 @@ import {
 import { restAfter, turnAngle, wheelIsZoom, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
 import { planGoTo, routeTo } from '../logic/route.ts';
+import { createLeaveGate } from '../logic/leave.ts';
 import {
   assign,
   clear,
@@ -106,6 +107,7 @@ export function WheelNav({
   rememberStorage,
   navigateTo,
   badge,
+  canLeave,
   texts: textOverrides,
 }: WheelNavProps) {
   const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
@@ -248,14 +250,39 @@ export function WheelNav({
     }
     openPage(k);
   };
+  // "May I leave?" (`canLeave`): every way off an open page goes through `requestLeave`. The gate is
+  // one per component; an answer that comes after an unmount or after the page changed is ignored.
+  const gate = useRef(createLeaveGate()).current;
+  useEffect(() => {
+    return gate.connect();
+  }, [gate]);
+  const leaveCheck = useRef(canLeave);
+  leaveCheck.current = canLeave;
+  const live = useRef({ openNode, busy: !!transition });
+  live.current = { openNode, busy: !!transition };
+  const requestLeave = (to: string | null, action: () => void) => {
+    const from = openNode;
+    gate.request(
+      leaveCheck.current,
+      { from, to },
+      action,
+      () => live.current.openNode === from && !live.current.busy,
+    );
+  };
   // A request from outside (`navigateTo`): once per nonce, kept while a transition runs, the last one
-  // wins. The route is built on the first tree (`tree` is a start value only).
-  useNavigateTo(navigateTo, !!transition, (id, initial) => {
+  // wins. The route is built on the first tree (`tree` is a start value only). Leaving an open page
+  // for it is asked (`canLeave`) unless the request says `force`.
+  useNavigateTo(navigateTo, !!transition, (id, initial, force) => {
     const route = routeTo(path[0]?.node ?? tree, id);
     if (!route) return;
     const plan = planGoTo(route, path, position.now.current, !initial);
-    if (plan.type === 'open') openPage(plan.k);
-    else if (plan.type === 'set') goTo(plan);
+    if (plan.type === 'none') return;
+    const apply = () => {
+      if (plan.type === 'open') openPage(plan.k);
+      else if (plan.type === 'set') goTo(plan);
+    };
+    if (initial || force || openNode === null) apply();
+    else requestLeave(id, apply);
   });
   const back = (i: number) => {
     if (transition) return;
@@ -263,7 +290,11 @@ export function WheelNav({
     if (k !== undefined) start({ type: 'close', k }, CLOSE_MS);
   };
   const oneLevel = () => back(path.length - 2);
-  useBackGesture(openNode, oneLevel);
+  // the path bar and the small wheel leave the page (back to the wheel); a neighbour changes it
+  const goBack = (i: number) => requestLeave(null, () => back(i));
+  const leaveOneLevel = () => requestLeave(null, oneLevel);
+  const changeTo = (node: NavNode) => requestLeave(node.id, () => change(node));
+  useBackGesture(openNode, oneLevel, canLeave ? (go) => requestLeave(null, go) : undefined);
 
   // Every point is in exactly one zone (hub, turn, piece, none), see `zoneAt`.
   const geometry: ZoneGeometry = {
@@ -418,16 +449,16 @@ export function WheelNav({
     const previous = neighbour(areaNode, here.node, -1);
     const next = neighbour(areaNode, here.node, 1);
     return (
-      <Frame path={path.map((s) => s.node)} onJump={back} status={status} texts={texts}>
+      <Frame path={path.map((s) => s.node)} onJump={goBack} status={status} texts={texts}>
         <SwipeArea
           key={here.node.id}
           ownGestureSelector={ownGestureSelector}
           onSwipe={(direction) => {
             const target = direction === 1 ? next : previous;
-            if (target) change(target);
+            if (target) changeTo(target);
           }}
         >
-          <Neighbours previous={previous} next={next} onChange={change} f={f} texts={texts} />
+          <Neighbours previous={previous} next={next} onChange={changeTo} f={f} texts={texts} />
           <div style={{ flex: 1, minHeight: 0 }}>
             <FadeIn>
               {real ? (
@@ -464,7 +495,13 @@ export function WheelNav({
             </FadeIn>
           </div>
         </SwipeArea>
-        <MiniWheel tree={tree} parent={level} here={areaNode} onBack={oneLevel} texts={texts} />
+        <MiniWheel
+          tree={tree}
+          parent={level}
+          here={areaNode}
+          onBack={leaveOneLevel}
+          texts={texts}
+        />
       </Frame>
     );
   }
@@ -677,7 +714,7 @@ export function WheelNav({
   const copyNode = dragging ? pageHere() : undefined;
 
   return (
-    <Frame path={path.map((s) => s.node)} onJump={back} status={status} texts={texts}>
+    <Frame path={path.map((s) => s.node)} onJump={goBack} status={status} texts={texts}>
       <div ref={area} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         <svg
           width={size.w}

@@ -270,7 +270,7 @@ New, no old counterpart (mouse wheel support).
 ### route.ts, useNavigateTo.ts (navigation from outside)
 
 New, no old counterpart: `WheelNav` prop `navigateTo` (`{ node, nonce, force? }`, type `NavigateTo` in `props.ts`) shows a node
-from the app's code. `force` is reserved for a later leave check and has no effect yet.
+from the app's code. `force` skips the `canLeave` check (see leave.ts below).
 
 | New                                  | Meaning                                                                                                                                                                                                                                      |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -278,4 +278,15 @@ from the app's code. `force` is reserved for a later leave check and has no effe
 | `planGoTo`, `Plan`                   | What the wheels do for a route from where they are: nothing, a normal tap on the page (`open`), or `set` the way and the position (applied by `useRingPath`'s new `goTo`: replaces the way, sets the position, counts the step and the page) |
 | `isNewRequest`                       | The nonce rule: a request acts when its nonce differs from the last one taken (finite numbers only)                                                                                                                                          |
 | `useNavigateTo` (`useNavigateTo.ts`) | The hook behind the prop: once per nonce, waits while a transition runs, the last request wins                                                                                                                                               |
-| `NavigateTo`                         | Type of the prop: `node`, `nonce`, `force` (reserved)                                                                                                                                                                                        |
+| `NavigateTo`                         | Type of the prop: `node`, `nonce`, `force` (skips `canLeave`)                                                                                                                                                                                |
+
+### leave.ts, useBackGesture (the "may I leave?" check)
+
+New, no old counterpart: `WheelNav` prop `canLeave` (`(change: { from, to }) => boolean | Promise<boolean>`, type `CanLeave`
+in `leave.ts`) is asked before an open page is left. `useBackGesture` takes an optional third argument, the guard.
+
+| New                            | Meaning                                                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createLeaveGate`, `LeaveGate` | The state machine behind the prop (`leave.ts`, pure): one answer awaited at a time, a second request dropped, errors and "no" stay, unmount ignores |
+| `CanLeave`, `LeaveChange`      | The app's check and what it gets: `from` (the open page's node id) and `to` (the next node id, `null` = the wheel)                                  |
+| `LeaveOutcome`                 | What a request did: `passed`, `stayed`, `waiting`, `dropped`                                                                                        |

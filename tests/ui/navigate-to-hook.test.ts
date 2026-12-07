@@ -76,7 +76,7 @@ describe('useNavigateTo', () => {
     t.set({ node: 'a', nonce: 1 });
     t.render();
     t.render();
-    expect(t.run.mock.calls).toEqual([['a', true]]);
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
     // StrictMode: the effects of the first mount run again with the same refs
     runner.effects = [];
     t.render();
@@ -86,20 +86,20 @@ describe('useNavigateTo', () => {
   it('says whether the request was there on the first render', () => {
     const early = setup();
     early.set({ node: 'a', nonce: 1 });
-    expect(early.run.mock.calls).toEqual([['a', true]]);
+    expect(early.run.mock.calls).toEqual([['a', true, false]]);
     runner.refs = [];
     runner.effects = [];
     const late = setup();
     late.set(undefined);
     late.set({ node: 'a', nonce: 1 });
-    expect(late.run.mock.calls).toEqual([['a', false]]);
+    expect(late.run.mock.calls).toEqual([['a', false, false]]);
   });
 
   it('the same nonce does not act again, even with another node', () => {
     const t = setup();
     t.set({ node: 'a', nonce: 1 });
     t.set({ node: 'b', nonce: 1 });
-    expect(t.run.mock.calls).toEqual([['a', true]]);
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
   });
 
   it('a new nonce with the same node acts again', () => {
@@ -107,15 +107,15 @@ describe('useNavigateTo', () => {
     t.set({ node: 'a', nonce: 1 });
     t.set({ node: 'a', nonce: 2 });
     expect(t.run.mock.calls).toEqual([
-      ['a', true],
-      ['a', false],
+      ['a', true, false],
+      ['a', false, false],
     ]);
   });
 
   it('nonce 0 is a request like any other', () => {
     const t = setup();
     t.set({ node: 'a', nonce: 0 });
-    expect(t.run).toHaveBeenCalledWith('a', true);
+    expect(t.run).toHaveBeenCalledWith('a', true, false);
   });
 
   it('while busy it waits, the last request wins, it runs once when free', () => {
@@ -125,7 +125,7 @@ describe('useNavigateTo', () => {
     t.set({ node: 'c', nonce: 3 }, true);
     expect(t.run).not.toHaveBeenCalled();
     t.set({ node: 'c', nonce: 3 }, false);
-    expect(t.run.mock.calls).toEqual([['c', false]]);
+    expect(t.run.mock.calls).toEqual([['c', false, false]]);
     t.render();
     expect(t.run).toHaveBeenCalledTimes(1);
   });
@@ -135,12 +135,33 @@ describe('useNavigateTo', () => {
     t.set({ node: 'a', nonce: 1 }, true);
     t.set({ node: 'b', nonce: 2 }, true);
     t.set({ node: 'b', nonce: 2 }, false);
-    expect(t.run.mock.calls).toEqual([['b', false]]);
+    expect(t.run.mock.calls).toEqual([['b', false, false]]);
   });
 
   it('a request that is not a number is ignored', () => {
     const t = setup();
     t.set({ node: 'a', nonce: Number.NaN });
     expect(t.run).not.toHaveBeenCalled();
+  });
+
+  it('hands the force flag of the request on (true only for exactly true)', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1, force: true });
+    t.set({ node: 'b', nonce: 2, force: false });
+    t.set({ node: 'c', nonce: 3 });
+    expect(t.run.mock.calls).toEqual([
+      ['a', true, true],
+      ['b', false, false],
+      ['c', false, false],
+    ]);
+  });
+
+  it('a queued request keeps its own force flag when it runs later', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1, force: true }, true);
+    t.set({ node: 'b', nonce: 2 }, true); // replaces a: a's flag is gone with it
+    t.set({ node: 'c', nonce: 3, force: true }, true);
+    t.set({ node: 'c', nonce: 3, force: true }, false);
+    expect(t.run.mock.calls).toEqual([['c', false, true]]);
   });
 });
