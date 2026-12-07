@@ -64,6 +64,7 @@ import { browserStorage, useShortcuts } from './useShortcuts.ts';
 import { useGrip, usePosition, useRingPath, useProgress, type GripWheel } from './position.ts';
 import { MiniWheel } from './MiniWheel.tsx';
 import { DEFAULT_TEXTS, type WheelNavProps } from './props.ts';
+import { badgeFor } from '../logic/badge.ts';
 import { Ring, RingGhost, type RingPiece } from './Ring.tsx';
 import { FadeIn, Frame, Placeholder } from './Frame.tsx';
 
@@ -104,6 +105,7 @@ export function WheelNav({
   rememberKey,
   rememberStorage,
   navigateTo,
+  badge,
   texts: textOverrides,
 }: WheelNavProps) {
   const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
@@ -476,6 +478,7 @@ export function WheelNav({
     wedge: groupWedge(layout, i, t),
     color: colorOf(tree, g.node),
     opacity: cover,
+    badge: badgeFor(badge, g.node),
     marked: AREA_OUTLINED && !transition && i === areaNow,
     choose: () => position.glide(snapToPage(toGroup(layout, i, position.now.current))),
   }));
@@ -489,6 +492,7 @@ export function WheelNav({
     choose: () => openPage(k),
     // a page standing in two areas: say which one (not when the page is its own area)
     label: pageLabel(s.node, layout.groups[s.group]?.node),
+    badge: badgeFor(badge, s.node),
   }));
   const ghost = (() => {
     if (!transition || moving === undefined) return undefined;
@@ -731,6 +735,7 @@ export function WheelNav({
             baseFont={15}
             seeThrough={0.84}
             plannedLabel={texts.planned}
+            badgedLabel={texts.badged}
             surfaces={f}
           />
           <Ring
@@ -742,6 +747,7 @@ export function WheelNav({
             baseFont={16}
             seeThrough={0.84}
             plannedLabel={texts.planned}
+            badgedLabel={texts.badged}
             surfaces={f}
           />
           {/* the hub gears, different in size; the train between them makes the ratio right */}

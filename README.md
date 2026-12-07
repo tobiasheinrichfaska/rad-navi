@@ -92,6 +92,35 @@ export function App({ link }: { link?: string }) {
 
 `tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
 
+**Counters on the pieces (optional):** pass `badge={(node) => text}` to show a short text per node (a
+count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
+above and the area pieces below. `undefined` or an empty text shows nothing. The pill shows at most 3
+characters (a longer text is cut and ends with `…`); the full text always goes into the piece's screen
+reader label, `"Name, 3"` by default, or word it with `texts={{ badged: (name, badge) => … }}`. The pill
+is text on a solid contrasting shape (not only colour), takes no taps and does not change what a tap
+does. It is left out where its piece is too narrow, or where it would push the name below 9 px; the
+label still has it. The function runs on every render of the wheels, also while they turn: keep it
+cheap and pure, and let a change of your data re-render `WheelNav` (new props). A function that throws
+shows no badge. Planned pieces show it dimmed like their name; the page view (path bar, small wheel,
+neighbour buttons) shows none. Without the prop nothing changes.
+
+```tsx
+import { WheelNav, type NavNode } from 'rad-navi';
+
+declare const tree: NavNode;
+declare const unread: Record<string, number>; // your own state, by node id
+
+export function Navigation() {
+  return (
+    <WheelNav
+      tree={tree}
+      badge={(node) => (unread[node.id] ? String(unread[node.id]) : undefined)}
+      texts={{ badged: (name, badge) => `${name}, ${badge} new` }}
+    />
+  );
+}
+```
+
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).

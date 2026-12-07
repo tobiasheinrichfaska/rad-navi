@@ -7,7 +7,7 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
 Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
-`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
+`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code) und MT-11 (Zähler `badge` auf den Stücken) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Testdateien
 
@@ -79,3 +79,30 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 9: Die angeforderte Seite ist offen und ersetzt die gemerkte (`rememberKey` speichert sie wie nach einem Öffnen).
 - 10: Alles geschieht ohne Animation, sonst wie oben.
 - Bekannte Grenzen: Der Tastaturfokus geht beim Seitenwechsel verloren (siehe MT-06); wird eine Anforderung ausgelöst, während ein Finger das Rad hält, springt das Rad unter dem Finger.
+
+## MT-11: Zähler (`badge`) auf den Stücken
+
+**Vorbedingungen:** App, die die Prop `badge` setzt, mit Zählern von verschiedener Länge (`3`, `12`, `999`, ein Text über drei Zeichen, ein Emoji) und ohne Zähler an manchen Knoten. Auf einem echten Telefon (hoch und quer), wenn möglich auch mit Maus; ein Screenreader (VoiceOver, TalkBack oder NVDA).
+
+**Schritte:**
+
+1. Radansicht öffnen. Die Zähler als kleine Pillen am Außenrand der Stücke suchen (obere Seitenstücke, untere Bereichsstücke).
+2. Das Rad ein Stück drehen (Finger, Mausrad).
+3. Ein Stück mit Zähler antippen, einen Bereich mit Zähler antippen, dann eines ohne Zähler.
+4. Einen Zähler in der App ändern (zählt hoch, fällt auf nichts zurück) und die Radansicht beobachten.
+5. Langen Zähltext und Emoji prüfen.
+6. Dunkelmodus einschalten, dann wieder hell.
+7. Mit Screenreader über die Stücke wischen (und per Tab, wo Tastatur vorhanden).
+8. Ein geplantes (`planned`) Stück mit Zähler ansehen.
+
+**Erwartet:**
+
+- 1: Jede Pille zeigt höchstens drei Zeichen, die Schrift ist aufrecht (nicht auf dem Strahl gedreht) und gut lesbar; der Name des Stücks ist nicht überdeckt und bleibt lesbar (er rückt nach innen und wird höchstens etwas kleiner). Bei sehr schmalen Stücken fehlt die Pille (kein Fehler); bei langen Namen in dünnen Ringen darf sie fehlen.
+- 2: Die Pillen wandern mit ihren Stücken und flackern nicht auf oder aus.
+- 3: Das Antippen einer Pille öffnet das Stück wie ohne Zähler; es gibt keine Pille, die einen Tipp schluckt oder ein Rechteck zeigt (auch in Safari kein Tippkasten).
+- 4: Die Pille ändert sich sofort, ohne dass das Rad springt; verschwindet der Zähler, verschwindet die Pille und der Name hat wieder seinen alten Platz.
+- 5: Ein langer Text endet mit `…` (z. B. `12…`), ein Emoji oder eine Flagge wird nicht in der Mitte zerschnitten.
+- 6: In Hell und Dunkel ist die Zahl in der Pille deutlich lesbar (dunkle Pille mit heller Schrift im Hellmodus und umgekehrt), die Pille hebt sich vom Stück ab.
+- 7: Der Screenreader sagt den Namen mit dem vollen Zähler (Standard „Name, 3“, bei gesetztem `texts.badged` die Formulierung der App), auch bei Stücken, die keine Pille zeigen; die Pille selbst wird nicht zusätzlich vorgelesen.
+- 8: Die Pille ist wie der Name abgedunkelt.
+- Bekannte Grenze: Die Seitenansicht (Pfadleiste, kleines Rad, Nachbar-Buttons) zeigt keine Zähler. Am Berührpunkt der beiden Ringe können die Pillen eines Seiten- und eines Bereichsstücks nahe beieinander liegen.

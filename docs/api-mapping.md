@@ -228,6 +228,22 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 | `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`         | Start value, change callback, key for the package's own localStorage                                 |
 | `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns |
 | `WheelNav` props `rememberKey`, `rememberStorage`                                | Opt-in wiring: key and optional storage (default `browserStorage()`)                                 |
+| `WheelNav` prop `badge`, `WheelTexts.badged`                                     | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)       |
+
+### badge.ts (counter pill on a ring piece)
+
+New, no old counterpart: `WheelNav` prop `badge?: (node) => string | undefined` draws a small upright pill on the
+outer rim of a ring piece (pages above, areas below). `RingPiece.badge` and `Ring`'s `badgedLabel` are the UI side.
+
+| New                          | Meaning                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `badgeFor`                   | The app's badge for a node: cleaned text, or none (a function that throws, or non-text, gives none)                                            |
+| `cleanBadge`                 | Text made safe: strings and finite numbers, whitespace folded and trimmed, empty = none                                                        |
+| `clipBadge`                  | What the pill shows: at most 3 characters (graphemes), a longer text cut with `…` as the last one                                              |
+| `fitBadge`, `BadgeBox`       | Where the pill sits (centre, size, `reserve` taken from the name's ray) or none when the piece or ring is too small or the name would get tiny |
+| `BADGE_MAX_CHARS`            | Visible characters in the pill (3)                                                                                                             |
+| `BADGE_FONT`, `BADGE_HEIGHT` | Font size and height of the pill (11, 16 px)                                                                                                   |
+| `MIN_NAME_FONT`              | Smallest name size the pill may push a name down to (9 px)                                                                                     |
 
 ### lastNode.ts
 
