@@ -12,6 +12,8 @@ export type KeyAction = 'back' | 'previous' | 'next' | 'areaPrevious' | 'areaNex
 /** The element a key went to: anything that can tell whether it sits inside a selector. */
 export interface KeyTarget {
   closest(selector: string): unknown;
+  /** The document the element lives in (to find an open popover that is not around it). */
+  readonly ownerDocument?: { querySelector(selector: string): unknown } | null | undefined;
   readonly isContentEditable?: boolean | undefined;
 }
 
@@ -48,7 +50,8 @@ export interface KeyContext {
 
 /**
  * Things that use these keys themselves: fields, dialogs, menus, lists, sliders, tabs, toolbars,
- * switches, scrollbars, splitters (a focusable separator), media. A key
+ * switches, scrollbars, splitters (a focusable separator), media (an open `[popover]` is
+ * `OPEN_POPOVER`, asked separately). A key
  * pressed inside one of them is theirs (Esc closes a dropdown, arrows move a caret or a choice).
  */
 export const KEY_OWNERS = [
@@ -88,13 +91,44 @@ export const KEY_OWNERS = [
   '[role="separator"][tabindex]',
 ].join(', ');
 
-/** True when the target is (inside) a thing of `KEY_OWNERS`. Targets without `closest` (window, document) are not. */
+/**
+ * An open popover (the `popover` attribute). Kept out of `KEY_OWNERS` on purpose: a browser that does
+ * not know `:popover-open` (before Safari 17, Firefox 125) throws on the whole selector list, which
+ * would kill the keys everywhere. It is asked on its own, inside a try/catch.
+ */
+export const OPEN_POPOVER = '[popover]:popover-open';
+
+/** `fn` for a selector the browser may not know: an unknown selector counts as no match. */
+function safely(fn: () => unknown): boolean {
+  try {
+    return !!fn();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * True when the target is (inside) a thing of `KEY_OWNERS`, or inside an open popover. Targets
+ * without `closest` (window, document) are not.
+ */
 export function ownsKeys(target: unknown): boolean {
   if (typeof target !== 'object' || target === null) return false;
   const t = target as Partial<KeyTarget>;
   if (t.isContentEditable === true) return true;
   if (typeof t.closest !== 'function') return false;
-  return !!t.closest(KEY_OWNERS);
+  const closest = t.closest.bind(t);
+  return !!closest(KEY_OWNERS) || safely(() => closest(OPEN_POPOVER));
+}
+
+/**
+ * Is any popover open in the target's document? Esc closes it (light dismiss) even when the focus sits
+ * outside it, e.g. on the button that opened it, so this Esc is the popover's, not the navigation's.
+ */
+function popoverOpenFor(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null) return false;
+  const doc = (target as Partial<KeyTarget>).ownerDocument;
+  if (!doc || typeof doc.querySelector !== 'function') return false;
+  return safely(() => doc.querySelector(OPEN_POPOVER));
 }
 
 /**
@@ -112,6 +146,7 @@ export function keyboardAction(input: KeyInput, context: KeyContext): KeyAction 
   if (input.shiftKey === true) return null;
   if (!context.inScope) return null;
   if (ownsKeys(input.target)) return null;
+  if (input.key === 'Escape' && popoverOpenFor(input.target)) return null;
   if (context.ownGesture?.() === true) return null;
   return action;
 }

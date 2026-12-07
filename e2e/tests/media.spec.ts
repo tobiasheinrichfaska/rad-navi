@@ -2,7 +2,7 @@ import { expect, test, type Nav } from './fixtures.ts';
 
 declare global {
   interface Window {
-    __seen: { sheet?: number; wheel?: number };
+    __transitionStates: number;
     __animateCalls: number;
   }
 }
@@ -16,10 +16,6 @@ async function lightness(nav: Nav): Promise<number> {
   });
 }
 
-/**
- * Starts timing in the page: when the page sheet / the wheel (re)appears, the time since the last
- * pointerup / popstate.
- */
 /** Counts calls of `element.animate` (the fade-in of a page): deterministic, unlike sampling running animations. */
 async function countAnimateCalls(nav: Nav): Promise<void> {
   await nav.page.addInitScript(() => {
@@ -32,23 +28,23 @@ async function countAnimateCalls(nav: Nav): Promise<void> {
   });
 }
 
+/**
+ * Counts the states of the DOM in which a transition shows: the wheel is there but no piece is the
+ * marked (bold) one, which only holds while a page grows out of or shrinks into its piece. With
+ * reduced motion there is no such state; without it there is one at least: the first frame of the
+ * animation is rendered before the last one. A count of states, not a time, so the load of the
+ * machine cannot change it.
+ */
 async function watchTransitions(nav: Nav): Promise<void> {
   await nav.page.evaluate(() => {
-    window.__seen = {};
-    let from = 0;
-    const mark = () => (from = performance.now());
-    window.addEventListener('pointerup', mark, true);
-    window.addEventListener('popstate', mark, true);
+    window.__transitionStates = 0;
     new MutationObserver(() => {
-      const sheet = !!document.querySelector('[data-sheet="light"]');
       const wheel = !!document.querySelector('svg.rn-wheel');
-      if (sheet && window.__seen.sheet === undefined) {
-        window.__seen.sheet = performance.now() - from;
-      }
-      if (wheel && window.__seen.sheet !== undefined && window.__seen.wheel === undefined) {
-        window.__seen.wheel = performance.now() - from;
-      }
-    }).observe(document.body, { childList: true, subtree: true });
+      const marked = !!document.querySelector(
+        'svg g[role="button"]:not([data-hub]) text[font-weight="700"]',
+      );
+      if (wheel && !marked) window.__transitionStates++;
+    }).observe(document.body, { childList: true, subtree: true, attributes: true });
   });
 }
 
@@ -70,11 +66,16 @@ async function switchReducedMotion(nav: Nav, value: 'reduce' | 'no-preference'):
   await nav.page.evaluate(
     () => (window as unknown as { __mediaChanged: Promise<void> }).__mediaChanged,
   );
+  // React's own listener ran first (it was registered at mount) and queued its render as a task; a
+  // message posted now runs after that task, then two frames paint what it rendered
   await nav.page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())), 50),
-      ),
+      new Promise<void>((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        channel.port2.postMessage(0);
+      }),
   );
 }
 
@@ -87,10 +88,10 @@ test.describe('reduced motion', () => {
     await nav.tapCurrent();
     await nav.expectOpen(true);
     expect(await page.evaluate(() => window.__animateCalls)).toBe(0);
-    expect(await page.evaluate(() => window.__seen.sheet)).toBeLessThan(200);
+    expect(await page.evaluate(() => window.__transitionStates)).toBe(0);
     await page.goBack();
-    await expect(nav.wheel).toBeVisible();
-    expect(await page.evaluate(() => window.__seen.wheel)).toBeLessThan(200);
+    await nav.settled();
+    expect(await page.evaluate(() => window.__transitionStates)).toBe(0);
   });
 
   test('the same without the preference: the page grows in and fades in (control)', async ({
@@ -103,7 +104,7 @@ test.describe('reduced motion', () => {
     await watchTransitions(nav);
     await nav.tapCurrent();
     await nav.expectOpen(true);
-    expect(await page.evaluate(() => window.__seen.sheet)).toBeGreaterThanOrEqual(240);
+    expect(await page.evaluate(() => window.__transitionStates)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.__animateCalls)).toBeGreaterThan(0);
   });
 
@@ -115,7 +116,7 @@ test.describe('reduced motion', () => {
     await nav.tapCurrent();
     await nav.expectOpen(true);
     expect(await page.evaluate(() => window.__animateCalls)).toBe(0);
-    expect(await page.evaluate(() => window.__seen.sheet)).toBeLessThan(200);
+    expect(await page.evaluate(() => window.__transitionStates)).toBe(0);
   });
 
   test('a hub assigned by a tap does not flash', async ({ nav, page }) => {

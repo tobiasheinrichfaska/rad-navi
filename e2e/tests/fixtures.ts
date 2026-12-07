@@ -196,12 +196,16 @@ export async function finger(page: Page) {
   };
 }
 
-/** A straight finger drag in equal steps. */
+/**
+ * A straight finger drag in equal steps. `restFrames`: animation frames the finger rests before it
+ * lifts (the wheel is then not thrown, so where it settles does not depend on the speed of the drag,
+ * which depends on the load of the machine).
+ */
 export async function touchDrag(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  steps = 8,
+  { steps = 8, restFrames = 0 }: { steps?: number; restFrames?: number } = {},
 ): Promise<void> {
   const f = await finger(page);
   await f.down(from);
@@ -210,6 +214,17 @@ export async function touchDrag(
       x: from.x + ((to.x - from.x) * i) / steps,
       y: from.y + ((to.y - from.y) * i) / steps,
     });
+  }
+  if (restFrames > 0) {
+    await page.evaluate(
+      (n) =>
+        new Promise<void>((resolve) => {
+          let i = 0;
+          const step = () => (++i >= n ? resolve() : requestAnimationFrame(step));
+          requestAnimationFrame(step);
+        }),
+      restFrames,
+    );
   }
   await f.up();
   await f.done();

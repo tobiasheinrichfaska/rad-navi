@@ -70,9 +70,16 @@ export function wheelIsZoom(e: { readonly ctrlKey: boolean; readonly metaKey: bo
  * A mostly horizontal wheel event (a touchpad's sideways swipe, often with a small vertical rest, or
  * Shift+wheel): it belongs to the page or the browser (sideways scrolling, the history swipe), so it
  * neither turns a wheel nor adds its small `deltaY` to the leftover. A diagonal one counts as vertical.
+ * With Shift held (`shiftKey`) every event is sideways, whatever its deltas: Chromium on Linux and
+ * Windows reports Shift+wheel as `deltaX` 0 and `deltaY` 120, only the browser turns it into a
+ * sideways scroll afterwards.
  */
-export function wheelIsSideways(e: { readonly deltaX: number; readonly deltaY: number }): boolean {
-  return Math.abs(e.deltaX) > Math.abs(e.deltaY);
+export function wheelIsSideways(e: {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly shiftKey?: boolean | undefined;
+}): boolean {
+  return e.shiftKey === true || Math.abs(e.deltaX) > Math.abs(e.deltaY);
 }
 
 /** Notches closer together than this (ms) add up to the place already on its way. */

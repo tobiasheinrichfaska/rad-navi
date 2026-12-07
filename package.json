@@ -8,6 +8,18 @@
   "engines": {
     "node": ">=22 <25"
   },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -28,7 +40,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "@types/node": "^26",
+    "@types/node": "^24",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.0",
     "esbuild": "0.28.2",
@@ -37,17 +49,5 @@
     "react-dom": "^19.2.6",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "sideEffects": false,
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
-  "files": [
-    "dist"
-  ]
+  }
 }

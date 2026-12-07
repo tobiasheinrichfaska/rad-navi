@@ -87,7 +87,10 @@ export interface WheelNavProps {
    * the component with a new `key`.
    */
   readonly tree: NavNode;
-  /** The app's pages by id; used for the name of the jump target on the lower hub. */
+  /**
+   * The app's pages by id; used for the names of the jump target and of the shortcuts on the hubs (and
+   * on the copy carried by a drag).
+   */
   readonly pages?: PageTable | undefined;
   /** The real page for a page id, or none (then a placeholder shows). */
   readonly pageFor?: ((page: string) => ReactNode | undefined) | undefined;
@@ -95,7 +98,12 @@ export interface WheelNavProps {
   readonly fullHeight?: ((page: string) => boolean) | undefined;
   /** Id of the area the wheels open on. Default: the first. */
   readonly startArea?: string | undefined;
-  /** Node id of a page open from the start (where the app was); wins over `startArea`. */
+  /**
+   * Node id of a page open from the start (where the app was); wins over `startArea`. A page of the
+   * top ring or a deeper one (a ring in a ring: the way through the rings is the one a tap chain
+   * would have built, going back shows the inner ring); an area or an unknown id is ignored. Like
+   * every start it is no step and fires no `onPage`; `rememberKey` only stores pages of the top ring.
+   */
   readonly startNode?: string | undefined;
   /** Node id of the page the lower hub jumps to now; none = no jump (the hub then falls back to its shortcut, `extraAction`, or assigns the page at the contact on a tap). */
   readonly jumpTarget?: (() => string | undefined) | undefined;
@@ -132,7 +140,11 @@ export interface WheelNavProps {
    * nothing is stored.
    */
   readonly rememberKey?: string | undefined;
-  /** Where `rememberKey` keeps the node id. Default: the browser's localStorage. */
+  /**
+   * Where `rememberKey` keeps the node id. Default: the browser's localStorage. Only for the remembered
+   * page: the hub shortcuts use localStorage under `shortcutsStorageKey` (or your own store through
+   * `shortcuts` / `onShortcutsChange`).
+   */
   readonly rememberStorage?: NodeStorage | undefined;
   /**
    * Show a node from outside (a link, a notification, a search hit): a page opens, an area or a
@@ -140,7 +152,8 @@ export interface WheelNavProps {
    * An unknown or empty id is ignored without an error. A request acts once per `nonce` (the same
    * node again needs a new `nonce`); one that arrives during an open/close animation waits for its
    * end, the last one wins; the same holds while a pointer gesture runs (a wheel, a gear or a hub is
-   * held by a finger or the mouse): it is carried out when the gesture is over. A page already open
+   * held by a finger or the mouse): it is carried out when the gesture is over, also when that gesture
+   * itself opens a page (a tap on a piece): the request comes after it, the last one wins. A page already open
    * stays (no step, no history entry); page to page adds no history entry, opening from the wheel
    * adds one like a tap. Remembered like a normal open (`rememberKey`); `onStep`, `onPage` and
    * `onOpenChange` fire as for a tap. A request that is there on the first render is the start
@@ -199,7 +212,8 @@ export interface WheelNavProps {
    * `combobox`, `slider`, `tab`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable
    * `separator` and a few more), inside a `canvas`, `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
-   * page beside does), and inside `ownGestureSelector`. The key is only
+   * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
+   * `popover` is open (it closes it, the page stays open). The key is only
    * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
    * without the prop (or `false`) none is registered and nothing changes.
    */

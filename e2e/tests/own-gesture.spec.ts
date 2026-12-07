@@ -1,0 +1,109 @@
+import { expect, test, touchDrag } from './fixtures.ts';
+
+// Things that use touch and keys themselves (a box that scrolls sideways, a canvas, the app's
+// `ownGestureSelector`, an open popover): the navigation must leave their swipes and keys alone.
+// Page Apricot (a/a2) is open, its neighbours are Apple (before) and Avocado (after).
+
+test.describe('own gesture: swipe', () => {
+  test('a swipe on plain page content goes to the neighbour page (the control case)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&start=a/a2');
+    const box = await page.getByTestId('plain').boundingBox();
+    await touchDrag(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 60, y: box!.y + 20 });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  for (const [name, id] of [
+    ['a box that scrolls sideways', 'scroller'],
+    ['a canvas', 'canvas'],
+    ['an element of ownGestureSelector', 'own'],
+  ] as const) {
+    test(`a swipe that starts on ${name} stays its own`, async ({ nav, page }) => {
+      await nav.goto('own=1&start=a/a2');
+      if (id === 'scroller') {
+        // the real condition of the rule: the box really is wider than it shows
+        expect(
+          await page
+            .getByTestId('scroller')
+            .evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX),
+        ).toBe('auto');
+      }
+      const box = await page.getByTestId(id).boundingBox();
+      await touchDrag(
+        page,
+        { x: box!.x + 250, y: box!.y + 20 },
+        { x: box!.x + 30, y: box!.y + 20 },
+      );
+      await nav.quiet(25);
+      await expect(nav.sheet).toContainText('Page Apricot');
+    });
+  }
+
+  test('a box that does not overflow is not an own gesture (a swipe on it still turns the page)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&start=a/a2');
+    await page.getByTestId('scroller').evaluate((el) => {
+      (el.firstElementChild as HTMLElement).style.width = '100px'; // nothing to scroll any more
+    });
+    const box = await page.getByTestId('scroller').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});
+
+test.describe('own gesture: keys', () => {
+  test('Left/Right in a box that scrolls sideways, a canvas or an ownGestureSelector element are theirs', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    for (const id of ['scroller', 'canvas', 'own']) {
+      await page.getByTestId(id).focus();
+      await page.keyboard.press('ArrowRight');
+      await nav.quiet(13);
+      await expect(nav.sheet).toContainText('Page Apricot');
+    }
+    // the control case: the same key on plain content moves the page
+    await page.getByTestId('plain').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('the box scrolls with the key while the page stays', async ({ nav, page }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    const scroller = page.getByTestId('scroller');
+    await scroller.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+});
+
+test.describe('open popover', () => {
+  test('Esc closes the popover and leaves the page open (focus on the button that opened it)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await page.getByRole('button', { name: 'Show popover' }).click();
+    await expect(page.locator('#pop')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#pop')).toBeHidden();
+    await nav.quiet(13);
+    await nav.expectOpen(true);
+    // with nothing open, Esc closes the page again
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
+  test("arrows are not the popover's: Right still moves the page", async ({ nav, page }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await page.getByRole('button', { name: 'Show popover' }).click();
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});

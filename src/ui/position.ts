@@ -243,7 +243,10 @@ export interface GripWheel {
   /** `piece`: a short touch is a tap on it; `turn`: it only turns (no tap action, no grab). */
   readonly zone: 'turn' | 'piece';
   readonly snap: (t: number) => number;
-  /** What a tap does (a `turn` zone has none). */
+  /**
+   * What a tap does (a `turn` zone has none): called with the angle of the touch seen from the
+   * wheel's centre and its distance from it (`WheelNav` only needs the angle).
+   */
   readonly tap: (angle: number, distance: number) => void;
   /** How far t moves for a turn of the finger by `angle` (a gear behind turns at its ratio). */
   readonly dt?: (angle: number) => number;
@@ -263,15 +266,44 @@ interface Grip {
 
 /**
  * Pointer handling for wheels in one SVG drawn in pixels: `wheelAt` says which wheel a finger at
- * (x, y) holds. Turning moves t with the finger, a short touch is a tap.
+ * (x, y) holds. Turning moves t with the finger, a short touch is a tap. One finger holds a wheel
+ * at a time: a new press takes the hold over (so a hold whose up never came is dropped at the next
+ * press, as with the hubs); the first finger's up is then ignored.
+ *
+ * Safety net, as for the hubs: if the holding pointer's up/cancel never reaches the wheel, a pointer
+ * cancel of the window or the window losing focus ends the hold (the wheel settles) and `onIdle`
+ * says so, so that nothing stays held that would block the keys, the mouse wheel and `navigateTo`.
  */
 export function useGrip(
   layout: Layout,
   position: ReturnType<typeof usePosition>,
   wheelAt: (x: number, y: number) => GripWheel | undefined,
   locked: boolean,
+  /** The window ended a hold (blur, a pointer cancel that did not reach the wheel). */
+  onIdle?: () => void,
 ) {
   const grip = useRef<Grip | null>(null);
+  const latest = useRef({ position, onIdle });
+  latest.current = { position, onIdle };
+  useEffect(() => {
+    const end = () => {
+      const g = grip.current;
+      if (!g) return;
+      grip.current = null;
+      const { position: p, onIdle: idle } = latest.current;
+      p.glide(g.wheel.snap(p.now.current), 160);
+      idle?.();
+    };
+    const cancel = (e: Event) => {
+      if (grip.current?.id === (e as globalThis.PointerEvent).pointerId) end();
+    };
+    window.addEventListener('blur', end);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('blur', end);
+      window.removeEventListener('pointercancel', cancel);
+    };
+  }, []);
   const point = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -333,7 +365,8 @@ export function useGrip(
     },
     onPointerUp: (e: PointerEvent<SVGSVGElement>) => {
       const g = grip.current;
-      // another finger lifted: the one turning keeps its grip and still settles
+      // the up of a pointer that does not hold the wheel (a finger whose press was taken over by a
+      // later one, or one that never held it): ignored, the holding pointer goes on and settles later
       if (!g || g.id !== e.pointerId) return;
       grip.current = null;
       const { x, y } = point(e);

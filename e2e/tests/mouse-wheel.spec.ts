@@ -138,4 +138,23 @@ test.describe('mouse wheel', () => {
     await page.mouse.wheel(0, 100); // a vertical notch still turns
     await nav.expectCurrent('Apricot');
   });
+
+  test('Shift+wheel (deltaY only, as Chromium on Linux sends it) is neither turned nor taken', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await recordPrevented(nav);
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.keyboard.down('Shift');
+    await page.mouse.wheel(0, 120);
+    await page.keyboard.up('Shift');
+    await nav.quiet(25);
+    await nav.expectCurrent('Avocado');
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false]);
+    await page.mouse.wheel(0, 100); // without Shift it turns and is taken
+    await nav.expectCurrent('Apricot');
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false, true]);
+  });
 });

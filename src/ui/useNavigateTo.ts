@@ -6,11 +6,14 @@ import { isNewRequest } from '../logic/route.ts';
 import type { NavigateTo } from './props.ts';
 
 /**
- * `busy`: an open/close animation runs, nothing may start now. `run(node)` shows the node; it is
- * called in an effect after a render in which `busy` is false, with that render's state; `initial` is
- * true when the request was there on the first render (no animation then: React's StrictMode runs
- * the mount effects twice and the second pass would cancel a started animation); `force` is the
- * request's own flag (skips the `canLeave` check).
+ * `busy`: nothing may start now, the request waits: an open/close animation runs, or a pointer gesture
+ * holds a wheel, a gear or a hub (WheelNav passes `transition || grip.busy() || hubs.held()`).
+ * `run(node, initial, force)` shows the node; it is called in an effect after a render in which
+ * `busy` is false, with that render's state. `initial` is true when the request was there on the
+ * first render (no animation then: React's StrictMode runs the mount effects twice and the second
+ * pass would cancel a started animation); `force` is the request's own flag (skips the `canLeave`
+ * check). A request that comes while a gesture runs waits for its end, also when the gesture itself
+ * opens a page (a tap on a piece): the request is carried out afterwards, the last one wins.
  */
 export function useNavigateTo(
   request: NavigateTo | undefined,

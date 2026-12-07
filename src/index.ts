@@ -83,6 +83,7 @@ export {
 // Logic: keyboard (props `keyboardEscape`, `keyboardArrows`)
 export {
   KEY_OWNERS,
+  OPEN_POPOVER,
   keyboardAction,
   ownsKeys,
   type KeyAction,

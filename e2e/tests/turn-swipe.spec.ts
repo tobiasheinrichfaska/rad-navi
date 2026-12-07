@@ -1,7 +1,12 @@
 import { expect, test, touchDrag } from './fixtures.ts';
 
 test.describe('turning with the mouse', () => {
-  test('dragging the upper wheel by about a page settles on the neighbour page', async ({
+  // A drag that ends in a rest is decided by the place alone: the wheel settles on the nearest page.
+  // (A drag that is let go while still moving is thrown on by its speed, which depends on the timing
+  // of the events and so on the load of the machine: not a thing to assert on from outside. The
+  // rest is the documented rule `throwOff`, no run-on after a rest.) One page is about 138 px of
+  // drag at this height, so 100 px is 0.72 of a page, 160 px is about 1.2 pages and 40 px is 0.3 of a page.
+  test('dragging the upper wheel by more than half a page settles on the neighbour page', async ({
     nav,
     page,
   }) => {
@@ -10,15 +15,31 @@ test.describe('turning with the mouse', () => {
     const y = g.contactY - 100;
     await page.mouse.move(g.midX, y);
     await page.mouse.down();
-    await page.mouse.move(g.midX + 65, y, { steps: 12 });
+    await page.mouse.move(g.midX + 100, y, { steps: 12 });
+    await nav.quiet(30); // the finger rests: nothing is thrown
     await page.mouse.up();
     await nav.expectCurrent('Apricot'); // dragged to the right: the page before
     await nav.expectOpen(false); // a drag is not a tap
+    await page.mouse.move(g.midX + 80, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX - 80, y, { steps: 12 });
+    await nav.quiet(30);
+    await page.mouse.up();
+    await nav.expectCurrent('Avocado'); // about 1.2 pages the other way: one page on
+    await nav.expectOpen(false);
+  });
+
+  test('a drag of less than half a page that rests springs back', async ({ nav, page }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
     await page.mouse.move(g.midX, y);
     await page.mouse.down();
-    await page.mouse.move(g.midX - 130, y, { steps: 12 });
+    await page.mouse.move(g.midX + 40, y, { steps: 12 });
+    await nav.quiet(30);
     await page.mouse.up();
-    await nav.expectCurrent('Almond'); // two pages the other way
+    await nav.quiet(25); // long enough for a settle
+    await nav.expectCurrent('Avocado');
     await nav.expectOpen(false);
   });
 
@@ -62,8 +83,8 @@ test.describe('touch', () => {
     await nav.goto();
     const g = await nav.geometry();
     const y = g.contactY - 100;
-    await touchDrag(page, { x: g.midX, y }, { x: g.midX + 65, y });
-    await nav.expectCurrent('Apricot');
+    await touchDrag(page, { x: g.midX, y }, { x: g.midX + 100, y }, { restFrames: 30 });
+    await nav.expectCurrent('Apricot'); // more than half a page and at rest: the nearest page
     await nav.expectOpen(false);
   });
 

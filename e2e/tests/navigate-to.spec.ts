@@ -99,4 +99,21 @@ test.describe('navigateTo', () => {
     await nav.expectOpen(false);
     await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
   });
+
+  test('a startNode deeper in the tree (a ring in a ring) opens there; only the page is told, nothing stored', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=box/x2&remember=1');
+    await expect(nav.sheet).toContainText('Page Xylo');
+    await nav.quiet(5);
+    const log = await nav.log;
+    expect(log.filter((l) => l.startsWith('open:'))).toEqual(['open:box/x2']);
+    expect(log).not.toContain('step'); // a start is no step, as for a start page of the top ring
+    expect(log.some((l) => l.startsWith('page:'))).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem('e2e-last'))).toBeNull();
+    await page.goBack();
+    await nav.expectOpen(false);
+    await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
+  });
 });

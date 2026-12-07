@@ -47,3 +47,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+      # what a failed browser test leaves (trace, screenshot, error context) to look at afterwards
+      - name: Upload the Playwright output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-output
+          path: e2e/.output
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,8 +1,12 @@
 # API mapping: German original to English package
 
 Source of the old names: the original private web app (`src/logic/navigation/`: `ring.ts`, `rad.ts`, `getriebe.ts`,
-`auswahlrad.ts`, `baum.ts`). New names: `rad-navi/src/logic/`. Behaviour is identical; the one
-structural change is that the tree is an input (see "Tree" below). Parameter and field names were
+`auswahlrad.ts`, `baum.ts`). New names: `rad-navi/src/logic/`. The ported parts behave as in the
+original; the one structural change is that the tree is an input (see "Tree" below). Since v0.2.0 the
+package has new props and logic that the original never had (`navigateTo`, `canLeave`, `badge`,
+`keyboardEscape`, `keyboardArrows`, a deeper `startNode`, `onIdle` of the grip, ...): they are
+listed under "New in the English package" and in the table "Props, texts" below, and marked
+unreleased there where the last tag (v0.2.0) does not have them yet. Parameter and field names were
 translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zaehne` to `teeth`, ...).
 
 ## wheel.ts (from rad.ts)
@@ -126,7 +130,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | --------------------------------------------- | ---------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | `NaviProps`                                   | `WheelNavProps`                                      | `props.ts` | Props of `WheelNav`                                                                                         |
 | `baum`                                        | `tree`                                               | `props.ts` | The tree (`NavNode`)                                                                                        |
-| (`SEITEN`, imported)                          | `pages`                                              | `props.ts` | The app's `PageTable` (name of the jump target)                                                             |
+| (`SEITEN`, imported)                          | `pages`                                              | `props.ts` | The app's `PageTable` (names of the jump target and of the hub shortcuts, also on the carried copy)         |
 | `seiteZeigen`                                 | `pageFor`                                            | `props.ts` | Real page for a page id, or none (placeholder)                                                              |
 | `seiteGanz`                                   | `fullHeight`                                         | `props.ts` | Page divides the whole height itself                                                                        |
 | `startBereich`                                | `startArea`                                          | `props.ts` | Id of the area the wheels open on                                                                           |
@@ -139,21 +143,25 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `onTest` + built-in test page + `TEST_REITER` | `extraAction` (`ExtraAction`: `label`, `onActivate`) | `props.ts` | Optional extra hub button, label from the app                                                               |
 | (inline German picker selector)               | `ownGestureSelector`                                 | `props.ts` | Fields on a page that handle touch themselves                                                               |
 | (German strings)                              | `texts` / `WheelTexts` / `DEFAULT_TEXTS`             | `props.ts` | `navigation`, `path`, `jumpToTarget`, `planned`, `neighbour`, `backTo`, `placeholderPlanned`, `placeholder` |
+| (none)                                        | `navigateTo` (`NavigateTo`)                          | `props.ts` | Show a node from app code (new, unreleased: see "route.ts, useNavigateTo.ts" below)                         |
+| (none)                                        | `canLeave`                                           | `props.ts` | Ask before an open page is left (new, unreleased: see "leave.ts" below)                                     |
+| (none)                                        | `badge`                                              | `props.ts` | Counter pill on a ring piece (new, unreleased: see "badge.ts" below)                                        |
+| (none)                                        | `keyboardEscape`, `keyboardArrows`                   | `props.ts` | Opt-in keys (new, unreleased: see "keys.ts, useKeyboardNav.ts" below)                                       |
 
 ### Position, grip, history (position.ts, useBackGesture.ts, backEntry.ts, innerLevels.ts; from lage.ts)
 
-| Old                                                | New                                            | Meaning                                                                                                                   |
-| -------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `Stufe` (`knoten`, `art`: `ring`/`gruppe`/`seite`) | `Step` (`node`, `type`: `ring`/`group`/`page`) | A step of the way                                                                                                         |
-| `useRingWeg`                                       | `useRingPath`                                  | The way through the tree: returns `path`, `here`, `ring`, `ringIndex`, `layout`, `open`, `backTo`, `change`, `goTo` (new) |
-| `useLage`                                          | `usePosition`                                  | Position `t`: `glide`, `coast` (was `auslaufen`), `stop`, `setT`, `now`                                                   |
-| `useVerlauf`                                       | `useProgress`                                  | A change between page and wheel: `state` (`move`, `p`), `start`                                                           |
-| `Griffrad`                                         | `GripWheel`                                    | A wheel a finger may hold (`placement`, `snap`, `tap`, `dt`)                                                              |
-| `useGriff`                                         | `useGrip`                                      | Pointer handling for the wheels in one SVG                                                                                |
-| `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                                             |
-| `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                               |
-| `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                                         |
-| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                                        |
+| Old                                                | New                                            | Meaning                                                                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stufe` (`knoten`, `art`: `ring`/`gruppe`/`seite`) | `Step` (`node`, `type`: `ring`/`group`/`page`) | A step of the way                                                                                                                            |
+| `useRingWeg`                                       | `useRingPath`                                  | The way through the tree: returns `path`, `here`, `ring`, `ringIndex`, `layout`, `open`, `backTo`, `change`, `goTo` (new)                    |
+| `useLage`                                          | `usePosition`                                  | Position `t`: `glide`, `coast` (was `auslaufen`), `stop`, `setT`, `now`                                                                      |
+| `useVerlauf`                                       | `useProgress`                                  | A change between page and wheel: `state` (`move`, `p`), `start`                                                                              |
+| `Griffrad`                                         | `GripWheel`                                    | A wheel a finger may hold (`placement`, `snap`, `tap`, `dt`)                                                                                 |
+| `useGriff`                                         | `useGrip`                                      | Pointer handling for the wheels in one SVG (optional last argument `onIdle`: told when a window blur or a pointer cancel ended a stuck hold) |
+| `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                                                                |
+| `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                                                  |
+| `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                                                            |
+| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                                                           |
 
 `backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `isEntryState`, `isFragmentStep`, `locateEntry`, `currentEntryKey`, `browserNavigation`, `NavigationLike`); apps do not use it.
 
@@ -267,19 +275,19 @@ New, no old counterpart (the original kept the page in app code).
 
 New, no old counterpart (mouse wheel support).
 
-| New               | Meaning                                                                        |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up) |
-| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                   |
-| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line |
-| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)            |
-| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms  |
-| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                |
-| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser            |
-| `wheelIsSideways` | A mostly horizontal wheel event (                                              | deltaX | >   | deltaY | ): left to the page |
-| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up        |
-| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way      |
-| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick      |
+| New               | Meaning                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up)                                |
+| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                  |
+| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                |
+| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                           |
+| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                 |
+| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                               |
+| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                           |
+| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page |
+| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                       |
+| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                     |
+| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                     |
 
 ### route.ts, useNavigateTo.ts (navigation from outside)
 
@@ -308,11 +316,11 @@ in `leave.ts`) is asked before an open page is left. `useBackGesture` takes an o
 ### keys.ts, useKeyboardNav.ts (the keyboard)
 
 New, no old counterpart: `WheelNav` props `keyboardEscape` and `keyboardArrows` (both `boolean`, off by default; without them no
-listener is registered and nothing changes). `Frame` takes an optional `rootRef` (no markup of its own).
+listener is registered and nothing changes). `Frame` takes an optional `rootRef` (no markup of its own) and an optional `current` (`page`, default, or `location`: the `aria-current` value of the last path entry; `WheelNav` passes `location` on the wheel view).
 
-| New                                                | Meaning                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `keyboardAction`                                   | The pure decision (`keys.ts`): key event + situation → `KeyAction` or `null`. Esc is `back`, Left/Right `previous`/`next`, Up/Down `areaPrevious`/`areaNext` on the wheel view only; `null` for modifiers, a held key, a handled event, a target outside the navigation or one that uses the key itself |
-| `KeyAction`, `KeyInput`, `KeyContext`, `KeyTarget` | Types of that decision: the action, the parts of a keyboard event it reads, what the caller knows (props, view, scope), and the thing a key went to (anything with `closest`)                                                                                                                           |
-| `KEY_OWNERS`, `ownsKeys`                           | The selector of things that use Esc and the arrows themselves (fields, dialogs, menus, lists, sliders, tabs, media, `contenteditable`) and the test whether a target is (inside) one                                                                                                                    |
-| `useKeyboardNav`, `KeyboardNav`                    | The hook behind the props (`useKeyboardNav.ts`): one `keydown` listener on `window` while a prop is on, removed on unmount and when both go off; the key is cancelled only when the action did something                                                                                                |
+| New                                                | Meaning                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keyboardAction`                                   | The pure decision (`keys.ts`): key event + situation → `KeyAction` or `null`. Esc is `back`, Left/Right `previous`/`next`, Up/Down `areaPrevious`/`areaNext` on the wheel view only; `null` for modifiers, a held key, a handled event, a target outside the navigation or one that uses the key itself                                              |
+| `KeyAction`, `KeyInput`, `KeyContext`, `KeyTarget` | Types of that decision: the action, the parts of a keyboard event it reads, what the caller knows (props, view, scope), and the thing a key went to (anything with `closest`)                                                                                                                                                                        |
+| `KEY_OWNERS`, `OPEN_POPOVER`, `ownsKeys`           | The selector of things that use Esc and the arrows themselves (fields, dialogs, menus, lists, sliders, tabs, media, `contenteditable`) and the test whether a target is (inside) one; `OPEN_POPOVER` (`[popover]:popover-open`) is asked on its own so that a browser without it keeps the rest working, and Esc with any popover open is left to it |
+| `useKeyboardNav`, `KeyboardNav`                    | The hook behind the props (`useKeyboardNav.ts`): one `keydown` listener on `window` while a prop is on, removed on unmount and when both go off; the key is cancelled only when the action did something                                                                                                                                             |
