@@ -29,6 +29,7 @@ export { browserStorage, useShortcuts } from './ui/useShortcuts.ts';
 export { useHubGrab, type HubDrag } from './ui/useHubGrab.ts';
 export { useBackGesture } from './ui/useBackGesture.ts';
 export { useNavigateTo } from './ui/useNavigateTo.ts';
+export { useKeyboardNav, type KeyboardNav } from './ui/useKeyboardNav.ts';
 export { closeInnerLevel, registerLevel, useInnerLevel } from './ui/innerLevels.ts';
 
 // Colours and drawing units
@@ -78,6 +79,17 @@ export {
   type LeaveGate,
   type LeaveOutcome,
 } from './logic/leave.ts';
+
+// Logic: keyboard (props `keyboardEscape`, `keyboardArrows`)
+export {
+  KEY_OWNERS,
+  keyboardAction,
+  ownsKeys,
+  type KeyAction,
+  type KeyContext,
+  type KeyInput,
+  type KeyTarget,
+} from './logic/keys.ts';
 
 // Logic: badge pill on a ring piece (prop `badge`)
 export {

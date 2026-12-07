@@ -1,7 +1,7 @@
 // The canLeave state machine (no DOM, no React): sync and async answers, errors, a second request
 // while one is awaited, unmount, a changed page.
-import { describe, expect, it, vi } from 'vitest';
-import { createLeaveGate, type CanLeave } from '../../src/logic/leave.ts';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { createLeaveGate, type CanLeave, type LeaveChange } from '../../src/logic/leave.ts';
 
 const change = { from: 'a', to: 'b' };
 const flush = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -31,6 +31,17 @@ describe('createLeaveGate', () => {
     expect(gate.request(ask, { from: null, to: null }, go)).toBe('passed');
     expect(ask).not.toHaveBeenCalled();
     expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it('LeaveChange.from is a string: an open page is always there when the app is asked', () => {
+    expectTypeOf<LeaveChange['from']>().toEqualTypeOf<string>();
+    expectTypeOf<LeaveChange['to']>().toEqualTypeOf<string | null>();
+    // @ts-expect-error `from` is never null
+    const none: LeaveChange = { from: null, to: null };
+    expect(none.to).toBeNull();
+    // the app's check can use `from` as a string without a null test
+    const ask: CanLeave = ({ from }) => from.length > 0;
+    expect(createLeaveGate().request(ask, { from: 'a', to: null }, () => undefined)).toBe('passed');
   });
 
   it('the check gets { from, to } exactly', () => {
