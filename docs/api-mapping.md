@@ -138,18 +138,18 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 
 ### Position, grip, history (position.ts, useBackGesture.ts, backEntry.ts, innerLevels.ts; from lage.ts)
 
-| Old                                                | New                                            | Meaning                                                                                                     |
-| -------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `Stufe` (`knoten`, `art`: `ring`/`gruppe`/`seite`) | `Step` (`node`, `type`: `ring`/`group`/`page`) | A step of the way                                                                                           |
-| `useRingWeg`                                       | `useRingPath`                                  | The way through the tree: returns `path`, `here`, `ring`, `ringIndex`, `layout`, `open`, `backTo`, `change` |
-| `useLage`                                          | `usePosition`                                  | Position `t`: `glide`, `coast` (was `auslaufen`), `stop`, `setT`, `now`                                     |
-| `useVerlauf`                                       | `useProgress`                                  | A change between page and wheel: `state` (`move`, `p`), `start`                                             |
-| `Griffrad`                                         | `GripWheel`                                    | A wheel a finger may hold (`placement`, `snap`, `tap`, `dt`)                                                |
-| `useGriff`                                         | `useGrip`                                      | Pointer handling for the wheels in one SVG                                                                  |
-| `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                               |
-| `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                 |
-| `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                           |
-| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                          |
+| Old                                                | New                                            | Meaning                                                                                                                   |
+| -------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `Stufe` (`knoten`, `art`: `ring`/`gruppe`/`seite`) | `Step` (`node`, `type`: `ring`/`group`/`page`) | A step of the way                                                                                                         |
+| `useRingWeg`                                       | `useRingPath`                                  | The way through the tree: returns `path`, `here`, `ring`, `ringIndex`, `layout`, `open`, `backTo`, `change`, `goTo` (new) |
+| `useLage`                                          | `usePosition`                                  | Position `t`: `glide`, `coast` (was `auslaufen`), `stop`, `setT`, `now`                                                   |
+| `useVerlauf`                                       | `useProgress`                                  | A change between page and wheel: `state` (`move`, `p`), `start`                                                           |
+| `Griffrad`                                         | `GripWheel`                                    | A wheel a finger may hold (`placement`, `snap`, `tap`, `dt`)                                                              |
+| `useGriff`                                         | `useGrip`                                      | Pointer handling for the wheels in one SVG                                                                                |
+| `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                                             |
+| `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                               |
+| `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                                         |
+| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                                        |
 
 `backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `isEntryState`, `isFragmentStep`, `locateEntry`, `currentEntryKey`, `browserNavigation`, `NavigationLike`); apps do not use it.
 
@@ -250,3 +250,16 @@ New, no old counterpart (mouse wheel support).
 | `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line |
 | `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)            |
 | `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms  |
+
+### route.ts, useNavigateTo.ts (navigation from outside)
+
+New, no old counterpart: `WheelNav` prop `navigateTo` (`{ node, nonce, force? }`, type `NavigateTo` in `props.ts`) shows a node
+from the app's code. `force` is reserved for a later leave check and has no effect yet.
+
+| New                                  | Meaning                                                                                                                                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routeTo`, `Route`, `RouteStep`      | The way through the rings to a node id (page, area or container), as a tap chain would build it; none for an unknown or empty id                                                                                                             |
+| `planGoTo`, `Plan`                   | What the wheels do for a route from where they are: nothing, a normal tap on the page (`open`), or `set` the way and the position (applied by `useRingPath`'s new `goTo`: replaces the way, sets the position, counts the step and the page) |
+| `isNewRequest`                       | The nonce rule: a request acts when its nonce differs from the last one taken (finite numbers only)                                                                                                                                          |
+| `useNavigateTo` (`useNavigateTo.ts`) | The hook behind the prop: once per nonce, waits while a transition runs, the last request wins                                                                                                                                               |
+| `NavigateTo`                         | Type of the prop: `node`, `nonce`, `force` (reserved)                                                                                                                                                                                        |

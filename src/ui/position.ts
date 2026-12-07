@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
+import type { Plan } from '../logic/route.ts';
 import { gesture, isPrimaryPress, TAP_MS } from '../logic/zones.ts';
 import { throwOff, wheelAngle, angleDiff, momentum } from '../logic/wheel.ts';
 import {
@@ -114,7 +115,25 @@ export function useRingPath(
     if (node.page) onPage(node.page);
   };
 
-  return { path, here, ring, ringIndex, layout, open, backTo, change };
+  /**
+   * Shows a node from outside (`planGoTo` decided how): the way is replaced as a tap chain would have
+   * built it, the wheels stand where the plan says. No animation of the page itself.
+   */
+  const goTo = (plan: Extract<Plan, { type: 'set' }>) => {
+    for (const s of plan.stack) tStack.current[s.index] = s.t;
+    position.stop();
+    // the top ring (no `t` in the plan) stands as it did when a deeper ring was opened from it
+    const t = plan.t ?? tStack.current[plan.path.length - 1];
+    if (t !== undefined) {
+      if (plan.glide) position.glide(t);
+      else position.setT(t);
+    }
+    setPath(plan.path);
+    if (plan.step) onStep();
+    if (plan.page) onPage(plan.page);
+  };
+
+  return { path, here, ring, ringIndex, layout, open, backTo, change, goTo };
 }
 
 /**

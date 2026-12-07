@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useBackGesture } from './useBackGesture.ts';
+import { useNavigateTo } from './useNavigateTo.ts';
 import { ratioOf, gearTrain, tipRadius } from '../logic/gears.ts';
 import { unfold, smooth } from '../logic/wheel.ts';
 import {
@@ -33,6 +34,7 @@ import {
 } from '../logic/ring.ts';
 import { restAfter, turnAngle, wheelIsZoom, wheelSteps } from '../logic/scroll.ts';
 import type { NavNode } from '../logic/tree.ts';
+import { planGoTo, routeTo } from '../logic/route.ts';
 import {
   assign,
   clear,
@@ -101,6 +103,7 @@ export function WheelNav({
   shortcutsStorageKey,
   rememberKey,
   rememberStorage,
+  navigateTo,
   texts: textOverrides,
 }: WheelNavProps) {
   const texts = useMemo(() => ({ ...DEFAULT_TEXTS, ...textOverrides }), [textOverrides]);
@@ -148,7 +151,7 @@ export function WheelNav({
   }, [withJump]);
   const targetId = withJump ? jumpTarget?.() : undefined;
   const { state: transition, start } = useProgress<Transition>(reducedMotion);
-  const { path, here, ringIndex, layout, open, backTo, change } = useRingPath(
+  const { path, here, ringIndex, layout, open, backTo, change, goTo } = useRingPath(
     tree,
     position,
     () => onStep?.(),
@@ -243,6 +246,15 @@ export function WheelNav({
     }
     openPage(k);
   };
+  // A request from outside (`navigateTo`): once per nonce, kept while a transition runs, the last one
+  // wins. The route is built on the first tree (`tree` is a start value only).
+  useNavigateTo(navigateTo, !!transition, (id, initial) => {
+    const route = routeTo(path[0]?.node ?? tree, id);
+    if (!route) return;
+    const plan = planGoTo(route, path, position.now.current, !initial);
+    if (plan.type === 'open') openPage(plan.k);
+    else if (plan.type === 'set') goTo(plan);
+  });
   const back = (i: number) => {
     if (transition) return;
     const k = backTo(i);

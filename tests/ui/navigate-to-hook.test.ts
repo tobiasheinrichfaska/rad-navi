@@ -1,0 +1,146 @@
+// Behaviour of useNavigateTo (nonce rule, queue while busy, last one wins) with React's hooks
+// replaced by a tiny runner; the browser behaviour is in CLAUDE.md (Chromium checks) and MT-10.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Ref = { current: unknown };
+const runner = {
+  refs: [] as Ref[],
+  effects: [] as Array<{ deps?: unknown[] | undefined }>,
+  ri: 0,
+  ei: 0,
+  pending: [] as Array<() => void>,
+};
+
+vi.mock('react', () => ({
+  useRef: (initial: unknown) => {
+    const i = runner.ri++;
+    return (runner.refs[i] ??= { current: initial });
+  },
+  useEffect: (fn: () => void, deps?: unknown[]) => {
+    const i = runner.ei++;
+    const prev = runner.effects[i];
+    const same =
+      prev &&
+      deps &&
+      prev.deps &&
+      deps.length === prev.deps.length &&
+      deps.every((d, k) => Object.is(d, prev.deps![k]));
+    if (same) return;
+    runner.pending.push(() => {
+      runner.effects[i] = { deps };
+      fn();
+    });
+  },
+}));
+
+import { useNavigateTo } from '../../src/ui/useNavigateTo.ts';
+import type { NavigateTo } from '../../src/ui/props.ts';
+
+function setup() {
+  const run = vi.fn();
+  let request: NavigateTo | undefined;
+  let busy = false;
+  const render = () => {
+    runner.ri = 0;
+    runner.ei = 0;
+    runner.pending = [];
+    useNavigateTo(request, busy, run);
+    runner.pending.forEach((f) => f());
+  };
+  return {
+    run,
+    render,
+    set(r: NavigateTo | undefined, b = busy) {
+      request = r;
+      busy = b;
+      render();
+    },
+  };
+}
+
+beforeEach(() => {
+  runner.refs = [];
+  runner.effects = [];
+});
+
+describe('useNavigateTo', () => {
+  it('without a request nothing runs', () => {
+    const t = setup();
+    t.set(undefined);
+    t.render();
+    expect(t.run).not.toHaveBeenCalled();
+  });
+
+  it('a request on the first render runs once, also over re-renders and the StrictMode double effect', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 });
+    t.render();
+    t.render();
+    expect(t.run.mock.calls).toEqual([['a', true]]);
+    // StrictMode: the effects of the first mount run again with the same refs
+    runner.effects = [];
+    t.render();
+    expect(t.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('says whether the request was there on the first render', () => {
+    const early = setup();
+    early.set({ node: 'a', nonce: 1 });
+    expect(early.run.mock.calls).toEqual([['a', true]]);
+    runner.refs = [];
+    runner.effects = [];
+    const late = setup();
+    late.set(undefined);
+    late.set({ node: 'a', nonce: 1 });
+    expect(late.run.mock.calls).toEqual([['a', false]]);
+  });
+
+  it('the same nonce does not act again, even with another node', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'b', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([['a', true]]);
+  });
+
+  it('a new nonce with the same node acts again', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'a', nonce: 2 });
+    expect(t.run.mock.calls).toEqual([
+      ['a', true],
+      ['a', false],
+    ]);
+  });
+
+  it('nonce 0 is a request like any other', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 0 });
+    expect(t.run).toHaveBeenCalledWith('a', true);
+  });
+
+  it('while busy it waits, the last request wins, it runs once when free', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'b', nonce: 2 }, true);
+    t.set({ node: 'c', nonce: 3 }, true);
+    expect(t.run).not.toHaveBeenCalled();
+    t.set({ node: 'c', nonce: 3 }, false);
+    expect(t.run.mock.calls).toEqual([['c', false]]);
+    t.render();
+    expect(t.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request that was dropped by the new nonce is gone even if the same node comes back', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'b', nonce: 2 }, true);
+    t.set({ node: 'b', nonce: 2 }, false);
+    expect(t.run.mock.calls).toEqual([['b', false]]);
+  });
+
+  it('a request that is not a number is ignored', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: Number.NaN });
+    expect(t.run).not.toHaveBeenCalled();
+  });
+});
