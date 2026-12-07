@@ -148,4 +148,30 @@ test.describe('keys in a shadow root', () => {
     await page.keyboard.press('ArrowRight');
     await expect(nav.sheet).toContainText('Page Avocado');
   });
+
+  test('Esc with the opening button in a shadow root closes the popover, not the page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&shadow=1&start=a/a2');
+    const button = page.getByRole('button', { name: 'Shadow popover button' });
+    await button.click();
+    const open = () =>
+      page.evaluate(() =>
+        document
+          .querySelector('[data-testid="shadow-host"]')
+          ?.shadowRoot?.querySelector('#sp')
+          ?.matches(':popover-open'),
+      );
+    expect(await open()).toBe(true);
+    // the focus is on the button inside the shadow root (the window sees the host as the target)
+    await page.keyboard.press('Escape');
+    await expect.poll(open).toBe(false);
+    await nav.quiet(13);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // with the popover closed, Esc closes the page again
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
 });

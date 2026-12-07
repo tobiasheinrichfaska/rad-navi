@@ -117,6 +117,28 @@ test.describe('back gesture', () => {
     expect(await nav.entryIndex).toBe(1);
   });
 
+  test('Forward after closing in the app lands on the stale entry: the wheel shows, one dead Back (known limitation)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.tapCurrent();
+    await nav.entryReady();
+    expect(await nav.entryIndex).toBe(1);
+    await page.keyboard.press('Escape'); // closed in the app: the entry goes (one step back)
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(0);
+
+    await page.goForward(); // the entry is still in the browser's forward history
+    await expect.poll(() => nav.entryIndex).toBe(1);
+    await nav.expectOpen(false); // no page: nothing in the app reacts, the wheel stays
+    expect(await page.evaluate(() => history.state?.radNavi)).toBe('page');
+    await page.goBack(); // the dead Back: it only moves back to the app's entry
+    await expect.poll(() => nav.entryIndex).toBe(0);
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+  });
+
   test('reload after closing: the remembered page opens again (the wheel itself is not stored)', async ({
     nav,
     page,

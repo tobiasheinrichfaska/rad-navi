@@ -8,7 +8,7 @@
 //                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
 //                     popover (button "Show popover")
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
-//                     "Shadow field"), a toast popover="manual" with a button inside (own=1, "Toast button")
+//                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
@@ -105,6 +105,12 @@ function ShadowField() {
           const input = document.createElement('input');
           input.setAttribute('aria-label', 'Shadow field');
           done.current.appendChild(input);
+          // a popover and the button that opens it, both inside the shadow root
+          const tpl = document.createElement('template');
+          tpl.innerHTML =
+            '<button type="button" popovertarget="sp">Shadow popover button</button>' +
+            '<div id="sp" popover="auto">Shadow popover text</div>';
+          done.current.appendChild(tpl.content);
         }
       }}
     />

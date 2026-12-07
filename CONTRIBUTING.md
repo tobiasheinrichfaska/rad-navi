@@ -21,6 +21,11 @@ By submitting code you confirm that you have read and accepted these terms.
 - Fork the repository, make your changes on a feature branch, then open a Pull Request.
 - Follow the existing code style and conventions documented in CLAUDE.md.
 - Keep Pull Requests focused — one logical change per PR.
+- Before opening a PR run `npm run typecheck`, `npm run format:check`, `npm test`, `npm run build` and
+  the browser tests `npm run e2e` (Chromium via Playwright). The browser tests use React's
+  development build by default; `RAD_NAVI_E2E_NODE_ENV=production npm run e2e` runs them against the
+  minified production build (CI runs the default; run the production one too for a change that touches
+  rendering).
 
 ## Code of Conduct
 

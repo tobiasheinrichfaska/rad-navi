@@ -40,6 +40,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   default reads `Previous page: Name` / `Next page: Name` (before: `Next to: Name` for both). A text of
   your own that ignores the argument keeps labelling both alike. The name is the one the wheels show
   (`pages[...].name` before the tree's).
+- Hub shortcuts are announced: `WheelTexts.shortcutAssigned(name)` / `shortcutRemoved` (optional,
+  English defaults) go to the top bar's `role="status"` region for a few seconds (they replace the
+  app's `status` line meanwhile) when a hub gets or loses its shortcut.
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.
@@ -72,6 +75,11 @@ npm run format:check
 npm run build       # what a Git-tag install runs (`prepare`), into dist/
 npm run e2e         # browser tests in Chromium (Playwright; `npx playwright install chromium` once)
 ```
+
+The browser tests bundle React's development build by default (on purpose: only it reports duplicate
+keys and bad props, and every test fails on a console error or warning). `RAD_NAVI_E2E_NODE_ENV=production
+npm run e2e` runs the same tests against the minified production build; CI runs the default, the weekly
+check and local runs before a release run both.
 
 ## Usage
 

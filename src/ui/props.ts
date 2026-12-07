@@ -48,11 +48,19 @@ export interface WheelTexts {
   readonly badged?: (name: string, badge: string) => string;
   /**
    * Label of the lower hub that jumps to the jump target, with the name the hub shows (so the
-   * accessible name contains the visible text, WCAG 2.5.3). Unreleased. The default is
+   * accessible name contains the visible text, WCAG 2.5.3). The default is
    * `Jump to the suggested page: Name`; when an app sets only `jumpToTarget` (its own words), the label
    * is `<jumpToTarget>: Name`. Optional, so apps that type a complete `WheelTexts` keep compiling.
    */
   readonly jumpToTargetNamed?: (name: string) => string;
+  /**
+   * Announced (the top bar's status region, for a few seconds) when a hub got the page `name` as its
+   * shortcut, by a tap, Shift+Enter or a drop: the lit gear is only visual. Replaces the app's `status`
+   * line meanwhile. Optional, so apps that type a complete `WheelTexts` keep compiling.
+   */
+  readonly shortcutAssigned?: (name: string) => string;
+  /** Announced the same way when a hub's shortcut was removed (Delete/Backspace or a drop on the idler gear). */
+  readonly shortcutRemoved?: string;
 }
 
 const DEFAULT_JUMP_TO_TARGET = 'Jump to the suggested page';
@@ -77,6 +85,8 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
   shortcutDelete: 'Remove shortcut',
   badged: (name, badge) => `${name}, ${badge}`,
   jumpToTargetNamed: (name) => `${DEFAULT_JUMP_TO_TARGET}: ${name}`,
+  shortcutAssigned: (name) => `Shortcut set to ${name}`,
+  shortcutRemoved: 'Shortcut removed',
 };
 
 /**
@@ -87,8 +97,10 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
  */
 export function mergeTexts(overrides: Partial<WheelTexts> | undefined): Required<WheelTexts> {
   const merged: Record<string, unknown> = { ...DEFAULT_TEXTS };
+  // Only the package's own text names are taken: an own key such as `__proto__` or `constructor` (a
+  // `texts` object from JSON.parse has such an own key) must not reach the result.
   for (const [key, value] of Object.entries(overrides ?? {}))
-    if (value !== undefined) merged[key] = value;
+    if (value !== undefined && Object.hasOwn(DEFAULT_TEXTS, key)) merged[key] = value;
   const own = overrides?.jumpToTarget;
   if (own !== undefined && overrides?.jumpToTargetNamed === undefined)
     merged['jumpToTargetNamed'] = (name: string) => `${own}: ${name}`;

@@ -144,15 +144,43 @@ function ownsKeysAt(target: unknown): boolean {
 }
 
 /**
- * Is any popover open in the target's document that Esc closes (`OPEN_ESC_POPOVER`; not `manual`)? Esc
- * closes it (light dismiss) even when the focus sits outside it, e.g. on the button that opened it, so
- * this Esc is the popover's, not the navigation's.
+ * Is any popover open that Esc closes (`OPEN_ESC_POPOVER`; not `manual`)? Esc closes it (light
+ * dismiss) even when the focus sits outside it, e.g. on the button that opened it, so this Esc is the
+ * popover's, not the navigation's. Asked in the target's document and in every shadow root around the
+ * target (a popover and its button in a shadow root are invisible to the document's `querySelector`);
+ * `path` (the composed path) adds the shadow roots on it. Each question runs on its own inside a
+ * try/catch (a browser without `:popover-open` throws and counts as no match).
  */
-function popoverOpenFor(target: unknown): boolean {
+function popoverOpenFor(target: unknown, path?: readonly unknown[]): boolean {
   if (typeof target !== 'object' || target === null) return false;
+  const roots = new Set<unknown>();
   const doc = (target as Partial<KeyTarget>).ownerDocument;
-  if (!doc || typeof doc.querySelector !== 'function') return false;
-  return safely(() => doc.querySelector(OPEN_ESC_POPOVER));
+  if (doc) roots.add(doc);
+  // up through the shadow roots the target sits in: its root, then its host's root, ...
+  let node: unknown = target;
+  for (let i = 0; i < 32 && typeof node === 'object' && node !== null; i++) {
+    const n = node as { getRootNode?: () => unknown };
+    let root: unknown;
+    try {
+      root = typeof n.getRootNode === 'function' ? n.getRootNode() : undefined;
+    } catch {
+      break;
+    }
+    if (typeof root !== 'object' || root === null || root === node) break;
+    roots.add(root);
+    node = (root as { host?: unknown }).host;
+  }
+  for (const el of path ?? []) {
+    // a shadow root on the composed path (nodeType 11)
+    if (typeof el === 'object' && el !== null && (el as { nodeType?: unknown }).nodeType === 11)
+      roots.add(el);
+  }
+  for (const root of roots) {
+    const r = root as { querySelector?: (s: string) => unknown };
+    if (typeof r.querySelector !== 'function') continue;
+    if (safely(() => r.querySelector?.(OPEN_ESC_POPOVER))) return true;
+  }
+  return false;
 }
 
 /**
@@ -170,7 +198,7 @@ export function keyboardAction(input: KeyInput, context: KeyContext): KeyAction 
   if (input.shiftKey === true) return null;
   if (!context.inScope) return null;
   if (ownsKeys(input.target, input.path)) return null;
-  if (input.key === 'Escape' && popoverOpenFor(input.target)) return null;
+  if (input.key === 'Escape' && popoverOpenFor(input.target, input.path)) return null;
   if (context.ownGesture?.() === true) return null;
   return action;
 }

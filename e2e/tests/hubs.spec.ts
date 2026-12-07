@@ -11,11 +11,30 @@ test.describe('hub shortcuts', () => {
     const hub = nav.hub('bottom');
     await expect(hub).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
     const g = await nav.gearCentre('bottom');
+    // record the lit state of the hub from now on (no polling for a 500 ms window in real time)
+    await page.evaluate(() => {
+      const seen: boolean[] = [];
+      (window as unknown as { __lit: boolean[] }).__lit = seen;
+      const check = () => {
+        const lit = !!document.querySelector('g[data-drop="bottom"][data-lit]');
+        if (seen[seen.length - 1] !== lit) seen.push(lit);
+      };
+      check();
+      new MutationObserver(check).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
     await page.mouse.click(g.x, g.y);
     await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado');
     await expect(hub).toContainText('Avocado'); // the hub shows the name at once
-    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached(); // lit blue ...
-    await expect(page.locator('g[data-drop="bottom"]')).toHaveCount(0, { timeout: 2000 }); // ... for a moment
+    // lit blue ... for a moment (not lit, lit, not lit again), waited for by the signal
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __lit: boolean[] }).__lit))
+      .toEqual([false, true, false]);
+    // a screen reader hears it, the lit gear is only visual
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await nav.expectOpen(false); // assigning does not open
 
     // turn the wheel elsewhere; the hub still points to Avocado
@@ -26,6 +45,31 @@ test.describe('hub shortcuts', () => {
     await page.mouse.click(g.x, g.y);
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('a container at the contact becomes the shortcut: a tap opens its ring; inside it the hub falls back', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.app('navigate', 'c');
+    await expect.poll(() => nav.current()).toMatch(/^(Cherry|Cocoa|Box|Cashew)$/);
+    await nav.settled();
+    for (let i = 0; i < 4 && (await nav.current()) !== 'Box'; i++) {
+      await page.keyboard.press('ArrowRight');
+      await nav.settled();
+    }
+    await nav.expectCurrent('Box');
+    const hub = nav.hub('bottom');
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y);
+    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Box'); // the container itself
+    await page.keyboard.press('ArrowLeft');
+    await nav.expectCurrent('Cocoa');
+    await page.mouse.click(g.x, g.y); // the shortcut opens the container's ring
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    // inside that ring the container is not on the shown level: the hub does not resolve it
+    await expect(hub).not.toHaveAttribute('aria-label', 'Shortcut to Box');
   });
 
   test('drop a carried hub on the other hub: the carried hub takes the page at the contact', async ({

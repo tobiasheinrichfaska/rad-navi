@@ -245,6 +245,7 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 | `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete` | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns    |
 | `WheelNav` props `rememberKey`, `rememberStorage`                                | Opt-in wiring: key and optional storage (default `browserStorage()`)                                    |
 | `WheelTexts.jumpToTargetNamed`                                                   | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`) |
+| `WheelTexts.shortcutAssigned`, `WheelTexts.shortcutRemoved`                      | Announced in the status region when a hub shortcut is set / removed (new, unreleased; English defaults) |
 | `WheelNav` prop `badge`, `WheelTexts.badged`                                     | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)          |
 
 ### badge.ts (counter pill on a ring piece)

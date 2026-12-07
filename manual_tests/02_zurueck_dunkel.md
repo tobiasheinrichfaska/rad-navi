@@ -35,6 +35,8 @@
 
 **Zusatzschritt (Neuladen mit offener Seite, ohne `rememberKey`):** Eine Seite öffnen, die Seite neu laden (das Rad ist zu sehen, keine Seite offen), dann Zurück. Bekannte Einschränkung: der Verlaufseintrag der Seite überlebt das Neuladen, ein erster Zurück-Druck bewirkt scheinbar nichts (er geht auf den Eintrag davor, dieselbe Ansicht), erst der zweite verlässt die App. Öffnet man danach wieder eine Seite, wird dieser Eintrag wiederverwendet; Zurück und App-Schließen verhalten sich dann wie gewohnt (kein zusätzlicher Eintrag). Notieren, falls abweichend.
 
+**Zusatzschritt (Vorwärts nach App-Schließen):** Eine Seite öffnen, per App-Zurück oder Esc schließen, dann im Browser Vorwärts (Taste oder langer Druck auf Zurück/Vorwärts). Bekannte Einschränkung: das Rad bleibt, nichts öffnet sich, aber der Browser steht auf dem alten Seiteneintrag; ein erster Zurück-Druck bewirkt scheinbar nichts (er geht auf den Eintrag davor), erst der zweite verlässt die App. Öffnet man danach wieder eine Seite, wird der Eintrag wiederverwendet (kein zusätzlicher Eintrag). Notieren, falls abweichend.
+
 ## MT-03: Hell und Dunkel
 
 **Vorbedingungen:** Gerät mit umschaltbarem Hell-/Dunkelmodus (Systemeinstellung).

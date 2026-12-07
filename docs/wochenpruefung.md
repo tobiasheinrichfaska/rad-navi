@@ -8,7 +8,10 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `npm run build`. Jede Abweichung melden; „nicht gelaufen“ heißt „nicht geprüft“.
    Zusätzlich die Browser-Tests `npm run e2e` (Playwright/Chromium, nicht Teil von `npm test`;
    braucht einen Chromium, siehe `CLAUDE.md` „Browser tests“). Ist keiner da, als „nicht gelaufen“
-   melden und den Status des CI-Jobs `E2E (Chromium)` angeben.
+   melden und den Status des CI-Jobs `E2E (Chromium)` angeben. Der Lauf nutzt Reacts Dev-Build
+   (Standard, gewollt: nur er meldet doppelte Keys und falsche Props); danach einen zweiten Lauf
+   gegen den minifizierten Production-Build: `RAD_NAVI_E2E_NODE_ENV=production npm run e2e`
+   (läuft nicht in der CI). Beide Läufe getrennt melden.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie

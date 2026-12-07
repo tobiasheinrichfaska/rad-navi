@@ -46,6 +46,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      # The default bundle is React's development build on purpose (duplicate keys and bad props are
+      # only reported there). The minified one: `RAD_NAVI_E2E_NODE_ENV=production npm run e2e`, run
+      # locally and in the weekly check, not here.
       - run: npm run e2e
       # what a failed browser test leaves (trace, screenshot, error context) to look at afterwards
       - name: Upload the Playwright output
