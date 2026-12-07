@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { NodeStorage } from '../logic/lastNode.ts';
+import type { CanLeave } from '../logic/leave.ts';
 import type { HubShortcuts } from '../logic/shortcuts.ts';
 import type { NavNode, PageTable } from '../logic/tree.ts';
 
@@ -69,8 +70,8 @@ export interface NavigateTo {
   /** Any number; the request acts when it differs from the last one taken (count up, or `Date.now()`). */
   readonly nonce: number;
   /**
-   * Reserved for a later "may I leave?" check: it will skip it. No effect in this version, so apps
-   * may already pass it.
+   * `true` skips the `canLeave` check for this request (the app knows that leaving is fine, for
+   * example because it has just saved). Without `canLeave`, or when no page is open, it changes nothing.
    */
   readonly force?: boolean | undefined;
 }
@@ -154,6 +155,26 @@ export interface WheelNavProps {
    * shows none. Without the prop nothing changes.
    */
   readonly badge?: ((node: NavNode) => string | undefined) | undefined;
+  /**
+   * "May I leave this page?" (unsaved input, a running upload): asked whenever an open page would be
+   * left for something else: the system's back gesture or button (Android back, iPhone swipe), the
+   * path bar, the small wheel, a neighbour button or swipe, and `navigateTo` (unless `force`). It
+   * gets `{ from, to }`: `from` the open page's node id, `to` the node that comes next (a page, or a
+   * container whose ring opens) or `null` when it goes back to the wheel. Answer `true` to leave;
+   * `false` stays; a `Promise<boolean>` lets the app ask first (its own dialog). A throw, a rejected
+   * promise or any answer other than `true` stays. Not asked: opening a page from the wheel, turning
+   * the wheels, closing a view inside the page (`useInnerLevel`), a `navigateTo` that changes nothing.
+   *
+   * While an answer is awaited another request to leave is dropped (the first dialog decides); the
+   * wheels stay usable, and an answer that arrives after the page changed (a `force` request, an
+   * unmount) is ignored. There is no timeout: a promise that never settles blocks leaving, so the
+   * app's dialog must always end. After "yes" `onStep`, `onPage` and `onOpenChange` fire as for any
+   * change. The system's back: the page's history entry is put back first, then the app is asked,
+   * so a "no" leaves the history as it was. Closing the tab or reloading is not covered
+   * (`beforeunload` is the app's). After a "no" to a multi-step jump (`history.go(-n)`) the page
+   * stays, but its entry now sits after the entry jumped to. Without the prop nothing changes.
+   */
+  readonly canLeave?: CanLeave | undefined;
   /** Texts; missing ones come from `DEFAULT_TEXTS`. */
   readonly texts?: Partial<WheelTexts> | undefined;
 }

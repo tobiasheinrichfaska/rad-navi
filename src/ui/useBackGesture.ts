@@ -1,7 +1,8 @@
 // The system's back (Android's back gesture or button, a swipe in the iPhone app) while a page of the
 // wheel is open: one level back, not out of the app. Opening a page leaves one entry in the
 // browser's history; closing it by the app's own "Back" takes that entry away again. A view open
-// inside the page (innerLevels) closes first.
+// inside the page (innerLevels) closes first. With a `guard` (prop `canLeave`) the entry is pushed
+// back first and the page only closes when the guard lets it.
 import { useEffect, useRef } from 'react';
 import { closeInnerLevel } from './innerLevels.ts';
 import {
@@ -13,14 +14,26 @@ import {
   locateEntry,
 } from './backEntry.ts';
 
-export function useBackGesture(open: string | null, back: () => void): void {
+export function useBackGesture(
+  open: string | null,
+  back: () => void,
+  /**
+   * Asks whether the page may close; gets the closing as `go`. Without it (the default) the page
+   * closes at once. The page's entry is pushed again before the question, so a "no" (or a pending
+   * answer) leaves the history as it was; a "yes" closes through the usual path (`history.back()`
+   * for the entry just pushed).
+   */
+  guard?: (go: () => void) => void,
+): void {
   const entry = useRef(false);
   const ownBack = useRef(false);
   const entryHref = useRef('');
   const entryKey = useRef<string | undefined>(undefined);
   const current = useRef(back);
+  const guarding = useRef(guard);
   useEffect(() => {
     current.current = back;
+    guarding.current = guard;
   });
   useEffect(() => {
     if (open && !entry.current) {
@@ -53,6 +66,15 @@ export function useBackGesture(open: string | null, back: () => void): void {
         // a view inside the page closed — the page stays, and so does its entry
         history.pushState(ENTRY, '');
         entryKey.current = currentEntryKey(browserNavigation());
+        return;
+      }
+      const ask = guarding.current;
+      if (ask) {
+        // the entry the gesture popped comes back before anything is asked: a "no" leaves the
+        // history as it was; a "yes" closes the page, and the effect above removes this entry again
+        history.pushState(ENTRY, '');
+        entryKey.current = currentEntryKey(browserNavigation());
+        ask(() => current.current());
         return;
       }
       entry.current = false;

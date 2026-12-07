@@ -7,7 +7,7 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
 Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
-`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code) und MT-11 (Zähler `badge` auf den Stücken) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
+`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken) und MT-12 (Verlassen-Schutz `canLeave`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Testdateien
 
@@ -106,3 +106,34 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 7: Der Screenreader sagt den Namen mit dem vollen Zähler (Standard „Name, 3“, bei gesetztem `texts.badged` die Formulierung der App), auch bei Stücken, die keine Pille zeigen; die Pille selbst wird nicht zusätzlich vorgelesen.
 - 8: Die Pille ist wie der Name abgedunkelt.
 - Bekannte Grenze: Die Seitenansicht (Pfadleiste, kleines Rad, Nachbar-Buttons) zeigt keine Zähler. Am Berührpunkt der beiden Ringe können die Pillen eines Seiten- und eines Bereichsstücks nahe beieinander liegen.
+
+## MT-12: Verlassen-Schutz (`canLeave`)
+
+**Vorbedingungen:** App, die die Prop `canLeave` setzt, mit einer Seite, die ungespeicherte Eingaben hat (die App zeigt dann einen eigenen Bestätigungsdialog „Verwerfen?“), und mindestens zwei Seiten im selben Bereich. Ein Telefon (Android mit Zurück-Geste und -Taste, iPhone mit Wisch vom Rand) oder Desktop-Browser mit Zurück-Taste. Einmal mit sofortiger Antwort (ohne Dialog, z. B. nichts geändert) und einmal mit Dialog testen.
+
+**Schritte:**
+
+1. Eine Seite öffnen, eine Eingabe machen (ungespeichert), dann die System-Zurück-Geste (Android: Geste und Taste; iPhone: Wisch vom Rand; Desktop: Zurück-Taste). Im Dialog „Bleiben“ wählen.
+2. Wie 1, im Dialog „Verwerfen“ wählen.
+3. Wie 1, aber zweimal schnell hintereinander zurück, bevor der Dialog beantwortet ist.
+4. Mit der ungespeicherten Eingabe die Pfadleiste oben (einen Schritt davor), das kleine Rad unten, den Nachbar-Button und das seitliche Wischen zur Nachbarseite benutzen, jeweils „Bleiben“, danach noch einmal mit „Verwerfen“.
+5. Aus dem App-Code zu einer anderen Seite wechseln (`navigateTo`), erst ohne, dann mit `force`.
+6. Während der Dialog offen ist, einen zweiten Wechsel auslösen (zweites Zurück, Antippen der Pfadleiste).
+7. Ohne ungespeicherte Eingabe (Check antwortet sofort mit `true`) zurück, Pfadleiste, Nachbar und Wischen benutzen.
+8. Aus dem Rad eine Seite öffnen und das Rad drehen (mit gesetztem `canLeave`).
+9. Nach 1 („Bleiben“) und nach 2 („Verwerfen“) in der Reihenfolge der Verlaufseinträge weiter zurückgehen.
+10. „Bewegung reduzieren“ einschalten und 1 und 2 wiederholen.
+
+**Erwartet:**
+
+- 1: Der Dialog der App erscheint; nach „Bleiben“ steht die Seite unverändert da (Eingabe noch da), die App wird nicht verlassen und kein Seitenwechsel ist zu sehen. Eine weitere Zurück-Geste fragt erneut.
+- 2: Die Seite schließt sich wie ohne `canLeave`, das Rad ist zu sehen, ein weiteres Zurück verlässt erst dann die App.
+- 3: Es erscheint nur ein Dialog; nach der Antwort passiert nur ein Schritt (die Seite schließt oder bleibt), die App wird nicht verlassen.
+- 4: Bei „Bleiben“ bleibt die Seite offen, bei „Verwerfen“ geschieht der Wechsel (Pfadleiste/kleines Rad: zum Rad, Nachbar/Wischen: zur Nachbarseite); der Dialog kommt jedes Mal, auch beim Wischen (kein Gummiband, nichts springt).
+- 5: Ohne `force` fragt die App, mit `force` wechselt die Seite ohne Dialog.
+- 6: Der zweite Wunsch wird verworfen (kein zweiter Dialog, kein Wechsel nach der Antwort auf den ersten außer dem ersten Wunsch).
+- 7: Alles geschieht ohne Verzögerung wie ohne `canLeave`.
+- 8: Öffnen und Drehen werden nie gefragt.
+- 9: Die Zahl der Zurück-Schritte bis zum Verlassen der App ist nach „Bleiben“ und „Verwerfen“ die gleiche wie ohne `canLeave` (kein zusätzlicher und kein fehlender Eintrag).
+- 10: Unverändert.
+- Bekannte Grenzen: Schließen des Tabs und Neuladen werden nicht abgefangen (`beforeunload` ist Sache der App). Ein Sprung über mehrere Verlaufseinträge (lang drücken auf Zurück) wird ebenfalls gefragt; nach „Bleiben“ steht der Eintrag der Seite hinter dem Ziel des Sprungs (die Adresse zeigt dessen URL). Ein Dialog, der nie endet, sperrt jedes Verlassen. Unter iOS kann die Wisch-Vorschau kurz die vorige Seite zeigen, auch wenn dann „Bleiben“ gewählt wird.

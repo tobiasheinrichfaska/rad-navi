@@ -64,8 +64,8 @@ notification, a search hit). `node` is a node id: a page opens, an area turns th
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
 animation the request waits (the last one wins). A page that is open already stays; page to page adds
-no history entry, the first open from the wheel adds one like a tap. `force` is reserved for a later
-"may I leave?" check and has no effect yet. Without the prop nothing changes.
+no history entry, the first open from the wheel adds one like a tap. `force: true` skips the
+`canLeave` check (see below) for that request. Without the prop nothing changes.
 
 ```tsx
 import { useState } from 'react';
@@ -91,6 +91,53 @@ export function App({ link }: { link?: string }) {
 ```
 
 `tree` is a start value only: to show a new tree, remount `WheelNav` with a new `key`.
+
+**Ask before leaving a page (optional):** pass `canLeave={(change) => boolean | Promise<boolean>}` to
+be asked whenever an open page would be left for something else: the system's back (Android back,
+iPhone swipe, the browser's back button), the path bar, the small wheel, a neighbour button or swipe,
+and `navigateTo` (unless it says `force: true`). `change` is `{ from, to }`: `from` the open page's
+node id, `to` the node that comes next (a page, or a container whose ring opens), or `null` when it
+goes back to the wheel. Answer `true` to leave. `false` stays; so does a throw, a rejected promise
+or any answer other than `true`. An answer may come later (`Promise<boolean>`, your own dialog); the
+page stays until then. Not asked: opening a page from the wheel, turning the wheels, closing a view
+inside the page (`useInnerLevel`) or a `navigateTo` that changes nothing. While an answer is awaited
+another request to leave is dropped (the first dialog decides), and an answer that arrives after
+the page changed (a `force` request) or after the component unmounted is ignored. The wheels are
+never locked by the question, but there is **no timeout**: a promise that never settles blocks
+leaving, so your dialog must always end. For the system's back the page's history entry is put back
+first and then you are asked, so a "no" leaves the history as it was. Not covered: closing the tab
+or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
+long-press back menu) is asked too, and a "yes" lands on the entry that was chosen; after a "no" the
+page stays but its entry now sits after the entry jumped to (the address shows that entry's url, the
+entries after it are gone). Without the prop nothing changes.
+
+```tsx
+import { useRef, useState } from 'react';
+import { WheelNav, type NavNode } from 'rad-navi';
+
+declare const tree: NavNode;
+declare function confirmDiscard(): Promise<boolean>; // your own dialog, ends with yes or no
+
+export function Editor() {
+  const [dirty, setDirty] = useState(false);
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
+  return (
+    <WheelNav
+      tree={tree}
+      pageFor={() => <button onClick={() => setDirty(true)}>Edit</button>}
+      canLeave={({ from, to }) => {
+        if (!dirtyNow.current) return true; // nothing to lose: leave at once
+        console.log(`leaving ${from} for ${to ?? 'the wheel'}`);
+        return confirmDiscard().then((yes) => {
+          if (yes) setDirty(false);
+          return yes;
+        });
+      }}
+    />
+  );
+}
+```
 
 **Counters on the pieces (optional):** pass `badge={(node) => text}` to show a short text per node (a
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
