@@ -114,7 +114,7 @@ export function Ring({
               onKeyDown: (e: KeyboardEvent) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  s.choose?.();
+                  if (!e.repeat) s.choose?.(); // a held key acts once
                 }
               },
               onFocus: (e: FocusEvent) => {

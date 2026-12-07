@@ -14,8 +14,13 @@ export interface WheelTexts {
   readonly jumpToTarget: string;
   /** Appended to the label of a planned piece (screen readers). */
   readonly planned: string;
-  /** Label of the button to the page beside this one. */
-  readonly neighbour: (name: string) => string;
+  /**
+   * Label of the button to the page beside this one (screen readers; `name` is the page's name as the
+   * wheels show it). `direction` says which button it is: `'previous'` (left) or `'next'` (right). The
+   * default says it (`Previous page: Name`, `Next page: Name`); a text that ignores the second
+   * argument, as every `(name) => …` written before it existed does, labels both buttons alike.
+   */
+  readonly neighbour: (name: string, direction?: 'previous' | 'next') => string;
   /** Label of the small wheel that goes one level back. */
   readonly backTo: (name: string) => string;
   /** Placeholder of a planned page. */
@@ -43,7 +48,12 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
   path: 'Path',
   jumpToTarget: 'Jump to the suggested page',
   planned: ' (planned)',
-  neighbour: (name) => `Next to: ${name}`,
+  neighbour: (name, direction) =>
+    direction === 'previous'
+      ? `Previous page: ${name}`
+      : direction === 'next'
+        ? `Next page: ${name}`
+        : `Next to: ${name}`,
   backTo: (name) => `Back to ${name}`,
   placeholderPlanned: 'This page is planned and will come later.',
   placeholder: (name) => `The page “${name}” will go here.`,
@@ -117,7 +127,12 @@ export interface WheelNavProps {
   readonly status?: string | undefined;
   /** An extra hub button (the upper hub; the lower one too while there is no jump target). */
   readonly extraAction?: ExtraAction | undefined;
-  /** CSS selector of fields on a page that handle touch themselves: no page swipe starts on them. */
+  /**
+   * CSS selector of fields on a page that handle touch themselves: no page swipe starts on them (and
+   * with `keyboardEscape` / `keyboardArrows` the keys rest inside them). Not needed for a `canvas`,
+   * `video`, a text field (`input`, `textarea`, `select`) or a box that scrolls sideways itself (`overflow-x: auto|scroll`
+   * and wider than shown): those are left alone anyway.
+   */
   readonly ownGestureSelector?: string | undefined;
   /**
    * Shortcuts on the two hub gears (node ids), the start value. Drag a hub gear onto the other one to
@@ -137,7 +152,7 @@ export interface WheelNavProps {
    * Opt-in: with a key the package remembers the page that was open (only its node id) in
    * localStorage and opens there on the next start if the page still exists in the tree, else on the
    * first page. `startNode` wins over it when the tree has it. Only pages of the top ring are stored. Blocked or missing storage is tolerated. Without a key
-   * nothing is stored.
+   * nothing is stored. A page is written when it changes, not on every render.
    */
   readonly rememberKey?: string | undefined;
   /**
@@ -213,7 +228,8 @@ export interface WheelNavProps {
    * `separator` and a few more), inside a `canvas`, `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
-   * `popover` is open (it closes it, the page stays open). The key is only
+   * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
+   * open). A `popover="manual"` (a toast or tooltip the app manages itself) does not hold Esc back. The key is only
    * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
    * without the prop (or `false`) none is registered and nothing changes.
    */

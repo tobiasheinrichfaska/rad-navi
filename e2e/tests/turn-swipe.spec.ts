@@ -122,9 +122,9 @@ test.describe('touch', () => {
 
   test('the neighbour buttons beside the open page change it too', async ({ nav, page }) => {
     await nav.goto('start=a/a2');
-    await page.getByRole('button', { name: 'Next to: Avocado' }).click();
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click();
     await expect(nav.sheet).toContainText('Page Avocado');
-    await page.getByRole('button', { name: 'Next to: Apricot' }).click();
+    await page.getByRole('button', { name: 'Previous page: Apricot' }).click();
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 });

@@ -48,7 +48,7 @@ export class Nav {
     return this.page.locator(`svg g[data-hub="${which}"]`);
   }
   /** Calls the app hook: window.__app.<method>(...args). */
-  async app<K extends 'navigate' | 'request' | 'setBadges' | 'setLeave'>(
+  async app<K extends 'navigate' | 'request' | 'setBadges' | 'setLeave' | 'resolve'>(
     method: K,
     ...args: Parameters<AppApi[K]>
   ): Promise<void> {
@@ -56,6 +56,9 @@ export class Nav {
       ([m, a]) => (window.__app[m as K] as (...x: unknown[]) => void)(...(a as unknown[])),
       [method, args] as const,
     );
+  }
+  get storeWrites(): Promise<number> {
+    return this.page.evaluate(() => window.__storeWrites);
   }
   get leaveCalls(): Promise<string[]> {
     return this.page.evaluate(() => window.__leaveCalls.slice());
@@ -100,7 +103,7 @@ export class Nav {
       frames,
     );
   }
-  /** Waits until the app's canLeave has answered `n` slow questions (see the harness). */
+  /** Waits until the app's canLeave has answered `n` held or slow questions (see the harness). */
   async answered(n: number): Promise<void> {
     await expect.poll(() => this.page.evaluate(() => window.__leaveAnswers)).toBe(n);
   }
@@ -266,5 +269,6 @@ export interface AppApi {
   navigate: (node: string, force?: boolean) => void;
   request: (node: string, nonce: number, force?: boolean) => void;
   setBadges: (badges: Record<string, string>) => void;
-  setLeave: (mode: 'yes' | 'no' | 'async-yes' | 'async-no' | 'slow-yes') => void;
+  setLeave: (mode: 'yes' | 'no' | 'async-yes' | 'async-no' | 'held-yes') => void;
+  resolve: () => void;
 }
