@@ -47,4 +47,21 @@ test.describe('layout', () => {
     await nav.quiet();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
+
+  test('the placeholder of a page without app content does not scroll the app behind either', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('tall=1&noreal=1&start=a/a2');
+    // (`nav.isOpen` looks for the light sheet of app content, which the placeholder has not)
+    await nav.entryReady();
+    await expect(page.locator('[data-page-scroll]')).toHaveCount(0); // the placeholder, not app content
+    const placeholder = page.locator('[data-placeholder]');
+    await expect(placeholder).toHaveCSS('overscroll-behavior-y', 'contain');
+    await page.mouse.move(195, 400);
+    await page.mouse.wheel(0, 600);
+    await page.mouse.wheel(0, 5000);
+    await nav.quiet();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
 });

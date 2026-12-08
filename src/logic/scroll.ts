@@ -59,6 +59,17 @@ export function turnAngle(steps: number, dx: number, pageAngle: number): number 
 }
 
 /**
+ * Does the wheel under the pointer take this wheel event (the page behind must not scroll along)?
+ * Yes for every event with a vertical travel off the middle line, also when it only adds to the
+ * leftover of a touchpad and turns nothing yet. No for `deltaY` 0 (or a non-finite one) and in the
+ * dead zone around the middle line: those stay the page's. Zoom and sideways events are decided
+ * before (`wheelIsZoom`, `wheelIsSideways`).
+ */
+export function wheelIsTaken(deltaY: number, dx: number): boolean {
+  return Number.isFinite(deltaY) && deltaY !== 0 && Math.abs(dx) >= DEAD_ZONE;
+}
+
+/**
  * Wheel events with Ctrl or Meta held are the browser's zoom (also a touchpad pinch, which arrives
  * as Ctrl+wheel): the wheel navigation must neither turn on them nor block them.
  */

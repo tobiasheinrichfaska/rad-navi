@@ -20,6 +20,7 @@
 12. Mauszeiger auf ein Rad setzen und auf dem Touchpad seitwärts wischen, auch schräg mit kleinem senkrechtem Anteil (deltaX deutlich größer als deltaY); danach eine normale senkrechte Raste.
 13. Mauszeiger bis etwa 5 px neben die senkrechte Mittellinie eines Rads setzen und das Mausrad drehen.
 14. Mauszeiger auf ein Rad setzen und fünf Rasten schnell nacheinander drehen (bei einer Maus mit 120-px-Rasten, falls vorhanden).
+15. Auf einem Touchpad: Mauszeiger auf die rechte Hälfte des oberen Rads setzen und mit zwei Fingern ganz langsam und wenig nach unten wischen (zusammen weniger als eine Seite), bei einer scrollbaren Seite hinter den Rädern.
 
 **Erwartet:**
 
@@ -35,4 +36,5 @@
 - Schritt 11 und 12 (horizontales Scrollen, Touchpad seitwärts): keine Drehung, die Seite oder der Browser behält das Ereignis (seitliches Scrollen, Verlaufs-Wischen), auch der kleine senkrechte Anteil zählt nicht als Raste und summiert sich nicht zu einer Seite auf. Ein schräges Wischen mit gleich großen Anteilen zählt als senkrecht. Die nächste normale senkrechte Raste dreht wieder genau eine Seite.
 - Schritt 13: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
 - Schritt 14: genau fünf Seiten, unabhängig von der Rastengröße.
+- Schritt 15: auch die kleinen Wischbewegungen, die noch keine Seite weiterdrehen, werden vom Rad übernommen: die Seite hinter den Rädern scrollt nicht mit. Nach genug Strecke dreht das Rad um eine Seite.
 - Auf einem Touchpad drehen kleine Wischbewegungen erst nach einer gewissen Strecke weiter.

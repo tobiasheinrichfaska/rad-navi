@@ -149,6 +149,7 @@ export function Placeholder({
 }) {
   return (
     <div
+      data-placeholder=""
       style={{
         height: '100%',
         display: 'flex',
@@ -156,6 +157,13 @@ export function Placeholder({
         gap: 12,
         padding: '0 12px 12px',
         boxSizing: 'border-box',
+        // a scroll container like the real page's: a wheel or a drag over it does not scroll the app
+        // behind (the same rule as `data-page-scroll` in WheelNav)
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
+        // the swipe area's horizontal pan claim must reach the touch inside this scroll container (see
+        // `SwipeArea` in WheelNav): touch-action stops being inherited at a scroller
+        touchAction: 'pan-y pinch-zoom',
       }}
     >
       <div

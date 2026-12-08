@@ -44,9 +44,30 @@ function bracePairs(text: string): Map<number, number> {
 }
 
 /**
+ * Where the JSX opening tag that starts at `from` ends: its closing `>`, with the braces of prop
+ * values skipped as a whole and quoted attribute values skipped too (a `>` inside
+ * `aria-label="a > b"` does not end the tag).
+ */
+function tagEnd(text: string, from: number, pairs: Map<number, number>): number {
+  let end = from;
+  while (end < text.length && text[end] !== '>') {
+    const c = text[end];
+    if (c === '{') {
+      const close = pairs.get(end);
+      end = close === undefined ? end + 1 : close + 1;
+    } else if (c === '"' || c === "'") {
+      const close = text.indexOf(c, end + 1);
+      end = close < 0 ? text.length : close + 1;
+    } else end++;
+  }
+  return end;
+}
+
+/**
  * The element the role at `at` belongs to: for `role="button"` the JSX opening tag around it (from
- * its `<tag` to its closing `>`, braces of prop values skipped as a whole), for `role: 'button'` the
- * object literal around it (the smallest `{ ... }` holding it).
+ * its `<tag` to its closing `>`), for `role: 'button'` the object literal around it (the smallest
+ * `{ ... }` holding it). A `<` that is a comparison or a generic (`a<b`, `Array<T>`, a letter or
+ * `)` / `]` right before it) does not start a tag, and a tag that ends before the role is not the one.
  */
 function elementAround(text: string, at: number): string {
   const pairs = bracePairs(text);
@@ -56,13 +77,13 @@ function elementAround(text: string, at: number): string {
       if (from < at && to > at && (!best || from > best[0])) best = [from, to];
     return best ? text.slice(best[0], best[1] + 1) : '';
   }
-  const start = text.slice(0, at).search(/<[A-Za-z][\w.]*(?=[^<]*$)/);
-  let end = at;
-  while (end < text.length && text[end] !== '>') {
-    const close = text[end] === '{' ? pairs.get(end) : undefined;
-    end = close === undefined ? end + 1 : close + 1;
+  const starts = [...text.slice(0, at).matchAll(/(?<![\w)\]])<[A-Za-z][\w.]*/g)].reverse();
+  for (const m of starts) {
+    const start = m.index ?? 0;
+    const end = tagEnd(text, start, pairs);
+    if (end >= at) return text.slice(start, end + 1);
   }
-  return start < 0 ? '' : text.slice(start, end + 1);
+  return '';
 }
 
 describe('Navigation: no boxes around fields', () => {
@@ -111,6 +132,39 @@ describe('Navigation: no boxes around fields', () => {
     expect(elementAround(obj, obj.indexOf('role'))).toMatch(/NO_BOX/);
     const bare = `const a = { role: 'button', tabIndex: 0 }; const b = { style: NO_BOX };`;
     expect(elementAround(bare, bare.indexOf('role'))).not.toMatch(/NO_BOX/);
+  });
+
+  it('the element finder is not fooled by a > in a quoted value or by a comparison before the role', () => {
+    // a `>` inside a quoted attribute value does not end the tag (NO_BOX comes after it)
+    const quoted = `<g aria-label="go > on" role="button" style={NO_BOX}>x</g>`;
+    expect(elementAround(quoted, quoted.indexOf('role'))).toMatch(/NO_BOX/);
+    const single = `<g title='a > b' role="button" style={NO_BOX}>x</g>`;
+    expect(elementAround(single, single.indexOf('role'))).toMatch(/NO_BOX/);
+    // a quoted value that holds the word does not make the next tag's NO_BOX count
+    const none = `<g aria-label="a > b" role="button">x</g><i style={NO_BOX} />`;
+    expect(elementAround(none, none.indexOf('role'))).not.toMatch(/NO_BOX/);
+    // `a<b` inside a prop value before the role does not start a tag
+    const lt = `<g onClick={() => a<b && go()} role="button" style={NO_BOX}>x</g>`;
+    expect(elementAround(lt, lt.indexOf('role'))).toMatch(/^<g onClick/);
+    expect(elementAround(lt, lt.indexOf('role'))).toMatch(/NO_BOX/);
+    const lt2 = `<g data-x={n<m ? 1 : 2} role="button">x</g><i style={NO_BOX} />`;
+    expect(elementAround(lt2, lt2.indexOf('role'))).not.toMatch(/NO_BOX/);
+    // a generic type before the tag is no tag either
+    const generic = `const x: Array<Foo> = [];\n<g role="button" style={NO_BOX}>x</g>`;
+    expect(elementAround(generic, generic.indexOf('role'))).toMatch(/^<g role/);
+  });
+
+  it('the real <button>s of the frame and the small wheel keep the default keyboard focus ring (out of scope of the NO_BOX rule)', () => {
+    // The rule above is for the fields drawn on the wheels (SVG groups): there a rectangular ring or
+    // tap box would sit around a wedge. The path bar buttons (Frame.tsx) and the small wheel
+    // (MiniWheel.tsx) are real <button>s on the opaque frame, where the browser's own focus ring is
+    // what a keyboard user needs, so they must NOT switch it off. The frame still passes the
+    // transparent tap highlight down to them (tested above).
+    for (const name of ['Frame.tsx', 'MiniWheel.tsx']) {
+      const text = source(name);
+      expect(text, name).toMatch(/<button\b/);
+      expect(text, name).not.toMatch(/\.\.\.NO_BOX|outline/);
+    }
   });
 
   it('the neighbour buttons have a focus contour on :focus-visible only, no box otherwise', () => {

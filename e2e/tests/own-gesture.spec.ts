@@ -52,6 +52,19 @@ test.describe('own gesture: swipe', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 
+  test('a box that scrolls sideways still scrolls by touch (the swipe area claims no sideways pan for it)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&start=a/a2');
+    const box = await page.getByTestId('scroller').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await expect
+      .poll(() => page.getByTestId('scroller').evaluate((el) => el.scrollLeft))
+      .toBeGreaterThan(50);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a box that does not overflow is not an own gesture (a swipe on it still turns the page)', async ({
     nav,
     page,

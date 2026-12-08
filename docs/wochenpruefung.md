@@ -28,7 +28,11 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    „nicht geprüft“ melden und die übrigen Punkte von Nr. 3 von Hand (Dateien und Historie) ausführen.
    Der Guard prüft `src/` sowie README, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, FEATURES_REQUIRED.md,
    `docs/`, `manual_tests/`, `tests/` und `e2e/` (nicht die Testdatei selbst); er gibt nur den
-   Dateinamen aus, nie das Wort.
+   Dateinamen aus, nie das Wort. Eine gesetzte, aber unbrauchbare Variable (leerer Wert, nur Kommas,
+   leere oder unlesbare Datei) lässt den Lauf laut scheitern. **Nicht vom Guard erfasst:** `scripts/`,
+   `.github/`, `package.json`, `package-lock.json`, `LICENSE`, `LICENSE_COMMERCIAL.md`,
+   `playwright.config.ts`, `vitest.config.ts` und die übrigen Konfigurationsdateien sowie die
+   Git-Historie: diese von Hand nach den Wörtern der privaten Liste durchsuchen (zusammen mit Nr. 3).
 5. **Konfiguration:** `.github/workflows/` (Rechte, feste Major-Version der Actions (z. B. `@v7`), keine
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?

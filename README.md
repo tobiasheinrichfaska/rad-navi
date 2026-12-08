@@ -24,6 +24,15 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   is a page deeper in the tree (a ring in a ring) now opens there.
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page, touchpad deltas add up (`restAfter`).
+- Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
+  the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
+  event that completed a page was taken).
+- Open pages: the page scroller stops scroll chaining (`overscroll-behavior: contain`: scrolling to
+  its end no longer scrolls the app behind), the placeholder of a page without app content does the
+  same, and the page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
+  full Chromium no longer takes a rightward swipe for its history swipe and closes the page. The
+  wheel's size is measured before the first paint (no flash of the wrong size).
+- `npm run build` removes `dist/` first, so no file of a renamed source stays behind.
 - `tree` is a start value only (a later new `tree` prop is ignored; remount with a new `key`).
 - Back gesture: `#fragment` links inside an open page no longer close it; the page's history entry is
   found through the Navigation API and reused after a reload.

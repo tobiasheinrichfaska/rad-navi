@@ -27,7 +27,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "e2e": "playwright test",
-    "build": "tsc -p tsconfig.build.json && node scripts/fix-declarations.mjs",
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && node scripts/fix-declarations.mjs",
     "prepare": "npm run build"
   },
   "peerDependencies": {

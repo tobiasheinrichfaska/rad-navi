@@ -42,6 +42,7 @@ import {
   restAfter,
   turnAngle,
   wheelIsSideways,
+  wheelIsTaken,
   wheelIsZoom,
   wheelSteps,
 } from '../logic/scroll.ts';
@@ -550,9 +551,13 @@ export function WheelNav({
     const turn = wheelSteps(restAfter(w, e.timeStamp), e.deltaY, e.deltaMode);
     w.rest = turn.rest;
     w.seen = e.timeStamp;
-    const angle = turnAngle(turn.steps, e.clientX - box.left - wheel.cx, pageWidth(layout));
-    if (angle === 0) return; // nothing turns: the event stays untouched, the page scrolls as usual
+    const dx = e.clientX - box.left - wheel.cx;
+    // the wheel takes the event even when it only adds to the leftover of a touchpad (the page behind
+    // must not scroll along); in the dead zone and without a vertical travel it stays the page's
+    if (!wheelIsTaken(e.deltaY, dx)) return;
     e.preventDefault();
+    const angle = turnAngle(turn.steps, dx, pageWidth(layout));
+    if (angle === 0) return; // nothing turns yet
     // notches in quick succession add up to the place already on its way
     const quick = followsQuickly(w.at, e.timeStamp);
     const base = quick ? w.target : position.now.current;
@@ -684,6 +689,8 @@ export function WheelNav({
                     overflowY: whole ? 'hidden' : 'auto',
                     // the scroll container: scrolling to its end does not scroll the app behind
                     overscrollBehavior: 'contain',
+                    // as on the swipe area: the claim of the horizontal pan does not pass a scroller
+                    touchAction: 'pan-y pinch-zoom',
                     WebkitOverflowScrolling: 'touch',
                   }}
                 >
@@ -1100,7 +1107,15 @@ function SwipeArea({
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
   return (
     <div
-      style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
+      style={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        // the page claims the horizontal pan for its swipe: a full Chromium would take a rightward drag
+        // for its history swipe ("back") and close the page; a box that scrolls sideways inside keeps
+        // its own scroll, and pinch zoom stays
+        touchAction: 'pan-y pinch-zoom',
+      }}
       onTouchStart={(e) => {
         const p = e.touches[0];
         // `e.target` is the shadow host when the touch began inside a shadow root: the first entry of

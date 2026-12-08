@@ -4,6 +4,7 @@
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
+//   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
 //   own=1             ownGestureSelector=".own-gesture"; the pages get a sideways scrolling box, a canvas,
 //                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
 //                     popover (button "Show popover")
@@ -123,6 +124,7 @@ function ShadowField() {
 }
 
 function pageFor(page: string) {
+  if (q.get('noreal')) return undefined; // the app has no content for any page: the placeholder
   if (page === 'b3') return <Detail />;
   if (page === 'b2') return <Anchors />;
   return (
