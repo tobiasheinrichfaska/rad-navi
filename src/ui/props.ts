@@ -164,7 +164,12 @@ export interface WheelNavProps {
   readonly pages?: PageTable | undefined;
   /** The real page for a page id, or none (then a placeholder shows). */
   readonly pageFor?: ((page: string) => ReactNode | undefined) | undefined;
-  /** The page divides the whole height itself (a chat): no margins, no scrolling of the sheet. */
+  /**
+   * The page divides the whole height itself (a chat): no margins, no scrolling of the sheet. The
+   * small wheel (84 x 84 px, 14 px from the right and the bottom edge) stays on top of the page and
+   * no room is reserved for it: keep the bottom right corner of such a page free (a send button
+   * there would lie under it), e.g. with padding on the page's own bottom row.
+   */
   readonly fullHeight?: ((page: string) => boolean) | undefined;
   /** Id of the area the wheels open on. Default: the first. */
   readonly startArea?: string | undefined;
@@ -200,8 +205,11 @@ export interface WheelNavProps {
   /**
    * CSS selector of fields on a page that handle touch themselves: no page swipe starts on them (and
    * with `keyboardEscape` / `keyboardArrows` the keys rest inside them). Not needed for a `canvas`,
-   * `video`, a text field (`input`, `textarea`, `select`) or a box that scrolls sideways itself (`overflow-x: auto|scroll`
-   * and wider than shown): those are left alone anyway.
+   * `video`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and wider than shown) or
+   * anything that uses the keys itself (the exported `KEY_OWNERS`: `input`, `textarea`, `select`,
+   * `contenteditable`, `dialog`, `[aria-modal]`, the roles `slider`, `tab`, `tablist`, `textbox`,
+   * `listbox`, `menu`, `toolbar`, `switch` ...; also inside a shadow root, judged by the element
+   * touched): the swipe leaves those alone anyway, the same set the keys leave alone.
    */
   readonly ownGestureSelector?: string | undefined;
   /**

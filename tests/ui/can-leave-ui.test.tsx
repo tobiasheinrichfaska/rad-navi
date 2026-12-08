@@ -45,6 +45,7 @@ describe('canLeave', () => {
 
   it('the check never touches the transition lock, the zones or the wheels', () => {
     const gate = src('logic/leave.ts');
+    expect(gate).toMatch(/export function createLeaveGate/);
     expect(gate).not.toMatch(/transition|zone|position|history|window|document/i);
     const nav = src('ui/WheelNav.tsx');
     // the lock the wheels already had is read, never set by the question

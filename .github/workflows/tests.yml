@@ -33,7 +33,7 @@ jobs:
       - run: npm run build
       - name: Declarations must not point at .ts/.tsx files
         run: |
-          ! grep -rEn "(from|import\()\s*(['\"])\.{1,2}/[^'\"]+\.tsx?\2" dist
+          ! grep -rPn '(?:\bfrom|\bimport\(|\bimport|\brequire\(|<reference\s+path\s*=)\s*([\x27"])\.{1,2}/[^\x27"]+?(?<!\.d)\.tsx?\1' dist
 
   # Browser tests (Playwright, Chromium). A separate job: not one of the required checks.
   e2e:

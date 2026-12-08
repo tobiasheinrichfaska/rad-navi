@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutOf } from '../../src/logic/ring.ts';
 import {
   assign,
+  tryAssign,
   cleanShortcuts,
   clear,
   fitLabel,
@@ -203,6 +204,32 @@ describe('hubTapAction: the fallback chain of a hub tap', () => {
   });
   it('with neither, a tap assigns the page at the contact', () => {
     expect(hubTapAction(false, false)).toBe('assign');
+  });
+});
+
+describe('tryAssign (when a tap may flash and announce)', () => {
+  it('assigned: a new id, also replacing another one', () => {
+    expect(tryAssign({}, 'top', 'p')).toEqual({ next: { top: 'p' }, assigned: true });
+    expect(tryAssign({ top: 'q' }, 'top', 'p')).toEqual({ next: { top: 'p' }, assigned: true });
+  });
+  it('not assigned: the same id again (nothing changes)', () => {
+    expect(tryAssign({ top: 'p' }, 'top', 'p')).toEqual({ next: { top: 'p' }, assigned: false });
+  });
+  it('not assigned: an id that is too long is rejected (the hub is cleared instead)', () => {
+    const long = 'x'.repeat(301);
+    expect(tryAssign({}, 'top', long)).toEqual({ next: {}, assigned: false });
+    expect(tryAssign({ top: 'old', bottom: 'b' }, 'top', long)).toEqual({
+      next: { bottom: 'b' },
+      assigned: false,
+    });
+    expect(tryAssign({}, 'top', 'x'.repeat(300)).assigned).toBe(true);
+  });
+  it('not assigned: an empty id; the other hub is never touched', () => {
+    expect(tryAssign({ bottom: 'b' }, 'top', '')).toEqual({
+      next: { bottom: 'b' },
+      assigned: false,
+    });
+    expect(tryAssign({ bottom: 'p' }, 'top', 'p').next).toEqual({ bottom: 'p', top: 'p' });
   });
 });
 

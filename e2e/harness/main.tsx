@@ -79,6 +79,28 @@ function OwnThings() {
       <div data-testid="own" className="own-gesture" tabIndex={0} style={{ height: 60 }}>
         own gesture
       </div>
+      <div
+        data-testid="editable"
+        contentEditable
+        suppressContentEditableWarning
+        style={{ height: 36 }}
+      >
+        editable text
+      </div>
+      <div
+        data-testid="slider"
+        role="slider"
+        tabIndex={0}
+        aria-valuenow={5}
+        aria-valuemin={0}
+        aria-valuemax={10}
+        style={{ height: 36 }}
+      >
+        slider
+      </div>
+      <div data-testid="tabs" role="tablist" style={{ height: 36 }}>
+        tabs
+      </div>
       <button type="button" popoverTarget="pop">
         Show popover
       </button>
@@ -115,6 +137,7 @@ function ShadowField() {
           tpl.innerHTML =
             '<button type="button" popovertarget="sp">Shadow popover button</button>' +
             '<div id="sp" popover="auto">Shadow popover text</div>' +
+            '<div id="sce" contenteditable="true" style="height:36px">shadow editable</div>' +
             '<canvas id="sc" width="300" height="40" style="display:block;background:#ddd"></canvas>';
           done.current.appendChild(tpl.content);
         }

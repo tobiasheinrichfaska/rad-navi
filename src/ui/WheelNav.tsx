@@ -14,7 +14,7 @@ import { useBackGesture } from './useBackGesture.ts';
 import { useNavigateTo } from './useNavigateTo.ts';
 import { useKeyboardNav } from './useKeyboardNav.ts';
 import { closeInnerLevel } from './innerLevels.ts';
-import type { KeyAction } from '../logic/keys.ts';
+import { isKeyOwner, type KeyAction } from '../logic/keys.ts';
 import { ratioOf, gearTrain, tipRadius } from '../logic/gears.ts';
 import { unfold, smooth } from '../logic/wheel.ts';
 import {
@@ -50,12 +50,12 @@ import type { NavNode } from '../logic/tree.ts';
 import { isNewRequest, planGoTo, routeTo } from '../logic/route.ts';
 import { createLeaveGate, type LeaveOutcome } from '../logic/leave.ts';
 import {
-  assign,
   clear,
   fitLabel,
   hubTapAction,
   resolveShortcut,
   serializeShortcuts,
+  tryAssign,
   type HubShortcuts,
 } from '../logic/shortcuts.ts';
 import { dropTarget, zoneAt, type Hub, type Zone, type ZoneGeometry } from '../logic/zones.ts';
@@ -468,16 +468,20 @@ export function WheelNav({
   const grip = useGrip(layout, position, wheelAt, !!transition, () => gestureEnded());
 
   const pageHere = () => layout.pages[pageAtPointer(layout, position.now.current)]?.node;
-  /** Makes the page at the contact the hub's shortcut; false when there is none or a transition runs. */
+  /**
+   * Makes the page at the contact the hub's shortcut. True only when it really became the shortcut:
+   * false when there is no page, a transition runs, the id is rejected (too long) or it was the
+   * shortcut already (so a tap flashes the gear only when something was assigned).
+   */
   const assignHere = (hub: Hub): boolean => {
     const node = transition ? undefined : pageHere();
     if (!node) return false;
-    const next = assign(shortcutsNow.current, hub, node.id);
+    const { next, assigned } = tryAssign(shortcutsNow.current, hub, node.id);
+    commitShortcuts(next); // a rejected id removes the old shortcut (`assign`)
     // announce only when the assignment really took effect (not the same target again, not a
-    // rejected id, which `assign` turns into a removal)
-    if (commitShortcuts(next) && next[hub] === node.id)
-      announce(texts.shortcutAssigned(nameOf(node)));
-    return true;
+    // rejected id)
+    if (assigned) announce(texts.shortcutAssigned(nameOf(node)));
+    return assigned;
   };
   // A tap on a hub, see `hubTapAction`: its shortcut; else what the hub always did; with neither,
   // the page at the contact becomes its shortcut (lit for a moment).
@@ -547,14 +551,15 @@ export function WheelNav({
     // over a hub the roller still turns its wheel (a hub only reacts to tap and drag)
     const wheel = wheelFor(zoneOf(e.clientX - box.left, e.clientY - box.top));
     if (!wheel) return;
+    const dx = e.clientX - box.left - wheel.cx;
+    // the wheel takes the event even when it only adds to the leftover of a touchpad (the page behind
+    // must not scroll along); in the dead zone and without a vertical travel it stays the page's and
+    // adds nothing to the leftover (it would be counted when the pointer leaves the dead zone)
+    if (!wheelIsTaken(e.deltaY, dx)) return;
     const w = wheelState.current;
     const turn = wheelSteps(restAfter(w, e.timeStamp), e.deltaY, e.deltaMode);
     w.rest = turn.rest;
     w.seen = e.timeStamp;
-    const dx = e.clientX - box.left - wheel.cx;
-    // the wheel takes the event even when it only adds to the leftover of a touchpad (the page behind
-    // must not scroll along); in the dead zone and without a vertical travel it stays the page's
-    if (!wheelIsTaken(e.deltaY, dx)) return;
     e.preventDefault();
     const angle = turnAngle(turn.steps, dx, pageWidth(layout));
     if (angle === 0) return; // nothing turns yet
@@ -1143,7 +1148,13 @@ function SwipeArea({
   );
 }
 
-/** The target scrolls sideways itself or is a field to type in: its own gesture. */
+/**
+ * The target scrolls sideways itself or is a field to type in: its own gesture. Used by the page
+ * swipe and, as the last question, by the keys. "A thing that handles touch itself" is the same set
+ * the keys leave alone (`isKeyOwner`: fields, `contenteditable`, sliders, tab lists, dialogs ...), a
+ * `canvas`, a box that scrolls sideways and what `ownGestureSelector` names. Only the elements from
+ * the target up to `until` count (the app's own wrapper around the navigation does not).
+ */
 function ownGesture(
   target: EventTarget,
   until: Element,
@@ -1161,7 +1172,7 @@ function ownGesture(
       ? path.slice(0, end).filter((n): n is Element => n instanceof Element)
       : parents(target, until);
   for (const el of chain) {
-    if (el.matches(selector)) return true;
+    if (el.matches(selector) || isKeyOwner(el)) return true;
     // the page's own scroll box scrolls up and down only
     if (el.hasAttribute('data-page-scroll')) continue;
     const x = getComputedStyle(el).overflowX;

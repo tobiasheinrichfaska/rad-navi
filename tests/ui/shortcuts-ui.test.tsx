@@ -145,7 +145,7 @@ describe('zones: source guards', () => {
   });
 
   it('the grip has no private 8 px threshold and keeps the angle from pointer-down', () => {
-    expect(position).not.toMatch(/> 8\b/);
+    expect(position).not.toMatch(/>=?\s*8\b/);
     expect(position).toMatch(/gesture\(/);
   });
 
@@ -176,6 +176,9 @@ describe('zones: source guards', () => {
     // no assignment while a transition runs, none when there is no page at the contact, no flash
     // with reduced motion
     expect(nav).toMatch(/assignHere\(hub\) && !reducedMotion/);
+    // the flash follows what assignHere answers: only an id that really became the shortcut
+    expect(nav).toMatch(/const \{ next, assigned \} = tryAssign\(/);
+    expect(nav).toMatch(/return assigned;/);
     expect(nav).toMatch(/transition \? undefined : pageHere\(\)/);
     expect(nav).toMatch(/flash && highlight\(flash/);
     // the drag never assigns by itself: only its drop does, through the drop target

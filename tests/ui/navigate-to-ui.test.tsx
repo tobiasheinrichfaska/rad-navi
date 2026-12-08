@@ -104,6 +104,8 @@ describe('navigateTo', () => {
   });
 
   it('adds no history code: the open page decides, as for a tap', () => {
+    expect(src('ui/useNavigateTo.ts')).toMatch(/export function useNavigateTo/);
+    expect(src('logic/route.ts')).toMatch(/export function routeTo/);
     expect(src('ui/useNavigateTo.ts')).not.toMatch(/history\.|pushState|popstate/);
     expect(src('logic/route.ts')).not.toMatch(/history\.|pushState|popstate|window\.|document\./);
   });
