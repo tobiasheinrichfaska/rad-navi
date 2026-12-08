@@ -12,17 +12,31 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-function loadForbiddenWords(): string[] {
-  const inline = process.env.RAD_NAVI_FORBIDDEN_WORDS ?? '';
-  const file = process.env.RAD_NAVI_FORBIDDEN_WORDS_FILE;
+/**
+ * Reads the word list. A set but unusable file (unreadable, or without a single word) fails the run
+ * clearly instead of silently skipping the check; messages name the variable only, never a path or a
+ * word.
+ */
+function loadForbiddenWords(
+  env: Record<string, string | undefined> = process.env,
+  read: (path: string) => string = (path) => readFileSync(path, 'utf8'),
+): string[] {
+  const inline = env['RAD_NAVI_FORBIDDEN_WORDS'] ?? '';
+  const file = env['RAD_NAVI_FORBIDDEN_WORDS_FILE'];
   let fromFile: string[] = [];
   if (file) {
+    let text: string;
     try {
-      fromFile = readFileSync(file, 'utf8').split(/\r?\n/);
+      text = read(file);
     } catch {
-      // fail clearly; the message names the variable only (never a path's content or a word)
       throw new Error('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file cannot be read');
     }
+    fromFile = text
+      .split(/\r?\n/)
+      .map((w) => w.trim())
+      .filter((w) => w !== '');
+    if (fromFile.length === 0)
+      throw new Error('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file holds no word');
   }
   return [...inline.split(','), ...fromFile].map((w) => w.trim()).filter((w) => w !== '');
 }
@@ -112,4 +126,43 @@ describe('src coupling', () => {
       }
     },
   );
+});
+
+describe('word list loading', () => {
+  it('an empty or blank word-list file fails clearly, naming neither path nor word', () => {
+    for (const text of ['', '\n', '  \r\n \n']) {
+      const run = () =>
+        loadForbiddenWords({ RAD_NAVI_FORBIDDEN_WORDS_FILE: '/secret/list' }, () => text);
+      expect(run).toThrow('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file holds no word');
+      expect(run).not.toThrow(/secret/);
+    }
+  });
+
+  it('an empty file fails even when inline words are given', () => {
+    expect(() =>
+      loadForbiddenWords(
+        { RAD_NAVI_FORBIDDEN_WORDS: 'x', RAD_NAVI_FORBIDDEN_WORDS_FILE: '/p' },
+        () => '',
+      ),
+    ).toThrow(/holds no word/);
+  });
+
+  it('an unreadable file fails clearly without the path', () => {
+    const run = () =>
+      loadForbiddenWords({ RAD_NAVI_FORBIDDEN_WORDS_FILE: '/secret/list' }, () => {
+        throw new Error('ENOENT /secret/list');
+      });
+    expect(run).toThrow('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file cannot be read');
+    expect(run).not.toThrow(/secret/);
+  });
+
+  it('reads words from the file and the inline list; nothing set means no words', () => {
+    expect(
+      loadForbiddenWords(
+        { RAD_NAVI_FORBIDDEN_WORDS: 'a, b', RAD_NAVI_FORBIDDEN_WORDS_FILE: '/p' },
+        () => 'c\n\nd\r\n',
+      ),
+    ).toEqual(['a', 'b', 'c', 'd']);
+    expect(loadForbiddenWords({}, () => 'never read')).toEqual([]);
+  });
 });

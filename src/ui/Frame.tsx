@@ -55,7 +55,6 @@ export function Frame({
         paddingBottom: 'env(safe-area-inset-bottom)',
         paddingLeft: 'env(safe-area-inset-left)',
         paddingRight: 'env(safe-area-inset-right)',
-        overscrollBehavior: 'none',
         // Inherited by every field: no tap box (see NO_BOX).
         WebkitTapHighlightColor: NO_BOX.WebkitTapHighlightColor,
       }}

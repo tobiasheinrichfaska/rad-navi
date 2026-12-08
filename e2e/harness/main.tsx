@@ -24,6 +24,8 @@ declare global {
   }
 }
 const q = new URLSearchParams(location.search);
+// `tall=1`: the document behind the wheels can scroll (page scroll chaining test)
+if (q.get('tall')) document.body.style.minHeight = '3000px';
 window.__log = [];
 const log = (s: string) => window.__log.push(s);
 window.addEventListener('error', (e) => log(`error: ${e.message}`));
@@ -127,6 +129,7 @@ function pageFor(page: string) {
     <div>
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
+      {q.get('tall') && <div style={{ height: 2000 }} data-tall-content="" />}
       {q.get('own') && <OwnThings />}
       {q.get('shadow') && <ShadowField />}
     </div>

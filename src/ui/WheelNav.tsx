@@ -237,10 +237,17 @@ export function WheelNav({
       saveLastNode(storageNow.current ?? browserStorage(), rememberKey, openNode, isStartPage);
   }, [openNode, rememberKey, isStartPage]);
   const area = useRef<HTMLDivElement>(null);
+  // The first server/render value is the default; the layout effect measures the element before the
+  // first paint, so the wheel is never painted at the wrong size (the observer follows later changes).
   const [size, setSize] = useState({ w: 390, h: 700 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
+    const box = el.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0)
+      setSize((old) =>
+        old.w === box.width && old.h === box.height ? old : { w: box.width, h: box.height },
+      );
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ w: entry.contentRect.width, h: entry.contentRect.height });
     });
@@ -675,6 +682,8 @@ export function WheelNav({
                   style={{
                     height: '100%',
                     overflowY: whole ? 'hidden' : 'auto',
+                    // the scroll container: scrolling to its end does not scroll the app behind
+                    overscrollBehavior: 'contain',
                     WebkitOverflowScrolling: 'touch',
                   }}
                 >

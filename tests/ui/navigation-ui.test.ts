@@ -20,6 +20,51 @@ const flat = (text: string) =>
     .replace(/([({[]) /g, '$1')
     .replace(/,? ([)}\]])/g, '$1');
 
+/** Index of the matching close for every `{` of the code (strings and comments skipped). */
+function bracePairs(text: string): Map<number, number> {
+  const pairs = new Map<number, number>();
+  const open: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') {
+      while (i < text.length && text[i] !== '\n') i++;
+    } else if (c === '/' && text[i + 1] === '*') {
+      i = text.indexOf('*/', i + 2);
+      if (i < 0) break;
+      i++;
+    } else if (c === "'" || c === '"' || c === '`') {
+      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++;
+    } else if (c === '{') open.push(i);
+    else if (c === '}') {
+      const from = open.pop();
+      if (from !== undefined) pairs.set(from, i);
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The element the role at `at` belongs to: for `role="button"` the JSX opening tag around it (from
+ * its `<tag` to its closing `>`, braces of prop values skipped as a whole), for `role: 'button'` the
+ * object literal around it (the smallest `{ ... }` holding it).
+ */
+function elementAround(text: string, at: number): string {
+  const pairs = bracePairs(text);
+  if (text[at + 4] === ':') {
+    let best: [number, number] | undefined;
+    for (const [from, to] of pairs)
+      if (from < at && to > at && (!best || from > best[0])) best = [from, to];
+    return best ? text.slice(best[0], best[1] + 1) : '';
+  }
+  const start = text.slice(0, at).search(/<[A-Za-z][\w.]*(?=[^<]*$)/);
+  let end = at;
+  while (end < text.length && text[end] !== '>') {
+    const close = text[end] === '{' ? pairs.get(end) : undefined;
+    end = close === undefined ? end + 1 : close + 1;
+  }
+  return start < 0 ? '' : text.slice(start, end + 1);
+}
+
 describe('Navigation: no boxes around fields', () => {
   it('the shared style switches off tap highlight and focus ring', () => {
     expect(NO_BOX).toEqual({ WebkitTapHighlightColor: 'transparent', outline: 'none' });
@@ -32,21 +77,40 @@ describe('Navigation: no boxes around fields', () => {
   });
 
   it('every tappable field carries the style', () => {
-    // element by element: each role="button" element (JSX or props object) holds NO_BOX itself
+    // element by element: the opening tag (JSX) or object literal (props object) that holds
+    // role="button" must itself hold NO_BOX
+    let count = 0;
     for (const name of ['Ring.tsx', 'WheelNav.tsx']) {
       const text = source(name);
       const starts = [...text.matchAll(/role(?::|=\{)\s*'button'|role="button"/g)];
       expect(starts.length, name).toBeGreaterThan(0);
       for (const m of starts) {
-        // the element's own attributes: up to the next role="button"/end, within a short window
-        const from = m.index ?? 0;
-        const rest = text.slice(from, from + 700);
-        const next = rest.slice(10).search(/role(?::|=\{)\s*'button'|role="button"/);
-        const own = next < 0 ? rest : rest.slice(0, next + 10);
-        const line = text.slice(0, from).split('\n').length;
+        const at = m.index ?? 0;
+        const own = elementAround(text, at);
+        const line = text.slice(0, at).split('\n').length;
         expect(own, `${name}:${line}`).toMatch(/NO_BOX/);
+        count++;
       }
     }
+    expect(count).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the element finder reads the element around a role, not a fixed window', () => {
+    // a long element: NO_BOX far behind the role still belongs to it
+    const long = `<g role="button" ${'a={1} '.repeat(300)} style={NO_BOX}>x</g>`;
+    expect(elementAround(long, long.indexOf('role'))).toMatch(/NO_BOX/);
+    // the next element's NO_BOX does not count for this one
+    const two = `<g role="button" tabIndex={0}><b/></g><g role="button" style={NO_BOX} />`;
+    expect(elementAround(two, two.indexOf('role'))).not.toMatch(/NO_BOX/);
+    expect(elementAround(two, two.lastIndexOf('role'))).toMatch(/NO_BOX/);
+    // an arrow function in a prop does not end the tag early
+    const arrow = `<g role="button" onClick={(e) => go(e)} style={NO_BOX}>x</g>`;
+    expect(elementAround(arrow, arrow.indexOf('role'))).toMatch(/NO_BOX/);
+    // props objects: the literal around the role
+    const obj = `const a = { role: 'button', f: () => { b(); }, 'aria-label': x, style: NO_BOX };`;
+    expect(elementAround(obj, obj.indexOf('role'))).toMatch(/NO_BOX/);
+    const bare = `const a = { role: 'button', tabIndex: 0 }; const b = { style: NO_BOX };`;
+    expect(elementAround(bare, bare.indexOf('role'))).not.toMatch(/NO_BOX/);
   });
 
   it('the neighbour buttons have a focus contour on :focus-visible only, no box otherwise', () => {
