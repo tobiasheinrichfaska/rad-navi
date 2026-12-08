@@ -20,11 +20,12 @@ test.describe('landscape phone, full screen: viewport 667x375 (wheel area 667x33
     expect(Math.abs(topY - -62.7)).toBeLessThan(2);
     const top = await nav.hub('top').boundingBox();
     expect(top).not.toBeNull();
-    // above the wheel area (its top is the 40 px path bar's bottom), not just above the viewport
+    // above the wheel area (its top is the path bar (about 40 px; 39 in CI)'s bottom), not just above the viewport
     const area = await nav.geometry();
     expect(top!.y + top!.height).toBeLessThanOrEqual(area.top);
-    expect(area.top).toBe(40);
-    expect(area.height).toBe(335);
+    // the path bar is about 40 px (39 in CI: the font differs)
+    expect(Math.abs(area.top - 40)).toBeLessThanOrEqual(2);
+    expect(area.height).toBeCloseTo(375 - area.top, 0);
     expect(await page.evaluate(() => innerHeight)).toBe(375);
   });
 });
@@ -36,7 +37,7 @@ test.describe('landscape phone 667x335', () => {
     nav,
   }) => {
     await nav.goto();
-    // the wheel area is the viewport minus the 40 px path bar (295 px); the hub's centre is at -77.9
+    // the wheel area is the viewport minus the path bar (about 40 px; 39 in CI) (295 px); the hub's centre is at -77.9
     // within 2 px: the geometry depends slightly on the machine (CI -77.52, locally -77.90)
     expect(Math.abs(Number(await nav.wheel.getAttribute('data-top-y')) - -77.9)).toBeLessThan(2);
     const top = await nav.hub('top').boundingBox();
