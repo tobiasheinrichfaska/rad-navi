@@ -12,6 +12,7 @@
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
+//   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';

@@ -80,7 +80,7 @@
 1. Rad im Hochformat ansehen: oberer und unterer Rand.
 2. Gerät ins Querformat drehen.
 3. Eine Seite öffnen, am Rand tippen und wischen.
-4. Im Querformat (Handy, z. B. 667×335) die obere Nabe antippen, ziehen und etwas darauf ablegen.
+4. Im Querformat (Handy, z. B. 667×375 im Vollbild oder 667×335 mit sichtbaren Browserleisten) die obere Nabe antippen, ziehen und etwas darauf ablegen.
 
 **Erwartet:**
 

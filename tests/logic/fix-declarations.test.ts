@@ -1,6 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -163,6 +164,12 @@ it('the CI grep finds what the script rewrites and ignores what it leaves alone'
     "import x = require('./r.ts');",
     '/// <reference path="./g.ts" />',
     "/// <reference path='../h.tsx' />",
+    "type T = import ('./y.ts').Y;", // whitespace before the parenthesis
+    "import x = require ('./r.ts');",
+    "export * from './m.mts';",
+    "export * from './c.cts';",
+    '/// <reference path="g.ts" />', // without ./
+    "/// <reference path = 'g.tsx'/>",
   ])
     expect(grep.test(bad), bad).toBe(true);
   for (const good of [
@@ -173,8 +180,146 @@ it('the CI grep finds what the script rewrites and ignores what it leaves alone'
     '/// <reference types="node" />',
     "export * from './sd.js';",
     "import type { T } from './t.d.ts';",
+    "import type { T } from './t.d.mts';",
+    "export * from './m.mjs';",
+    '/// <reference path="g.d.ts" />',
+    '/// <reference path="./g.d.cts" />',
   ])
     expect(grep.test(good), good).toBe(false);
+});
+
+// The step itself, run as the CI runs it (bash -e): extract its `run:` script and execute it in a
+// directory with and without dist/, with a clean and a bad declaration, and with a grep that fails.
+function ciStep(): string {
+  const workflow = readFileSync(
+    fileURLToPath(new URL('../../.github/workflows/tests.yml', import.meta.url)),
+    'utf8',
+  );
+  const lines = workflow.split(/\r?\n/);
+  const at = lines.findIndex((l) => l.includes('name: Declarations must not point at'));
+  expect(at, 'the step in the workflow').toBeGreaterThan(-1);
+  const run = lines.findIndex((l, i) => i > at && /^\s+run: \|\s*$/.test(l));
+  const indent = /^(\s*)/.exec(lines[run + 1]!)![1]!.length;
+  const body: string[] = [];
+  for (let i = run + 1; i < lines.length; i++) {
+    const l = lines[i]!;
+    if (l.trim() !== '' && !l.startsWith(' '.repeat(indent))) break;
+    body.push(l.slice(indent));
+  }
+  return body.join('\n');
+}
+
+const hasBash = (() => {
+  const r = spawnSync('bash', ['-c', 'echo x | grep -P x'], { encoding: 'utf8' });
+  return r.status === 0;
+})();
+
+function runStep(dir: string, path = process.env['PATH'] ?? ''): number {
+  return (
+    spawnSync('bash', ['-e', '-c', ciStep()], { cwd: dir, env: { ...process.env, PATH: path } })
+      .status ?? -1
+  );
+}
+
+it('the CI step is not a bare `! grep` (a missing dist or a failing grep must fail it)', () => {
+  const step = ciStep();
+  expect(step).not.toMatch(/^\s*!\s*grep/m);
+  expect(step).toMatch(/test -d dist/);
+  // exit 2 of grep (an error) is handled apart from exit 1 (nothing found)
+  expect(step).toMatch(/-ne 1/);
+});
+
+it.skipIf(!hasBash)(
+  'the CI step fails without dist/, on a bad declaration and on a failing grep',
+  () => {
+    base = mkdtempSync(join(tmpdir(), 'ciq-step-'));
+    // no dist: the old `! grep` passed here (grep exits 2, `!` makes it 0)
+    expect(runStep(base)).not.toBe(0);
+    // a file named dist is no dist either
+    writeFileSync(join(base, 'dist'), 'x');
+    expect(runStep(base)).not.toBe(0);
+    rmSync(join(base, 'dist'));
+    mkdirSync(join(base, 'dist'));
+    writeFileSync(join(base, 'dist', 'a.d.ts'), "export * from './ok.js';\nimport './t.d.ts';\n");
+    expect(runStep(base)).toBe(0);
+    writeFileSync(join(base, 'dist', 'b.d.ts'), "export * from './bad.tsx';\n");
+    expect(runStep(base)).not.toBe(0);
+    rmSync(join(base, 'dist', 'b.d.ts'));
+    expect(runStep(base)).toBe(0);
+    // a grep that fails (exit 2) fails the step, it is not read as "nothing found"
+    const bin = join(base, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'grep'), '#!/bin/sh\nexit 2\n');
+    chmodSync(join(bin, 'grep'), 0o755);
+    expect(runStep(base, `${bin}:${process.env['PATH'] ?? ''}`)).not.toBe(0);
+  },
+);
+
+it('fix-declarations.mjs: whitespace before the parenthesis, .mts/.cts and bare reference paths', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-edge-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const decl = join(base, 'dist', 'a.d.ts');
+  writeFileSync(
+    decl,
+    [
+      "export type A = import ('./x.ts').A;",
+      "export type B = import(  './x.tsx'  ).B;",
+      "import y = require ('./y.cts');",
+      "export * from './m.mts';",
+      'export * from "../c.cts";',
+      "/// <reference path='x.ts'/>",
+      '/// <reference path = "sub/y.mts" />',
+      '/// <reference path="z.cts" />',
+      // untouched: declaration files, already compiled, bare packages
+      "export * from './d.d.mts';",
+      "export * from './d.d.cts';",
+      "export * from './done.mjs';",
+      '/// <reference path="k.d.ts" />',
+      "import 'pkg/file.ts';",
+      '/// <reference types="node" />',
+      '',
+    ].join('\n'),
+  );
+  expect(runIn(base).code).toBe(0);
+  expect(readFileSync(decl, 'utf8')).toBe(
+    [
+      "export type A = import ('./x.js').A;",
+      "export type B = import(  './x.js'  ).B;",
+      "import y = require ('./y.cjs');",
+      "export * from './m.mjs';",
+      'export * from "../c.cjs";',
+      "/// <reference path='x.d.ts'/>",
+      '/// <reference path = "sub/y.d.mts" />',
+      '/// <reference path="z.d.cts" />',
+      "export * from './d.d.mts';",
+      "export * from './d.d.cts';",
+      "export * from './done.mjs';",
+      '/// <reference path="k.d.ts" />',
+      "import 'pkg/file.ts';",
+      '/// <reference types="node" />',
+      '',
+    ].join('\n'),
+  );
+});
+
+it('fix-declarations.mjs also rewrites import-like text in comments and strings (documented, harmless)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-comment-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  const source = readFileSync(script, 'utf8');
+  expect(source).toMatch(/comment or a string literal/);
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const decl = join(base, 'dist', 'a.d.ts');
+  writeFileSync(
+    decl,
+    "/** Use `from './x.ts'` here. */\nexport declare const s = \"from './y.tsx'\";\n",
+  );
+  expect(runIn(base).code).toBe(0);
+  expect(readFileSync(decl, 'utf8')).toBe(
+    "/** Use `from './x.js'` here. */\nexport declare const s = \"from './y.js'\";\n",
+  );
 });
 
 it('*.tgz (npm pack) is ignored by git', () => {

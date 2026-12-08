@@ -32,9 +32,13 @@ describe('a ring opened on any number of pages settles on a page', () => {
       const pages = Array.from({ length: count }, (_, k) => leaf(`p${k}`));
       const layout = layoutOf(container('r', container('g', ...pages)));
       const snapped = snapToPage(groupMiddle(layout, 0));
+      const group = layout.groups[0]!;
+      // the one group holds all the pages: the snap lands on one of them, not in a neighbour group
+      expect(layout.groups).toHaveLength(1);
+      expect(group.count).toBe(count);
       expect(Number.isInteger(snapped)).toBe(true);
-      expect(snapped).toBeGreaterThanOrEqual(0);
-      expect(snapped).toBeLessThanOrEqual(count - 1);
+      expect(snapped).toBeGreaterThanOrEqual(group.start);
+      expect(snapped).toBeLessThanOrEqual(group.start + group.count - 1);
     });
   }
   it('every group of a mixed layout snaps to one of its own pages', () => {

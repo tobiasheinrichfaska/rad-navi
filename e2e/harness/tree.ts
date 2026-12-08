@@ -18,8 +18,13 @@ const names = {
   x3: 'Xenon',
 } as const;
 
+/** `?longname=1`: page a1 gets a name that is one long unbreakable word (wider than a phone). */
+export const LONG_NAME = 'Straßenverkehrsordnungsänderungsgesetzentwurf';
+const long =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).has('longname');
+
 export const PAGES: PageTable = Object.fromEntries(
-  Object.entries(names).map(([id, name]) => [id, { name }]),
+  Object.entries(names).map(([id, name]) => [id, { name: long && id === 'a1' ? LONG_NAME : name }]),
 );
 
 export function buildTree(): NavNode {

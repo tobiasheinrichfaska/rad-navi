@@ -32,8 +32,20 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Declarations must not point at .ts/.tsx files
+        # Not `! grep ...`: grep exits 2 on an error (and for a missing dist), which `!` turns into
+        # success, and `!` does not stop the step unless it is the last command. Exit 0 = found
+        # (fail), 1 = none (pass), anything else = grep itself failed (fail).
         run: |
-          ! grep -rPn '(?:\bfrom|\bimport\(|\bimport|\brequire\(|<reference\s+path\s*=)\s*([\x27"])\.{1,2}/[^\x27"]+?(?<!\.d)\.tsx?\1' dist
+          test -d dist || { echo "dist/ is missing: the build did not run"; exit 1; }
+          status=0
+          grep -rPn '(?:\bfrom|\bimport\s*\(|\bimport|\brequire\s*\()\s*([\x27"])\.{1,2}/[^\x27"]+?(?<!\.d)\.(?:tsx?|mts|cts)\1|<reference\s+path\s*=\s*([\x27"])[^\x27"]+?(?<!\.d)\.(?:tsx?|mts|cts)\2' dist || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "declarations point at .ts/.tsx files (see above)"
+            exit 1
+          elif [ "$status" -ne 1 ]; then
+            echo "grep failed with exit $status"
+            exit 1
+          fi
 
   # Browser tests (Playwright, Chromium). A separate job: not one of the required checks.
   e2e:

@@ -27,7 +27,12 @@ describe('WheelNav shortcuts: first render', () => {
       expect(tag).toMatch(/aria-label="Set shortcut to [^"]+"/);
     }
     expect(DEFAULT_TEXTS.shortcutAssign('X')).toBe('Set shortcut to X');
-    expect(DEFAULT_TEXTS.shortcutEmpty).toBe('Set shortcut to the current page');
+    expect(DEFAULT_TEXTS.shortcutAssign('X', 'lower')).toBe('Set shortcut to X (lower hub)');
+    const empty = DEFAULT_TEXTS.shortcutEmpty;
+    expect(typeof empty === 'function' && empty()).toBe('Set shortcut to the current page');
+    expect(typeof empty === 'function' && empty('upper')).toBe(
+      'Set shortcut to the current page (upper hub)',
+    );
     expect(html).not.toContain('Shortcut to');
     expect(html).not.toContain('data-copy');
     expect(html).not.toContain('data-drop');
@@ -35,8 +40,8 @@ describe('WheelNav shortcuts: first render', () => {
 
   it('with initial shortcuts the hubs carry the target name', () => {
     const html = render({ shortcuts: { top: 'a3/a3p1', bottom: 'a5/a5p0' } });
-    expect(html).toContain('aria-label="Shortcut to Page 3.1"');
-    expect(html).toContain('aria-label="Shortcut to Page 5.0"');
+    expect(html).toContain('aria-label="Shortcut to Page 3.1 (upper hub)"');
+    expect(html).toContain('aria-label="Shortcut to Page 5.0 (lower hub)"');
     expect(html).toContain('>Page 3.1<');
     expect(html).toContain('>Page 5.0<');
     expect(html).not.toContain('Set shortcut to');
@@ -61,7 +66,7 @@ describe('WheelNav shortcuts: first render', () => {
     expect(aria(jumpOnly, 'top')).toMatch(/^Set shortcut to /);
     // a shortcut on one hub: that hub opens it, the other one assigns
     const one = render({ shortcuts: { top: 'a3/a3p1' } });
-    expect(aria(one, 'top')).toBe('Shortcut to Page 3.1');
+    expect(aria(one, 'top')).toBe('Shortcut to Page 3.1 (upper hub)');
     expect(aria(one, 'bottom')).toMatch(/^Set shortcut to /);
     // a stale shortcut and no action: offers to assign again
     const stale = render({ shortcuts: { top: 'gone', bottom: 'gone' } });
@@ -73,13 +78,50 @@ describe('WheelNav shortcuts: first render', () => {
     }
   });
 
+  it('the two hubs never share an accessible name (a screen reader list tells them apart)', () => {
+    const aria = (html: string, hub: string) =>
+      /aria-label="([^"]*)"/.exec(hubTag(html, hub))?.[1] ?? '';
+    const names = (html: string) => [aria(html, 'bottom'), aria(html, 'top')];
+    const same = (html: string) => new Set(names(html)).size === 1;
+    // nothing assigned: both offer the page at the contact
+    const bare = render();
+    expect(same(bare)).toBe(false);
+    expect(aria(bare, 'bottom')).toMatch(/^Set shortcut to .* \(lower hub\)$/);
+    expect(aria(bare, 'top')).toMatch(/^Set shortcut to .* \(upper hub\)$/);
+    // both hold the same page: still two names
+    const both = render({ shortcuts: { top: 'a3/a3p1', bottom: 'a3/a3p1' } });
+    expect(names(both)).toEqual([
+      'Shortcut to Page 3.1 (lower hub)',
+      'Shortcut to Page 3.1 (upper hub)',
+    ]);
+    // the fallback text of a hub whose old action has no label
+    const fallback = render({ extraAction: { label: '', onActivate: () => undefined } });
+    expect(aria(fallback, 'bottom')).toBe('Set shortcut to the current page (lower hub)');
+  });
+
+  it('an app text that ignores the hub keeps both hubs alike; shortcutEmpty may stay a string', () => {
+    const aria = (html: string, hub: string) =>
+      /aria-label="([^"]*)"/.exec(hubTag(html, hub))?.[1] ?? '';
+    const old = render({
+      shortcuts: { top: 'a3/a3p1', bottom: 'a3/a3p1' },
+      texts: { shortcutFor: (n) => `Kurzbefehl ${n}` },
+    });
+    expect(aria(old, 'top')).toBe('Kurzbefehl Page 3.1');
+    expect(aria(old, 'bottom')).toBe('Kurzbefehl Page 3.1');
+    const given = render({
+      texts: { shortcutEmpty: 'leer' },
+      extraAction: { label: '', onActivate: () => undefined },
+    });
+    expect(aria(given, 'bottom')).toBe('leer');
+  });
+
   it('a name from the pages table wins over the node name, like the jump target', () => {
     const html = render({
       tree: smallTree(),
       shortcuts: { bottom: 'one/alpha' },
       pages: { alpha: { name: 'Alpha (table)' } },
     });
-    expect(html).toContain('aria-label="Shortcut to Alpha (table)"');
+    expect(html).toContain('aria-label="Shortcut to Alpha (table) (lower hub)"');
   });
 
   it('a stale id keeps the old behaviour: the hub shows what it always did', () => {
@@ -99,7 +141,7 @@ describe('WheelNav shortcuts: first render', () => {
       jumpTarget: () => 'a2/a2p0',
       extraAction: { label: 'Extra', onActivate: () => undefined },
     });
-    expect(html).toContain('aria-label="Shortcut to Page 1.1"');
+    expect(html).toContain('aria-label="Shortcut to Page 1.1 (lower hub)"');
     expect(html).not.toContain(`aria-label="${DEFAULT_TEXTS.jumpToTargetNamed('Page 2.0')}"`);
     expect(html).toContain('aria-label="Extra"');
   });
@@ -175,10 +217,20 @@ describe('zones: source guards', () => {
     expect(nav).toMatch(/hubTapAction\(/);
     // no assignment while a transition runs, none when there is no page at the contact, no flash
     // with reduced motion
-    expect(nav).toMatch(/assignHere\(hub\) && !reducedMotion/);
+    expect(nav).toMatch(/if \(!reducedMotion\) setFlash\(\{ hub \}\)/);
     // the flash follows what assignHere answers: only an id that really became the shortcut
     expect(nav).toMatch(/const \{ next, assigned \} = tryAssign\(/);
+    // TEXTUAL on purpose (not behavioural): the case this line guards, a tap that assigns the page the
+    // hub already holds, is unreachable through `resolveShortcut` (a hub that resolves opens its page
+    // on a tap instead of assigning), so there is no input that could show it at run time
     expect(nav).toMatch(/return assigned;/);
+    // removing the shortcut ends the window (the hub is empty again)
+    expect(nav).toMatch(/delete tappedAssign\.current\[hub\]/);
+    // a second tap in the assign window is ignored, with or without the flash (timestamp, not state)
+    expect(nav).toMatch(/performance\.now\(\) - at < FLASH_MS/);
+    expect(nav).toMatch(
+      /tappedAssign\.current\[hub\] = performance\.now\(\);\s+if \(!reducedMotion\)/,
+    );
     expect(nav).toMatch(/transition \? undefined : pageHere\(\)/);
     expect(nav).toMatch(/flash && highlight\(flash/);
     // the drag never assigns by itself: only its drop does, through the drop target
