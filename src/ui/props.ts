@@ -247,7 +247,10 @@ export interface WheelNavProps {
   readonly onShortcutsChange?: ((shortcuts: HubShortcuts) => void) | undefined;
   /**
    * With a key the package keeps the shortcuts itself in localStorage under it (and loads them on
-   * start, unless `shortcuts` is given). Blocked or missing storage is tolerated.
+   * start, unless `shortcuts` is given). Blocked or missing storage is tolerated. A change replaces
+   * only the hub it touched in what is stored at that moment, so two tabs do not overwrite each
+   * other's other hub. A key that changes later loads that key's shortcuts, or, when it holds
+   * nothing, goes back to the start value (`shortcuts` or empty).
    */
   readonly shortcutsStorageKey?: string | undefined;
   /**

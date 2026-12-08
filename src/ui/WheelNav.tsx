@@ -841,9 +841,11 @@ export function WheelNav({
     // a held key repeats keydown: it still must not scroll (Space), but it acts once, not once per repeat
     // (a held Enter would assign and then open the new shortcut, or fire `extraAction` again and again)
     // Ctrl/Alt/Meta belong to the browser and the system (Alt+Backspace = back, Cmd+Backspace = delete word)
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // a key that does something on the hub is keyboard use; a combination with Ctrl/Alt/Meta (Ctrl+C,
+    // Cmd+R) belongs to the browser and, like a pure modifier or Delete/Backspace, does not count
     if (e.key !== 'Delete' && e.key !== 'Backspace' && !MODIFIER_KEYS.has(e.key))
       keyboardFocused.current[hub] = true;
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) assignHere(hub);
@@ -882,7 +884,7 @@ export function WheelNav({
           if (e.detail === 0) tapHub(hub);
         }}
         data-hub={hub}
-        style={NO_BOX}
+        style={{ ...NO_BOX, cursor: 'pointer' }}
         opacity={cover * (dragging?.hub === hub ? FADED : 1)}
       >
         <circle className="rn-focus rn-focus-out" cx={gear.x} cy={gear.y} r={r + 2} fill="none" />
@@ -1009,6 +1011,8 @@ export function WheelNav({
             userSelect: 'none',
             WebkitUserSelect: 'none',
             WebkitTouchCallout: 'none',
+            // a hub is carried: the pointer is captured by the svg, so the cursor is its
+            cursor: dragging ? 'grabbing' : undefined,
             ['--rn-focus-out' as string]: focusColors(dark).outer,
             ['--rn-focus-in' as string]: focusColors(dark).inner,
           }}
@@ -1235,9 +1239,9 @@ function* parents(target: EventTarget, until: Element): Generator<Element> {
     yield el;
 }
 
-/** The arrow of a neighbour button: never shrinks, so a long name cannot cut it off. */
+/** The arrow of a neighbour button. `flex-shrink: 0` is defensive (a flex item with content does not shrink below it anyway; no test depends on it). */
 const ARROW: CSSProperties = { flexShrink: 0 };
-/** The name on a neighbour button: the only part that is cut with an ellipsis. */
+/** The name on a neighbour button: the only part that is cut with an ellipsis (`overflow` and `text-overflow` do it, `min-width: 0` is defensive). */
 const NEIGHBOUR_NAME: CSSProperties = {
   minWidth: 0,
   overflow: 'hidden',

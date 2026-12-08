@@ -123,6 +123,61 @@ test.describe('keyboard', () => {
     );
   });
 
+  test('a pure modifier key (Shift, Control, Alt, Meta) on a mouse-focused hub is no keyboard use: Backspace leaves the shortcut', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y);
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await expect(nav.hub('bottom')).toBeFocused();
+    for (const key of ['Shift', 'Control', 'Alt', 'Meta']) {
+      await page.keyboard.press(key);
+      await page.keyboard.press('Backspace');
+      await nav.quiet(5);
+      await expect(nav.hub('bottom'), key).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+    }
+  });
+
+  test('a combination with Ctrl/Alt/Meta (Ctrl+C, Cmd+R) on a mouse-focused hub is no keyboard use either', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y);
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await expect(nav.hub('bottom')).toBeFocused();
+    for (const combo of ['Control+c', 'Alt+x', 'Meta+r', 'Control+Backspace', 'Alt+Backspace']) {
+      await page.keyboard.press(combo);
+      await page.keyboard.press('Backspace');
+      await nav.quiet(5);
+      await expect(nav.hub('bottom'), combo).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+    }
+    await page.keyboard.press('Shift+Enter'); // a plain key is keyboard use: now Backspace deletes
+    await nav.quiet(5);
+    await page.keyboard.press('Backspace');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+  });
+
   test('Tab to a hub, then a mouse click on it: Backspace and Delete leave its shortcut alone', async ({
     nav,
     page,

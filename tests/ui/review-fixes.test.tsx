@@ -8,7 +8,7 @@ import { DEFAULT_TEXTS } from '../../src/ui/props.ts';
 import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { Ring, type RingPiece } from '../../src/ui/Ring.tsx';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
-import { TAP_MS, type Hub } from '../../src/logic/zones.ts';
+import { isPrimaryPress, TAP_MS, type Hub } from '../../src/logic/zones.ts';
 
 const src = (f: string) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 
@@ -51,6 +51,18 @@ describe('non-primary mouse buttons', () => {
       const { m } = machine();
       expect(m.down(grab(type, button))).toBe(true);
     }
+  });
+  it('a mouse press with Ctrl is no tap or grab (macOS Ctrl+click is a secondary click); touch and pen are not affected', () => {
+    const { m, log } = machine();
+    expect(m.down({ ...grab('mouse', 0), ctrlKey: true })).toBe(false);
+    expect(m.held()).toBe(false);
+    expect(log).toEqual([]);
+    expect(isPrimaryPress({ pointerType: 'mouse', button: 0, ctrlKey: true })).toBe(false);
+    expect(isPrimaryPress({ pointerType: 'mouse', button: 0, ctrlKey: false })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'mouse', button: 0 })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'touch', button: 0, ctrlKey: true })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'pen', ctrlKey: true })).toBe(true);
+    expect(src('ui/useHubGrab.ts')).toMatch(/ctrlKey: e\.ctrlKey/);
   });
   it('the wheel grip ignores a secondary mouse press', () => {
     expect(src('ui/position.ts')).toMatch(/locked \|\| !isPrimaryPress\(e\)/);

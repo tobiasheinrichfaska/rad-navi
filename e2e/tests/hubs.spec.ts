@@ -176,21 +176,48 @@ test.describe('hub shortcuts', () => {
 
   // The guard is a window of 500 ms of real time (`FLASH_MS`) that starts at the assigning tap. Each
   // case below presses the hub a second time at a chosen time after the first press and checks the
-  // outcome: the page stays closed inside the window and opens after it. Taps at 200 and 350 ms must be
-  // ignored (a window of 50 or 300 ms lets them through), taps at 600 and 700 ms must open (a window of
-  // 650 ms or more swallows 600). Both bounds are 100 ms away from 500 ms, far more than the jitter of
-  // an event; the times are measured in the page, not assumed: a capture listener on the window records
-  // `performance.now()` at every pointer-up / key-down, so the delay between the two presses is the real
-  // one (the first press is the start of the window, there is no "t0 before the tap"). A run where the
-  // machine stalled and the delay missed its band by more than 40 ms is repeated on a fresh page (up to
-  // 8 times) instead of judged. Times are `performance.now()`, not frames (a frame is 8 ms at 120 Hz).
+  // outcome: the page stays closed inside the window and opens after it. The real delay can only be
+  // LATER than the target (frame granularity of `untilElapsed`, round trips of the click), never
+  // earlier, and a loaded machine makes it much later; so the bounds are one-sided and use the delay
+  // measured in the page (a capture listener records `performance.now()` at every pointer-up /
+  // key-down; the first press is the start of the window): a press that was aimed at 200 or 350 ms and
+  // really came before 450 ms (clear of the 500 ms window) must be ignored; a press aimed at 600 or
+  // 700 ms that really came at 560 ms or later must open. What this pins: a window much shorter than
+  // 450 ms lets the early presses through (50 and 300 fail), a window much longer than 560 ms
+  // swallows the late ones (650 and 1000 fail), and without the guard the early presses open. It does
+  // not pin the window to exactly 500 (430 and 560 pass: the gap is the jitter budget). An early press
+  // that the machine delayed to 450 ms or more cannot be judged and is repeated on a fresh page (up to
+  // 8 times); a measured delay inside the bounds is never repeated, whatever the outcome.
   const CASES = [
     { delay: 200, opens: false },
     { delay: 350, opens: false },
     { delay: 600, opens: true },
     { delay: 700, opens: true },
   ] as const;
-  const BAND = 40;
+  const IGNORED_BELOW = 450;
+  const OPENS_FROM = 560;
+
+  /** Runs `presses` until its measured delay is usable for the case (ignored cases: under 450 ms). */
+  async function judgedPresses(
+    nav: Nav,
+    opens: boolean,
+    presses: () => Promise<{ real: number; second: number }>,
+  ): Promise<{ real: number; second: number }> {
+    let r = { real: -1, second: 0 };
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await nav.goto();
+      r = await presses();
+      if (opens || r.real < IGNORED_BELOW) break;
+    }
+    if (opens) {
+      expect(r.real, `the delay of the second press (${r.real} ms)`).toBeGreaterThanOrEqual(
+        OPENS_FROM,
+      );
+    } else {
+      expect(r.real, `the delay of the second press (${r.real} ms)`).toBeLessThan(IGNORED_BELOW);
+    }
+    return r;
+  }
 
   /** Presses the hub twice, the second `delay` ms after the first; returns the real delay and whether the page opened. */
   async function twoPresses(
@@ -221,7 +248,7 @@ test.describe('hub shortcuts', () => {
       () => (window as unknown as { __presses: number[] }).__presses[0]!,
     );
     await expect(hub).toHaveAttribute('aria-label', /^Shortcut to Avocado/); // only the guard can stop a second press now
-    // the click itself takes a few ms after the wait: aim a little early, the band absorbs the rest
+    // the click itself takes a few ms after the wait: aim a little early
     await nav.untilElapsed(first, delay - 4);
     await press();
     const second = await page.evaluate(() => {
@@ -238,17 +265,9 @@ test.describe('hub shortcuts', () => {
         page,
       }) => {
         if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-        let real = -1;
-        let second = 0;
-        for (let attempt = 0; attempt < 8; attempt++) {
-          await nav.goto();
-          ({ real, second } = await twoPresses(nav, page, 'mouse', delay));
-          if (Math.abs(real - delay) <= BAND) break;
-        }
-        expect(
-          Math.abs(real - delay),
-          `the delay of the second tap (${real} ms)`,
-        ).toBeLessThanOrEqual(BAND);
+        const { second } = await judgedPresses(nav, opens, () =>
+          twoPresses(nav, page, 'mouse', delay),
+        );
         if (opens) {
           await nav.expectOpen(true);
           await expect(nav.sheet).toContainText('Page Avocado');
@@ -271,17 +290,9 @@ test.describe('hub shortcuts', () => {
       nav,
       page,
     }) => {
-      let real = -1;
-      let second = 0;
-      for (let attempt = 0; attempt < 8; attempt++) {
-        await nav.goto();
-        ({ real, second } = await twoPresses(nav, page, 'enter', delay));
-        if (Math.abs(real - delay) <= BAND) break;
-      }
-      expect(
-        Math.abs(real - delay),
-        `the delay of the second press (${real} ms)`,
-      ).toBeLessThanOrEqual(BAND);
+      const { second } = await judgedPresses(nav, opens, () =>
+        twoPresses(nav, page, 'enter', delay),
+      );
       if (opens) {
         await nav.expectOpen(true);
       } else {
@@ -293,6 +304,27 @@ test.describe('hub shortcuts', () => {
       }
     });
   }
+
+  test('pieces and hubs show the pointer cursor; a carried hub shows grabbing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const cursor = (loc: ReturnType<Nav['hub']>) =>
+      loc.evaluate((el) => getComputedStyle(el).cursor);
+    expect(await cursor(nav.hub('bottom'))).toBe('pointer');
+    expect(await cursor(nav.hub('top'))).toBe('pointer');
+    expect(await cursor(nav.piece('Avocado'))).toBe('pointer');
+    expect(await nav.wheel.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('grabbing');
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.move(g.x, g.y);
+    await page.mouse.down();
+    await page.mouse.move(g.x + 60, g.y - 60, { steps: 6 });
+    await expect(nav.wheel).toHaveCSS('cursor', 'grabbing');
+    await page.mouse.up();
+    await expect(nav.wheel).not.toHaveCSS('cursor', 'grabbing');
+  });
 
   test('dropping a hub on the idler gear removes its shortcut', async ({ nav, page }) => {
     await nav.goto();
