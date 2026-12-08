@@ -120,7 +120,7 @@ export function Ring({
           ? {
               role: 'button',
               tabIndex: 0,
-              style: NO_BOX,
+              style: { ...NO_BOX, cursor: 'pointer' },
               'aria-label': s.badge ? badged(baseName, s.badge) : baseName,
               onKeyDown: (e: KeyboardEvent) => {
                 // Ctrl/Alt/Meta belong to the browser and the system (IME switch, Alt+Space window menu)

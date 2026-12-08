@@ -70,7 +70,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub that a mouse
   click or a tap left focused ignores them until a key (not Delete/Backspace) is pressed on it, and a
   mouse click on a hub ends its keyboard use again, so a habit Backspace after a tap does not remove
-  the shortcut (no confirmation exists).
+  the shortcut (no confirmation exists). A pure modifier key (Shift, Ctrl, Alt, Meta) and a
+  combination such as Ctrl+C or Cmd+R are not keyboard use. A mouse press with Ctrl held (Ctrl+click,
+  a secondary click on macOS) is neither a tap nor a grab, on a hub as on the wheels.
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.

@@ -116,6 +116,57 @@ test.describe('keyboardArrows', () => {
       .toBe(true);
   });
 
+  // macOS: Ctrl+click arrives as pointerdown (button 0, ctrlKey), then `contextmenu`, and no reliable
+  // pointerup. If that press started a grip or a hub hold, the keys and the wheel stayed dead until the
+  // next pointerdown. A Ctrl press is no tap or grab, so nothing is held and the arrow still works.
+  for (const where of ['wheel', 'hub'] as const) {
+    test(`a Ctrl+click on the ${where} (pointerdown, contextmenu, no pointerup) leaves the keys working`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1');
+      await nav.expectCurrent('Avocado');
+      const at =
+        where === 'hub'
+          ? await nav.gearCentre('bottom')
+          : await nav
+              .piece('Avocado')
+              .locator('text')
+              .boundingBox()
+              .then((b) => ({
+                x: b!.x + b!.width / 2,
+                y: b!.y + b!.height / 2,
+              }));
+      await nav.wheel.evaluate((svg, p) => {
+        svg.dispatchEvent(
+          new PointerEvent('pointerdown', {
+            pointerId: 7,
+            pointerType: 'mouse',
+            button: 0,
+            buttons: 1,
+            ctrlKey: true,
+            clientX: p.x,
+            clientY: p.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        svg.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            button: 2,
+            ctrlKey: true,
+            clientX: p.x,
+            clientY: p.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, at);
+      await page.keyboard.press('ArrowRight');
+      await nav.expectCurrent('Almond');
+    });
+  }
+
   test('with canLeave a neighbour by key is asked', async ({ nav, page }) => {
     await nav.goto('keys=1&leave=1&start=a/a2');
     await nav.app('setLeave', 'no');

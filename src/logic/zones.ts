@@ -63,12 +63,17 @@ export const TAP_MS = 500;
 /** Movement (px) on the turn zone from which the wheel follows (it has no tap to tell apart). */
 export const TURN_SLOP = 2;
 
-/** Does this press count? A mouse only with its primary button; touch and pen always. */
+/**
+ * Does this press count? A mouse only with its primary button and without Ctrl (on macOS Ctrl+click
+ * is a secondary click: it arrives as button 0 with `ctrlKey`, then the context menu opens and no
+ * reliable pointer-up follows, which would leave a grip or hub hold busy); touch and pen always.
+ */
 export function isPrimaryPress(e: {
   readonly pointerType: string;
   readonly button?: number;
+  readonly ctrlKey?: boolean;
 }): boolean {
-  return e.pointerType !== 'mouse' || (e.button ?? 0) === 0;
+  return e.pointerType !== 'mouse' || ((e.button ?? 0) === 0 && e.ctrlKey !== true);
 }
 
 /**

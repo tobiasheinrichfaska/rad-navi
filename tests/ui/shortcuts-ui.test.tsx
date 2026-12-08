@@ -210,7 +210,7 @@ describe('zones: source guards', () => {
     expect(nav).not.toMatch(/look\.active/);
     expect(nav).toMatch(/role="button"/);
     expect(nav).toMatch(/aria-label=\{look\.aria\}/);
-    expect(nav).toMatch(/style=\{NO_BOX\}/);
+    expect(nav).toMatch(/style=\{\{ \.\.\.NO_BOX, cursor: 'pointer' \}\}/);
   });
 
   it('a tap decides through hubTapAction; a tap-assign is guarded and lights the gear', () => {

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  assign,
+  clear,
   cleanShortcuts,
   isEmpty,
   loadShortcuts,
+  parseShortcuts,
   saveShortcuts,
   type HubShortcuts,
   type StorageLike,
@@ -17,10 +20,27 @@ export function browserStorage(): StorageLike | undefined {
   }
 }
 
+const HUBS = ['top', 'bottom'] as const;
+
+/** The stored text under `key`: null = nothing stored, undefined = storage missing or it refused. */
+function readRaw(storage: StorageLike | undefined, key: string): string | null | undefined {
+  try {
+    return storage?.getItem(key);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The hubs' shortcuts as state. Start: the app's `initial` value, else what the package stored under
  * `storageKey`. Every change goes to `onChange` and, with a key, to the storage. Without storage
  * (or when it refuses) everything still works, the shortcuts just do not survive a restart.
+ *
+ * Several tabs share the stored value: a change is merged into what is stored at that moment (only
+ * the hub that changed is replaced, the other one keeps the value another tab stored), so two tabs do
+ * not overwrite each other's hub (not with an app-given `initial`: then the app owns the value). When nothing is stored yet, the merge starts from this tab's state.
+ * A new `storageKey` at runtime loads that key's shortcuts, or, when it holds nothing, goes back to the
+ * start value (`initial` or empty), never carrying the old key's shortcuts over.
  */
 export function useShortcuts(
   initial: HubShortcuts | undefined,
@@ -35,25 +55,47 @@ export function useShortcuts(
   const change = useRef(onChange);
   change.current = onChange;
   const given = initial !== undefined;
+  const start = useRef(shortcuts); // the start value, as of the first render
+  const mounted = useRef(false);
   // Loading waits for the mount: for the shortcuts, server rendering and the first client render agree
   // (not for the whole wheel: dark mode and `rememberKey` read the browser while rendering, see
   // CLAUDE.md, Known Limitations, client-side rendering only).
   useEffect(() => {
-    if (given || !storageKey) return;
-    const stored = loadShortcuts(storage ?? browserStorage(), storageKey);
-    if (isEmpty(stored)) return;
-    current.current = stored;
-    setState(stored);
+    const first = !mounted.current;
+    mounted.current = true;
+    if (!storageKey) return;
+    const stored = given ? {} : loadShortcuts(storage ?? browserStorage(), storageKey);
+    if (!isEmpty(stored)) {
+      current.current = stored;
+      setState(stored);
+    } else if (!first) {
+      // a new key that holds nothing: back to the start value, not the old key's shortcuts
+      current.current = start.current;
+      setState(start.current);
+    }
     // load once per key (`initial` and `storage` are start values)
   }, [storageKey]);
   const set = useCallback(
     (next: HubShortcuts) => {
-      current.current = next;
-      setState(next);
-      if (storageKey) saveShortcuts(storage ?? browserStorage(), storageKey, next);
-      change.current?.(next);
+      let merged = next;
+      if (storageKey && !given) {
+        const raw = readRaw(storage ?? browserStorage(), storageKey);
+        if (raw !== null && raw !== undefined) {
+          // another tab may have changed the other hub: replace only the hubs this change touched
+          merged = parseShortcuts(raw);
+          for (const hub of HUBS) {
+            if (next[hub] !== current.current[hub])
+              merged =
+                next[hub] === undefined ? clear(merged, hub) : assign(merged, hub, next[hub]);
+          }
+        }
+      }
+      current.current = merged;
+      setState(merged);
+      if (storageKey) saveShortcuts(storage ?? browserStorage(), storageKey, merged);
+      change.current?.(merged);
     },
-    [storageKey, storage],
+    [storageKey, storage, given],
   );
   return { shortcuts, current, set };
 }

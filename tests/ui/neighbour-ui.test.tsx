@@ -51,7 +51,7 @@ describe('neighbour buttons', () => {
     expect(html).toContain('aria-label="Weiter: Delta"');
   });
 
-  it('the name span is the only part cut: overflow hidden and an ellipsis, the arrow never shrinks', () => {
+  it('the name span is the only part cut (overflow hidden, ellipsis); the defensive min-width/flex-shrink styles stay as written', () => {
     const html = render({});
     const buttons = [...html.matchAll(/<button[^>]*class="rn-neighbour"[^>]*>(.*?)<\/button>/g)];
     expect(buttons).toHaveLength(2);
