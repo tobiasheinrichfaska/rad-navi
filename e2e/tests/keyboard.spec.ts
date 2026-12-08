@@ -62,6 +62,39 @@ test.describe('keyboard', () => {
     await nav.expectOpen(false);
   });
 
+  test('Backspace and Delete after a mouse tap on a hub leave its shortcut alone (:focus-visible only)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // the tap assigns the page at the contact
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    // the focus stays on the hub after the tap (else the keys below would prove nothing)
+    await expect(nav.hub('bottom')).toBeFocused();
+    expect(await nav.hub('bottom').evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+    for (const key of ['Backspace', 'Delete']) {
+      await page.keyboard.press(key);
+      await nav.quiet(5);
+      await expect(nav.hub('bottom'), key).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+    }
+    await page.keyboard.press('Tab'); // the keyboard takes over: Tab away and back
+    await page.keyboard.press('Shift+Tab');
+    await expect(nav.hub('bottom')).toBeFocused();
+    await page.keyboard.press('Delete');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+  });
+
   test('a held Enter on a hub acts once: it assigns, it does not also open the new shortcut', async ({
     nav,
     page,

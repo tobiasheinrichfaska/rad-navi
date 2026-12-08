@@ -173,6 +173,10 @@ test.describe('hub shortcuts', () => {
     await expect(nav.hub('top')).toMatchAriaSnapshot('- button "Shortcut to Avocado (upper hub)"');
   });
 
+  // The guard is a window of 500 ms of real time after the assigning tap (`FLASH_MS`). The second tap
+  // comes after the re-render (the hub already names its shortcut, so only the guard can stop it from
+  // opening the page), well inside the window; the page must stay closed until the window is over
+  // and open on the next tap. Times are `performance.now()`, not frames (a frame is 8 ms at 120 Hz).
   for (const reduced of [false, true]) {
     test(`a double tap on an empty hub assigns once, it does not open the page${reduced ? ' (reduced motion: no flash, same window)' : ''}`, async ({
       nav,
@@ -181,17 +185,21 @@ test.describe('hub shortcuts', () => {
       if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
       await nav.goto();
       const g = await nav.gearCentre('bottom');
+      const t0 = await nav.now(); // before the tap: the window starts after it
       await page.mouse.click(g.x, g.y); // assigns Avocado
-      await page.mouse.click(g.x, g.y); // a few ms later: ignored, not "open the shortcut"
-      await nav.quiet(12);
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      ); // the state the second tap would open
+      await page.mouse.click(g.x, g.y); // inside the window: ignored, not "open the shortcut"
+      expect((await nav.now()) - t0, 'the second tap came inside the window').toBeLessThan(400);
+      await nav.untilElapsed(t0, 700); // the window (500 ms) is over, the page never opened
       await nav.expectOpen(false);
       await expect(nav.hub('bottom')).toHaveAttribute(
         'aria-label',
         'Shortcut to Avocado (lower hub)',
       );
-      // after the window (500 ms = 30 frames; waited twice as long) a tap opens it as before
-      await nav.quiet(60);
-      await page.mouse.click(g.x, g.y);
+      await page.mouse.click(g.x, g.y); // after the window a tap opens it as before
       await nav.expectOpen(true);
       await expect(nav.sheet).toContainText('Page Avocado');
     });
@@ -203,11 +211,13 @@ test.describe('hub shortcuts', () => {
   }) => {
     await nav.goto();
     await nav.hub('top').focus();
+    const t0 = await nav.now();
     await page.keyboard.press('Enter'); // assigns
-    await page.keyboard.press('Enter'); // ignored
-    await nav.quiet(12);
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    await page.keyboard.press('Enter'); // inside the window: ignored
+    expect((await nav.now()) - t0, 'the second press came inside the window').toBeLessThan(400);
+    await nav.untilElapsed(t0, 700);
     await nav.expectOpen(false);
-    await nav.quiet(60);
     await page.keyboard.press('Enter');
     await nav.expectOpen(true);
   });

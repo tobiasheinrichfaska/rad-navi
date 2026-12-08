@@ -13,6 +13,7 @@
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
+//   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';

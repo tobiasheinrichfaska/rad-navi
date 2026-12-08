@@ -329,3 +329,24 @@ it('*.tgz (npm pack) is ignored by git', () => {
   ).split(/\r?\n/);
   expect(ignore).toContain('*.tgz');
 });
+
+it('fix-declarations.mjs processes .d.mts and .d.cts files too, not only .d.ts (and leaves other files alone)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-ext-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist', 'sub'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const bad = "export * from './x.ts';\n";
+  const fixed = "export * from './x.js';\n";
+  for (const name of ['m.d.mts', 'c.d.cts', 'sub/n.d.mts', 'sub/d.d.cts', 'a.d.ts']) {
+    writeFileSync(join(base, 'dist', name), bad);
+  }
+  // not a declaration file: stays as it is (a source map, a plain script that quotes such a line)
+  writeFileSync(join(base, 'dist', 'notes.txt'), bad);
+  writeFileSync(join(base, 'dist', 'x.js'), bad);
+  expect(runIn(base).code).toBe(0);
+  for (const name of ['m.d.mts', 'c.d.cts', 'sub/n.d.mts', 'sub/d.d.cts', 'a.d.ts']) {
+    expect(readFileSync(join(base, 'dist', name), 'utf8'), name).toBe(fixed);
+  }
+  expect(readFileSync(join(base, 'dist', 'notes.txt'), 'utf8')).toBe(bad);
+  expect(readFileSync(join(base, 'dist', 'x.js'), 'utf8')).toBe(bad);
+});

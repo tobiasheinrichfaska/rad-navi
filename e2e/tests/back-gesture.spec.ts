@@ -156,4 +156,81 @@ test.describe('back gesture', () => {
     await page.goBack();
     await nav.expectOpen(false);
   });
+
+  // The race: a page closes in the app (history.back() in flight) and another opens before our own
+  // popstate arrives. Reduced motion has no transition lock, so both happen in one task. The
+  // invariants after it settles: page open <=> one entry above the wheel, state `radNavi: 'page'`;
+  // one Back closes; no growth.
+  test('close and open in one task (Esc, then Enter on another piece): the page owns an entry, one Back closes it', async ({
+    nav,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.goto('keys=1&start=a/a2');
+    await nav.entryReady();
+    const base = (await nav.entryIndex) - 1;
+    const length = await nav.historyLength;
+    await page.evaluate(async () => {
+      for (const key of ['Escape', 'Enter']) {
+        // three microtasks between: the app has re-rendered, our own popstate has not arrived
+        for (let i = 0; i < 3; i++) await Promise.resolve();
+        const target =
+          key === 'Escape'
+            ? document.body
+            : document.querySelector('svg g[role="button"][aria-label^="Cashew"]');
+        if (key === 'Enter' && document.querySelector('[data-sheet="light"]'))
+          throw new Error('the page did not close in the same task');
+        if (!target) throw new Error(`no target for ${key}`);
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      }
+    });
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await nav.entryReady();
+    await expect.poll(() => nav.entryIndex).toBe(base + 1);
+    expect(await page.evaluate(() => history.state?.radNavi)).toBe('page');
+    expect(await nav.historyLength).toBeLessThanOrEqual(length);
+    await page.goBack(); // one Back closes the page and stays in the app
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await expect(nav.wheel).toBeVisible();
+  });
+
+  test('open, close, open, close in one task leaves the wheel on the base entry', async ({
+    nav,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.goto('keys=1&start=a/a2');
+    await nav.entryReady();
+    const base = (await nav.entryIndex) - 1;
+    await page.evaluate(async () => {
+      const tick = async () => {
+        for (let i = 0; i < 3; i++) await Promise.resolve();
+      };
+      const esc = () =>
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+      const enter = (name: string) =>
+        document
+          .querySelector(`svg g[role="button"][aria-label^="${name}"]`)
+          ?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          );
+      esc();
+      await tick();
+      enter('Cashew');
+      await tick();
+      if (!document.querySelector('[data-sheet="light"]')) throw new Error('the page did not open');
+      esc();
+    });
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state?.radNavi)).toBeUndefined();
+  });
 });

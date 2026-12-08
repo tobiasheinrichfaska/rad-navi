@@ -27,6 +27,9 @@ export function useBackGesture(
 ): void {
   const entry = useRef(false);
   const ownBack = useRef(false);
+  // a page opened while our own `history.back()` (from the close before) is still on its way: its
+  // entry is pushed when that popstate arrives, not before (see the effect below)
+  const pushWhenBack = useRef(false);
   const entryHref = useRef('');
   const entryKey = useRef<string | undefined>(undefined);
   const current = useRef(back);
@@ -40,14 +43,29 @@ export function useBackGesture(
   });
   useEffect(() => {
     if (open && !entry.current) {
+      if (ownBack.current) {
+        // The page before was closed in the app and its `history.back()` has not arrived yet, so
+        // the browser still stands on that old entry (state ENTRY): reusing it would let the
+        // pending back move away from it with the page open. Push the entry once that popstate
+        // came (onBack below). The page is open and owns the entry from here on.
+        pushWhenBack.current = true;
+        entry.current = true;
+        return;
+      }
       // after a reload with the page open (rememberKey) the entry is still there: reuse it
       if (!isEntryState(history.state)) history.pushState(ENTRY, '');
       entryHref.current = location.href;
       entryKey.current = currentEntryKey(browserNavigation());
       entry.current = true;
     } else if (!open && entry.current) {
-      // closed in the app: the entry goes, the popstate it causes is ours
       entry.current = false;
+      if (pushWhenBack.current) {
+        // opened and closed again before our pending back arrived: nothing was pushed, that
+        // back already takes the old entry away
+        pushWhenBack.current = false;
+        return;
+      }
+      // closed in the app: the entry goes, the popstate it causes is ours
       ownBack.current = true;
       history.back();
     }
@@ -56,6 +74,13 @@ export function useBackGesture(
     const onBack = () => {
       if (ownBack.current) {
         ownBack.current = false;
+        if (pushWhenBack.current) {
+          // the page opened meanwhile: now the history is at the wheel's entry, the page gets its own
+          pushWhenBack.current = false;
+          history.pushState(ENTRY, '');
+          entryHref.current = location.href;
+          entryKey.current = currentEntryKey(browserNavigation());
+        }
         return;
       }
       if (!entry.current) return;

@@ -127,6 +127,27 @@ export class Nav {
       frames,
     );
   }
+  /** Real time in the page (`performance.now()`, ms): for windows that are defined in milliseconds. */
+  now(): Promise<number> {
+    return this.page.evaluate(() => performance.now());
+  }
+  /**
+   * Waits until `ms` of real time have passed since `since` (a value of `now()`). Unlike `quiet`,
+   * which counts animation frames (a frame is 8 ms at 120 Hz, 17 ms at 60 Hz), this is a time.
+   */
+  async untilElapsed(since: number, ms: number): Promise<void> {
+    await this.page.evaluate(
+      ([t0, wait]) =>
+        new Promise<void>((resolve) => {
+          const step = () =>
+            performance.now() - (t0 as number) >= (wait as number)
+              ? resolve()
+              : requestAnimationFrame(step);
+          step();
+        }),
+      [since, ms] as const,
+    );
+  }
   /** Waits until the app's canLeave has answered `n` held or slow questions (see the harness). */
   async answered(n: number): Promise<void> {
     await expect.poll(() => this.page.evaluate(() => window.__leaveAnswers)).toBe(n);

@@ -19,7 +19,7 @@
 - Schritt 4: die App bzw. der Browser verlässt die Seite wie gewohnt, nichts hängt.
 - Schritt 5: der Verlauf wächst nicht mit jeder geöffneten Seite; es sind nicht viele Zurück-Gesten nötig.
 
-**Zusatzschritt (schnell schließen und öffnen):** Eine Seite öffnen, per App-Zurück schließen und sofort (so schnell wie möglich) eine Seite öffnen, dann die System-Zurück-Geste. Erwartet: die Seite schließt (eine Ebene), keine Ebene wird übersprungen. Bekannte, praktisch ausgeschlossene Lücke: Öffnen vor dem `popstate` des Schließens; notieren, falls sie doch auftritt.
+**Zusatzschritt (schnell schließen und öffnen):** Eine Seite öffnen, per App-Zurück schließen und sofort (so schnell wie möglich) eine Seite öffnen, dann die System-Zurück-Geste. Erwartet: die Seite schließt (eine Ebene), keine Ebene wird übersprungen. Das Öffnen vor dem `popstate` des Schließens ist behoben (Audit-Welle 12: der Eintrag der neuen Seite wird erst nach diesem `popstate` angelegt) und im Browser per e2e geprüft; hier nur noch das Gefühl auf dem Gerät. Tritt doch ein toter oder ausgelassener Zurück-Schritt auf, notieren.
 
 **Zusatzschritt (innerer Ring ohne offene Seite):** In einem verschachtelten Baum ein Stück mit Kindern antippen (innerer Ring, keine Seite offen), dann die System-Zurück-Geste. Bekannte Einschränkung: die App wird verlassen statt eine Ebene hochzugehen (nur offene Seiten haben einen History-Eintrag); der Zurück-Weg in der App funktioniert. Notieren, falls abweichend.
 
