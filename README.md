@@ -67,8 +67,10 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   it again. When the announcement ends the app's `status` returns and may be read once more.
 - Hub keys: Enter, Space, Shift+Enter, Delete and Backspace are ignored with Ctrl, Alt or Meta down
   (Alt+Backspace is the browser's, not "remove the shortcut"). Delete and Backspace remove a shortcut
-  only on a hub the keyboard focused (Tab): a hub that a mouse click or a tap left focused ignores
-  them, so a habit Backspace after a tap does not remove the shortcut (no confirmation exists).
+  only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub that a mouse
+  click or a tap left focused ignores them until a key (not Delete/Backspace) is pressed on it, and a
+  mouse click on a hub ends its keyboard use again, so a habit Backspace after a tap does not remove
+  the shortcut (no confirmation exists).
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.

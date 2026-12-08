@@ -114,6 +114,27 @@ test.describe('long page names', () => {
           arrowInside: a.left >= b.left - 0.5 && a.right <= b.right + 0.5,
           arrowHit: at === arrow,
           nameCut: name.scrollWidth > name.clientWidth,
+          cs: {
+            overflow: getComputedStyle(name).overflowX,
+            ellipsis: getComputedStyle(name).textOverflow,
+          },
+          // the right edge of what is painted of the name: the text itself, but a span with
+          // `overflow: hidden` clips it at its own box (without it the text runs over the arrow)
+          paintedRight: (() => {
+            const range = document.createRange();
+            range.selectNodeContents(name);
+            const t = range.getBoundingClientRect();
+            return getComputedStyle(name).overflowX === 'hidden'
+              ? Math.min(t.right, n.right)
+              : t.right;
+          })(),
+          paintedLeft: (() => {
+            const range = document.createRange();
+            range.selectNodeContents(name);
+            return Math.max(range.getBoundingClientRect().left, n.left);
+          })(),
+          arrowLeft: a.left,
+          arrowRight: a.right,
           nameClear: which === 'previous' ? n.left >= a.right - 0.5 : n.right <= a.left + 0.5,
           left: b.left,
           right: b.right,
@@ -124,6 +145,10 @@ test.describe('long page names', () => {
       expect(m.arrowHit).toBe(true);
       expect(m.nameCut).toBe(true); // the name is the part that gets the ellipsis
       expect(m.nameClear).toBe(true);
+      expect(m.cs).toEqual({ overflow: 'hidden', ellipsis: 'ellipsis' });
+      // the painted name ends before the arrow (next) / starts after it (previous)
+      if (side === 'next') expect(m.paintedRight).toBeLessThanOrEqual(m.arrowLeft + 0.5);
+      else expect(m.paintedLeft).toBeGreaterThanOrEqual(m.arrowRight - 0.5);
       expect(m.left).toBeGreaterThanOrEqual(0);
       expect(m.right).toBeLessThanOrEqual(320);
     });

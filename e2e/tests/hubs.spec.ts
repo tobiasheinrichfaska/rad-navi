@@ -1,4 +1,5 @@
-import { expect, finger, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, finger, test, type Nav } from './fixtures.ts';
 
 const STORE = 'e2e-shortcuts';
 
@@ -173,54 +174,125 @@ test.describe('hub shortcuts', () => {
     await expect(nav.hub('top')).toMatchAriaSnapshot('- button "Shortcut to Avocado (upper hub)"');
   });
 
-  // The guard is a window of 500 ms of real time after the assigning tap (`FLASH_MS`). The second tap
-  // comes after the re-render (the hub already names its shortcut, so only the guard can stop it from
-  // opening the page), well inside the window; the page must stay closed until the window is over
-  // and open on the next tap. Times are `performance.now()`, not frames (a frame is 8 ms at 120 Hz).
+  // The guard is a window of 500 ms of real time (`FLASH_MS`) that starts at the assigning tap. Each
+  // case below presses the hub a second time at a chosen time after the first press and checks the
+  // outcome: the page stays closed inside the window and opens after it. Taps at 200 and 350 ms must be
+  // ignored (a window of 50 or 300 ms lets them through), taps at 600 and 700 ms must open (a window of
+  // 650 ms or more swallows 600). Both bounds are 100 ms away from 500 ms, far more than the jitter of
+  // an event; the times are measured in the page, not assumed: a capture listener on the window records
+  // `performance.now()` at every pointer-up / key-down, so the delay between the two presses is the real
+  // one (the first press is the start of the window, there is no "t0 before the tap"). A run where the
+  // machine stalled and the delay missed its band by more than 40 ms is repeated on a fresh page (up to
+  // 8 times) instead of judged. Times are `performance.now()`, not frames (a frame is 8 ms at 120 Hz).
+  const CASES = [
+    { delay: 200, opens: false },
+    { delay: 350, opens: false },
+    { delay: 600, opens: true },
+    { delay: 700, opens: true },
+  ] as const;
+  const BAND = 40;
+
+  /** Presses the hub twice, the second `delay` ms after the first; returns the real delay and whether the page opened. */
+  async function twoPresses(
+    nav: Nav,
+    page: Page,
+    how: 'mouse' | 'enter',
+    delay: number,
+  ): Promise<{ real: number; second: number }> {
+    await page.evaluate(() => {
+      const w = window as unknown as { __presses: number[] };
+      w.__presses = [];
+      const rec = () => w.__presses.push(performance.now());
+      window.addEventListener('pointerup', rec, true);
+      window.addEventListener('keydown', rec, true);
+    });
+    const press = async () => {
+      if (how === 'mouse') {
+        const g = await nav.gearCentre('bottom');
+        await page.mouse.click(g.x, g.y);
+      } else {
+        await page.keyboard.press('Enter');
+      }
+    };
+    const hub = nav.hub(how === 'mouse' ? 'bottom' : 'top');
+    if (how === 'enter') await hub.focus();
+    await press(); // assigns Avocado: the window starts here
+    const first = await page.evaluate(
+      () => (window as unknown as { __presses: number[] }).__presses[0]!,
+    );
+    await expect(hub).toHaveAttribute('aria-label', /^Shortcut to Avocado/); // only the guard can stop a second press now
+    // the click itself takes a few ms after the wait: aim a little early, the band absorbs the rest
+    await nav.untilElapsed(first, delay - 4);
+    await press();
+    const second = await page.evaluate(() => {
+      const p = (window as unknown as { __presses: number[] }).__presses;
+      return p[p.length - 1]!;
+    });
+    return { real: second - first, second };
+  }
+
   for (const reduced of [false, true]) {
-    test(`a double tap on an empty hub assigns once, it does not open the page${reduced ? ' (reduced motion: no flash, same window)' : ''}`, async ({
+    for (const { delay, opens } of CASES) {
+      test(`a second tap ${delay} ms after the assigning tap ${opens ? 'opens the page' : 'is ignored'}${reduced ? ' (reduced motion: no flash, same window)' : ''}`, async ({
+        nav,
+        page,
+      }) => {
+        if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+        let real = -1;
+        let second = 0;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          await nav.goto();
+          ({ real, second } = await twoPresses(nav, page, 'mouse', delay));
+          if (Math.abs(real - delay) <= BAND) break;
+        }
+        expect(
+          Math.abs(real - delay),
+          `the delay of the second tap (${real} ms)`,
+        ).toBeLessThanOrEqual(BAND);
+        if (opens) {
+          await nav.expectOpen(true);
+          await expect(nav.sheet).toContainText('Page Avocado');
+        } else {
+          // an opening that was not ignored would be done 260 ms (`OPEN_MS`) after the tap; "closed" is
+          // only proof once that time (with room) has passed
+          await nav.untilElapsed(second, 700);
+          await nav.expectOpen(false);
+          await expect(nav.hub('bottom')).toHaveAttribute(
+            'aria-label',
+            'Shortcut to Avocado (lower hub)',
+          );
+        }
+      });
+    }
+  }
+
+  for (const { delay, opens } of CASES.filter((c) => c.delay !== 200)) {
+    test(`the same for Enter on a focused empty hub: a second press ${delay} ms later ${opens ? 'opens the page' : 'is ignored'}`, async ({
       nav,
       page,
     }) => {
-      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-      await nav.goto();
-      const g = await nav.gearCentre('bottom');
-      const t0 = await nav.now(); // before the tap: the window starts after it
-      await page.mouse.click(g.x, g.y); // assigns Avocado
-      await expect(nav.hub('bottom')).toHaveAttribute(
-        'aria-label',
-        'Shortcut to Avocado (lower hub)',
-      ); // the state the second tap would open
-      await page.mouse.click(g.x, g.y); // inside the window: ignored, not "open the shortcut"
-      expect((await nav.now()) - t0, 'the second tap came inside the window').toBeLessThan(400);
-      await nav.untilElapsed(t0, 700); // the window (500 ms) is over, the page never opened
-      await nav.expectOpen(false);
-      await expect(nav.hub('bottom')).toHaveAttribute(
-        'aria-label',
-        'Shortcut to Avocado (lower hub)',
-      );
-      await page.mouse.click(g.x, g.y); // after the window a tap opens it as before
-      await nav.expectOpen(true);
-      await expect(nav.sheet).toContainText('Page Avocado');
+      let real = -1;
+      let second = 0;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        await nav.goto();
+        ({ real, second } = await twoPresses(nav, page, 'enter', delay));
+        if (Math.abs(real - delay) <= BAND) break;
+      }
+      expect(
+        Math.abs(real - delay),
+        `the delay of the second press (${real} ms)`,
+      ).toBeLessThanOrEqual(BAND);
+      if (opens) {
+        await nav.expectOpen(true);
+      } else {
+        await nav.untilElapsed(second, 700); // an opening would be done after 260 ms (`OPEN_MS`)
+        await nav.expectOpen(false);
+        // and once the window is over a press opens it, as before
+        await page.keyboard.press('Enter');
+        await nav.expectOpen(true);
+      }
     });
   }
-
-  test('the same for Enter on a focused empty hub (a repeated press within the window is ignored)', async ({
-    nav,
-    page,
-  }) => {
-    await nav.goto();
-    await nav.hub('top').focus();
-    const t0 = await nav.now();
-    await page.keyboard.press('Enter'); // assigns
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
-    await page.keyboard.press('Enter'); // inside the window: ignored
-    expect((await nav.now()) - t0, 'the second press came inside the window').toBeLessThan(400);
-    await nav.untilElapsed(t0, 700);
-    await nav.expectOpen(false);
-    await page.keyboard.press('Enter');
-    await nav.expectOpen(true);
-  });
 
   test('dropping a hub on the idler gear removes its shortcut', async ({ nav, page }) => {
     await nav.goto();

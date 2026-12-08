@@ -83,11 +83,14 @@ class FakeBrowser {
         history.go(-1);
       },
       go(d: number) {
-        const to = b.idx + d;
-        if (to < 0 || to >= b.entries.length) return;
         // a traversal is asynchronous as a whole: until the browser processes it, the current entry
-        // (and `history.state`) is still the old one; then the entry changes and popstate fires
+        // (and `history.state`) is still the old one; then the entry changes and popstate fires.
+        // Traversals queue up and each one is relative to the entry the one before it left, so a
+        // second `back()` in the same task goes one entry further (below the wheel's entry, to the
+        // entry the app itself stood on: `b.entries[0]`, the `?r=prev` one) instead of to the same place
         queueMicrotask(() => {
+          const to = b.idx + d;
+          if (to < 0 || to >= b.entries.length) return;
           b.idx = to;
           b.pop();
         });
@@ -228,6 +231,9 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     setOpen(null); // the pending back already takes the old entry away: no second one
     await tick();
     expect(b.idx).toBe(idx);
+    // a stray second `history.back()` would have left the wheel's entry for the one below it
+    expect(b.cur.href).toBe('https://app.example/?r=app');
+    expect(b.idx).toBeGreaterThan(0);
     expect(back).not.toHaveBeenCalled();
     setOpen('c'); // and the next page works as ever
     expect(b.idx).toBe(idx + 1);

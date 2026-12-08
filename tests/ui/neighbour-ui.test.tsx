@@ -50,4 +50,23 @@ describe('neighbour buttons', () => {
     expect(html).toContain('aria-label="Zurück: Beta"');
     expect(html).toContain('aria-label="Weiter: Delta"');
   });
+
+  it('the name span is the only part cut: overflow hidden and an ellipsis, the arrow never shrinks', () => {
+    const html = render({});
+    const buttons = [...html.matchAll(/<button[^>]*class="rn-neighbour"[^>]*>(.*?)<\/button>/g)];
+    expect(buttons).toHaveLength(2);
+    const spans = buttons.flatMap((b) =>
+      [...b[1]!.matchAll(/<span style="([^"]*)">([^<]*)<\/span>/g)].filter((m) => m[2]),
+    );
+    expect(spans.map((m) => m[2])).toEqual(['‹', 'Beta', 'Delta', '›']);
+    for (const m of spans.filter((s) => s[2]!.length > 1)) {
+      expect(m[1], m[2]).toContain('overflow:hidden');
+      expect(m[1], m[2]).toContain('text-overflow:ellipsis');
+      expect(m[1], m[2]).toContain('min-width:0');
+    }
+    for (const m of spans.filter((s) => s[2]!.length === 1)) {
+      expect(m[1], m[2]).toContain('flex-shrink:0');
+      expect(m[1], m[2]).not.toContain('overflow');
+    }
+  });
 });

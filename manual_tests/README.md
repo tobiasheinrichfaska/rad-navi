@@ -72,8 +72,8 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 9. **Tastatur / Maus.** Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“
    bzw. „… (upper hub)“); Eingabe oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu,
    Umschalt+Eingabe weist auch bei vorhandener Aktion zu, Entf/Rücktaste löscht, aber nur, wenn die
-   Tastatur die Nabe fokussiert hat (Tab): Eine Nabe, die per Maus oder Touch angetippt wurde und den
-   Fokus behält, ignoriert Entf/Rücktaste (kein versehentliches Löschen). Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed from the lower hub" / "… upper hub") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
+   Nabe in Tastaturbenutzung ist (Tab auf die Nabe, oder Eingabe, Leertaste, Umschalt+Eingabe darauf): Eine Nabe, die per Maus oder Touch angetippt wurde und den
+   Fokus behält, ignoriert Entf/Rücktaste (kein versehentliches Löschen), bis eine andere Taste auf ihr gedrückt wird (z. B. Umschalt+Eingabe, danach löscht Rücktaste); ein Mausklick auf die Nabe beendet die Tastaturbenutzung wieder (Tab auf die Nabe, Eingabe, Mausklick, Rücktaste löscht nicht). Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed from the lower hub" / "… upper hub") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
 10. **Zwei Naben, zwei Namen.** Beide Naben haben verschiedene Namen (Vorlesetext oder Beschriftung mit
     „(lower hub)“ und „(upper hub)“), auch wenn beide dieselbe Seite als Kurzbefehl haben.
 11. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung
