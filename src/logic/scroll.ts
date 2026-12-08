@@ -2,12 +2,13 @@
 export const PIXELS_PER_PAGE = 100;
 
 const LINE_PIXELS = 34; // 3 lines (a notch in Firefox) just reach one page
-const PAGE_PIXELS = 800;
+const PAGE_PIXELS = 800; // one screen; clamped to one page of the wheels per event, see `wheelSteps`
 
 /**
  * Adds a wheel event's travel to what is left over from before and returns the whole pages to turn
  * (positive = forward) and the rest. Fine touchpad deltas add up; a mouse notch (an event of 100 px or more, e.g. 120) is its whole pages
- * and drops the leftover.
+ * and drops the leftover. One notch is one page: an event in page mode (`deltaMode` 2, a "scroll one
+ * screen" step) is one page at most, whatever its delta says.
  * `mode` is `WheelEvent.deltaMode` (0 pixels, 1 lines, 2 pages).
  */
 export function wheelSteps(
@@ -15,9 +16,11 @@ export function wheelSteps(
   delta: number,
   mode: number,
 ): { readonly steps: number; readonly rest: number } {
-  const pixels = delta * (mode === 1 ? LINE_PIXELS : mode === 2 ? PAGE_PIXELS : 1);
+  // page mode: at most one page per event (a delta of 1 screen would be 8 pages of the wheel)
+  const raw = delta * (mode === 1 ? LINE_PIXELS : mode === 2 ? PAGE_PIXELS : 1);
   if (!Number.isFinite(rest)) rest = 0;
-  if (!Number.isFinite(pixels)) return { steps: 0, rest };
+  if (!Number.isFinite(raw)) return { steps: 0, rest };
+  const pixels = mode === 2 ? Math.max(-PIXELS_PER_PAGE, Math.min(PIXELS_PER_PAGE, raw)) : raw;
   // an event of a whole notch or more (any size: 100, 120 ...) stands alone: whole pages, no leftover,
   // so a 120 px notch never drifts; only smaller touchpad deltas add up
   if (Math.abs(pixels) >= PIXELS_PER_PAGE) {

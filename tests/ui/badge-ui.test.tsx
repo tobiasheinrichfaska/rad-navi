@@ -104,18 +104,15 @@ describe('badge prop', () => {
 
   it('is a shape without a tap box and takes no pointer events', () => {
     const ring = src('ui/Ring.tsx');
-    const block = ring.slice(
-      ring.indexOf('data-badge'),
-      ring.indexOf('pills.get(s.id)', ring.indexOf('data-badge')) + 1,
-    );
     expect(ring).toContain('aria-hidden="true"');
     const pillPart = ring.slice(
       ring.indexOf('key={`badge-'),
       ring.indexOf('.filter((s) => s.choose && s.id === focusedId)'),
     );
+    expect(pillPart).toContain('data-badge={s.id}');
+    expect(pillPart).toContain('aria-hidden="true"');
     expect(pillPart).toContain("pointerEvents: 'none'");
     expect(pillPart).not.toMatch(/onClick|onPointer|onTouch|tabIndex|role=/);
-    expect(block).toBeDefined();
   });
 
   it('is wired: WheelNav hands the cleaned badge and the label text to the rings', () => {

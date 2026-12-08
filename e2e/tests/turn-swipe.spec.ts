@@ -157,6 +157,32 @@ test.describe('touch', () => {
     expect(await nav.entryIndex).toBe(index);
   });
 
+  test('a right swipe that starts on the neighbour row (outside the scrollers) is no browser history swipe', async ({
+    nav,
+    page,
+  }) => {
+    // The row of neighbour buttons sits inside the swipe area but outside the page scroller and the
+    // placeholder: only the swipe area's own `touch-action: pan-y` claims the horizontal pan there.
+    // In a full Chromium (PLAYWRIGHT_CHROMIUM_PATH) without it the drag is "back" and closes the page.
+    await nav.goto('start=a/a1');
+    await nav.expectOpen(true);
+    const index = await nav.entryIndex;
+    const box = await page.locator('.rn-neighbour').first().boundingBox();
+    if (!box) throw new Error('no neighbour row');
+    const y = Math.round(box.y + box.height / 2);
+    await page.evaluate(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    for (let i = 0; i < 3; i++) {
+      await touchDrag(page, { x: 100, y }, { x: 340, y });
+      await nav.quiet(19);
+    }
+    await expect(nav.sheet).toContainText('Page Apple');
+    expect(await page.evaluate(() => window.__popstates)).toEqual([]);
+    expect(await nav.entryIndex).toBe(index);
+  });
+
   test('the same on the placeholder of a page without app content', async ({ nav, page }) => {
     await nav.goto('noreal=1&start=a/a1');
     await nav.entryReady();

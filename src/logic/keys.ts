@@ -98,6 +98,28 @@ export const KEY_OWNERS = [
   '[role="separator"][tabindex]',
 ].join(', ');
 
+/** An element that can tell whether it matches a selector (`Element.matches`). */
+interface Matchable {
+  matches(selector: string): unknown;
+  readonly isContentEditable?: boolean | undefined;
+}
+
+/**
+ * Is this very element one of `KEY_OWNERS` (a field, a slider, a tab list, an editable element, a
+ * dialog ...) or an open popover that Esc closes? Asked of the element itself, never of its parents
+ * (`matches`, not `closest`), so a caller walking up from a touch or key target can stop where it
+ * likes. The page swipe uses it for the same set of things that keep the keys: a swipe that starts on
+ * one of them stays theirs. Anything that cannot answer is not an owner.
+ */
+export function isKeyOwner(el: unknown): boolean {
+  if (typeof el !== 'object' || el === null) return false;
+  const t = el as Partial<Matchable>;
+  if (t.isContentEditable === true) return true;
+  if (typeof t.matches !== 'function') return false;
+  const matches = t.matches.bind(t);
+  return !!matches(KEY_OWNERS) || safely(() => matches(OPEN_ESC_POPOVER));
+}
+
 /**
  * Any open popover (the `popover` attribute), `manual` included. No longer asked by `ownsKeys` (a
  * `manual` popover is not a key owner, see `OPEN_ESC_POPOVER`); kept as an export.

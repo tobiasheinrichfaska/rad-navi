@@ -85,6 +85,64 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Almond');
   });
 
+  test('touchpad deltas in the dead zone add nothing to the leftover that counts when leaving it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    // In one go inside the page (no pause can come in between): 2 x 40 px on the middle line (not
+    // taken, adds nothing), then 40 px off the line: 40 px only, no page. Before the fix the 80 px
+    // from the dead zone would have counted and turned a page.
+    const taken = await page.evaluate(
+      ({ x, y }) => {
+        const target = document.querySelector('svg.rn-wheel') as Element;
+        return [x + 2, x + 2, x - 100].map((clientX) => {
+          const e = new WheelEvent('wheel', {
+            deltaY: 40,
+            clientX,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          });
+          target.dispatchEvent(e);
+          return e.defaultPrevented;
+        });
+      },
+      { x: g.midX, y: g.contactY - 100 },
+    );
+    expect(taken).toEqual([false, false, true]);
+    await nav.quiet(25);
+    await nav.expectCurrent('Avocado');
+  });
+
+  test('a wheel event in page mode (deltaMode 2) turns one page, not eight', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    await page.evaluate(
+      ({ x, y }) => {
+        const target = document.querySelector('svg.rn-wheel') as Element;
+        target.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: 1,
+            deltaMode: 2,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      { x: g.midX - 100, y: g.contactY - 100 },
+    );
+    await nav.expectCurrent('Almond'); // one page forward on the left half
+    await nav.settled();
+    await nav.expectCurrent('Almond');
+  });
+
   test('touchpad deltas below one page do not scroll the document behind', async ({
     nav,
     page,

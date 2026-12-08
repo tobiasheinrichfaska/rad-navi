@@ -41,6 +41,38 @@ test.describe('own gesture: swipe', () => {
     });
   }
 
+  for (const [name, id] of [
+    ['a contenteditable element', 'editable'],
+    ['a role=slider element', 'slider'],
+    ['a role=tablist element', 'tabs'],
+  ] as const) {
+    test(`a swipe that starts on ${name} stays its own (the keys' list of owners)`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('own=1&start=a/a2');
+      const box = await page.getByTestId(id).boundingBox();
+      await touchDrag(
+        page,
+        { x: box!.x + 250, y: box!.y + 15 },
+        { x: box!.x + 30, y: box!.y + 15 },
+      );
+      await nav.quiet(25);
+      await expect(nav.sheet).toContainText('Page Apricot');
+    });
+  }
+
+  test('a swipe that starts on a contenteditable element inside a shadow root stays its own', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('shadow=1&start=a/a2');
+    const box = await page.locator('#sce').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a swipe that starts on a canvas inside a shadow root stays its own', async ({
     nav,
     page,

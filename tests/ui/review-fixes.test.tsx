@@ -60,8 +60,10 @@ describe('non-primary mouse buttons', () => {
 describe('tap threshold', () => {
   it('is one constant of 500 ms used by hub and wheel taps', () => {
     expect(TAP_MS).toBe(500);
-    expect(src('ui/position.ts')).not.toMatch(/< 500/);
-    expect(src('ui/hubGrabMachine.ts')).not.toMatch(/< 500/);
+    for (const f of ['ui/position.ts', 'ui/hubGrabMachine.ts']) {
+      expect(src(f), f).toMatch(/\.since\s*<\s*TAP_MS/); // the one constant decides
+      expect(src(f), f).not.toMatch(/<=?\s*500\b/); // no private copy of its value
+    }
     for (const [dt, taps] of [
       [499, 1],
       [500, 0],
@@ -236,7 +238,7 @@ describe('audit wave 6 source guards', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).not.toMatch(/announcement\?\.text \?\? status/);
     expect(code).toMatch(/if \(!text\) \{\s*setAnnouncement\(null\);/); // an empty text clears a showing one
-    expect(code).toMatch(/commitShortcuts\(next\) && next\[hub\] === node\.id/); // only a real assignment
+    expect(code).toMatch(/if \(assigned\) announce\(texts\.shortcutAssigned/); // only a real assignment
     expect(code).toMatch(/e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey/);
   });
 
@@ -244,6 +246,18 @@ describe('audit wave 6 source guards', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).toMatch(/e\.nativeEvent\.composedPath/);
     expect(code).not.toMatch(/ownGesture\(e\.target/);
+  });
+
+  it("the page swipe shares the keys' list of owners (contenteditable, sliders, tab lists ...)", () => {
+    const code = src('ui/WheelNav.tsx');
+    expect(code).toMatch(/import \{ isKeyOwner, type KeyAction \} from '..\/logic\/keys\.ts'/);
+    const own = code.slice(
+      code.indexOf('function ownGesture('),
+      code.indexOf('function* parents('),
+    );
+    expect(own).toMatch(/el\.matches\(selector\) \|\| isKeyOwner\(el\)/);
+    // asked of the elements up to the navigation only, along the composed path
+    expect(own).toMatch(/path\.indexOf\(until\)/);
   });
 });
 

@@ -59,6 +59,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     expect(nav).toMatch(/if \(transition \|\| hubs\.held\(\) \|\| grip\.busy\(\)\) return false/);
     // the history is not touched by the keyboard: the existing effect of useBackGesture does it
     const keyBlock = nav.slice(nav.indexOf('const performKey'), nav.indexOf('useKeyboardNav({'));
+    expect(keyBlock).toMatch(/requestLeave\(null, oneLevel\)/); // the block is the one under test
     expect(keyBlock).not.toMatch(/history|pushState|popstate/);
   });
 
@@ -67,6 +68,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     const keys = src('logic/keys.ts')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '');
+    expect(keys).toMatch(/export function/); // the stripped text is the real file
     expect(keys).not.toMatch(/\bwindow\b|\bdocument\b|from 'react'|addEventListener/);
   });
 });

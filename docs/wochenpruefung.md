@@ -12,6 +12,11 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (Standard, gewollt: nur er meldet doppelte Keys und falsche Props); danach einen zweiten Lauf
    gegen den minifizierten Production-Build: `RAD_NAVI_E2E_NODE_ENV=production npm run e2e`
    (läuft nicht in der CI). Beide Läufe getrennt melden.
+   **Beide Chromium-Bauarten:** jeden dieser Läufe einmal mit Playwrights Headless-Shell (Standard,
+   ohne `PLAYWRIGHT_CHROMIUM_PATH`) und einmal mit dem vollen Chromium
+   (`PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-*/chrome-linux64/chrome` o. ä.). Nur der volle
+   Browser hat die Verlaufs-Wischgeste, die die `touch-action`-Schutzmaßnahmen (`pan-y`) prüfen; die CI
+   läuft nur mit der Headless-Shell. Alle vier Läufe getrennt melden (Dev/Production x Shell/voll).
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie

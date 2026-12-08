@@ -9,7 +9,7 @@
 // (imports only inside src and react packages) always run. The word check covers `src/` and also the
 // docs and tests around it (README, CLAUDE.md, docs/, manual_tests/, tests/, e2e/; not this file). Matching is case-insensitive substring.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -61,6 +61,14 @@ function files(dir: string): string[] {
     e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
   );
 }
+/**
+ * How many `..` a relative import in `file` may have: as many as the file is deep below `srcRoot`
+ * (never out of `src`). Measured from the known `src` root, not by searching the path for `/src/`:
+ * a checkout whose own path contains `/src/` (e.g. `~/src/rad-navi`) must not confuse it.
+ */
+function maxUps(srcRoot: string, file: string): number {
+  return relative(srcRoot, file).split(sep).length - 1;
+}
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const self = fileURLToPath(import.meta.url);
 /** Text files outside `src/` that are public too: the docs, the manual tests and the tests themselves. */
@@ -99,9 +107,8 @@ describe('src coupling', () => {
         const spec = m[1] ?? '';
         if (spec.startsWith('.')) {
           // never climb out of src: at most as many `..` as the file is deep
-          const depth = path.replace(/\\/g, '/').split('/src/')[1]?.split('/').length ?? 1;
           const ups = spec.split('/').filter((p) => p === '..').length;
-          expect(ups, `${path}: ${spec}`).toBeLessThanOrEqual(depth - 1);
+          expect(ups, `${path}: ${spec}`).toBeLessThanOrEqual(maxUps(root, path));
         } else {
           expect(['react', 'react-dom'], `${path}: ${spec}`).toContain(spec.split('/')[0]);
         }
@@ -138,6 +145,17 @@ describe('src coupling', () => {
       }
     },
   );
+});
+
+describe('import depth', () => {
+  it('is measured from the src root, also when the checkout path contains /src/', () => {
+    const srcRoot = join(sep, 'home', 'me', 'src', 'work', 'rad-navi', 'src');
+    expect(maxUps(srcRoot, join(srcRoot, 'index.ts'))).toBe(0);
+    expect(maxUps(srcRoot, join(srcRoot, 'ui', 'WheelNav.tsx'))).toBe(1);
+    expect(maxUps(srcRoot, join(srcRoot, 'a', 'b', 'c.ts'))).toBe(2);
+    // the real sources: a file at the top of src may not climb at all
+    expect(maxUps(root, join(root, 'index.ts'))).toBe(0);
+  });
 });
 
 describe('word list loading', () => {

@@ -17,6 +17,24 @@ describe('wheelSteps', () => {
     expect(wheelSteps(0, 100, 0)).toEqual({ steps: 1, rest: 0 });
     expect(wheelSteps(0, -100, 0)).toEqual({ steps: -1, rest: 0 });
   });
+  it('turns at most one page per event in page mode (deltaMode 2), whatever the delta', () => {
+    expect(wheelSteps(0, 1, 2)).toEqual({ steps: 1, rest: 0 }); // one screen: one page, not 8
+    expect(wheelSteps(0, -1, 2)).toEqual({ steps: -1, rest: 0 });
+    expect(wheelSteps(0, 5, 2)).toEqual({ steps: 1, rest: 0 });
+    expect(wheelSteps(0, -50, 2)).toEqual({ steps: -1, rest: 0 });
+    expect(wheelSteps(40, 3, 2)).toEqual({ steps: 1, rest: 0 }); // a notch drops the leftover
+    // a fraction of a screen is clamped too, a tiny one adds up like a touchpad delta
+    expect(wheelSteps(0, 0.5, 2)).toEqual({ steps: 1, rest: 0 });
+    expect(wheelSteps(0, 0.05, 2)).toEqual({ steps: 0, rest: 40 });
+    // not a number or not finite: nothing turns, the rest stays
+    expect(wheelSteps(30, Infinity, 2)).toEqual({ steps: 0, rest: 30 });
+    expect(wheelSteps(30, NaN, 2)).toEqual({ steps: 0, rest: 30 });
+  });
+  it('the other modes are unchanged: pixels (0) and lines (1) are not clamped to a page', () => {
+    expect(wheelSteps(0, 300, 0)).toEqual({ steps: 3, rest: 0 });
+    expect(wheelSteps(0, 10, 1).steps).toBe(3); // 340 px
+    expect(wheelSteps(0, 1, 0)).toEqual({ steps: 0, rest: 1 });
+  });
   it('counts a Firefox notch (3 lines) as one page', () => {
     expect(wheelSteps(0, 3, 1).steps).toBe(1);
   });

@@ -78,3 +78,109 @@ it('the build script cleans dist before it compiles', () => {
   ) as { scripts: { build: string } };
   expect(pkg.scripts.build.startsWith('node scripts/clean-dist.mjs && tsc')).toBe(true);
 });
+
+function runIn(dir: string): { out: string; code: number; err: string } {
+  try {
+    const out = execFileSync(process.execPath, [join(dir, 'scripts', 'fix-declarations.mjs')], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { out, code: 0, err: '' };
+  } catch (e) {
+    const x = e as { status: number; stdout: string; stderr: string };
+    return { out: x.stdout, code: x.status, err: x.stderr };
+  }
+}
+
+it('fix-declarations.mjs also rewrites side-effect imports, require() and reference paths', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-more-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const decl = join(base, 'dist', 'a.d.ts');
+  writeFileSync(
+    decl,
+    [
+      '/// <reference path="./g.ts" />',
+      "/// <reference path='../h.tsx' />",
+      '/// <reference path="./already.d.ts" />',
+      "import './side.ts';",
+      'import "../side2.tsx";',
+      "import x = require('./r.ts');",
+      "import type { T } from './t.d.ts';", // already a declaration file: left alone
+      "export * from './ok.js';",
+      "import 'react';",
+      '',
+    ].join('\n'),
+  );
+  const { out, code } = runIn(base);
+  expect(code).toBe(0);
+  expect(out).toContain('declarations rewritten: 1 files');
+  expect(readFileSync(decl, 'utf8')).toBe(
+    [
+      '/// <reference path="./g.d.ts" />',
+      "/// <reference path='../h.d.ts' />",
+      '/// <reference path="./already.d.ts" />',
+      "import './side.js';",
+      'import "../side2.js";',
+      "import x = require('./r.js');",
+      "import type { T } from './t.d.ts';",
+      "export * from './ok.js';",
+      "import 'react';",
+      '',
+    ].join('\n'),
+  );
+});
+
+it('fix-declarations.mjs without dist/ prints one clear line and exits 1 (no stack trace)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-none-'));
+  mkdirSync(join(base, 'scripts'));
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const { code, err } = runIn(base);
+  expect(code).toBe(1);
+  expect(err.trim().split('\n')).toHaveLength(1);
+  expect(err).toContain('dist/ not found');
+  expect(err).not.toMatch(/ENOENT|at |node:internal/);
+  // a file named dist is no dist either
+  writeFileSync(join(base, 'dist'), 'x');
+  expect(runIn(base).code).toBe(1);
+});
+
+it('the CI grep finds what the script rewrites and ignores what it leaves alone', () => {
+  const workflow = readFileSync(
+    fileURLToPath(new URL('../../.github/workflows/tests.yml', import.meta.url)),
+    'utf8',
+  );
+  const line = /grep -rPn '([^']+)' dist/.exec(workflow);
+  expect(line, 'the grep step of the workflow').not.toBeNull();
+  const grep = new RegExp(line![1]!.replace(/\\x27/g, "'"));
+  for (const bad of [
+    "import type { X } from './b.tsx';",
+    'export * from "../c.ts";',
+    'type T = import("./y.ts").Y;',
+    "import './side.ts';",
+    'import "../side.tsx";',
+    "import x = require('./r.ts');",
+    '/// <reference path="./g.ts" />',
+    "/// <reference path='../h.tsx' />",
+  ])
+    expect(grep.test(bad), bad).toBe(true);
+  for (const good of [
+    "import type { X } from './b.js';",
+    "import 'react';",
+    "import './side.js';",
+    '/// <reference path="./g.d.ts" />',
+    '/// <reference types="node" />',
+    "export * from './sd.js';",
+    "import type { T } from './t.d.ts';",
+  ])
+    expect(grep.test(good), good).toBe(false);
+});
+
+it('*.tgz (npm pack) is ignored by git', () => {
+  const ignore = readFileSync(
+    fileURLToPath(new URL('../../.gitignore', import.meta.url)),
+    'utf8',
+  ).split(/\r?\n/);
+  expect(ignore).toContain('*.tgz');
+});

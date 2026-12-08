@@ -4,6 +4,7 @@ import {
   KEY_OWNERS,
   OPEN_ESC_POPOVER,
   OPEN_POPOVER,
+  isKeyOwner,
   keyboardAction,
   ownsKeys,
   type KeyContext,
@@ -334,5 +335,77 @@ describe('the composed path (a key inside a shadow root)', () => {
   it('no path: only the target is asked, as before', () => {
     expect(act('Escape', {}, { target: host })).toBe('back');
     expect(ownsKeys(host, undefined)).toBe(false);
+  });
+});
+
+describe("isKeyOwner (what the page swipe leaves alone, the keys' own list)", () => {
+  /** A fake element that answers `matches` like the browser for a selector list of exact parts. */
+  const fake = (...own: string[]) => ({
+    matches: (selector: string) => {
+      const parts = selector.split(/,\s*(?![^[]*\])/);
+      return own.some((m) => parts.includes(m));
+    },
+  });
+
+  it('is true for fields, editable elements and the widget roles of KEY_OWNERS', () => {
+    for (const own of [
+      'input',
+      'textarea',
+      'select',
+      'dialog',
+      '[contenteditable]:not([contenteditable="false"])',
+      '[aria-modal="true"]',
+      '[role="slider"]',
+      '[role="tablist"]',
+      '[role="tab"]',
+      '[role="textbox"]',
+      '[role="separator"][tabindex]',
+    ])
+      expect(isKeyOwner(fake(own)), own).toBe(true);
+  });
+
+  it('is true for an element that is editable by its property (inherited editing)', () => {
+    expect(isKeyOwner({ matches: () => false, isContentEditable: true })).toBe(true);
+    expect(isKeyOwner({ matches: () => false, isContentEditable: false })).toBe(false);
+  });
+
+  it('is true for an open popover that Esc closes, false for a plain element', () => {
+    expect(isKeyOwner(fake(OPEN_ESC_POPOVER))).toBe(true);
+    expect(isKeyOwner(fake('div'))).toBe(false);
+    expect(isKeyOwner(fake())).toBe(false);
+  });
+
+  it('asks the element itself with `matches`, never its parents', () => {
+    const seen: string[] = [];
+    isKeyOwner({
+      matches: (s: string) => (seen.push(s), false),
+      closest: () => {
+        throw new Error('closest must not be used');
+      },
+    });
+    expect(seen).toContain(KEY_OWNERS);
+  });
+
+  it('a browser that throws on :popover-open still answers for the rest', () => {
+    const throwing = {
+      matches: (s: string) => {
+        if (s === OPEN_ESC_POPOVER) throw new SyntaxError('unknown pseudo-class');
+        return s === KEY_OWNERS ? false : false;
+      },
+    };
+    expect(isKeyOwner(throwing)).toBe(false);
+    expect(
+      isKeyOwner({
+        matches: (s: string) => {
+          if (s === OPEN_ESC_POPOVER) throw new SyntaxError('x');
+          return true;
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('answers false for no element and for things that cannot say', () => {
+    for (const x of [null, undefined, {}, 7, 'x', { matches: 5 }])
+      expect(isKeyOwner(x)).toBe(false);
   });
 });

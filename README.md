@@ -132,9 +132,11 @@ the other hub gear to point it to the page at the contact, onto the small idler 
 action keeps doing that on a tap (assign by drag or Shift+Enter).
 
 **Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, one
-notch one page; the pointer's side of the middle line sets the direction. The event is only cancelled
-(`preventDefault`) when a wheel really turns. It is left alone, so the page may scroll or zoom, when
-it is Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheels,
+notch one page (also an event in page mode, `deltaMode` 2, is one page at most); the pointer's side of
+the middle line sets the direction. The event is cancelled (`preventDefault`) whenever the wheel under
+the pointer takes it: when it turns and also when it only adds to the leftover of a touchpad's small
+deltas (so the page behind does not scroll along with an event that turns nothing yet). It is left
+alone, so the page may scroll or zoom, when it is Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheels,
 and also while an open/close animation runs or a finger, the mouse or a carried hub gear holds a
 wheel (such an event is dropped early, it neither turns nor is cancelled).
 
@@ -313,6 +315,20 @@ export function Navigation() {
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing: 375×553 leaves 1 px of the upper hub's 64 px hit zone, 390×664 25 px, only a full 390×844 shows all of it) the upper hub lies mostly or wholly above the screen and cannot be tapped or grabbed by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus styles are blocked and the keyboard focus contour disappears; see the known limitations in CLAUDE.md.
+Colours are your app's decision: the names on the rings are white text on the area and page colours
+you pass (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
+WCAG 4.5:1 for several colours (about 3.4 to 4.2:1 worst case, a planned piece about 1.8 to 2.4:1;
+dark mode 5.4 to 13:1). Pick darker area and page colours for light mode if you need AA; only the
+focus contour and the badge contrast are checked by the package's tests.
+On an open page the scroll wheel over the neighbour button row, the path bar and the small wheel
+scrolls the document behind (only the page scroller contains it; the navigation takes the wheel only
+on the wheels themselves). On a `fullHeight` page the small wheel (84 x 84 px, 14 px from the right and bottom
+edges) lies on top of the page and no room is reserved for it: keep that corner free (a send button
+at the bottom right would be covered). The wheel view blocks pinch zoom (`touch-action: none` on its
+SVG, so a finger can turn the wheels); the open page allows it. In landscape on a small phone
+(667×375) the name "Gamma" on the lower ring overhangs the edge of the gutter slightly (cosmetic).
+`engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or later gets
+an `EBADENGINE` warning when it installs by Git tag (an error only with `engine-strict`).
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English

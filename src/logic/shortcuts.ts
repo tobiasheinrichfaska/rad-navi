@@ -26,6 +26,20 @@ export function assign(shortcuts: HubShortcuts, hub: Hub, nodeId: string): HubSh
   return validId(nodeId) ? { ...shortcuts, [hub]: nodeId } : clear(shortcuts, hub);
 }
 
+/**
+ * `assign` with the answer whether the id really became the hub's shortcut: not when it is the
+ * shortcut already (nothing changes) and not when `assign` rejected it (too long: the hub is cleared
+ * instead). The caller flashes and announces only on `assigned`.
+ */
+export function tryAssign(
+  shortcuts: HubShortcuts,
+  hub: Hub,
+  nodeId: string,
+): { readonly next: HubShortcuts; readonly assigned: boolean } {
+  const next = assign(shortcuts, hub, nodeId);
+  return { next, assigned: next[hub] === nodeId && shortcuts[hub] !== nodeId };
+}
+
 /** The shortcuts without the one of `hub`. */
 export function clear(shortcuts: HubShortcuts, hub: Hub): HubShortcuts {
   const { [hub]: _gone, ...rest } = shortcuts;
