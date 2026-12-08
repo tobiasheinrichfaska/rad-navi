@@ -95,6 +95,61 @@ test.describe('keyboard', () => {
     );
   });
 
+  test('click on a hub, then only keys: Shift+Enter assigns again and Backspace deletes (keyboard use takes over)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // the tap assigns and keeps the focus on the hub
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await expect(nav.hub('bottom')).toBeFocused();
+    await page.keyboard.press('Backspace'); // still the mouse's hub: ignored
+    await nav.quiet(5);
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await page.keyboard.press('Shift+Enter'); // a key on the hub: from now on it is keyboard use
+    expect(await nav.hub('bottom').evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await page.keyboard.press('Backspace');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+  });
+
+  test('Tab to a hub, then a mouse click on it: Backspace and Delete leave its shortcut alone', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    await tabToHub(nav, 'bottom');
+    await page.keyboard.press('Enter'); // assigns the page at the contact
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await nav.quiet(5);
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // a click on the focused hub (the tap rule opens its page or not)
+    await nav.quiet(5);
+    await expect(nav.hub('bottom')).toBeFocused();
+    for (const key of ['Backspace', 'Delete']) {
+      await page.keyboard.press(key);
+      await nav.quiet(5);
+      await expect(nav.hub('bottom'), key).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+    }
+  });
+
   test('a held Enter on a hub acts once: it assigns, it does not also open the new shortcut', async ({
     nav,
     page,

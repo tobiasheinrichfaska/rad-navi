@@ -42,7 +42,11 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
-   nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“), ebenso README, `manual_tests/` und
+   nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K skipped)“),
+   Abschnitt „Tests“ (`npm test`-Zeile mit logic/ui-Aufteilung, `npm run e2e`-Zeile mit Zahl und Laufzeit),
+   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“) und die „Last updated“-Zeile;
+   Quellen: `npm test` (Gesamtzahl, Aufteilung nach `tests/logic/` und `tests/ui/`) und
+   `npx playwright test --list` („Total: N tests in M files“). Ebenso README, `manual_tests/` und
    `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`
    abgleichen.
 

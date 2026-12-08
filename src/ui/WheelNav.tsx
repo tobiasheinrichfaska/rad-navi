@@ -92,6 +92,8 @@ export const ANNOUNCE_MS = 4000;
 /** The page wheel touches the area wheel with its bottom and turns the other way. */
 const PAGE_WHEEL: Placement = { offset: Math.PI, direction: -1 };
 
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+
 type Transition = { readonly type: 'open' | 'close'; readonly k: number };
 
 /**
@@ -292,9 +294,11 @@ export function WheelNav({
   const [flash, setFlash] = useState<{ hub: Hub } | null>(null);
   // When a tap last assigned a shortcut to each hub (`performance.now()`): the double-tap guard in `tapHub`.
   const tappedAssign = useRef<Partial<Record<Hub, number>>>({});
-  // Did the keyboard bring the focus to the hub? Read once when it arrives (`:focus-visible` at the
-  // `focus` event): a key press later makes every focused element match `:focus-visible`, so the
-  // keydown itself cannot tell a tapped hub from a tabbed one. Unknown counts as keyboard.
+  // Is the hub in keyboard use? Starts as `:focus-visible` at the `focus` event (a key press later
+  // makes every focused element match it, so a keydown cannot ask), then follows the last input on the
+  // hub: a pointer press on the wheel screen makes it false (a click on a hub keeps the focus, and a
+  // habit Backspace must not remove the shortcut), any key but Delete/Backspace makes it true (Enter,
+  // Space, Shift+Enter, Tab-arrival is the focus event). Unknown counts as keyboard.
   const keyboardFocused = useRef<Partial<Record<Hub, boolean>>>({});
   useEffect(() => {
     if (!flash) return;
@@ -837,6 +841,8 @@ export function WheelNav({
     // a held key repeats keydown: it still must not scroll (Space), but it acts once, not once per repeat
     // (a held Enter would assign and then open the new shortcut, or fire `extraAction` again and again)
     // Ctrl/Alt/Meta belong to the browser and the system (Alt+Backspace = back, Cmd+Backspace = delete word)
+    if (e.key !== 'Delete' && e.key !== 'Backspace' && !MODIFIER_KEYS.has(e.key))
+      keyboardFocused.current[hub] = true;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
@@ -871,9 +877,6 @@ export function WheelNav({
         onFocus={(e) => {
           if (e.target === e.currentTarget)
             keyboardFocused.current[hub] = hasKeyboardFocus(e.currentTarget);
-        }}
-        onBlur={(e) => {
-          if (e.target === e.currentTarget) delete keyboardFocused.current[hub];
         }}
         onClick={(e) => {
           if (e.detail === 0) tapHub(hub);
@@ -1018,6 +1021,8 @@ export function WheelNav({
           data-hub-bottom-r={lowerDiscR}
           data-hub-top-r={topHubR}
           onPointerDown={(e) => {
+            // a mouse or touch press (a hub keeps the focus after it): the keyboard use of the hubs ends
+            keyboardFocused.current = { top: false, bottom: false };
             if (!hubs.onPointerDown(e)) grip.onPointerDown(e);
           }}
           onPointerMove={(e) => {
