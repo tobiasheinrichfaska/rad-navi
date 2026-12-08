@@ -303,7 +303,7 @@ export function Navigation() {
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
-On a short viewport (a phone in landscape) the upper hub lies above the screen and cannot be tapped or grabbed by touch (the keyboard still reaches it); see the known limitations in CLAUDE.md.
+On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing: 375×553 leaves 1 px of the upper hub's 64 px hit zone, 390×664 25 px, only a full 390×844 shows all of it) the upper hub lies mostly or wholly above the screen and cannot be tapped or grabbed by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus styles are blocked and the keyboard focus contour disappears; see the known limitations in CLAUDE.md.
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English

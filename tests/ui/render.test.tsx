@@ -2,7 +2,7 @@
 // in effects and are not covered here (browser only, see manual_tests).
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { WheelNav, DEFAULT_TEXTS, layoutOf } from '../../src/index.ts';
 import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { areaNode, distributor } from '../../src/logic/tree.ts';
@@ -100,5 +100,19 @@ describe('WheelNav server render', () => {
 
   it('gives every page of the fixture tree a piece', () => {
     expect(layoutOf(smallTree()).pages).toHaveLength(11);
+  });
+
+  it('server rendering warns about nothing and starts on the default size (measured on the client)', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const html = render();
+      expect(html).toContain('viewBox="0 0 390 700"');
+      expect(errors).not.toHaveBeenCalled();
+      expect(warns).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+      warns.mockRestore();
+    }
   });
 });
