@@ -88,4 +88,44 @@ test.describe('long page names', () => {
     expect(r.x).toBeGreaterThanOrEqual(0);
     expect(r.x + r.width).toBeLessThanOrEqual(VIEWPORT);
   });
+
+  for (const [side, query] of [
+    ['previous', 'longname=1'],
+    ['next', 'longnext=1'],
+  ] as const) {
+    test(`at 320 px the ${side} button cuts the name, not the arrow that shows the direction`, async ({
+      nav,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await nav.goto(`noreal=1&${query}&start=a/a2`);
+      const button = page.getByRole('button', { name: new RegExp(`${side} page: ${LONG}`, 'i') });
+      await expect(button).toBeVisible();
+      const m = await button.evaluate((el, which) => {
+        const [first, last] = [el.firstElementChild!, el.lastElementChild!];
+        const arrow = (which === 'previous' ? first : last) as HTMLElement;
+        const name = (which === 'previous' ? last : first) as HTMLElement;
+        const b = el.getBoundingClientRect();
+        const a = arrow.getBoundingClientRect();
+        const n = name.getBoundingClientRect();
+        const at = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2);
+        return {
+          arrowText: arrow.textContent,
+          arrowInside: a.left >= b.left - 0.5 && a.right <= b.right + 0.5,
+          arrowHit: at === arrow,
+          nameCut: name.scrollWidth > name.clientWidth,
+          nameClear: which === 'previous' ? n.left >= a.right - 0.5 : n.right <= a.left + 0.5,
+          left: b.left,
+          right: b.right,
+        };
+      }, side);
+      expect(m.arrowText).toBe(side === 'previous' ? '‹' : '›');
+      expect(m.arrowInside).toBe(true);
+      expect(m.arrowHit).toBe(true);
+      expect(m.nameCut).toBe(true); // the name is the part that gets the ellipsis
+      expect(m.nameClear).toBe(true);
+      expect(m.left).toBeGreaterThanOrEqual(0);
+      expect(m.right).toBeLessThanOrEqual(320);
+    });
+  }
 });

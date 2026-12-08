@@ -27,7 +27,8 @@ describe('neighbour buttons', () => {
     const html = render({ pages: { beta: { name: 'Beta, renamed' }, delta: { name: 'Delta!' } } });
     expect(html).toContain('aria-label="Previous page: Beta, renamed"');
     expect(html).toContain('aria-label="Next page: Delta!"');
-    expect(html).toContain('‹ Beta, renamed');
+    expect(html).toMatch(/‹<\/span><span[^>]*>Beta, renamed<\/span>/);
+    expect(html).toMatch(/<span[^>]*>Delta!<\/span><span[^>]*>›<\/span>/);
   });
 
   it('an own text written before the direction existed labels both buttons alike', () => {

@@ -72,8 +72,8 @@ export interface WheelTexts {
    */
   readonly shortcutAssigned?: (name: string) => string;
   /**
-   * Announced the same way when a hub's shortcut was removed (Delete/Backspace or a drop on the idler
-   * gear). A fixed text for both hubs; `shortcutRemovedFrom` (which names the hub) wins when given.
+   * Announced the same way when a hub's shortcut was removed (Delete/Backspace on a hub the keyboard
+   * focused, or a drop on the idler gear). A fixed text for both hubs; `shortcutRemovedFrom` (which names the hub) wins when given.
    * An empty text switches this announcement off (the app's `status` stays).
    */
   readonly shortcutRemoved?: string;

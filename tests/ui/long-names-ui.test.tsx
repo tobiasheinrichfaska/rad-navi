@@ -23,7 +23,6 @@ describe('Frame path bar with long names', () => {
       expect(tag).toContain('text-overflow:ellipsis');
       expect(tag).toContain('white-space:nowrap');
       expect(tag).toContain('overflow:hidden');
-      expect(tag).toContain('max-width:100%');
       expect(tag).toMatch(/ title="[^"]+"/); // the full name on hover
     }
   });

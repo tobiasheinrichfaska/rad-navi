@@ -20,11 +20,16 @@ const names = {
 
 /** `?longname=1`: page a1 gets a name that is one long unbreakable word (wider than a phone). */
 export const LONG_NAME = 'Straßenverkehrsordnungsänderungsgesetzentwurf';
-const long =
-  typeof location !== 'undefined' && new URLSearchParams(location.search).has('longname');
+const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : undefined;
+const long = params?.has('longname') ?? false;
+/** `?longnext=1`: page a3 gets the long name too (the "next" neighbour of a2). */
+const longNext = params?.has('longnext') ?? false;
 
 export const PAGES: PageTable = Object.fromEntries(
-  Object.entries(names).map(([id, name]) => [id, { name: long && id === 'a1' ? LONG_NAME : name }]),
+  Object.entries(names).map(([id, name]) => [
+    id,
+    { name: (long && id === 'a1') || (longNext && id === 'a3') ? LONG_NAME : name },
+  ]),
 );
 
 export function buildTree(): NavNode {

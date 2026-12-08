@@ -12,10 +12,12 @@ const borderless: CSSProperties = {
   cursor: 'pointer',
 };
 
-/** One line that is cut with an ellipsis when it does not fit (a path entry with a very long name). */
+/**
+ * One line that is cut with an ellipsis when it does not fit (a path entry with a very long name).
+ * No `min-width`/`max-width` here: a flex item with `overflow: hidden` has an automatic minimum size
+ * of 0 and shrinks inside its wrapper, which carries the `max-width: 100%` (see the path bar).
+ */
 const ellipsis: CSSProperties = {
-  minWidth: 0,
-  maxWidth: '100%',
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',

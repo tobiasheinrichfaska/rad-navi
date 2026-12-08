@@ -85,8 +85,12 @@ class FakeBrowser {
       go(d: number) {
         const to = b.idx + d;
         if (to < 0 || to >= b.entries.length) return;
-        b.idx = to;
-        queueMicrotask(b.pop); // popstate is asynchronous for a history traversal
+        // a traversal is asynchronous as a whole: until the browser processes it, the current entry
+        // (and `history.state`) is still the old one; then the entry changes and popstate fires
+        queueMicrotask(() => {
+          b.idx = to;
+          b.pop();
+        });
       },
     };
     const location = {
@@ -195,6 +199,39 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     await tick();
     expect(b.idx).toBe(idx);
     expect(back).not.toHaveBeenCalled();
+  });
+
+  it('a page opened before the popstate of our own back arrived still gets its entry', async () => {
+    const { b, back, setOpen } = setup(nav);
+    const idx = b.idx;
+    setOpen('a');
+    setOpen(null); // history.back() is on its way
+    setOpen('b'); // ... and another page opens before its popstate: the browser still stands on the old entry
+    expect(b.idx).toBe(idx + 1);
+    await tick();
+    // the back arrived, our entry was pushed after it: the page is open on exactly one entry above
+    expect(b.idx).toBe(idx + 1);
+    expect(b.cur.state).toEqual(ENTRY);
+    expect(back).not.toHaveBeenCalled();
+    b.api().history.back(); // one real back closes it
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(b.idx).toBe(idx);
+  });
+
+  it('open, close, open, close before the first popstate leaves the wheel on the base entry', async () => {
+    const { b, back, setOpen } = setup(nav);
+    const idx = b.idx;
+    setOpen('a');
+    setOpen(null);
+    setOpen('b');
+    setOpen(null); // the pending back already takes the old entry away: no second one
+    await tick();
+    expect(b.idx).toBe(idx);
+    expect(back).not.toHaveBeenCalled();
+    setOpen('c'); // and the next page works as ever
+    expect(b.idx).toBe(idx + 1);
+    expect(b.cur.state).toEqual(ENTRY);
   });
 
   it('page to page does not add an entry; an inner level closes first and keeps the entry', async () => {

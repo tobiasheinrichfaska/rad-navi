@@ -95,6 +95,19 @@ const PAGE_WHEEL: Placement = { offset: Math.PI, direction: -1 };
 type Transition = { readonly type: 'open' | 'close'; readonly k: number };
 
 /**
+ * Did the keyboard (not a mouse or a touch) bring the focus to this element? `:focus-visible` says so
+ * when asked at the `focus` event; a browser that does not know the selector gets the old behaviour
+ * (true), so Delete/Backspace still work there.
+ */
+function hasKeyboardFocus(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Two wheels coupled by friction: below the areas on a smaller wheel, above all pages; they touch
  * low on the screen. Turning the lower wheel brings the area's pages to the contact; the upper wheel
  * then turns page by page (and the lower one along). A tap on a page opens it, on an area brings it
@@ -279,6 +292,10 @@ export function WheelNav({
   const [flash, setFlash] = useState<{ hub: Hub } | null>(null);
   // When a tap last assigned a shortcut to each hub (`performance.now()`): the double-tap guard in `tapHub`.
   const tappedAssign = useRef<Partial<Record<Hub, number>>>({});
+  // Did the keyboard bring the focus to the hub? Read once when it arrives (`:focus-visible` at the
+  // `focus` event): a key press later makes every focused element match `:focus-visible`, so the
+  // keydown itself cannot tell a tapped hub from a tabbed one. Unknown counts as keyboard.
+  const keyboardFocused = useRef<Partial<Record<Hub, boolean>>>({});
   useEffect(() => {
     if (!flash) return;
     const id = window.setTimeout(() => setFlash(null), FLASH_MS);
@@ -828,6 +845,9 @@ export function WheelNav({
       e.preventDefault();
       if (!e.repeat) tapHub(hub);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      // Only a hub the keyboard focused: after a tap or a click the focus stays on the hub, and a
+      // habit Backspace (or Delete) must not remove the shortcut it just used (no confirmation).
+      if (keyboardFocused.current[hub] === false) return;
       e.preventDefault();
       if (!e.repeat) removeShortcut(hub);
     }
@@ -848,6 +868,13 @@ export function WheelNav({
         tabIndex={0}
         aria-label={look.aria}
         onKeyDown={hubKeys(hub)}
+        onFocus={(e) => {
+          if (e.target === e.currentTarget)
+            keyboardFocused.current[hub] = hasKeyboardFocus(e.currentTarget);
+        }}
+        onBlur={(e) => {
+          if (e.target === e.currentTarget) delete keyboardFocused.current[hub];
+        }}
         onClick={(e) => {
           if (e.detail === 0) tapHub(hub);
         }}
@@ -1188,8 +1215,6 @@ function ownGesture(
     if (el.matches(selector) || isKeyOwner(el)) return true;
     // the page's own scroll box scrolls up and down only
     if (el.hasAttribute('data-page-scroll')) continue;
-    // the package's own placeholder never scrolls sideways (it wraps its text)
-    if (el.hasAttribute('data-placeholder')) continue;
     const x = getComputedStyle(el).overflowX;
     if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth) return true;
   }
@@ -1204,6 +1229,16 @@ function* parents(target: EventTarget, until: Element): Generator<Element> {
   )
     yield el;
 }
+
+/** The arrow of a neighbour button: never shrinks, so a long name cannot cut it off. */
+const ARROW: CSSProperties = { flexShrink: 0 };
+/** The name on a neighbour button: the only part that is cut with an ellipsis. */
+const NEIGHBOUR_NAME: CSSProperties = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
 
 /** The pages beside this one in its area, to tap as well as to swipe to. */
 function Neighbours({
@@ -1226,12 +1261,7 @@ function Neighbours({
   nameOf: (node: NavNode) => string;
 }) {
   if (!previous && !next) return null;
-  const button = (
-    node: NavNode | undefined,
-    text: string,
-    right: boolean,
-    direction: 'previous' | 'next',
-  ) => (
+  const button = (node: NavNode | undefined, right: boolean, direction: 'previous' | 'next') => (
     <button
       type="button"
       className="rn-neighbour"
@@ -1247,15 +1277,21 @@ function Neighbours({
         color: node ? f.text : 'transparent',
         fontSize: 14,
         padding: '6px 4px',
-        textAlign: right ? 'right' : 'left',
+        // the arrow is a span of its own that never shrinks, only the name is cut with an ellipsis,
+        // so the arrow that shows the direction stays visible next to a long name
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: right ? 'flex-end' : 'flex-start',
+        gap: 4,
         flex: 1,
         minWidth: 0,
         whiteSpace: 'nowrap',
         overflow: 'hidden',
-        textOverflow: 'ellipsis',
       }}
     >
-      {text}
+      {node && !right && <span style={ARROW}>‹</span>}
+      <span style={NEIGHBOUR_NAME}>{node ? nameOf(node) : ''}</span>
+      {node && right && <span style={ARROW}>›</span>}
     </button>
   );
   return (
@@ -1271,8 +1307,8 @@ function Neighbours({
       }}
     >
       <style>{NEIGHBOUR_FOCUS_CSS}</style>
-      {button(previous, previous ? `‹ ${nameOf(previous)}` : '', false, 'previous')}
-      {button(next, next ? `${nameOf(next)} ›` : '', true, 'next')}
+      {button(previous, false, 'previous')}
+      {button(next, true, 'next')}
     </div>
   );
 }

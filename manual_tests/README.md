@@ -55,7 +55,8 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
    das Gewohnte (Sprungziel oder Zusatzaktion). Hat die Nabe weder Kurzbefehl noch Sprungziel/Zusatzaktion,
    weist das Antippen die Seite am Kontakt als Kurzbefehl zu: die Nabe zeigt sofort den Namen, das Zahnrad
    leuchtet kurz blau auf (bei reduzierter Bewegung nicht), keine Rückfrage. Ein zweites Antippen öffnet
-   die Seite. Dasselbe mit der oberen Nabe. Ziehen von der Nabe weist dabei nichts zu. Zähne antippen: nichts.
+   die Seite erst nach mehr als 0,5 s: Antippen innerhalb von 500 ms nach dem zuweisenden Antippen
+   (Doppeltippen) wird ignoriert und öffnet nichts. Dasselbe mit der oberen Nabe. Ziehen von der Nabe weist dabei nichts zu. Zähne antippen: nichts.
 3. **Zuweisen.** Rad auf eine Seite drehen, dann die Nabe des unteren Zahnrads ziehen. Das Original wird
    durchsichtig, eine Kopie in voller Farbe mit dem Namen der Seite am Kontakt folgt dem Finger (etwas
    oberhalb davon), das Rad dreht sich dabei nicht. Auf das obere große Zahnrad ziehen: es leuchtet auf.
@@ -68,10 +69,14 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 8. **Neustart.** App ganz schließen und neu starten (bei Safari/iOS auch den Tab neu laden): Die
    Kurzbefehle sind noch da. Zusätzlich: Seite in privatem Fenster öffnen, die Navigation geht auch ohne
    Speicher (Kurzbefehle bleiben dann nur bis zum Neuladen).
-9. **Tastatur / Maus.** Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to …“); Eingabe
-   oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu, Umschalt+Eingabe weist auch bei
-   vorhandener Aktion zu, Entf/Rücktaste löscht. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
-10. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung
+9. **Tastatur / Maus.** Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“
+   bzw. „… (upper hub)“); Eingabe oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu,
+   Umschalt+Eingabe weist auch bei vorhandener Aktion zu, Entf/Rücktaste löscht, aber nur, wenn die
+   Tastatur die Nabe fokussiert hat (Tab): Eine Nabe, die per Maus oder Touch angetippt wurde und den
+   Fokus behält, ignoriert Entf/Rücktaste (kein versehentliches Löschen). Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed from the lower hub" / "… upper hub") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
+10. **Zwei Naben, zwei Namen.** Beide Naben haben verschiedene Namen (Vorlesetext oder Beschriftung mit
+    „(lower hub)“ und „(upper hub)“), auch wenn beide dieselbe Seite als Kurzbefehl haben.
+11. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung
     reduzieren“: Die Kopie erscheint ohne Animation.
 
 ## MT-10: `navigateTo` aus dem App-Code
