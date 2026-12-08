@@ -173,9 +173,75 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Shift+Enter');
     const first = await status.evaluate((el) => el.textContent);
     expect(first?.trim()).toBe('Shortcut set to Avocado');
-    await page.keyboard.press('Shift+Enter'); // the same text again within the 4 s
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Shift+Enter'); // the other hub, the same text again within the 4 s
     await expect.poll(() => status.evaluate((el) => el.textContent)).not.toBe(first);
     await expect(status).toHaveText('Shortcut set to Avocado');
+  });
+
+  test('assigning the page a hub already points to announces nothing', async ({ nav, page }) => {
+    await nav.goto('status=Saved');
+    const status = page.getByRole('status');
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Shift+Enter');
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    const first = await status.evaluate((el) => el.textContent);
+    await page.keyboard.press('Shift+Enter'); // nothing changes: nothing is announced again
+    await nav.quiet(10);
+    expect(await status.evaluate((el) => el.textContent)).toBe(first);
+  });
+
+  test('a silent removal text clears the announcement that is still showing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('status=Saved&quietremove=1');
+    const status = page.getByRole('status');
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Shift+Enter');
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    await page.keyboard.press('Delete');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(status).toHaveText('Saved'); // not the stale "Shortcut set" for the rest of the 4 s
+  });
+
+  test('Ctrl, Alt and Meta with Enter/Space on a piece leave it alone (IME, window menu)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await page.getByRole('button', { name: 'Apple · Alpha' }).focus();
+    for (const combo of [
+      'Control+Enter',
+      'Alt+Enter',
+      'Meta+Enter',
+      'Control+Space',
+      'Alt+Space',
+    ]) {
+      const prevented = await page.evaluate(
+        (c) =>
+          new Promise<boolean>((resolve) => {
+            const el = document.activeElement as HTMLElement;
+            const [mod, key] = c.split('+') as [string, string];
+            const ev = new KeyboardEvent('keydown', {
+              key: key === 'Space' ? ' ' : key,
+              ctrlKey: mod === 'Control',
+              altKey: mod === 'Alt',
+              metaKey: mod === 'Meta',
+              bubbles: true,
+              cancelable: true,
+            });
+            el.dispatchEvent(ev);
+            resolve(ev.defaultPrevented);
+          }),
+        combo,
+      );
+      expect(prevented, combo).toBe(false);
+    }
+    await nav.quiet(10);
+    await nav.expectOpen(false);
+    await page.keyboard.press('Enter'); // the plain key still opens the page
+    await nav.expectOpen(true);
   });
 
   test('an empty announcement text switches it off: the app status stays', async ({

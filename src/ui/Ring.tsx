@@ -123,6 +123,8 @@ export function Ring({
               style: NO_BOX,
               'aria-label': s.badge ? badged(baseName, s.badge) : baseName,
               onKeyDown: (e: KeyboardEvent) => {
+                // Ctrl/Alt/Meta belong to the browser and the system (IME switch, Alt+Space window menu)
+                if (e.ctrlKey || e.altKey || e.metaKey) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   if (!e.repeat) s.choose?.(); // a held key acts once

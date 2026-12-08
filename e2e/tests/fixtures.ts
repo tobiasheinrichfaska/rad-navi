@@ -193,9 +193,31 @@ export class Nav {
     await this.page.mouse.click(g.midX, g.contactY - 14);
   }
 
-  /** Waits until the wheel stands still on a page (no transition, no page open). */
+  /**
+   * Waits until the wheel stands still on a page: no transition, no page open (a bold piece is
+   * there) and the rings and gears have not moved for 4 animation frames in a row.
+   */
   async settled(): Promise<void> {
     await this.marked.first().waitFor();
+    await this.page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const look = () =>
+            [...document.querySelectorAll('svg [transform]')]
+              .map((el) => el.getAttribute('transform'))
+              .join('|');
+          let last = look();
+          let still = 0;
+          const step = () => {
+            const now = look();
+            still = now === last ? still + 1 : 0;
+            last = now;
+            if (still >= 4) resolve();
+            else requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }),
+    );
   }
 
   /** Is the page sheet (an open page) shown? */
