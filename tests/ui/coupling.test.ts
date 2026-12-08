@@ -5,7 +5,8 @@
 //   RAD_NAVI_FORBIDDEN_WORDS_FILE  path of a file outside the repo, one word per line.
 // Locally: RAD_NAVI_FORBIDDEN_WORDS_FILE=<path outside the repo> npm test
 // Without a list (e.g. CI) the word check is skipped and reported as skipped; the generic checks
-// (imports only inside src and react packages) always run. Matching is case-insensitive substring.
+// (imports only inside src and react packages) always run. The word check covers `src/` and also the
+// docs and tests around it (README, CLAUDE.md, docs/, manual_tests/, tests/, e2e/; not this file). Matching is case-insensitive substring.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,28 @@ function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
   );
+}
+const repo = fileURLToPath(new URL('../..', import.meta.url));
+const self = fileURLToPath(import.meta.url);
+/** Text files outside `src/` that are public too: the docs, the manual tests and the tests themselves. */
+function surroundings(): string[] {
+  const skip = new Set(['node_modules', '.output', 'dist']);
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? skip.has(e.name)
+          ? []
+          : walk(join(dir, e.name))
+        : /\.(md|ts|tsx|mjs|json|html|yml)$/.test(e.name)
+          ? [join(dir, e.name)]
+          : [],
+    );
+  return [
+    ...['README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'SECURITY.md', 'FEATURES_REQUIRED.md'].map(
+      (f) => join(repo, f),
+    ),
+    ...['docs', 'manual_tests', 'tests', 'e2e'].flatMap((d) => walk(join(repo, d))),
+  ].filter((p) => p !== self);
 }
 const sources = files(root).map((path) => ({
   path,
@@ -64,4 +87,20 @@ describe('src coupling', () => {
       expect(forbidden.exec(text)?.[0], path).toBeUndefined();
     }
   });
+
+  wordCheck(
+    forbiddenWords.length > 0
+      ? 'the docs, manual tests, tests and e2e contain no app words'
+      : 'Wortliste nicht gesetzt: App-Wortprüfung der Doku und Tests übersprungen',
+    () => {
+      const escaped = forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const forbidden = new RegExp(escaped.join('|'), 'i');
+      const others = surroundings();
+      expect(others.length).toBeGreaterThan(20); // the walk really found them
+      for (const path of others) {
+        // only the file name is reported, never the matching word
+        expect(forbidden.test(readFileSync(path, 'utf8')), path).toBe(false);
+      }
+    },
+  );
 });

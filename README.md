@@ -40,9 +40,14 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   default reads `Previous page: Name` / `Next page: Name` (before: `Next to: Name` for both). A text of
   your own that ignores the argument keeps labelling both alike. The name is the one the wheels show
   (`pages[...].name` before the tree's).
-- Hub shortcuts are announced: `WheelTexts.shortcutAssigned(name)` / `shortcutRemoved` (optional,
-  English defaults) go to the top bar's `role="status"` region for a few seconds (they replace the
-  app's `status` line meanwhile) when a hub gets or loses its shortcut.
+- Hub shortcuts are announced: `WheelTexts.shortcutAssigned(name)` / `shortcutRemovedFrom(hub)`
+  (`'lower'`/`'upper'`; or the fixed `shortcutRemoved`; optional, English defaults) go to the top
+  bar's `role="status"` region for a few seconds (they replace the app's `status` line meanwhile) when
+  a hub gets or loses its shortcut. An empty text switches that announcement off (the app's `status`
+  stays). The same text twice in a row alternates an invisible no-break space so a screen reader reads
+  it again. When the announcement ends the app's `status` returns and may be read once more.
+- Hub keys: Enter, Space, Shift+Enter, Delete and Backspace are ignored with Ctrl, Alt or Meta down
+  (Alt+Backspace is the browser's, not "remove the shortcut").
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.
@@ -126,7 +131,8 @@ wheel (such an event is dropped early, it neither turns nor is cancelled).
 
 **Remember the last page (optional):** pass `rememberKey="my-app-page"` and the package stores the
 last open page (its node id only) in localStorage and reopens it on the next start if the page still
-exists in the tree, otherwise on the first page. `startNode` takes precedence (a page of the top ring or a deeper one, unreleased: a ring in a ring); only
+exists in the tree, otherwise on the first page. `startNode` takes precedence (a page of the top ring or a deeper one, unreleased: a ring in a ring; a
+container of the top ring opens no page, the wheel only turns to it); only
 pages of the top ring are stored and reopened. `rememberStorage` replaces localStorage for this
 remembered page only (the shortcuts use `shortcutsStorageKey`, i.e. localStorage, or your own store). Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
@@ -220,7 +226,7 @@ export function Editor() {
 **Counters on the pieces (optional, unreleased):** pass `badge={(node) => text}` to show a short text per node (a
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
 above and the area pieces below. `undefined` or an empty text shows nothing. The pill shows at most 3
-characters (a longer text is cut and ends with `…`); the full text always goes into the piece's screen
+characters (graphemes: a flag or a family emoji counts as one; a longer text is cut and ends with `…`); the full text always goes into the piece's screen
 reader label, `"Name, 3"` by default; that does not say what is counted, so word it with
 `texts={{ badged: (name, badge) => … }}` (as in the example below, `Name, 3 new`). The hubs say the
 name of their page only, no badge. The pill
@@ -266,7 +272,8 @@ down, when somebody handled the event already (`defaultPrevented`), while a page
 runs, when the focus is in another part of your app outside the navigation, and when it is in
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
-`radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more,
+`radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more
+(the full list is the exported `KEY_OWNERS`),
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the

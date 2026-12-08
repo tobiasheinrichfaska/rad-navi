@@ -41,6 +41,17 @@ test.describe('own gesture: swipe', () => {
     });
   }
 
+  test('a swipe that starts on a canvas inside a shadow root stays its own', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('shadow=1&start=a/a2');
+    const box = await page.locator('canvas#sc').boundingBox(); // Playwright pierces open shadow roots
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a box that does not overflow is not an own gesture (a swipe on it still turns the page)', async ({
     nav,
     page,

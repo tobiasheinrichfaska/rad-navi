@@ -56,11 +56,22 @@ export interface WheelTexts {
   /**
    * Announced (the top bar's status region, for a few seconds) when a hub got the page `name` as its
    * shortcut, by a tap, Shift+Enter or a drop: the lit gear is only visual. Replaces the app's `status`
-   * line meanwhile. Optional, so apps that type a complete `WheelTexts` keep compiling.
+   * line meanwhile; an empty text switches the announcement off. Optional, so apps that type a complete `WheelTexts` keep compiling.
    */
   readonly shortcutAssigned?: (name: string) => string;
-  /** Announced the same way when a hub's shortcut was removed (Delete/Backspace or a drop on the idler gear). */
+  /**
+   * Announced the same way when a hub's shortcut was removed (Delete/Backspace or a drop on the idler
+   * gear). A fixed text for both hubs; `shortcutRemovedFrom` (which names the hub) wins when given.
+   * An empty text switches this announcement off (the app's `status` stays).
+   */
   readonly shortcutRemoved?: string;
+  /**
+   * Like `shortcutRemoved`, but told which hub it was (`'lower'` or `'upper'`), so the announcement
+   * names it and two removals in a row do not read the same. Default: "Shortcut removed from the lower
+   * hub". Without it, a `shortcutRemoved` of the app is used for both hubs. An empty text switches
+   * the announcement off.
+   */
+  readonly shortcutRemovedFrom?: (hub: 'lower' | 'upper') => string;
 }
 
 const DEFAULT_JUMP_TO_TARGET = 'Jump to the suggested page';
@@ -87,6 +98,7 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
   jumpToTargetNamed: (name) => `${DEFAULT_JUMP_TO_TARGET}: ${name}`,
   shortcutAssigned: (name) => `Shortcut set to ${name}`,
   shortcutRemoved: 'Shortcut removed',
+  shortcutRemovedFrom: (hub) => `Shortcut removed from the ${hub} hub`,
 };
 
 /**
@@ -104,6 +116,9 @@ export function mergeTexts(overrides: Partial<WheelTexts> | undefined): Required
   const own = overrides?.jumpToTarget;
   if (own !== undefined && overrides?.jumpToTargetNamed === undefined)
     merged['jumpToTargetNamed'] = (name: string) => `${own}: ${name}`;
+  const removed = overrides?.shortcutRemoved;
+  if (removed !== undefined && overrides?.shortcutRemovedFrom === undefined)
+    merged['shortcutRemovedFrom'] = () => removed;
   return merged as unknown as Required<WheelTexts>;
 }
 
@@ -156,11 +171,17 @@ export interface WheelNavProps {
   /**
    * Node id of a page open from the start (where the app was); wins over `startArea`. A page of the
    * top ring or a deeper one (a ring in a ring: the way through the rings is the one a tap chain
-   * would have built, going back shows the inner ring); an area or an unknown id is ignored. Like
-   * every start it is no step and fires no `onPage`; `rememberKey` only stores pages of the top ring.
+   * would have built, going back shows the inner ring); an area or an unknown id is ignored. A
+   * container of the top ring (a piece with an inner ring) opens no page: the wheel only turns to it
+   * (the ring opens on a tap or `navigateTo`). Like every start it is no step and fires no `onPage`; `rememberKey` only stores pages of the top ring.
    */
   readonly startNode?: string | undefined;
-  /** Node id of the page the lower hub jumps to now; none = no jump (the hub then falls back to its shortcut, `extraAction`, or assigns the page at the contact on a tap). */
+  /**
+   * Node id of the page the lower hub jumps to now; none = no jump. A hub's own shortcut that still
+   * resolves wins over the jump target (a tap opens the shortcut); only without one the hub jumps. With
+   * no target (or one that is not on the level shown) the hub falls back to `extraAction`, or assigns
+   * the page at the contact on a tap. Read at every render: the hub's label and a tap use the same value.
+   */
   readonly jumpTarget?: (() => string | undefined) | undefined;
   /**
    * The open page changed (node id, null = the wheel): keep it so a restarted app opens there. It is
@@ -232,8 +253,8 @@ export interface WheelNavProps {
   /**
    * A short text per node shown as a small upright pill on the outer rim of its ring piece (pages
    * above, areas below), for example a count of open items: `(node) => count > 0 ? String(count) : undefined`.
-   * `undefined` or an empty text = no badge. The pill shows at most 3 characters (longer: cut, ending
-   * with `…`); the full text always goes into the piece's screen reader label (`WheelTexts.badged`),
+   * `undefined` or an empty text = no badge. The pill shows at most 3 characters (graphemes: a flag or a
+   * family emoji counts as one; longer: cut, ending with `…`); the full text always goes into the piece's screen reader label (`WheelTexts.badged`),
    * also where the piece is too narrow for a pill. The pill takes no taps. The function runs on every
    * render of the wheels (also while they turn): keep it cheap and pure, and give it the app's current
    * state (a new function or new data re-renders the wheels). One that throws gives no badge. Planned
@@ -275,7 +296,7 @@ export interface WheelNavProps {
    * a drag runs, and inside fields, dialogs, menus, lists and the like (`input`, `textarea`,
    * `select`, `contenteditable`, `dialog`, `[aria-modal]`, the roles `dialog`, `listbox`, `menu`,
    * `combobox`, `slider`, `tab`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable
-   * `separator` and a few more), inside a `canvas`, `video` or a box that scrolls sideways itself
+   * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`, `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays

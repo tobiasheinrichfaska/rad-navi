@@ -190,8 +190,9 @@ export function WheelNav({
   // a jump target the lower one runs the extra action itself.
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
-  // The target is read at every render, so the hub's label and a tap can never disagree. A minute
-  // tick re-renders to pick up a target that changed without any other render.
+  // The target is read at every render and a tap acts on that same value (`targetId`, not a fresh
+  // `jumpTarget()` call), so the hub's label and a tap can never disagree. A minute tick re-renders
+  // to pick up a target that changed without any other render.
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!withJump) return;
@@ -275,12 +276,23 @@ export function WheelNav({
   }, [flash]);
   // What a screen reader hears when a shortcut is set or removed (the lit gear is only visual): the
   // top bar's status region, for a few seconds, then the app's `status` is back.
-  const [announcement, setAnnouncement] = useState<{ text: string } | null>(null);
+  // An object, so the same text again is a new value that restarts the timer. A live region only
+  // announces a change of its text: the same text twice in a row alternates a trailing no-break
+  // space (`flip`), invisible and ignored by screen readers, so the second one is read as well.
+  const [announcement, setAnnouncement] = useState<{ text: string; flip: boolean } | null>(null);
   useEffect(() => {
     if (!announcement) return;
     const id = window.setTimeout(() => setAnnouncement(null), ANNOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [announcement]);
+  /** Announces `text`; an empty text switches the announcement off (the app's `status` stays). */
+  const announce = (text: string) => {
+    if (!text) return;
+    setAnnouncement((prev) => ({ text, flip: prev?.text === text ? !prev.flip : false }));
+  };
+  const statusShown = announcement
+    ? announcement.text + (announcement.flip ? '\u00a0' : '')
+    : status;
   /** True when the shortcuts really changed. */
   const commitShortcuts = (next: HubShortcuts): boolean => {
     if (serializeShortcuts(next) === serializeShortcuts(shortcutsNow.current)) return false;
@@ -289,7 +301,7 @@ export function WheelNav({
   };
   const removeShortcut = (hub: Hub) => {
     if (commitShortcuts(clear(shortcutsNow.current, hub)))
-      setAnnouncement({ text: texts.shortcutRemoved });
+      announce(texts.shortcutRemovedFrom(hub === 'bottom' ? 'lower' : 'upper'));
   };
   // The name of the hubs, the carried copy and the neighbour buttons: the page table's name wins over the
   // tree's. The rings and the path bar show `node.name` itself.
@@ -314,10 +326,9 @@ export function WheelNav({
   };
   // The jump target as a page of the level shown; -1 when there is none or it is not on this level
   // (inner ring, removed node): then the hub falls back as if there were no target.
-  const jumpIndex = (): number => {
-    const id = jumpTarget?.();
-    return id ? layout.pages.findIndex((s) => s.node.id === id) : -1;
-  };
+  // It is the target of the last render, the one the hub's label names, so label and tap agree.
+  const jumpIndex = (): number =>
+    targetId ? layout.pages.findIndex((s) => s.node.id === targetId) : -1;
   const tapLowerHub = () => {
     const k = jumpIndex();
     if (k < 0) {
@@ -451,7 +462,7 @@ export function WheelNav({
     const node = transition ? undefined : pageHere();
     if (!node) return false;
     commitShortcuts(assign(shortcutsNow.current, hub, node.id));
-    setAnnouncement({ text: texts.shortcutAssigned(nameOf(node)) });
+    announce(texts.shortcutAssigned(nameOf(node)));
     return true;
   };
   // A tap on a hub, see `hubTapAction`: its shortcut; else what the hub always did; with neither,
@@ -626,7 +637,7 @@ export function WheelNav({
       <Frame
         path={path.map((s) => s.node)}
         onJump={goBack}
-        status={announcement?.text ?? status}
+        status={statusShown}
         texts={texts}
         rootRef={root}
       >
@@ -768,6 +779,8 @@ export function WheelNav({
   const hubKeys = (hub: Hub) => (e: KeyboardEvent) => {
     // a held key repeats keydown: it still must not scroll (Space), but it acts once, not once per repeat
     // (a held Enter would assign and then open the new shortcut, or fire `extraAction` again and again)
+    // Ctrl/Alt/Meta belong to the browser and the system (Alt+Backspace = back, Cmd+Backspace = delete word)
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) assignHere(hub);
@@ -909,7 +922,7 @@ export function WheelNav({
     <Frame
       path={path.map((s) => s.node)}
       onJump={goBack}
-      status={announcement?.text ?? status}
+      status={statusShown}
       texts={texts}
       rootRef={root}
       current="location"
@@ -1075,8 +1088,14 @@ function SwipeArea({
       style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
       onTouchStart={(e) => {
         const p = e.touches[0];
+        // `e.target` is the shadow host when the touch began inside a shadow root: the first entry of
+        // the composed path is the element itself (as in `useKeyboardNav`)
+        const path = e.nativeEvent.composedPath?.() ?? [];
+        const target = path[0] ?? e.target;
         start.current =
-          e.touches.length === 1 && p && !ownGesture(e.target, e.currentTarget, ownGestureSelector)
+          e.touches.length === 1 &&
+          p &&
+          !ownGesture(target, e.currentTarget, ownGestureSelector, path)
             ? { x: p.clientX, y: p.clientY, t: e.timeStamp }
             : null;
       }}

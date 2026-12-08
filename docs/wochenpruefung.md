@@ -26,8 +26,15 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `RAD_NAVI_FORBIDDEN_WORDS_FILE=<Pfad außerhalb des Repos> npm test` (ein Wort pro Zeile) oder
    `RAD_NAVI_FORBIDDEN_WORDS=wort1,wort2 npm test`. Steht keine Liste zur Verfügung, den Guard als
    „nicht geprüft“ melden und die übrigen Punkte von Nr. 3 von Hand (Dateien und Historie) ausführen.
+   Der Guard prüft `src/` sowie README, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, FEATURES_REQUIRED.md,
+   `docs/`, `manual_tests/`, `tests/` und `e2e/` (nicht die Testdatei selbst); er gibt nur den
+   Dateinamen aus, nie das Wort.
 5. **Konfiguration:** `.github/workflows/` (Rechte, feste Major-Version der Actions (z. B. `@v7`), keine
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
+   Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
+   nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“), ebenso README, `manual_tests/` und
+   `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`
+   abgleichen.
 
 Bericht: je Punkt eine Zeile, mit Links zu geöffneten PRs.

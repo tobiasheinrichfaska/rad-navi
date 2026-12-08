@@ -224,3 +224,24 @@ describe('neighbour buttons', () => {
     );
   });
 });
+
+describe('audit wave 6 source guards', () => {
+  it('a tap on the lower hub uses the target of the last render, the one its label names', () => {
+    const code = src('ui/WheelNav.tsx');
+    expect(code).toMatch(/const jumpIndex = \(\): number =>\s*targetId \?/);
+    expect(code.match(/jumpTarget\?\.\(\)/g) ?? []).toHaveLength(1); // read once per render only
+  });
+
+  it('the announcement: an empty text is off (no `??`), a repeat alternates, hubs ignore Ctrl/Alt/Meta', () => {
+    const code = src('ui/WheelNav.tsx');
+    expect(code).not.toMatch(/announcement\?\.text \?\? status/);
+    expect(code).toMatch(/if \(!text\) return;/);
+    expect(code).toMatch(/e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey/);
+  });
+
+  it('the page swipe asks the composed path, so a shadow root does not hide a canvas or a field', () => {
+    const code = src('ui/WheelNav.tsx');
+    expect(code).toMatch(/e\.nativeEvent\.composedPath/);
+    expect(code).not.toMatch(/ownGesture\(e\.target/);
+  });
+});
