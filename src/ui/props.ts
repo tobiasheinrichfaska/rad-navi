@@ -32,12 +32,24 @@ export interface WheelTexts {
   readonly placeholderPlanned: string;
   /** Placeholder of a page the app does not draw yet. */
   readonly placeholder: (name: string) => string;
-  /** Label of a hub that holds a shortcut to the page `name`. */
-  readonly shortcutFor: (name: string) => string;
-  /** Label of a hub with nothing to do yet: a tap makes the page at the contact its shortcut. */
-  readonly shortcutAssign: (name: string) => string;
-  /** Same without a page name (no page at the contact); also the fallback for an old action without a label. */
-  readonly shortcutEmpty: string;
+  /**
+   * Label of a hub that holds a shortcut to the page `name`. The second argument says which hub it is
+   * (`'lower'` or `'upper'`), so the two hubs do not read alike; the default names it
+   * (`Shortcut to Name (lower hub)`). A text that ignores the argument, as every `(name) => …` written
+   * before it existed does, labels both hubs alike.
+   */
+  readonly shortcutFor: (name: string, hub?: 'lower' | 'upper') => string;
+  /**
+   * Label of a hub with nothing to do yet: a tap makes the page at the contact its shortcut. The
+   * second argument says which hub it is, as for `shortcutFor`.
+   */
+  readonly shortcutAssign: (name: string, hub?: 'lower' | 'upper') => string;
+  /**
+   * Same without a page name (no page at the contact); also the fallback for an old action without a
+   * label. A plain string (as before) labels both hubs alike; a function gets the hub (`'lower'` or
+   * `'upper'`) and the default names it.
+   */
+  readonly shortcutEmpty: string | ((hub?: 'lower' | 'upper') => string);
   /** Shown on the idler gear while a hub gear is carried over it: drop to remove the shortcut. */
   readonly shortcutDelete: string;
   /**
@@ -74,6 +86,18 @@ export interface WheelTexts {
   readonly shortcutRemovedFrom?: (hub: 'lower' | 'upper') => string;
 }
 
+/** ` (lower hub)` / ` (upper hub)`: what tells the two hubs apart in a label; nothing without a hub. */
+const hubSuffix = (hub: 'lower' | 'upper' | undefined) => (hub ? ` (${hub} hub)` : '');
+
+/** The text of `shortcutEmpty` for a hub (the text may be a plain string). */
+export function shortcutEmptyText(
+  texts: Pick<WheelTexts, 'shortcutEmpty'>,
+  hub?: 'lower' | 'upper',
+): string {
+  const t = texts.shortcutEmpty;
+  return typeof t === 'function' ? t(hub) : t;
+}
+
 const DEFAULT_JUMP_TO_TARGET = 'Jump to the suggested page';
 
 export const DEFAULT_TEXTS: Required<WheelTexts> = {
@@ -90,9 +114,9 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
   backTo: (name) => `Back to ${name}`,
   placeholderPlanned: 'This page is planned and will come later.',
   placeholder: (name) => `The page “${name}” will go here.`,
-  shortcutFor: (name) => `Shortcut to ${name}`,
-  shortcutAssign: (name) => `Set shortcut to ${name}`,
-  shortcutEmpty: 'Set shortcut to the current page',
+  shortcutFor: (name, hub) => `Shortcut to ${name}${hubSuffix(hub)}`,
+  shortcutAssign: (name, hub) => `Set shortcut to ${name}${hubSuffix(hub)}`,
+  shortcutEmpty: (hub) => `Set shortcut to the current page${hubSuffix(hub)}`,
   shortcutDelete: 'Remove shortcut',
   badged: (name, badge) => `${name}, ${badge}`,
   jumpToTargetNamed: (name) => `${DEFAULT_JUMP_TO_TARGET}: ${name}`,

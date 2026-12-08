@@ -13,3 +13,28 @@ describe('package.json files', () => {
     expect(pkg.files).toContain('LICENSE_COMMERCIAL.md');
   });
 });
+
+describe('package.json metadata', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+    repository?: { type?: string; url?: string };
+    bugs?: { url?: string };
+    homepage?: string;
+    version?: string;
+    author?: unknown;
+    keywords?: unknown;
+  };
+  it('points at the public repository (repository, bugs, homepage)', () => {
+    expect(pkg.repository).toEqual({
+      type: 'git',
+      url: 'git+https://github.com/tobiasheinrichfaska/rad-navi.git',
+    });
+    expect(pkg.bugs?.url).toBe('https://github.com/tobiasheinrichfaska/rad-navi/issues');
+    expect(pkg.homepage).toBe('https://github.com/tobiasheinrichfaska/rad-navi#readme');
+  });
+  it('carries no personal data fields (author, keywords) and keeps the tag version', () => {
+    expect(pkg.author).toBeUndefined();
+    expect(pkg.keywords).toBeUndefined();
+    // main is ahead of the tag on purpose; the version changes only with Tobias' tag decision
+    expect(pkg.version).toBe('0.2.0');
+  });
+});

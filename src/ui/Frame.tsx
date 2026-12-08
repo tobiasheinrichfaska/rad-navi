@@ -12,6 +12,15 @@ const borderless: CSSProperties = {
   cursor: 'pointer',
 };
 
+/** One line that is cut with an ellipsis when it does not fit (a path entry with a very long name). */
+const ellipsis: CSSProperties = {
+  minWidth: 0,
+  maxWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
 /** The navigation over the whole screen: the way from the start at the top (each step tappable). */
 export function Frame({
   path,
@@ -74,18 +83,33 @@ export function Frame({
           }}
         >
           {path.map((k, i) => (
-            <span key={k.id} style={{ display: 'inline-flex', alignItems: 'center' }}>
-              {i > 0 && <span style={{ color: f.quiet, padding: '0 2px' }}>›</span>}
+            // `maxWidth` + `minWidth: 0`: an entry never grows past the bar; a long name is cut with an
+            // ellipsis (visually only: the accessible name is the full text, `title` shows it on hover)
+            <span
+              key={k.id}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                maxWidth: '100%',
+                minWidth: 0,
+              }}
+            >
+              {i > 0 && <span style={{ color: f.quiet, padding: '0 2px', flexShrink: 0 }}>›</span>}
               {i < path.length - 1 ? (
                 <button
                   type="button"
-                  style={{ ...borderless, textDecoration: 'underline' }}
+                  title={k.name}
+                  style={{ ...borderless, ...ellipsis, textDecoration: 'underline' }}
                   onClick={() => onJump(i)}
                 >
                   {k.name}
                 </button>
               ) : (
-                <strong aria-current={current} style={{ padding: '6px 4px' }}>
+                <strong
+                  aria-current={current}
+                  title={k.name}
+                  style={{ padding: '6px 4px', ...ellipsis }}
+                >
                   {k.name}
                 </strong>
               )}
@@ -160,6 +184,9 @@ export function Placeholder({
         // a scroll container like the real page's: a wheel or a drag over it does not scroll the app
         // behind (the same rule as `data-page-scroll` in WheelNav)
         overflowY: 'auto',
+        // never a sideways scroller: with `overflow-y: auto` the computed `overflow-x` is `auto` too, and
+        // an own-gesture check would then take a long name for a box that scrolls sideways
+        overflowX: 'hidden',
         overscrollBehavior: 'contain',
         // the swipe area's horizontal pan claim must reach the touch inside this scroll container (see
         // `SwipeArea` in WheelNav): touch-action stops being inherited at a scroller
@@ -175,11 +202,14 @@ export function Placeholder({
           fontSize: 30,
           fontWeight: 700,
           opacity: node.planned ? 0.6 : 1,
+          // a long unbreakable name wraps inside the card instead of running out of it
+          overflowWrap: 'anywhere',
+          minWidth: 0,
         }}
       >
         {node.name}
       </div>
-      <p style={{ margin: 0, fontSize: 17 }}>
+      <p style={{ margin: 0, fontSize: 17, overflowWrap: 'anywhere' }}>
         {node.planned ? texts.placeholderPlanned : texts.placeholder(node.name)}
       </p>
     </div>

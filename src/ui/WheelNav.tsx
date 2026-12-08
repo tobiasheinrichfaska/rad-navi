@@ -78,7 +78,7 @@ import { loadLastNode, saveLastNode } from '../logic/lastNode.ts';
 import { browserStorage, useShortcuts } from './useShortcuts.ts';
 import { useGrip, usePosition, useRingPath, useProgress, type GripWheel } from './position.ts';
 import { MiniWheel } from './MiniWheel.tsx';
-import { DEFAULT_TEXTS, mergeTexts, type WheelNavProps } from './props.ts';
+import { DEFAULT_TEXTS, mergeTexts, shortcutEmptyText, type WheelNavProps } from './props.ts';
 import { badgeFor } from '../logic/badge.ts';
 import { Ring, RingGhost, type RingPiece } from './Ring.tsx';
 import { FadeIn, Frame, Placeholder } from './Frame.tsx';
@@ -277,6 +277,8 @@ export function WheelNav({
   // The hub that was just given a shortcut by a tap: lit for a moment (not with reduced motion).
   // An object, so a second tap on the same hub is a new value and restarts the 500 ms.
   const [flash, setFlash] = useState<{ hub: Hub } | null>(null);
+  // When a tap last assigned a shortcut to each hub (`performance.now()`): the double-tap guard in `tapHub`.
+  const tappedAssign = useRef<Partial<Record<Hub, number>>>({});
   useEffect(() => {
     if (!flash) return;
     const id = window.setTimeout(() => setFlash(null), FLASH_MS);
@@ -311,6 +313,7 @@ export function WheelNav({
     return true;
   };
   const removeShortcut = (hub: Hub) => {
+    delete tappedAssign.current[hub]; // the hub is empty again: the next tap assigns, whatever the window said
     if (commitShortcuts(clear(shortcutsNow.current, hub)))
       announce(texts.shortcutRemovedFrom(hub === 'bottom' ? 'lower' : 'upper'));
   };
@@ -486,6 +489,11 @@ export function WheelNav({
   // A tap on a hub, see `hubTapAction`: its shortcut; else what the hub always did; with neither,
   // the page at the contact becomes its shortcut (lit for a moment).
   const tapHub = (hub: Hub) => {
+    // A second tap while the assign window of this hub runs (a double tap: the first one assigned) is
+    // ignored, else it would open the page the first one just made the shortcut. A timestamp, not the
+    // flash: with reduced motion there is no flash and the window must be the same.
+    const at = tappedAssign.current[hub];
+    if (at !== undefined && performance.now() - at < FLASH_MS) return;
     const k = resolveShortcut(layout, shortcutsNow.current[hub]);
     const oldAction =
       hub === 'bottom' ? jumpIndex() >= 0 || !!extraAction : withJump && !!extraAction;
@@ -495,7 +503,10 @@ export function WheelNav({
     } else if (what === 'old') {
       if (hub === 'bottom') tapLowerHub();
       else runExtra();
-    } else if (assignHere(hub) && !reducedMotion) setFlash({ hub });
+    } else if (assignHere(hub)) {
+      tappedAssign.current[hub] = performance.now();
+      if (!reducedMotion) setFlash({ hub });
+    }
   };
   const hubs = useHubGrab({
     zoneOf,
@@ -776,27 +787,29 @@ export function WheelNav({
   // says what a tap does now (assign the page at the contact). Every hub has an action, so every
   // hub is a button for the keyboard and screen readers.
   const hubLook = (hub: Hub) => {
+    const position = hub === 'bottom' ? 'lower' : 'upper'; // what the texts call the hub
     const node = shortcutNode(hub);
     if (node) {
       const name = nameOf(node);
-      return { label: name, aria: texts.shortcutFor(name), fitted: true };
+      return { label: name, aria: texts.shortcutFor(name, position), fitted: true };
     }
     const atContact = pageHere();
-    const assignAria = atContact ? texts.shortcutAssign(nameOf(atContact)) : texts.shortcutEmpty;
+    const empty = shortcutEmptyText(texts, position);
+    const assignAria = atContact ? texts.shortcutAssign(nameOf(atContact), position) : empty;
     if (hub === 'bottom') {
       const old = !!targetNode || !!extraAction;
       // the hub shows the target's name: the label says it too (label in name)
       const aria = targetNode ? texts.jumpToTargetNamed(targetName ?? '') : extraAction?.label;
       return {
         label: targetName ?? extraAction?.label,
-        aria: old ? aria || texts.shortcutEmpty : assignAria,
+        aria: old ? aria || empty : assignAria,
         fitted: false,
       };
     }
     const label = withJump ? extraAction?.label : undefined;
     return {
       label,
-      aria: label || (withJump && extraAction ? texts.shortcutEmpty : assignAria),
+      aria: label || (withJump && extraAction ? empty : assignAria),
       fitted: false,
     };
   };
@@ -1175,6 +1188,8 @@ function ownGesture(
     if (el.matches(selector) || isKeyOwner(el)) return true;
     // the page's own scroll box scrolls up and down only
     if (el.hasAttribute('data-page-scroll')) continue;
+    // the package's own placeholder never scrolls sideways (it wraps its text)
+    if (el.hasAttribute('data-placeholder')) continue;
     const x = getComputedStyle(el).overflowX;
     if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth) return true;
   }

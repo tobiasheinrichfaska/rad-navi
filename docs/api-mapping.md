@@ -239,14 +239,14 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### props.ts (additions: new `WheelNav` props and texts)
 
-| New                                                                                           | Meaning                                                                                                 |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`                      | Start value, change callback, key for the package's own localStorage                                    |
-| `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete`              | New texts (English defaults); `shortcutAssign(name)` / `shortcutEmpty` label a hub whose tap assigns    |
-| `WheelNav` props `rememberKey`, `rememberStorage`                                             | Opt-in wiring: key and optional storage (default `browserStorage()`)                                    |
-| `WheelTexts.jumpToTargetNamed`                                                                | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`) |
-| `WheelTexts.shortcutAssigned`, `WheelTexts.shortcutRemoved`, `WheelTexts.shortcutRemovedFrom` | Announced in the status region when a hub shortcut is set / removed (new, unreleased; English defaults) |
-| `WheelNav` prop `badge`, `WheelTexts.badged`                                                  | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)          |
+| New                                                                                           | Meaning                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`                      | Start value, change callback, key for the package's own localStorage                                                                                                                                                                                                                                                |
+| `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete`              | New texts (English defaults); `shortcutAssign(name, hub?)` / `shortcutEmpty` label a hub whose tap assigns; `shortcutFor(name, hub?)` / `shortcutAssign` / `shortcutEmpty` get `'lower'` or `'upper'` as the optional hub (the defaults name it; `shortcutEmpty` may be a string or `(hub?) => string`; unreleased) |
+| `WheelNav` props `rememberKey`, `rememberStorage`                                             | Opt-in wiring: key and optional storage (default `browserStorage()`)                                                                                                                                                                                                                                                |
+| `WheelTexts.jumpToTargetNamed`                                                                | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`)                                                                                                                                                                                                             |
+| `WheelTexts.shortcutAssigned`, `WheelTexts.shortcutRemoved`, `WheelTexts.shortcutRemovedFrom` | Announced in the status region when a hub shortcut is set / removed (new, unreleased; English defaults)                                                                                                                                                                                                             |
+| `WheelNav` prop `badge`, `WheelTexts.badged`                                                  | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)                                                                                                                                                                                                                      |
 
 ### badge.ts (counter pill on a ring piece)
 
@@ -277,20 +277,20 @@ New, no old counterpart (the original kept the page in app code).
 
 New, no old counterpart (mouse wheel support).
 
-| New               | Meaning                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up)                                |
-| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                  |
-| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                |
-| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                           |
-| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                 |
-| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                               |
-| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                           |
-| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page |
-| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?    |
-| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                       |
-| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                     |
-| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                     |
+| New               | Meaning                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up; page mode (`deltaMode` 2) is at most one page) |
+| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                                  |
+| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                                |
+| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                                           |
+| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                                 |
+| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                                               |
+| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                                           |
+| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page                 |
+| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?                    |
+| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                                       |
+| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                                     |
+| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                                     |
 
 ### route.ts, useNavigateTo.ts (navigation from outside)
 

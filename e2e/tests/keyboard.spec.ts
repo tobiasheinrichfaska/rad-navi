@@ -32,8 +32,10 @@ test.describe('keyboard', () => {
     ]) {
       expect(seen, `Tab reaches ${name}`).toContain(name);
     }
-    expect([...seen].filter((l) => l.startsWith('Set shortcut'))).toHaveLength(1); // both hubs, same text
-    expect(seen.size).toBe(16); // 3 areas + 12 page pieces + the hubs' one label
+    // the two hubs say which one they are
+    expect(seen).toContain('Set shortcut to Avocado (lower hub)');
+    expect(seen).toContain('Set shortcut to Avocado (upper hub)');
+    expect(seen.size).toBe(17); // 3 areas + 12 page pieces + the two hubs' labels
   });
 
   test('Enter on an empty hub assigns, Enter again opens; Delete clears', async ({ nav, page }) => {
@@ -41,16 +43,22 @@ test.describe('keyboard', () => {
     await tabToHub(nav, 'top');
     await expect(nav.hub('top')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
     // set and removed shortcuts are announced in the status region (the lit gear is only visual)
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await page.keyboard.press('Delete');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
     await expect(page.getByRole('status')).toHaveText('Shortcut removed from the upper hub');
     await page.keyboard.press('Space');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
     await page.keyboard.press('Backspace');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
     await nav.expectOpen(false);
   });
 
@@ -64,8 +72,8 @@ test.describe('keyboard', () => {
     await page.keyboard.down('Enter'); // ... and repeats (repeat: true), twice
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
-    await nav.quiet(20);
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    await nav.quiet(40); // longer than the assign window of the hub (500 ms)
     await nav.expectOpen(false);
     await page.keyboard.press('Enter'); // a fresh press opens it
     await nav.expectOpen(true);
@@ -78,7 +86,10 @@ test.describe('keyboard', () => {
     await nav.goto();
     await tabToHub(nav, 'bottom');
     await page.keyboard.press('Shift+Enter');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
     // turn the wheel by the mouse wheel, then reassign with Shift+Enter
     const g = await nav.geometry();
     await page.mouse.move(g.midX - 100, g.contactY - 100);
@@ -86,7 +97,7 @@ test.describe('keyboard', () => {
     await nav.expectCurrent('Almond');
     await nav.hub('bottom').focus();
     await page.keyboard.press('Shift+Enter');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Almond');
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Almond (lower hub)');
     await nav.expectOpen(false);
     // plain Enter now opens the shortcut
     await page.keyboard.press('Enter');
@@ -150,17 +161,23 @@ test.describe('keyboard', () => {
     await nav.goto();
     await tabToHub(nav, 'top');
     await page.keyboard.press('Enter');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
     for (const combo of ['Alt+Backspace', 'Control+Delete', 'Meta+Backspace']) {
       await page.keyboard.press(combo);
       await nav.quiet(5);
-      await expect(nav.hub('top'), combo).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+      await expect(nav.hub('top'), combo).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (upper hub)',
+      );
     }
     await page.keyboard.press('Alt+Enter'); // not a tap either: nothing opens
     await nav.quiet(10);
     await nav.expectOpen(false);
     await page.keyboard.press('Shift+Backspace'); // Shift alone still clears
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
   });
 
   test('assigning the same page twice in a row changes the status text (it is read again)', async ({
@@ -201,7 +218,10 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Shift+Enter');
     await expect(status).toHaveText('Shortcut set to Avocado');
     await page.keyboard.press('Delete');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
     await expect(status).toHaveText('Saved'); // not the stale "Shortcut set" for the rest of the 4 s
   });
 
@@ -253,11 +273,14 @@ test.describe('keyboard', () => {
     await expect(status).toHaveText('Saved');
     await tabToHub(nav, 'top');
     await page.keyboard.press('Enter');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
     // read at once (a retrying assertion would wait out the 4 s of a wrongly shown empty text)
     expect(await status.textContent()).toBe('Saved');
     await page.keyboard.press('Delete');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
     expect(await status.textContent()).toBe('Saved');
   });
 

@@ -9,7 +9,7 @@ test.describe('hub shortcuts', () => {
   }) => {
     await nav.goto();
     const hub = nav.hub('bottom');
-    await expect(hub).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(hub).toHaveAttribute('aria-label', 'Set shortcut to Avocado (lower hub)');
     const g = await nav.gearCentre('bottom');
     // record the lit state of the hub from now on (no polling for a 500 ms window in real time)
     await page.evaluate(() => {
@@ -27,7 +27,7 @@ test.describe('hub shortcuts', () => {
       });
     });
     await page.mouse.click(g.x, g.y);
-    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
     await expect(hub).toContainText('Avocado'); // the hub shows the name at once
     // lit blue ... for a moment (not lit, lit, not lit again), waited for by the signal
     await expect
@@ -59,13 +59,14 @@ test.describe('hub shortcuts', () => {
     const hub = nav.hub('bottom');
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y);
-    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Box'); // the container itself
+    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Box (lower hub)'); // the container itself
     await page.keyboard.press('ArrowLeft');
     await nav.expectCurrent('Cocoa');
+    await nav.quiet(40); // the assign window of the hub (500 ms) is over: a tap opens, it is no double tap
     await page.mouse.click(g.x, g.y); // the shortcut opens the container's ring
     await expect(nav.piece('Xylo')).toHaveCount(2);
     // inside that ring the container is not on the shown level: the hub does not resolve it
-    await expect(hub).not.toHaveAttribute('aria-label', 'Shortcut to Box');
+    await expect(hub).not.toHaveAttribute('aria-label', 'Shortcut to Box (lower hub)');
   });
 
   test('drop a carried hub on the other hub: the carried hub takes the page at the contact', async ({
@@ -75,8 +76,14 @@ test.describe('hub shortcuts', () => {
     await nav.goto();
     const top = await nav.gearCentre('top');
     await nav.dragHubTo('bottom', top);
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
     await nav.expectCurrent('Avocado'); // carrying a gear did not turn the wheel
     // and the reverse direction
     const w = await nav.geometry();
@@ -85,8 +92,11 @@ test.describe('hub shortcuts', () => {
     await nav.expectCurrent('Almond');
     const bottom = await nav.gearCentre('bottom');
     await nav.dragHubTo('top', bottom);
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Almond');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Almond (upper hub)');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
   });
 
   test('while a hub is carried the other gear and the idler light up; a drop elsewhere does nothing', async ({
@@ -110,8 +120,14 @@ test.describe('hub shortcuts', () => {
     await page.mouse.move(w.left + 15, w.top + w.height - 15, { steps: 6 });
     await page.mouse.up();
     await expect(page.locator('g[data-copy]')).toHaveCount(0);
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
   });
 
   test('the tap flash of one hub and the marks of a carried gear can light the same hub at once', async ({
@@ -133,13 +149,82 @@ test.describe('hub shortcuts', () => {
     await nav.quiet(5);
   });
 
+  test('the two hubs tell themselves apart for a screen reader', async ({ nav, page }) => {
+    await nav.goto();
+    await expect(nav.hub('bottom')).toMatchAriaSnapshot(
+      '- button "Set shortcut to Avocado (lower hub)"',
+    );
+    await expect(nav.hub('top')).toMatchAriaSnapshot(
+      '- button "Set shortcut to Avocado (upper hub)"',
+    );
+    // by role and name each hub is found once (a list of buttons has no two alike)
+    await expect(page.getByRole('button', { name: /^Set shortcut to Avocado/ })).toHaveCount(2);
+    await expect(
+      page.getByRole('button', { name: 'Set shortcut to Avocado (upper hub)' }),
+    ).toHaveCount(1);
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y);
+    // the same page on both hubs: still two names
+    await nav.hub('top').focus();
+    await page.keyboard.press('Shift+Enter');
+    await expect(nav.hub('bottom')).toMatchAriaSnapshot(
+      '- button "Shortcut to Avocado (lower hub)"',
+    );
+    await expect(nav.hub('top')).toMatchAriaSnapshot('- button "Shortcut to Avocado (upper hub)"');
+  });
+
+  for (const reduced of [false, true]) {
+    test(`a double tap on an empty hub assigns once, it does not open the page${reduced ? ' (reduced motion: no flash, same window)' : ''}`, async ({
+      nav,
+      page,
+    }) => {
+      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await nav.goto();
+      const g = await nav.gearCentre('bottom');
+      await page.mouse.click(g.x, g.y); // assigns Avocado
+      await page.mouse.click(g.x, g.y); // a few ms later: ignored, not "open the shortcut"
+      await nav.quiet(12);
+      await nav.expectOpen(false);
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+      // after the window (500 ms = 30 frames; waited twice as long) a tap opens it as before
+      await nav.quiet(60);
+      await page.mouse.click(g.x, g.y);
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Avocado');
+    });
+  }
+
+  test('the same for Enter on a focused empty hub (a repeated press within the window is ignored)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.hub('top').focus();
+    await page.keyboard.press('Enter'); // assigns
+    await page.keyboard.press('Enter'); // ignored
+    await nav.quiet(12);
+    await nav.expectOpen(false);
+    await nav.quiet(60);
+    await page.keyboard.press('Enter');
+    await nav.expectOpen(true);
+  });
+
   test('dropping a hub on the idler gear removes its shortcut', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y); // assign Avocado
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
     await nav.dragHubTo('bottom', await nav.gearCentre('idler'));
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
   });
 
   test('shortcuts survive a reload (localStorage) and a removal does too', async ({
@@ -151,21 +236,27 @@ test.describe('hub shortcuts', () => {
     await page.mouse.click(bottom.x, bottom.y);
     await nav.dragHubTo('bottom', await nav.gearCentre('top'));
     await nav.dragHubTo('top', await nav.gearCentre('bottom')); // and back: both hold Avocado
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
     const stored = await page.evaluate((k) => localStorage.getItem(k), STORE);
     expect(stored).toContain('a/a3');
 
     await page.reload();
     await nav.wheel.waitFor();
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
 
     await nav.dragHubTo('top', await nav.gearCentre('idler'));
     await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
     await page.reload();
     await nav.wheel.waitFor();
     await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
   });
 
   test('broken stored data is ignored: the hubs start empty', async ({ nav, page }) => {
@@ -185,7 +276,10 @@ test.describe('hub shortcuts with a finger', () => {
     await nav.goto();
     const bottom = await nav.gearCentre('bottom');
     await page.touchscreen.tap(bottom.x, bottom.y);
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
 
     const f = await finger(page);
     const top = await nav.gearCentre('top');
@@ -208,7 +302,13 @@ test.describe('hub shortcuts with a finger', () => {
     await f.up();
     await f.done();
     await expect(page.locator('g[data-copy]')).toHaveCount(0);
-    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
   });
 });

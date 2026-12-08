@@ -125,7 +125,10 @@ test.describe('reduced motion', () => {
     await nav.goto();
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y);
-    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
     await expect(page.locator('g[data-drop]')).toHaveCount(0);
   });
 });

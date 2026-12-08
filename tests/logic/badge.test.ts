@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BADGE_HEIGHT,
   BADGE_MAX_CHARS,
+  type BadgeBox,
   badgeFor,
   cleanBadge,
   clipBadge,
@@ -10,6 +11,18 @@ import {
 import type { NavNode } from '../../src/logic/tree.ts';
 
 const node: NavNode = { id: 'n', name: 'N' };
+
+/** A pill that is really a pill: the text, its fixed height, at least as wide as high, a finite place. */
+function expectPill(box: BadgeBox | undefined, text: string): BadgeBox {
+  expect(box).not.toBeUndefined();
+  const b = box!;
+  expect(b.text).toBe(text);
+  expect(b.height).toBe(BADGE_HEIGHT);
+  expect(b.width).toBeGreaterThanOrEqual(b.height);
+  expect(Number.isFinite(b.x) && Number.isFinite(b.y)).toBe(true);
+  expect(b.reserve).toBeGreaterThan(b.height / 2);
+  return b;
+}
 
 describe('cleanBadge', () => {
   it('keeps text, trims it and folds whitespace', () => {
@@ -85,8 +98,7 @@ describe('fitBadge', () => {
 
   it('puts an upright pill on the outer rim along the middle ray', () => {
     for (const middle of [0, 0.7, Math.PI / 2, 2.4, Math.PI, 4.1, -1.2]) {
-      const box = fitBadge('3', wedge(middle), inner, outer)!;
-      expect(box).toBeDefined();
+      const box = expectPill(fitBadge('3', wedge(middle), inner, outer), '3');
       const r = Math.hypot(box.x, box.y);
       // the pill stays inside the ring, its far corner touches the rim from inside
       expect(r + Math.hypot(box.width, box.height) / 2).toBeGreaterThan(outer - 4);
@@ -136,26 +148,31 @@ describe('fitBadge', () => {
 
   it('shows a short badge on a narrower piece than a long one', () => {
     const w = 0.16;
-    expect(fitBadge('1', wedge(0, w), inner, outer)).toBeDefined();
+    expectPill(fitBadge('1', wedge(0, w), inner, outer), '1');
     expect(fitBadge('999', wedge(0, w), inner, outer)).toBeUndefined();
   });
 
   it('copes with one piece covering the whole wheel', () => {
-    expect(fitBadge('1', wedge(0, 2 * Math.PI), inner, outer)).toBeDefined();
+    // the pill still sits on the middle ray (top, as the middle is 0), inside the ring
+    const box = expectPill(fitBadge('1', wedge(0, 2 * Math.PI), inner, outer), '1');
+    expect(box.x).toBeCloseTo(0, 6);
+    expect(box.y).toBeLessThan(0);
+    expect(Math.hypot(box.x, box.y)).toBeLessThan(outer);
   });
 
   it('hides the pill on a ring too thin to leave the name room', () => {
     expect(fitBadge('1', wedge(0), 100, 140)).toBeUndefined();
-    expect(fitBadge('1', wedge(0), 60, 150)).toBeDefined();
+    // the same pill fits as soon as the ring leaves the name its room
+    expectPill(fitBadge('1', wedge(0), 60, 150), '1');
   });
 
   it('leaves out the pill when it would push the name below a readable size', () => {
     const name = { text: 'A rather long name', base: 16 };
     // roomy ring: fine; thin ring: the name would get tiny, so no pill
-    expect(fitBadge('1', wedge(0), 60, 250, name)).toBeDefined();
+    expectPill(fitBadge('1', wedge(0), 60, 250, name), '1');
     expect(fitBadge('1', wedge(0), 60, 150, name)).toBeUndefined();
     // a short name keeps its size with the pill
-    expect(fitBadge('1', wedge(0), 60, 150, { text: 'Ok', base: 16 })).toBeDefined();
+    expectPill(fitBadge('1', wedge(0), 60, 150, { text: 'Ok', base: 16 }), '1');
     // a name that was already below the floor is not pushed lower
     expect(fitBadge('1', wedge(0), 60, 150, { text: 'x'.repeat(40), base: 16 })).toBeUndefined();
   });
