@@ -102,6 +102,7 @@
 
 - Das fokussierte Stück zeigt eine Kontur in seiner eigenen Form (Keilform, bei der Nabe ein Kreis), nie ein Rechteck; dunkel auf hellem Grund, im Dunkelmodus hell.
 - Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
+- Entf/Rücktaste auf einer per Tab angewählten Nabe löscht deren Kurzbefehl; auf einer per Maus oder Finger angetippten Nabe nicht, und Kombinationen mit Strg/Alt/Cmd sowie reine Umschalt-, AltGr- oder Feststelltasten zählen nicht als Tastaturbenutzung (alle Regeln und Schritte: MT-09 Schritt 9 in der `README.md`).
 - Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
 - Bekannte Einschränkung: Browser ohne `:focus-visible` (in den unterstützten Browsern, Safari ab 16.2, praktisch nicht zu erwarten): Die Stücke der Ringe haben einen JavaScript-Ersatz und zeigen die Kontur dann bei jedem Fokus, also auch nach Maus- oder Fingerantippen; die beiden Naben laufen nur über CSS und zeigen die Kontur dort nie.
 

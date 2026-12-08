@@ -77,6 +77,22 @@ export function isPrimaryPress(e: {
 }
 
 /**
+ * Does this key press on a hub count as keyboard use of it (the flag that lets Delete/Backspace remove
+ * the shortcut)? Not a combination with Ctrl/Alt/Meta (Ctrl+C, Cmd+R belong to the browser; the pure
+ * Control/Alt/Meta keys carry their own flag, so they fall under this too), not Delete/Backspace
+ * themselves, not Shift, AltGraph or CapsLock on their own.
+ */
+export function isHubKeyUse(e: {
+  readonly key: string;
+  readonly ctrlKey?: boolean;
+  readonly altKey?: boolean;
+  readonly metaKey?: boolean;
+}): boolean {
+  if (e.ctrlKey || e.altKey || e.metaKey) return false;
+  return !['Delete', 'Backspace', 'Shift', 'AltGraph', 'CapsLock'].includes(e.key);
+}
+
+/**
  * Radius of a hub gear's hit zone: the drawn ring inside the gear, at least `MIN_HUB_RADIUS`, but
  * always smaller than the gear's root radius (the teeth stay for turning).
  */

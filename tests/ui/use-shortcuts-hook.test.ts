@@ -81,7 +81,8 @@ function fakeStorage(): StorageLike & { data: Map<string, string> } {
 }
 
 /** One tab: renders the hook with changing arguments. */
-function tab(storage: StorageLike, initial?: HubShortcuts) {
+function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
+  let initial = firstInitial;
   const inst = fresh();
   const changes: HubShortcuts[] = [];
   let key: string | undefined;
@@ -100,6 +101,11 @@ function tab(storage: StorageLike, initial?: HubShortcuts) {
     changes,
     get shortcuts() {
       return result.shortcuts;
+    },
+    /** The app passes another `shortcuts` prop (or none) on a later render. */
+    setInitial(i: HubShortcuts | undefined) {
+      initial = i;
+      render();
     },
     setKey(k: string | undefined) {
       key = k;
@@ -208,5 +214,101 @@ describe('useShortcuts: the storage key changes at runtime', () => {
     a.setKey('one');
     expect(a.shortcuts).toEqual({ top: 'start' });
     expect(a.changes).toEqual([]);
+  });
+});
+
+describe('useShortcuts: the stored value is unusable, or gone', () => {
+  for (const [name, text] of [
+    ['garbage', 'not json {'],
+    ['another version', JSON.stringify({ v: 2, top: 'foreign' })],
+    ['a list', '[1,2]'],
+  ] as const) {
+    it(`${name} under the key: the untouched hub keeps this tab's value`, () => {
+      const storage = fakeStorage();
+      const a = tab(storage);
+      a.setKey('k');
+      a.set({ top: 'x' });
+      storage.data.set('k', text);
+      a.set({ top: 'x', bottom: 'y' }); // only `bottom` changed: `top` must not be lost
+      expect(a.shortcuts).toEqual({ top: 'x', bottom: 'y' });
+      expect(storage.data.get('k')).toContain('"top":"x"');
+      expect(storage.data.get('k')).toContain('"bottom":"y"');
+      expect(a.changes.at(-1)).toEqual({ top: 'x', bottom: 'y' });
+    });
+  }
+
+  it('nothing stored but this tab has state: the state is kept, only the changed hub is replaced', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x' });
+    storage.data.delete('k'); // e.g. storage cleared meanwhile
+    a.set({ top: 'x', bottom: 'y' });
+    expect(a.shortcuts).toEqual({ top: 'x', bottom: 'y' });
+    expect(storage.data.get('k')).toContain('"top":"x"');
+  });
+
+  it('a key that goes away (undefined) empties the state, nothing is saved, the old key stays', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    a.setKey('one');
+    a.set({ top: 'x' });
+    const before = storage.data.get('one');
+    a.setKey(undefined);
+    expect(a.shortcuts).toEqual({});
+    a.set({ bottom: 'y' });
+    expect(a.shortcuts).toEqual({ bottom: 'y' });
+    expect(storage.data.get('one')).toBe(before);
+    a.setKey('one'); // the old key is loaded again
+    expect(a.shortcuts).toEqual({ top: 'x' });
+  });
+
+  it('a key that goes away goes back to the start value of the app', () => {
+    const storage = fakeStorage();
+    const a = tab(storage, { top: 'start' });
+    a.setKey('one');
+    a.set({ top: 'other' });
+    a.setKey(undefined);
+    expect(a.shortcuts).toEqual({ top: 'start' });
+  });
+
+  it('no key from the start: no reset on mount', () => {
+    const storage = fakeStorage();
+    const a = tab(storage, { top: 'start' });
+    a.setKey(undefined);
+    expect(a.shortcuts).toEqual({ top: 'start' });
+  });
+});
+
+describe("useShortcuts: an app-given `shortcuts` value is the app's own (no loading, no merge)", () => {
+  it('does not load what is stored', () => {
+    const storage = fakeStorage();
+    storage.data.set('k', JSON.stringify({ v: 1, bottom: 'stored' }));
+    const a = tab(storage, { top: 'app' });
+    a.setKey('k');
+    expect(a.shortcuts).toEqual({ top: 'app' });
+  });
+
+  it('does not merge a change into what is stored: the app value is written as it is', () => {
+    const storage = fakeStorage();
+    storage.data.set('k', JSON.stringify({ v: 1, bottom: 'stored' }));
+    const a = tab(storage, { top: 'app' });
+    a.setKey('k');
+    a.set({ top: 'changed' });
+    expect(a.shortcuts).toEqual({ top: 'changed' });
+    expect(storage.data.get('k')).toContain('"top":"changed"');
+    expect(storage.data.get('k')).not.toContain('stored');
+    expect(a.changes.at(-1)).toEqual({ top: 'changed' });
+  });
+
+  it('follows the prop of the latest render: given later, a change is no longer merged', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x' });
+    storage.data.set('k', JSON.stringify({ v: 1, top: 'x', bottom: 'other tab' }));
+    a.setInitial({ top: 'x' }); // the app starts owning the value
+    a.set({ top: 'y' });
+    expect(storage.data.get('k')).not.toContain('other tab');
   });
 });

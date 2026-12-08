@@ -14,21 +14,21 @@ Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffne
 Die Browser-Tests (`npm run e2e`, Playwright mit Chromium, Anleitung in `CLAUDE.md`) prüfen Teile
 dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtest auf dem Gerät nicht.
 
-| Fall                       | Automatisiert (Chromium)                                                                                                                                                 | Bleibt von Hand                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| MT-01 Mausrad              | Richtung oberes/unteres Rad, Kerbe = eine Seite, kleine Touchpad-Werte addieren sich, Mittellinie, Strg+Rad bleibt beim Browser, seitliches Touchpad-Wischen dreht nicht | echtes Mausrad und Touchpad, Zoom-Verhalten des Browsers                                   |
-| MT-02 Zurück               | Seite öffnen/schließen, Anker-Link schließt nicht, innere Ansicht zuerst, Neuladen mit `rememberKey` ohne zusätzlichen Eintrag, innerer Ring                             | System-Zurück-Geste auf iOS/Android, Verlaufsmenü, Unmount, schnelles Schließen und Öffnen |
-| MT-03 Hell/Dunkel          | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                                                       | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                            |
-| MT-04 Reduzierte Bewegung  | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                                               | Gefühl auf dem Gerät                                                                       |
-| MT-05 Safe-Area            | nur Querformat 667×335 (Browserleisten sichtbar) oder 667×375 (Vollbild): obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                         | Notch, Home-Indikator, Rand                                                                |
-| MT-06 Tastaturfokus        | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf und Rücktaste                                                                                      | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
-| MT-07 Nachbar mit Ring     | Pfeiltaste (`keyboardArrows`) auf einen Container öffnet seinen Ring, Esc kommt zurück auf den Container (nicht auf die Seite davor)                                     | Wischen und Nachbar-Button zum Container, Aussehen des geöffneten Rings, Seite ohne Ring   |
-| MT-08 Nabe ohne Sprungziel | (nichts)                                                                                                                                                                 | alles von Hand (Nabe mit `jumpTarget` auf einer anderen Ringebene)                         |
-| MT-09 Kurzbefehle          | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger, 500-ms-Schutz gegen das zweite Antippen, Entf/Rücktaste nur bei Tastaturbenutzung   | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
-| MT-10 `navigateTo`         | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung, Anforderung beim Start, Anforderung während einer Zeigergeste wartet                  | Aussehen der Animation, Zusammenspiel mit der echten App                                   |
-| MT-11 `badge`              | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit                                                                                                            | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus                                           |
-| MT-12 `canLeave`           | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force`                                                                             | System-Zurück auf dem Gerät, eigener Dialog der App                                        |
-| MT-13 Tastatur             | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt                                                                                                                  | Bildschirmleser, echte Tastaturen                                                          |
+| Fall                       | Automatisiert (Chromium)                                                                                                                                                                                                           | Bleibt von Hand                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| MT-01 Mausrad              | Richtung oberes/unteres Rad, Kerbe = eine Seite, kleine Touchpad-Werte addieren sich, Mittellinie, Strg+Rad bleibt beim Browser, seitliches Touchpad-Wischen dreht nicht                                                           | echtes Mausrad und Touchpad, Zoom-Verhalten des Browsers                                   |
+| MT-02 Zurück               | Seite öffnen/schließen, Anker-Link schließt nicht, innere Ansicht zuerst, Neuladen mit `rememberKey` ohne zusätzlichen Eintrag, innerer Ring                                                                                       | System-Zurück-Geste auf iOS/Android, Verlaufsmenü, Unmount, schnelles Schließen und Öffnen |
+| MT-03 Hell/Dunkel          | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                                                                                                                 | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                            |
+| MT-04 Reduzierte Bewegung  | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                                                                                                         | Gefühl auf dem Gerät                                                                       |
+| MT-05 Safe-Area            | nur Querformat 667×335 (Browserleisten sichtbar) oder 667×375 (Vollbild): obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                                                                                   | Notch, Home-Indikator, Rand                                                                |
+| MT-06 Tastaturfokus        | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf und Rücktaste                                                                                                                                                | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                     |
+| MT-07 Nachbar mit Ring     | Pfeiltaste (`keyboardArrows`) auf einen Container öffnet seinen Ring, Esc kommt zurück auf den Container (nicht auf die Seite davor)                                                                                               | Wischen und Nachbar-Button zum Container, Aussehen des geöffneten Rings, Seite ohne Ring   |
+| MT-08 Nabe ohne Sprungziel | (nichts)                                                                                                                                                                                                                           | alles von Hand (Nabe mit `jumpTarget` auf einer anderen Ringebene)                         |
+| MT-09 Kurzbefehle          | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger, 500-ms-Schutz gegen das zweite Antippen, Entf/Rücktaste nur bei Tastaturbenutzung, Strg+Klick (`keys.spec`) und Rechtsklick beenden sie nicht | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster                                |
+| MT-10 `navigateTo`         | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung, Anforderung beim Start, Anforderung während einer Zeigergeste wartet                                                                            | Aussehen der Animation, Zusammenspiel mit der echten App                                   |
+| MT-11 `badge`              | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit                                                                                                                                                                      | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus                                           |
+| MT-12 `canLeave`           | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force`                                                                                                                                       | System-Zurück auf dem Gerät, eigener Dialog der App                                        |
+| MT-13 Tastatur             | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt, Strg+Klick (`keys.spec`) lässt die Tasten weiter arbeiten                                                                                                                 | Bildschirmleser, echte Tastaturen                                                          |
 
 MT-08 bleibt ganz von Hand, bei MT-07 deckt der Browser-Test nur die Pfeiltaste ab (Wischen und Button von Hand).
 
@@ -69,11 +69,30 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 8. **Neustart.** App ganz schließen und neu starten (bei Safari/iOS auch den Tab neu laden): Die
    Kurzbefehle sind noch da. Zusätzlich: Seite in privatem Fenster öffnen, die Navigation geht auch ohne
    Speicher (Kurzbefehle bleiben dann nur bis zum Neuladen).
-9. **Tastatur / Maus.** Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“
-   bzw. „… (upper hub)“); Eingabe oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu,
-   Umschalt+Eingabe weist auch bei vorhandener Aktion zu, Entf/Rücktaste löscht, aber nur, wenn die
-   Nabe in Tastaturbenutzung ist (Tab auf die Nabe, oder Eingabe, Leertaste, Umschalt+Eingabe darauf): Eine Nabe, die per Maus oder Touch angetippt wurde und den
-   Fokus behält, ignoriert Entf/Rücktaste (kein versehentliches Löschen), bis eine andere Taste auf ihr gedrückt wird (z. B. Umschalt+Eingabe, danach löscht Rücktaste); ein Mausklick auf die Nabe beendet die Tastaturbenutzung wieder (Tab auf die Nabe, Eingabe, Mausklick, Rücktaste löscht nicht). Eine reine Umschalt-, Strg-, Alt- oder Cmd-Taste und Kombinationen wie Strg+C oder Cmd+R zählen nicht als Tastaturbenutzung (Nabe antippen, Strg+C, Rücktaste löscht nicht). Strg+Klick mit der Maus (macOS: Rechtsklick) ist kein Antippen und kein Greifen; danach funktionieren Tasten und Mausrad weiter. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen ("Shortcut set to …") und das Löschen ("Shortcut removed from the lower hub" / "… upper hub") angesagt. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger.
+9. **Tastatur / Maus.**
+   1. Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“ bzw.
+      „… (upper hub)“).
+   2. Eingabe oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu.
+   3. Umschalt+Eingabe weist auch bei vorhandener Aktion zu.
+   4. Entf/Rücktaste löscht den Kurzbefehl, aber nur, wenn die Nabe in Tastaturbenutzung ist (Tab auf die
+      Nabe, oder Eingabe, Leertaste, Umschalt+Eingabe darauf).
+   5. Eine Nabe, die per Maus oder Touch angetippt wurde und den Fokus behält, ignoriert Entf/Rücktaste
+      (kein versehentliches Löschen), bis eine andere Taste auf ihr gedrückt wird (z. B.
+      Umschalt+Eingabe, danach löscht Rücktaste).
+   6. Ein Mausklick (oder Fingerantippen) auf die Nabe beendet die Tastaturbenutzung wieder (Tab auf die
+      Nabe, Eingabe, Mausklick, Rücktaste löscht nicht).
+   7. Ein Rechtsklick oder Strg+Klick auf dem Rad beendet die Tastaturbenutzung nicht (Tab auf die Nabe,
+      Rechtsklick irgendwo auf dem Rad, Nabe mit Tab wieder anwählen, Rücktaste löscht).
+   8. Eine reine Umschalt-, AltGr- oder Feststelltaste zählt nicht als Tastaturbenutzung (Nabe antippen,
+      Umschalt drücken, Rücktaste löscht nicht).
+   9. Kombinationen mit Strg, Alt oder Cmd (Strg+C, Cmd+R, Strg+Rücktaste, Alt+Rücktaste) zählen nicht
+      als Tastaturbenutzung und tun auf der Nabe nichts (Nabe antippen, Strg+C, Rücktaste löscht nicht).
+   10. Strg+Klick mit der Maus (macOS: Rechtsklick) ist kein Antippen und kein Greifen; danach
+       funktionieren Tasten und Mausrad weiter.
+   11. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen („Shortcut set to …“) und das
+       Löschen („Shortcut removed from the lower hub“ / „… upper hub“) angesagt.
+   12. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger; Pieces
+       und Naben zeigen den Zeiger-Cursor, beim Tragen einer Nabe zeigt das Rad den Greif-Cursor.
 10. **Zwei Naben, zwei Namen.** Beide Naben haben verschiedene Namen (Vorlesetext oder Beschriftung mit
     „(lower hub)“ und „(upper hub)“), auch wenn beide dieselbe Seite als Kurzbefehl haben.
 11. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung

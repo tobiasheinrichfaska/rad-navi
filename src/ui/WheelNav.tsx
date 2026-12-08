@@ -58,7 +58,15 @@ import {
   tryAssign,
   type HubShortcuts,
 } from '../logic/shortcuts.ts';
-import { dropTarget, zoneAt, type Hub, type Zone, type ZoneGeometry } from '../logic/zones.ts';
+import {
+  dropTarget,
+  isHubKeyUse,
+  isPrimaryPress,
+  zoneAt,
+  type Hub,
+  type Zone,
+  type ZoneGeometry,
+} from '../logic/zones.ts';
 import {
   FOCUS_CSS,
   NEIGHBOUR_FOCUS_CSS,
@@ -91,8 +99,6 @@ export const FLASH_MS = 500;
 export const ANNOUNCE_MS = 4000;
 /** The page wheel touches the area wheel with its bottom and turns the other way. */
 const PAGE_WHEEL: Placement = { offset: Math.PI, direction: -1 };
-
-const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 
 type Transition = { readonly type: 'open' | 'close'; readonly k: number };
 
@@ -842,10 +848,9 @@ export function WheelNav({
     // (a held Enter would assign and then open the new shortcut, or fire `extraAction` again and again)
     // Ctrl/Alt/Meta belong to the browser and the system (Alt+Backspace = back, Cmd+Backspace = delete word)
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    // a key that does something on the hub is keyboard use; a combination with Ctrl/Alt/Meta (Ctrl+C,
-    // Cmd+R) belongs to the browser and, like a pure modifier or Delete/Backspace, does not count
-    if (e.key !== 'Delete' && e.key !== 'Backspace' && !MODIFIER_KEYS.has(e.key))
-      keyboardFocused.current[hub] = true;
+    // a key that does something on the hub is keyboard use (`isHubKeyUse`: not a pure modifier, not
+    // Delete/Backspace)
+    if (isHubKeyUse(e)) keyboardFocused.current[hub] = true;
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
       if (!e.repeat) assignHere(hub);
@@ -1025,8 +1030,10 @@ export function WheelNav({
           data-hub-bottom-r={lowerDiscR}
           data-hub-top-r={topHubR}
           onPointerDown={(e) => {
-            // a mouse or touch press (a hub keeps the focus after it): the keyboard use of the hubs ends
-            keyboardFocused.current = { top: false, bottom: false };
+            // an accepted mouse or touch press (a hub keeps the focus after it) ends the keyboard use of
+            // the hubs; a press that is ignored (right click, Ctrl+click) does not. A press during a
+            // transition still counts: it is a primary press, only the wheel is locked.
+            if (isPrimaryPress(e)) keyboardFocused.current = { top: false, bottom: false };
             if (!hubs.onPointerDown(e)) grip.onPointerDown(e);
           }}
           onPointerMove={(e) => {

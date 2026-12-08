@@ -70,9 +70,19 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub that a mouse
   click or a tap left focused ignores them until a key (not Delete/Backspace) is pressed on it, and a
   mouse click on a hub ends its keyboard use again, so a habit Backspace after a tap does not remove
-  the shortcut (no confirmation exists). A pure modifier key (Shift, Ctrl, Alt, Meta) and a
-  combination such as Ctrl+C or Cmd+R are not keyboard use. A mouse press with Ctrl held (Ctrl+click,
+  the shortcut (no confirmation exists); only an accepted primary press ends keyboard use (a right
+  click or a Ctrl+click on the wheel does not). A pure Shift, AltGraph or CapsLock press and any
+  combination with Ctrl, Alt or Meta (Ctrl+C, Cmd+R) are not keyboard use. A mouse press with Ctrl held (Ctrl+click,
   a secondary click on macOS) is neither a tap nor a grab, on a hub as on the wheels.
+- Hub shortcuts in storage (`useShortcuts`, behind `shortcutsStorageKey`): a change is merged per hub
+  into what is stored, so two browser tabs do not overwrite each other's hub; when the stored value is
+  missing, unreadable or of another version, the merge starts from the tab's own state, so the other
+  hub is kept. A `shortcutsStorageKey` that changes at run time loads that key, or goes back to the
+  `shortcuts` start value (or empty) when it holds nothing; the same when the key goes away
+  (`undefined`). With an app-given `shortcuts` value nothing is merged or loaded (the app owns it). There
+  is no `storage` event listener: a hub cleared in another tab comes back with this tab's next change.
+- Cursors: pieces and hubs show the pointer cursor, the wheel screen the `grabbing` cursor while a hub
+  gear is carried.
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.
@@ -141,8 +151,7 @@ export function App() {
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no jump target/extra action takes the page at the contact as its shortcut on the
-first tap. Drag it onto
-the other hub gear to point it to the page at the contact, onto the small idler gear to remove it. Pass
+first tap. Drag it onto the other hub gear to point it to the page at the contact, onto the small idler gear to remove it. Pass
 `shortcutsStorageKey="my-app-shortcuts"` and the package keeps them in localStorage (or take
 `shortcuts` / `onShortcutsChange` and store them yourself). A hub that has a jump target or extra
 action keeps doing that on a tap (assign by drag or Shift+Enter).
@@ -329,7 +338,8 @@ export function Navigation() {
 ```
 
 **Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
-`rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
+`rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only. The package has no `'use client'` directive: in the Next.js App
+Router import it from a client component (a file that starts with `'use client'`).
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing:
 375×553 leaves 1 px of the upper hub's 64 px hit zone, 390×664 25 px, only a full 390×844 shows all
