@@ -7,6 +7,7 @@ import {
   followsQuickly,
   turnAngle,
   wheelIsSideways,
+  wheelIsTaken,
   wheelIsZoom,
   wheelSteps,
 } from '../../src/logic/scroll.ts';
@@ -87,6 +88,25 @@ describe('turnAngle', () => {
   });
   it('turns nothing for zero steps', () => {
     expect(turnAngle(0, 50, 0.5)).toBe(0);
+  });
+});
+
+describe('wheelIsTaken', () => {
+  it('takes a vertical event off the middle line even when it turns nothing yet (touchpad deltas)', () => {
+    expect(wheelIsTaken(30, 50)).toBe(true);
+    expect(wheelIsTaken(-5, -50)).toBe(true);
+    expect(wheelIsTaken(100, DEAD_ZONE)).toBe(true);
+    expect(wheelIsTaken(100, -DEAD_ZONE)).toBe(true);
+  });
+  it('leaves deltaY 0 and a non-finite delta to the page', () => {
+    expect(wheelIsTaken(0, 50)).toBe(false);
+    expect(wheelIsTaken(NaN, 50)).toBe(false);
+    expect(wheelIsTaken(Infinity, 50)).toBe(false);
+  });
+  it('leaves the dead zone around the middle line to the page', () => {
+    expect(wheelIsTaken(100, 0)).toBe(false);
+    expect(wheelIsTaken(100, DEAD_ZONE - 0.01)).toBe(false);
+    expect(wheelIsTaken(100, -(DEAD_ZONE - 0.01))).toBe(false);
   });
 });
 

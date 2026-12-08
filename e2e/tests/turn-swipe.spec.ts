@@ -1,5 +1,11 @@
 import { expect, test, touchDrag } from './fixtures.ts';
 
+declare global {
+  interface Window {
+    __popstates: number[];
+  }
+}
+
 test.describe('turning with the mouse', () => {
   // A drag that ends in a rest is decided by the place alone: the wheel settles on the nearest page.
   // (A drag that is let go while still moving is thrown on by its speed, which depends on the timing
@@ -95,21 +101,77 @@ test.describe('touch', () => {
     await nav.goto('start=a/a2');
     await nav.expectOpen(true);
     const index = await nav.entryIndex;
-    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 });
-    await expect(nav.sheet).toContainText('Page Avocado');
-    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 });
-    await expect(nav.sheet).toContainText('Page Apricot');
-    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 });
-    await expect(nav.sheet).toContainText('Page Apple');
-    expect(await nav.entryIndex).toBe(index);
+    // One swipe, then a check that the page is the expected one, still open, and that the browser's
+    // own history swipe (a right swipe is "back" for it in a full Chromium) did not pop the entry:
+    // on a failure the app's log and the popstate events say what happened instead.
+    const swipeTo = async (from: number, to: number, expected: string): Promise<void> => {
+      await touchDrag(page, { x: from, y: 300 }, { x: to, y: 300 });
+      await nav.quiet(19); // a swipe's transition; a stray history step would show by now
+      try {
+        await expect(nav.sheet).toContainText(`Page ${expected}`);
+        expect(await nav.entryIndex, 'no history step').toBe(index);
+      } catch (error) {
+        const log = await nav.log;
+        const pops = await page.evaluate(() => window.__popstates);
+        throw new Error(
+          `after the swipe to ${expected}: log ${JSON.stringify(log)}, popstate ${JSON.stringify(pops)}, entry ${await nav.entryIndex} (was ${index})\n${String(error)}`,
+        );
+      }
+    };
+    await page.evaluate(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    await swipeTo(320, 120, 'Avocado');
+    await swipeTo(120, 320, 'Apricot');
+    await swipeTo(120, 320, 'Apple');
     // the area ends here: another swipe in the same direction does nothing (no wrap around)
-    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 });
-    await nav.quiet(19);
-    await expect(nav.sheet).toContainText('Page Apple');
+    await swipeTo(120, 320, 'Apple');
     // one Back still closes the page
     await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
+  });
+
+  test('a right swipe on the first page of an area leaves the page open (no browser history swipe)', async ({
+    nav,
+    page,
+  }) => {
+    // A full Chromium takes a rightward touch drag for "back" (overscroll history navigation) unless
+    // the page claims the horizontal pan (`touch-action: pan-y` on the swipe area and on the scrollers
+    // inside it); that closed the
+    // page through `popstate` and made the swipe test above fail on that browser build.
+    await nav.goto('start=a/a1');
+    await nav.expectOpen(true);
+    const index = await nav.entryIndex;
+    await page.evaluate(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    for (let i = 0; i < 3; i++) {
+      await touchDrag(page, { x: 100, y: 300 }, { x: 340, y: 300 });
+      await nav.quiet(19);
+    }
+    await expect(nav.sheet).toContainText('Page Apple');
+    expect(await page.evaluate(() => window.__popstates)).toEqual([]);
+    expect(await nav.entryIndex).toBe(index);
+  });
+
+  test('the same on the placeholder of a page without app content', async ({ nav, page }) => {
+    await nav.goto('noreal=1&start=a/a1');
+    await nav.entryReady();
+    const index = await nav.entryIndex;
+    await page.evaluate(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    for (let i = 0; i < 3; i++) {
+      await touchDrag(page, { x: 100, y: 300 }, { x: 340, y: 300 });
+      await nav.quiet(19);
+    }
+    await expect(page.locator('[data-placeholder]')).toContainText('Apple');
+    expect(await page.evaluate(() => window.__popstates)).toEqual([]);
+    expect(await nav.entryIndex).toBe(index);
   });
 
   test('a mostly vertical or short drag is no swipe', async ({ nav, page }) => {

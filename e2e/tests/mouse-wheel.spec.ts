@@ -79,9 +79,27 @@ test.describe('mouse wheel', () => {
       },
       { x: g.midX - 100, y: g.contactY - 100 },
     );
-    // 30, 60, 90 px: nothing turns and the events stay the page's; the fourth makes 120 px: one page
-    expect(taken).toEqual([false, false, false, true]);
+    // 30, 60, 90 px: nothing turns yet, but the wheel takes the events (the page behind must not
+    // scroll along); the fourth makes 120 px: one page
+    expect(taken).toEqual([true, true, true, true]);
     await nav.expectCurrent('Almond');
+  });
+
+  test('touchpad deltas below one page do not scroll the document behind', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('tall=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await recordPrevented(nav);
+    // 6 x 30 px in a row (no pause: a pause of 400 ms would start a fresh count): the first three
+    // only add up, the fourth makes a page; the document behind must not scroll with any of them
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 30);
+    await nav.expectCurrent('Apricot'); // 180 px: one page, 80 px left over
+    await nav.quiet(25);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual(Array(6).fill(true));
   });
 
   test('lower wheel turns the other way than the upper one: right half down = next page', async ({

@@ -287,6 +287,7 @@ New, no old counterpart (mouse wheel support).
 | `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                               |
 | `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                           |
 | `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page |
+| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?    |
 | `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                       |
 | `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                     |
 | `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                     |

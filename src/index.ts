@@ -214,6 +214,7 @@ export {
   restAfter,
   turnAngle,
   wheelIsSideways,
+  wheelIsTaken,
   wheelIsZoom,
   wheelSteps,
 } from './logic/scroll.ts';

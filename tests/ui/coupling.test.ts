@@ -4,7 +4,8 @@
 //   RAD_NAVI_FORBIDDEN_WORDS       comma-separated words, or
 //   RAD_NAVI_FORBIDDEN_WORDS_FILE  path of a file outside the repo, one word per line.
 // Locally: RAD_NAVI_FORBIDDEN_WORDS_FILE=<path outside the repo> npm test
-// Without a list (e.g. CI) the word check is skipped and reported as skipped; the generic checks
+// A variable that is set but unusable (empty string, only commas, empty or unreadable file) fails the run loudly.
+// Without a list (nothing set, e.g. CI) the word check is skipped and reported as skipped; the generic checks
 // (imports only inside src and react packages) always run. The word check covers `src/` and also the
 // docs and tests around it (README, CLAUDE.md, docs/, manual_tests/, tests/, e2e/; not this file). Matching is case-insensitive substring.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -21,10 +22,21 @@ function loadForbiddenWords(
   env: Record<string, string | undefined> = process.env,
   read: (path: string) => string = (path) => readFileSync(path, 'utf8'),
 ): string[] {
-  const inline = env['RAD_NAVI_FORBIDDEN_WORDS'] ?? '';
+  const inline = env['RAD_NAVI_FORBIDDEN_WORDS'];
   const file = env['RAD_NAVI_FORBIDDEN_WORDS_FILE'];
+  // A variable that is set but yields no word (an empty string, ",", blanks) is as unusable as an
+  // empty file: a CI step that passes an unset secret on would otherwise switch the check off
+  // silently. Not set at all means no list (the check is skipped).
+  const words = (text: string) =>
+    text
+      .split(',')
+      .map((w) => w.trim())
+      .filter((w) => w !== '');
+  if (inline !== undefined && words(inline).length === 0)
+    throw new Error('RAD_NAVI_FORBIDDEN_WORDS is set but holds no word');
+  if (file === '') throw new Error('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but empty');
   let fromFile: string[] = [];
-  if (file) {
+  if (file !== undefined) {
     let text: string;
     try {
       text = read(file);
@@ -38,7 +50,7 @@ function loadForbiddenWords(
     if (fromFile.length === 0)
       throw new Error('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file holds no word');
   }
-  return [...inline.split(','), ...fromFile].map((w) => w.trim()).filter((w) => w !== '');
+  return [...words(inline ?? ''), ...fromFile];
 }
 const forbiddenWords = loadForbiddenWords();
 
@@ -143,6 +155,32 @@ describe('word list loading', () => {
       loadForbiddenWords(
         { RAD_NAVI_FORBIDDEN_WORDS: 'x', RAD_NAVI_FORBIDDEN_WORDS_FILE: '/p' },
         () => '',
+      ),
+    ).toThrow(/holds no word/);
+  });
+
+  it('an empty file path fails clearly (a variable that is set but empty)', () => {
+    const run = () => loadForbiddenWords({ RAD_NAVI_FORBIDDEN_WORDS_FILE: '' }, () => 'never read');
+    expect(run).toThrow('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but empty');
+    // also next to a usable inline list: the broken variable is not ignored
+    expect(() =>
+      loadForbiddenWords(
+        { RAD_NAVI_FORBIDDEN_WORDS: 'x', RAD_NAVI_FORBIDDEN_WORDS_FILE: '' },
+        () => 'never read',
+      ),
+    ).toThrow(/is set but empty/);
+  });
+
+  it('an inline list without a word fails clearly (empty, blanks, only commas)', () => {
+    for (const list of ['', '  ', ',', ' , ,, ']) {
+      const run = () => loadForbiddenWords({ RAD_NAVI_FORBIDDEN_WORDS: list });
+      expect(run).toThrow('RAD_NAVI_FORBIDDEN_WORDS is set but holds no word');
+    }
+    // with a usable file next to it the unusable inline list still fails
+    expect(() =>
+      loadForbiddenWords(
+        { RAD_NAVI_FORBIDDEN_WORDS: ',', RAD_NAVI_FORBIDDEN_WORDS_FILE: '/p' },
+        () => 'c',
       ),
     ).toThrow(/holds no word/);
   });

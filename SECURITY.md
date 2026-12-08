@@ -12,4 +12,5 @@ published to npm, apps take it by Git tag (v0.1.0, v0.1.1, v0.2.0).
 
 ## Scope
 
-Supported: the latest version on `main`.
+Supported: the latest version on `main` and the latest Git tag (currently v0.2.0). Older tags do not
+get fixes: move to the latest tag. Fixes land on `main` first and reach the next tag from there.
