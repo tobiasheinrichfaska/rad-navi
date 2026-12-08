@@ -10,7 +10,7 @@
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
-//                     (an empty text switches the announcement off)
+//                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
@@ -228,6 +228,7 @@ function App() {
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
       {...(q.get('status') ? { status: q.get('status') as string } : {})}
+      {...(q.get('quietremove') ? { texts: { shortcutRemoved: '' } } : {})}
       {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}
     />
   );

@@ -15,7 +15,15 @@ import { describe, expect, it } from 'vitest';
 function loadForbiddenWords(): string[] {
   const inline = process.env.RAD_NAVI_FORBIDDEN_WORDS ?? '';
   const file = process.env.RAD_NAVI_FORBIDDEN_WORDS_FILE;
-  const fromFile = file ? readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  let fromFile: string[] = [];
+  if (file) {
+    try {
+      fromFile = readFileSync(file, 'utf8').split(/\r?\n/);
+    } catch {
+      // fail clearly; the message names the variable only (never a path's content or a word)
+      throw new Error('RAD_NAVI_FORBIDDEN_WORDS_FILE is set but the file cannot be read');
+    }
+  }
   return [...inline.split(','), ...fromFile].map((w) => w.trim()).filter((w) => w !== '');
 }
 const forbiddenWords = loadForbiddenWords();
@@ -79,19 +87,20 @@ describe('src coupling', () => {
   const wordCheckName =
     forbiddenWords.length > 0
       ? 'contains no app words'
-      : 'Wortliste nicht gesetzt: App-Wortprüfung übersprungen';
+      : 'no word list set: the app word check is skipped';
   wordCheck(wordCheckName, () => {
     const escaped = forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const forbidden = new RegExp(escaped.join('|'), 'i');
     for (const { path, text } of sources) {
-      expect(forbidden.exec(text)?.[0], path).toBeUndefined();
+      // only the file name is reported, never the matching word
+      expect(forbidden.test(text), path).toBe(false);
     }
   });
 
   wordCheck(
     forbiddenWords.length > 0
       ? 'the docs, manual tests, tests and e2e contain no app words'
-      : 'Wortliste nicht gesetzt: App-Wortprüfung der Doku und Tests übersprungen',
+      : 'no word list set: the app word check of the docs and tests is skipped',
     () => {
       const escaped = forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       const forbidden = new RegExp(escaped.join('|'), 'i');

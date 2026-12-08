@@ -287,7 +287,10 @@ export function WheelNav({
   }, [announcement]);
   /** Announces `text`; an empty text switches the announcement off (the app's `status` stays). */
   const announce = (text: string) => {
-    if (!text) return;
+    if (!text) {
+      setAnnouncement(null); // a silent text also clears an announcement that is still showing
+      return;
+    }
     setAnnouncement((prev) => ({ text, flip: prev?.text === text ? !prev.flip : false }));
   };
   const statusShown = announcement
@@ -461,8 +464,11 @@ export function WheelNav({
   const assignHere = (hub: Hub): boolean => {
     const node = transition ? undefined : pageHere();
     if (!node) return false;
-    commitShortcuts(assign(shortcutsNow.current, hub, node.id));
-    announce(texts.shortcutAssigned(nameOf(node)));
+    const next = assign(shortcutsNow.current, hub, node.id);
+    // announce only when the assignment really took effect (not the same target again, not a
+    // rejected id, which `assign` turns into a removal)
+    if (commitShortcuts(next) && next[hub] === node.id)
+      announce(texts.shortcutAssigned(nameOf(node)));
     return true;
   };
   // A tap on a hub, see `hubTapAction`: its shortcut; else what the hub always did; with neither,

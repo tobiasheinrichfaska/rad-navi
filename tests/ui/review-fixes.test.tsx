@@ -235,7 +235,8 @@ describe('audit wave 6 source guards', () => {
   it('the announcement: an empty text is off (no `??`), a repeat alternates, hubs ignore Ctrl/Alt/Meta', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).not.toMatch(/announcement\?\.text \?\? status/);
-    expect(code).toMatch(/if \(!text\) return;/);
+    expect(code).toMatch(/if \(!text\) \{\s*setAnnouncement\(null\);/); // an empty text clears a showing one
+    expect(code).toMatch(/commitShortcuts\(next\) && next\[hub\] === node\.id/); // only a real assignment
     expect(code).toMatch(/e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey/);
   });
 
@@ -243,5 +244,14 @@ describe('audit wave 6 source guards', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).toMatch(/e\.nativeEvent\.composedPath/);
     expect(code).not.toMatch(/ownGesture\(e\.target/);
+  });
+});
+
+describe('audit wave 7 source guards', () => {
+  it('a piece ignores Ctrl/Alt/Meta with Enter and Space, like the hubs', () => {
+    const code = src('ui/Ring.tsx');
+    expect(code).toMatch(
+      /if \(e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey\) return;\s*if \(e\.key === 'Enter' \|\| e\.key === ' '\)/,
+    );
   });
 });

@@ -53,13 +53,9 @@ test.describe('hub shortcuts', () => {
   }) => {
     await nav.goto('keys=1');
     await nav.app('navigate', 'c');
-    await expect.poll(() => nav.current()).toMatch(/^(Cherry|Cocoa|Box|Cashew)$/);
-    await nav.settled();
-    for (let i = 0; i < 4 && (await nav.current()) !== 'Box'; i++) {
-      await page.keyboard.press('ArrowRight');
-      await nav.settled();
-    }
+    // the request settles the area on its middle page; no intermediate glide state is accepted
     await nav.expectCurrent('Box');
+    await nav.settled();
     const hub = nav.hub('bottom');
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y);
