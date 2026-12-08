@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import type { NavNode } from '../logic/tree.ts';
 import { wedgePath, type Wedge } from '../logic/wheel.ts';
 import { fitBadge } from '../logic/badge.ts';
@@ -87,6 +87,17 @@ export function Ring({
 }) {
   // the focused piece's contour is drawn after all pieces, so no neighbour covers it
   const [focusedId, setFocusedId] = useState<string | undefined>(initialFocusedId);
+  // A focused piece that is rebuilt away (a page opens, the level changes) loses its focus without a
+  // blur, and this ring may stay mounted: the contour would be drawn again later without any focus.
+  // So after every render the contour is only kept while the focus is really inside this ring.
+  const group = useRef<SVGGElement | null>(null);
+  useEffect(() => {
+    const g = group.current;
+    if (!focusedId || !g) return;
+    const root = g.getRootNode() as Document | ShadowRoot;
+    const active = root.activeElement;
+    if (!(active && g.contains(active))) setFocusedId(undefined);
+  });
   const badged = badgedLabel ?? DEFAULT_TEXTS.badged;
   // where each badge pill sits (none: no badge, or no room); the name makes room for it
   const pills = new Map(
@@ -99,7 +110,7 @@ export function Ring({
     ),
   );
   return (
-    <g transform={`translate(${cx} ${cy})`}>
+    <g ref={group} transform={`translate(${cx} ${cy})`}>
       {pieces.map((s) => {
         const pill = pills.get(s.id);
         const nameEnd = outer - (pill?.reserve ?? 0);

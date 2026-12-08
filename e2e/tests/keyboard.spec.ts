@@ -46,7 +46,7 @@ test.describe('keyboard', () => {
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await page.keyboard.press('Delete');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
-    await expect(page.getByRole('status')).toHaveText('Shortcut removed');
+    await expect(page.getByRole('status')).toHaveText('Shortcut removed from the upper hub');
     await page.keyboard.press('Space');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
     await page.keyboard.press('Backspace');
@@ -117,6 +117,94 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+
+  test('no orphaned focus contour after going into an inner ring and back', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.app('navigate', 'c');
+    for (let n = 0; n < 40; n++) {
+      await page.keyboard.press('Tab');
+      if (
+        (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) ===
+        'Box · Gamma'
+      )
+        break;
+    }
+    const contour = page.locator('.rn-focus-on');
+    await expect(contour.first()).toBeAttached(); // the control case: the focused piece has its contour
+    await page.keyboard.press('Enter'); // the inner ring replaces the piece (no blur reaches it)
+    await nav.quiet(20);
+    await page.keyboard.press('Escape'); // and back: the piece is there again, but nothing is focused
+    await nav.quiet(20);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await expect(contour).toHaveCount(0);
+  });
+
+  test('Alt, Ctrl and Meta with Backspace/Delete/Enter leave a hub alone', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Enter');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    for (const combo of ['Alt+Backspace', 'Control+Delete', 'Meta+Backspace']) {
+      await page.keyboard.press(combo);
+      await nav.quiet(5);
+      await expect(nav.hub('top'), combo).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    }
+    await page.keyboard.press('Alt+Enter'); // not a tap either: nothing opens
+    await nav.quiet(10);
+    await nav.expectOpen(false);
+    await page.keyboard.press('Shift+Backspace'); // Shift alone still clears
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+  });
+
+  test('assigning the same page twice in a row changes the status text (it is read again)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    const status = page.getByRole('status');
+    await page.keyboard.press('Shift+Enter');
+    const first = await status.evaluate((el) => el.textContent);
+    expect(first?.trim()).toBe('Shortcut set to Avocado');
+    await page.keyboard.press('Shift+Enter'); // the same text again within the 4 s
+    await expect.poll(() => status.evaluate((el) => el.textContent)).not.toBe(first);
+    await expect(status).toHaveText('Shortcut set to Avocado');
+  });
+
+  test('an empty announcement text switches it off: the app status stays', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('silent=1&status=Saved');
+    const status = page.getByRole('status');
+    await expect(status).toHaveText('Saved');
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Enter');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado');
+    // read at once (a retrying assertion would wait out the 4 s of a wrongly shown empty text)
+    expect(await status.textContent()).toBe('Saved');
+    await page.keyboard.press('Delete');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Set shortcut to Avocado');
+    expect(await status.textContent()).toBe('Saved');
+  });
+
+  test('the removal says which hub it was, for both hubs', async ({ nav, page }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('status')).toHaveText('Shortcut removed from the upper hub');
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('status')).toHaveText('Shortcut removed from the lower hub');
   });
 
   test('a neighbour button shows a focus contour on keyboard focus only (WCAG 2.4.7)', async ({

@@ -9,6 +9,8 @@
 //                     popover (button "Show popover")
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
+//   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
+//                     (an empty text switches the announcement off)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { useRef, useState } from 'react';
@@ -109,7 +111,8 @@ function ShadowField() {
           const tpl = document.createElement('template');
           tpl.innerHTML =
             '<button type="button" popovertarget="sp">Shadow popover button</button>' +
-            '<div id="sp" popover="auto">Shadow popover text</div>';
+            '<div id="sp" popover="auto">Shadow popover text</div>' +
+            '<canvas id="sc" width="300" height="40" style="display:block;background:#ddd"></canvas>';
           done.current.appendChild(tpl.content);
         }
       }}
@@ -224,6 +227,8 @@ function App() {
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
+      {...(q.get('status') ? { status: q.get('status') as string } : {})}
+      {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}
     />
   );
 }

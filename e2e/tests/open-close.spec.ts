@@ -1,6 +1,14 @@
 import { expect, test } from './fixtures.ts';
 
 test.describe('open and close a page', () => {
+  test('a startNode that is a container of the top ring only turns the wheel to it', async ({
+    nav,
+  }) => {
+    await nav.goto('start=c/box');
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Box');
+  });
+
   test('tap opens the page, system back closes it', async ({ nav, page }) => {
     await nav.goto();
     const before = await nav.historyLength;

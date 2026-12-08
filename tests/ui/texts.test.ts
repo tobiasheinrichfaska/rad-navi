@@ -82,6 +82,16 @@ describe('mergeTexts hardening', () => {
     const t = mergeTexts(undefined);
     expect(t.shortcutAssigned('Apricot')).toBe('Shortcut set to Apricot');
     expect(t.shortcutRemoved).toBe('Shortcut removed');
+    expect(t.shortcutRemovedFrom('lower')).toBe('Shortcut removed from the lower hub');
+    expect(t.shortcutRemovedFrom('upper')).toBe('Shortcut removed from the upper hub');
+    // an app that only sets the fixed text keeps it for both hubs; its own function wins
+    const own = mergeTexts({ shortcutRemoved: 'Weg' });
+    expect(own.shortcutRemovedFrom('upper')).toBe('Weg');
+    expect(
+      mergeTexts({ shortcutRemoved: 'Weg', shortcutRemovedFrom: (h) => h }).shortcutRemovedFrom(
+        'lower',
+      ),
+    ).toBe('lower');
     expect(mergeTexts({ shortcutAssigned: (n) => `Gesetzt: ${n}` }).shortcutAssigned('A')).toBe(
       'Gesetzt: A',
     );
