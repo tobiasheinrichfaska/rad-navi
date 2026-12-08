@@ -38,9 +38,16 @@ function readRaw(storage: StorageLike | undefined, key: string): string | null |
  *
  * Several tabs share the stored value: a change is merged into what is stored at that moment (only
  * the hub that changed is replaced, the other one keeps the value another tab stored), so two tabs do
- * not overwrite each other's hub (not with an app-given `initial`: then the app owns the value). When nothing is stored yet, the merge starts from this tab's state.
+ * not overwrite each other's hub (not with an app-given `initial`: then the app owns the value and
+ * nothing is merged or loaded). The merge starts from this tab's own state when the stored value is
+ * missing, unreadable (garbage, another version) or empty: the other hub is then kept, only the
+ * changed hub is replaced.
  * A new `storageKey` at runtime loads that key's shortcuts, or, when it holds nothing, goes back to the
- * start value (`initial` or empty), never carrying the old key's shortcuts over.
+ * start value (`initial` or empty), never carrying the old key's shortcuts over; the same when the key
+ * goes away (becomes `undefined`): the old key's shortcuts leave the state and nothing is saved.
+ * Decided limitation: there is no `storage` event listener. A hub cleared in another tab (the last
+ * shortcut removed deletes the key, and a missing key looks like "nothing stored") comes back with
+ * this tab's next change, and a hub set in another tab only shows here at the next change or load.
  */
 export function useShortcuts(
   initial: HubShortcuts | undefined,
@@ -63,7 +70,14 @@ export function useShortcuts(
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
-    if (!storageKey) return;
+    if (!storageKey) {
+      if (!first) {
+        // the key went away: back to the start value, the old key's shortcuts are not kept
+        current.current = start.current;
+        setState(start.current);
+      }
+      return;
+    }
     const stored = given ? {} : loadShortcuts(storage ?? browserStorage(), storageKey);
     if (!isEmpty(stored)) {
       current.current = stored;
@@ -79,15 +93,13 @@ export function useShortcuts(
     (next: HubShortcuts) => {
       let merged = next;
       if (storageKey && !given) {
-        const raw = readRaw(storage ?? browserStorage(), storageKey);
-        if (raw !== null && raw !== undefined) {
-          // another tab may have changed the other hub: replace only the hubs this change touched
-          merged = parseShortcuts(raw);
-          for (const hub of HUBS) {
-            if (next[hub] !== current.current[hub])
-              merged =
-                next[hub] === undefined ? clear(merged, hub) : assign(merged, hub, next[hub]);
-          }
+        // another tab may have changed the other hub: replace only the hubs this change touched; with
+        // nothing usable stored (missing, garbage, another version) start from this tab's own state
+        const stored = parseShortcuts(readRaw(storage ?? browserStorage(), storageKey));
+        merged = isEmpty(stored) ? current.current : stored;
+        for (const hub of HUBS) {
+          if (next[hub] !== current.current[hub])
+            merged = next[hub] === undefined ? clear(merged, hub) : assign(merged, hub, next[hub]);
         }
       }
       current.current = merged;

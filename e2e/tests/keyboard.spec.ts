@@ -123,7 +123,7 @@ test.describe('keyboard', () => {
     );
   });
 
-  test('a pure modifier key (Shift, Control, Alt, Meta) on a mouse-focused hub is no keyboard use: Backspace leaves the shortcut', async ({
+  test('a pure Shift, AltGraph or CapsLock press on a mouse-focused hub is no keyboard use: Backspace leaves the shortcut', async ({
     nav,
     page,
   }) => {
@@ -136,7 +136,7 @@ test.describe('keyboard', () => {
       'Shortcut to Avocado (lower hub)',
     );
     await expect(nav.hub('bottom')).toBeFocused();
-    for (const key of ['Shift', 'Control', 'Alt', 'Meta']) {
+    for (const key of ['Shift', 'AltGraph', 'CapsLock']) {
       await page.keyboard.press(key);
       await page.keyboard.press('Backspace');
       await nav.quiet(5);
@@ -146,6 +146,48 @@ test.describe('keyboard', () => {
       );
     }
   });
+
+  // A press that is not accepted as a primary press (right button, Ctrl+click) does not end the keyboard
+  // use of a hub: Tab-style keyboard use, then a right click elsewhere, then Backspace still deletes.
+  for (const how of ['right click', 'Ctrl+click'] as const) {
+    test(`a ${how} on the wheel does not end the keyboard use of a hub`, async ({ nav, page }) => {
+      await nav.goto();
+      await nav.settled();
+      const at = await nav.gearCentre('bottom');
+      await page.mouse.click(at.x, at.y); // assigns, the focus stays on the hub (mouse use)
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+      await page.keyboard.press('Shift+Enter'); // a key on the hub: keyboard use from now on
+      const press = async () => {
+        if (how === 'right click') await page.mouse.click(at.x, at.y, { button: 'right' });
+        else
+          await nav.wheel.evaluate((svg, p) => {
+            svg.dispatchEvent(
+              new PointerEvent('pointerdown', {
+                pointerId: 9,
+                pointerType: 'mouse',
+                button: 0,
+                buttons: 1,
+                ctrlKey: true,
+                clientX: p.x,
+                clientY: p.y,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          }, at);
+      };
+      await press();
+      await nav.hub('bottom').focus(); // a right click may have moved the focus; the flag stays
+      await page.keyboard.press('Backspace');
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Set shortcut to Avocado (lower hub)',
+      );
+    });
+  }
 
   test('a combination with Ctrl/Alt/Meta (Ctrl+C, Cmd+R) on a mouse-focused hub is no keyboard use either', async ({
     nav,
@@ -160,7 +202,16 @@ test.describe('keyboard', () => {
       'Shortcut to Avocado (lower hub)',
     );
     await expect(nav.hub('bottom')).toBeFocused();
-    for (const combo of ['Control+c', 'Alt+x', 'Meta+r', 'Control+Backspace', 'Alt+Backspace']) {
+    for (const combo of [
+      'Control',
+      'Alt',
+      'Meta',
+      'Control+c',
+      'Alt+x',
+      'Meta+r',
+      'Control+Backspace',
+      'Alt+Backspace',
+    ]) {
       await page.keyboard.press(combo);
       await page.keyboard.press('Backspace');
       await nav.quiet(5);

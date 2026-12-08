@@ -20,6 +20,7 @@ import {
   dropTarget,
   gesture,
   hubRadius,
+  isHubKeyUse,
   zoneAt,
   type Zone,
   type ZoneGeometry,
@@ -260,5 +261,28 @@ describe('touch lift value', () => {
     expect(copyPoint(10, 100, 'touch')).toEqual({ x: 10, y: 44 });
     expect(copyPoint(10, 100, 'pen')).toEqual({ x: 10, y: 44 });
     expect(copyPoint(10, 100, 'mouse')).toEqual({ x: 10, y: 100 });
+  });
+});
+
+describe('isHubKeyUse: which key press on a hub counts as keyboard use', () => {
+  it('a plain key does (Enter, Space, Tab, letters)', () => {
+    for (const key of ['Enter', ' ', 'Tab', 'a', 'ArrowLeft'])
+      expect(isHubKeyUse({ key }), key).toBe(true);
+  });
+  it('Delete and Backspace do not (they use the flag, they do not set it)', () => {
+    for (const key of ['Delete', 'Backspace']) expect(isHubKeyUse({ key }), key).toBe(false);
+  });
+  it('the pure modifiers Shift, AltGraph and CapsLock do not', () => {
+    for (const key of ['Shift', 'AltGraph', 'CapsLock'])
+      expect(isHubKeyUse({ key }), key).toBe(false);
+  });
+  it('the Control/Alt/Meta keys carry their own flag, a combination does not count either', () => {
+    expect(isHubKeyUse({ key: 'Control', ctrlKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'Alt', altKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'Meta', metaKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'c', ctrlKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'r', metaKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'x', altKey: true })).toBe(false);
+    expect(isHubKeyUse({ key: 'Enter', ctrlKey: false, altKey: false, metaKey: false })).toBe(true);
   });
 });

@@ -62,6 +62,8 @@ describe('non-primary mouse buttons', () => {
     expect(isPrimaryPress({ pointerType: 'mouse', button: 0 })).toBe(true);
     expect(isPrimaryPress({ pointerType: 'touch', button: 0, ctrlKey: true })).toBe(true);
     expect(isPrimaryPress({ pointerType: 'pen', ctrlKey: true })).toBe(true);
+    // textual guard (the rule itself is `isPrimaryPress`, tested above; e2e `keys.spec.ts` drives a real
+    // Ctrl+click on the wheel and a hub): the hub hook hands the event's `ctrlKey` on
     expect(src('ui/useHubGrab.ts')).toMatch(/ctrlKey: e\.ctrlKey/);
   });
   it('the wheel grip ignores a secondary mouse press', () => {
@@ -251,7 +253,15 @@ describe('audit wave 6 source guards', () => {
     expect(code).not.toMatch(/announcement\?\.text \?\? status/);
     expect(code).toMatch(/if \(!text\) \{\s*setAnnouncement\(null\);/); // an empty text clears a showing one
     expect(code).toMatch(/if \(assigned\) announce\(texts\.shortcutAssigned/); // only a real assignment
-    expect(code).toMatch(/e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey/);
+    // textual guard (behaviour: e2e `keyboard.spec.ts`, combinations on a hub): `hubKeys` returns early
+    expect(code).toMatch(
+      /const hubKeys = \(hub: Hub\) => \(e: KeyboardEvent\) => \{[^}]*?if \(e\.ctrlKey \|\| e\.altKey \|\| e\.metaKey\) return;/,
+    );
+    // the keyboard flag: set by `isHubKeyUse` (unit-tested), reset only by an accepted primary press
+    expect(code).toMatch(/if \(isHubKeyUse\(e\)\) keyboardFocused\.current\[hub\] = true;/);
+    expect(code).toMatch(
+      /if \(isPrimaryPress\(e\)\) keyboardFocused\.current = \{ top: false, bottom: false \};/,
+    );
   });
 
   it('the page swipe asks the composed path, so a shadow root does not hide a canvas or a field', () => {

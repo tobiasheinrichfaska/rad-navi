@@ -44,7 +44,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K skipped)“),
    Abschnitt „Tests“ (`npm test`-Zeile mit logic/ui-Aufteilung, `npm run e2e`-Zeile mit Zahl und Laufzeit),
-   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“) und die „Last updated“-Zeile;
+   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Testzahl je Datei in der Verzeichnistabelle (Zeile `e2e/`: z. B. „layout (3 tests …)“ gegen `npx playwright test --list`) und die „Last updated“-Zeile;
    Quellen: `npm test` (Gesamtzahl, Aufteilung nach `tests/logic/` und `tests/ui/`) und
    `npx playwright test --list` („Total: N tests in M files“). Ebenso README, `manual_tests/` und
    `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`
