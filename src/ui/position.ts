@@ -20,6 +20,22 @@ import {
 export type Step = RouteStep;
 
 /**
+ * Where the wheel stands after `goTo`: the plan's own `t`; without one (the route to the root ring)
+ * the place remembered in `stack` for the ring `target`, but only when the way comes up from a deeper
+ * ring (`current` > `target`). Standing on that ring already, the wheel stays (none), else a stale
+ * place from an earlier visit to a container would replace the position.
+ */
+export function planPosition(
+  planT: number | undefined,
+  stack: readonly (number | undefined)[],
+  target: number,
+  current: number,
+): number | undefined {
+  if (planT !== undefined) return planT;
+  return current > target ? stack[target] : undefined;
+}
+
+/**
  * The way through a tree shown as rings: a tap opens a page of the ring shown (its area joins the
  * way, so the way at the top reads "Start › Training › Today"); a page with pages of its own is
  * shown as rings in turn. Back to an area shows its ring turned to it.
@@ -129,8 +145,9 @@ export function useRingPath(
   const goTo = (plan: Extract<Plan, { type: 'set' }>) => {
     for (const s of plan.stack) tStack.current[s.index] = s.t;
     position.stop();
-    // the top ring (no `t` in the plan) stands as it did when a deeper ring was opened from it
-    const t = plan.t ?? tStack.current[plan.path.length - 1];
+    // the top ring (no `t` in the plan) stands as it did when a deeper ring was opened from it —
+    // only when coming back up from a deeper ring; a ring that is shown already stays where it is
+    const t = planPosition(plan.t, tStack.current, plan.path.length - 1, ringIndex);
     if (t !== undefined) {
       if (plan.glide) position.glide(t);
       else position.setT(t);

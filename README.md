@@ -66,28 +66,31 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   stays). The same text twice in a row alternates an invisible no-break space so a screen reader reads
   it again. When the announcement ends the app's `status` returns and may be read once more.
 - Hub keys: Enter, Space, Shift+Enter, Delete and Backspace are ignored with Ctrl, Alt or Meta down
-  (Alt+Backspace is the browser's, not "remove the shortcut"). Delete and Backspace remove a shortcut
-  only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub that a mouse
-  click or a tap left focused ignores them until a key (not Delete/Backspace) is pressed on it (any
-  other key counts, also an arrow key: after a mouse-set shortcut ArrowDown, then Backspace removes it), and a
-  mouse click on a hub ends its keyboard use again, so a habit Backspace after a tap does not remove
-  the shortcut (no confirmation exists); only an accepted primary press ends keyboard use (a right
-  click or a Ctrl+click on the wheel does not). A pure Shift, AltGraph or CapsLock press and any
-  combination with Ctrl, Alt or Meta (Ctrl+C, Cmd+R) are not keyboard use. A mouse press with Ctrl held (Ctrl+click,
-  a secondary click on macOS) is neither a tap nor a grab, on a hub as on the wheels.
-- Hub shortcuts in storage (`useShortcuts`, behind `shortcutsStorageKey`): a change is merged per hub
-  into what is stored, so two browser tabs do not overwrite each other's hub; when the stored value is
-  missing, unreadable or of another version, the merge starts from the tab's own state, so the other
-  hub is kept. A `shortcutsStorageKey` that changes at run time loads that key, or goes back to the
-  `shortcuts` start value (or empty) when it holds nothing; the same when the key goes away
-  (`undefined`); `onShortcutsChange` is not called for that reset nor for the load on mount, so an app that
-  mirrors the shortcuts through the callback can diverge. With an app-given `shortcuts` value nothing is
-  merged or loaded (the app owns it), and a later change or removal of the key discards what the session
-  changed (`shortcuts` is a start value only). There
-  is no `storage` event listener: a hub cleared in another tab comes back with this tab's next change.
-- Cursors: pieces and hubs show the pointer cursor, the wheel screen the `grabbing` cursor while a hub
-  gear is carried. The pointer cursor of a hub covers only the drawn gear disc, the tap and grab zone is
-  larger, and an empty upper hub draws no disc (its cursor stays the default although a tap assigns).
+  (Alt+Backspace is the browser's, not "remove the shortcut"). Delete and Backspace remove a
+  shortcut only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub
+  that a mouse click or a tap left focused ignores them until a key (not Delete/Backspace) is
+  pressed on it (any other key counts, also an arrow key: after a mouse-set shortcut ArrowDown, then
+  Backspace removes it), and a mouse click on a hub ends its keyboard use again, so a habit
+  Backspace after a tap does not remove the shortcut (no confirmation exists); only an accepted
+  primary press ends keyboard use (a right click or a Ctrl+click on the wheel does not). A pure
+  Shift, AltGraph or CapsLock press and any combination with Ctrl, Alt or Meta (Ctrl+C, Cmd+R) are
+  not keyboard use. A mouse press with Ctrl held (Ctrl+click, a secondary click on macOS) is neither
+  a tap nor a grab, on a hub as on the wheels.
+- Hub shortcuts in storage (`useShortcuts`, behind `shortcutsStorageKey`): a change is merged per
+  hub into what is stored, so two browser tabs do not overwrite each other's hub; when the stored
+  value is missing, unreadable or of another version, the merge starts from the tab's own state, so
+  the other hub is kept. A `shortcutsStorageKey` that changes at run time loads that key, or goes
+  back to the `shortcuts` start value (or empty) when it holds nothing; the same when the key goes
+  away (`undefined`); `onShortcutsChange` is not called for that reset nor for the load on mount, so
+  an app that mirrors the shortcuts through the callback can diverge. With an app-given `shortcuts`
+  value nothing is merged or loaded (the app owns it), and a later change or removal of the key
+  discards what the session changed (`shortcuts` is a start value only). There is no `storage` event
+  listener: a hub cleared in another tab comes back with this tab's next change.
+- Cursors: pieces and hubs show the pointer cursor, the wheel screen the `grabbing` cursor while a
+  hub gear is carried. The pointer cursor of a hub covers only the drawn gear disc, while the tap
+  and grab zone is at least 32 px: the lower hub's disc is smaller (about 19 px at 390x700), an
+  occupied upper hub draws a larger one (about 50 px), and an empty upper hub draws no disc (its
+  cursor stays the default although a tap assigns).
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
   container opens its ring and Esc comes back standing on that container.

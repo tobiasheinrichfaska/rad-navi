@@ -180,7 +180,8 @@ test.describe('keyboard', () => {
           }, at);
       };
       await press();
-      await nav.hub('bottom').focus(); // a right click may have moved the focus; the flag stays
+      // the press is on the hub itself: the focus stays there, so Backspace reaches it (a right click
+      // on free wheel area would move the focus to a piece: manual-only, MT-09)
       await page.keyboard.press('Backspace');
       await expect(nav.hub('bottom')).toHaveAttribute(
         'aria-label',
