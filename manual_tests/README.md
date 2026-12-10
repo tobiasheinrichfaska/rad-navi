@@ -83,9 +83,9 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
       Nabe, Eingabe, Mausklick, Rücktaste löscht nicht).
    7. Ein Rechtsklick oder Strg+Klick beendet die Tastaturbenutzung nicht (Umschalt+Eingabe auf der Nabe,
       dann Rechtsklick (und ebenso Strg+Klick) direkt auf die fokussierte Nabe selbst: der Fokus bleibt
-      dort; sofort Rücktaste: löscht). Ein Rechtsklick woanders auf dem Rad (freie Fläche) verschiebt den
-      Fokus auf ein Stück, dann tut die Rücktaste nichts; der e2e-Test setzt den Fokus deshalb mit
-      `nav.hub('bottom').focus()` wieder auf die Nabe.
+      dort; sofort Rücktaste: löscht; das prüft auch der e2e-Test, ohne den Fokus neu zu setzen). Ein
+      Rechtsklick woanders auf dem Rad (freie Fläche) verschiebt den Fokus auf ein Stück, dann tut die
+      Rücktaste nichts: nur von Hand, der e2e-Test deckt das nicht ab.
    8. Eine reine Umschalt-, AltGr- oder Feststelltaste zählt nicht als Tastaturbenutzung (Nabe antippen,
       Umschalt drücken, Rücktaste löscht nicht).
    9. Kombinationen mit Strg, Alt oder Cmd (Strg+C, Cmd+R, Strg+Rücktaste, Alt+Rücktaste) zählen nicht

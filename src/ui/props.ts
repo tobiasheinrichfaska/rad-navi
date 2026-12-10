@@ -243,14 +243,18 @@ export interface WheelNavProps {
    * takes the page at the contact as its shortcut on a tap.
    */
   readonly shortcuts?: HubShortcuts | undefined;
-  /** Called with the new shortcuts on every change (to keep them in the app's own storage). */
+  /**
+   * Called with the new shortcuts on every user change (to keep them in the app's own storage); not
+   * for the load on mount and not for a reset by a change of `shortcutsStorageKey`.
+   */
   readonly onShortcutsChange?: ((shortcuts: HubShortcuts) => void) | undefined;
   /**
    * With a key the package keeps the shortcuts itself in localStorage under it (and loads them on
    * start, unless `shortcuts` is given). Blocked or missing storage is tolerated. A change replaces
    * only the hub it touched in what is stored at that moment, so two tabs do not overwrite each
    * other's other hub. A key that changes later loads that key's shortcuts, or, when it holds
-   * nothing, goes back to the start value (`shortcuts` or empty).
+   * nothing, goes back to the start value (`shortcuts` or empty); the same when the key is removed.
+   * With an app-given `shortcuts` that reset discards what the session changed.
    */
   readonly shortcutsStorageKey?: string | undefined;
   /**

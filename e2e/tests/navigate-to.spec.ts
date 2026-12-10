@@ -36,6 +36,33 @@ test.describe('navigateTo', () => {
     await expect(nav.piece('Cherry')).toBeAttached();
   });
 
+  test('the root keeps the open page as the wheel position, not a stale place of a container', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    await nav.app('navigate', 'c/box');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.frame.getByRole('button', { name: 'Test' }).click(); // the wheel stands on Box
+    await nav.expectCurrent('Box');
+    await nav.app('navigate', 'a/a2');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('navigate', 'root');
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Apricot');
+  });
+
+  test('control: the path bar back to an area keeps the open page as the wheel position', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    await nav.app('navigate', 'a/a2');
+    await nav.expectOpen(true);
+    await nav.frame.getByRole('button', { name: 'Alpha' }).click();
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Apricot');
+  });
+
   test('a container opens its ring, a page inside it opens', async ({ nav }) => {
     await nav.goto();
     await nav.app('navigate', 'c/box');
