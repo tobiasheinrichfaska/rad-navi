@@ -81,8 +81,11 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
       Umschalt+Eingabe, danach löscht Rücktaste).
    6. Ein Mausklick (oder Fingerantippen) auf die Nabe beendet die Tastaturbenutzung wieder (Tab auf die
       Nabe, Eingabe, Mausklick, Rücktaste löscht nicht).
-   7. Ein Rechtsklick oder Strg+Klick auf dem Rad beendet die Tastaturbenutzung nicht (Shift+Enter auf der
-      Nabe, Fokus bleibt dort; Rechtsklick irgendwo auf dem Rad; sofort Rücktaste: löscht).
+   7. Ein Rechtsklick oder Strg+Klick beendet die Tastaturbenutzung nicht (Umschalt+Eingabe auf der Nabe,
+      dann Rechtsklick (und ebenso Strg+Klick) direkt auf die fokussierte Nabe selbst: der Fokus bleibt
+      dort; sofort Rücktaste: löscht). Ein Rechtsklick woanders auf dem Rad (freie Fläche) verschiebt den
+      Fokus auf ein Stück, dann tut die Rücktaste nichts; der e2e-Test setzt den Fokus deshalb mit
+      `nav.hub('bottom').focus()` wieder auf die Nabe.
    8. Eine reine Umschalt-, AltGr- oder Feststelltaste zählt nicht als Tastaturbenutzung (Nabe antippen,
       Umschalt drücken, Rücktaste löscht nicht).
    9. Kombinationen mit Strg, Alt oder Cmd (Strg+C, Cmd+R, Strg+Rücktaste, Alt+Rücktaste) zählen nicht
@@ -91,7 +94,7 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
        funktionieren Tasten und Mausrad weiter.
    11. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen („Shortcut set to …“) und das
        Löschen („Shortcut removed from the lower hub“ / „… upper hub“) angesagt.
-   12. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger; Pieces
+   12. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger; Stücke
        und Naben zeigen den Zeiger-Cursor, beim Tragen einer Nabe zeigt das Rad den Greif-Cursor.
 10. **Zwei Naben, zwei Namen.** Beide Naben haben verschiedene Namen (Vorlesetext oder Beschriftung mit
     „(lower hub)“ und „(upper hub)“), auch wenn beide dieselbe Seite als Kurzbefehl haben.
