@@ -41,6 +41,8 @@ MT-09 bis MT-13 (Hub-Kurzbefehle, `navigateTo`, `badge`, `canLeave`, Tastatur) h
 
 ## Umgebung
 
+Dieses Repo enthält keine Beispiel-App. Die Handtests brauchen eine eigene Minimal-App mit `WheelNav` (Baum, `pageFor`, je nach Test die optionalen Props) oder, für die Mechanik (Drehen, Zurück-Geste, Tastatur, Hub-Kurzbefehle), den e2e-Harness: `node --input-type=module -e "import { buildHarness } from './e2e/build.ts'; await buildHarness('/tmp/rn-harness')"` (Node 22.18 oder neuer) baut `index.html` und `main.js` in ein Verzeichnis, das ein beliebiger statischer Server ausliefert (z. B. `python3 -m http.server -d /tmp/rn-harness`); Optionen stehen als Query im Kopf von `e2e/harness/main.tsx` (z. B. `?start=b/b1`, `?keys=1`). Der Harness hat einen festen Testbaum und nur wenige echte Seiten, er ersetzt den Test in der App nicht.
+
 Gerät und Browser trägt jede App beim Testen selbst ein, wo sie ihre Ergebnisse festhält.
 
 ## MT-09: Hub-Kurzbefehle (Nabenräder)

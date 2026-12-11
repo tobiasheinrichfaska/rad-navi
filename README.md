@@ -36,6 +36,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   is a page deeper in the tree (a ring in a ring) now opens there.
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page, touchpad deltas add up (`restAfter`).
+- Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
+  Back happens meanwhile, showing it again puts the page's history entry back (before, the next Back
+  or Esc left the app).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
   event that completed a page was taken).
@@ -149,8 +152,10 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 
 ## Test (in this repo)
 
+Development setup, code style and what to run before a pull request: [CONTRIBUTING.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CONTRIBUTING.md).
+
 ```bash
-npm install
+npm ci
 npm test            # unit and render tests (vitest)
 npm run typecheck
 npm run format:check
@@ -405,6 +410,11 @@ export function Navigation() {
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
 - **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
+- **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
+  listener is removed while hidden, so a Back during that time takes the page's history entry away
+  unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is
+  missing and the URL is unchanged); `onOpenChange` reports the open page again then (effects run again
+  on show). Unmounting or hiding while a page is open is still best done after closing the page.
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
   with no page open it leaves the app instead of going one level up (the app's own back, path bar or
   small wheel, still works).
@@ -441,6 +451,14 @@ export function Navigation() {
   allows it.
 - **Right-to-left: not mirrored.** The frame's inner padding and the small wheel's offset are physical
   (left/right), not logical, so only the look differs; the keys follow the order of the tree.
+- **Other documents.** The package supports the window React runs in: keyboard keys
+  (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
+  `window`. Inside an iframe or a portal into another document pointer input works, keyboard and blur
+  handling do not.
+- **Node ids are plain strings.** The callbacks `pageFor`, `onPage`, `fullHeight` and `onOpenChange`
+  receive node ids as `string`. An app whose own functions take a narrow literal union (`'a' | 'b'`)
+  must accept `string` or cast: a function taking only the union is not assignable (parameter
+  contravariance).
 - **Long node ids.** A node id longer than 300 characters is neither stored by `rememberKey` nor
   assigned as a hub shortcut (silently: nothing is written, and assigning such an id clears that hub).
 - **Node.** `engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or
