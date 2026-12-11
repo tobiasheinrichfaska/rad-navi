@@ -95,7 +95,10 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
    11. Mit einem Screenreader (VoiceOver/TalkBack) wird das Zuweisen („Shortcut set to …“) und das
        Löschen („Shortcut removed from the lower hub“ / „… upper hub“) angesagt.
    12. Mit der Maus: Mausrad über den Zähnen dreht das Rad, Ziehen der Nabe wie mit dem Finger; Stücke
-       und Naben zeigen den Zeiger-Cursor, beim Tragen einer Nabe zeigt das Rad den Greif-Cursor.
+       und Naben zeigen den Zeiger-Cursor, beim Tragen einer Nabe zeigt das Rad den Greif-Cursor. Bekannte Ausnahmen (keine Fehler):
+       die leere obere Nabe zeigt den Standard-Cursor (sie hat keine Scheibe, Antippen weist trotzdem
+       zu); bei der unteren Nabe endet der Zeiger-Cursor bei etwa 19 px, die Tippfläche reicht bis
+       32 px.
 10. **Zwei Naben, zwei Namen.** Beide Naben haben verschiedene Namen (Vorlesetext oder Beschriftung mit
     „(lower hub)“ und „(upper hub)“), auch wenn beide dieselbe Seite als Kurzbefehl haben.
 11. **Dunkel und reduzierte Bewegung.** Dunkelmodus: Kopie und Hervorhebung gut lesbar. „Bewegung

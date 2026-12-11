@@ -161,15 +161,6 @@ export function WheelNav({
   // Only a page of the top ring can be opened at the start: the same check for loading and saving.
   const startPageIds = useMemo(() => layoutOf(tree).pages.map((s) => s.node.id), [tree]);
   const isStartPage = useCallback((id: string) => startPageIds.includes(id), [startPageIds]);
-  const [startPage] = useState(() => {
-    const remembered = rememberKey
-      ? loadLastNode(rememberStorage ?? browserStorage(), rememberKey, isStartPage)
-      : undefined;
-    // a startNode the tree no longer has does not block the remembered page
-    const k = startNode === undefined ? -1 : startPageIds.indexOf(startNode);
-    const r = k >= 0 || remembered === undefined ? k : startPageIds.indexOf(remembered);
-    return r >= 0 ? r : undefined;
-  });
   // The start by a way through the rings, not by a page of the top ring: a `navigateTo` request that is
   // there on the first render (it wins over `startNode` and the remembered page), else a `startNode`
   // that is a page deeper in the tree (a ring in a ring). The way and the wheels begin there, so the
@@ -179,20 +170,32 @@ export function WheelNav({
     const planFor = (id: string, onlyPage: boolean) => {
       const route = routeTo(tree, id);
       if (onlyPage && route?.kind !== 'page') return undefined;
-      const plan = route && planGoTo(route, [{ node: tree, type: 'ring' }], 0, false);
-      return plan?.type === 'set' ? plan : undefined;
+      return route && planGoTo(route, [{ node: tree, type: 'ring' }], 0, false);
     };
+    const setOnly = (plan: ReturnType<typeof planFor>) => (plan?.type === 'set' ? plan : undefined);
     // an invalid nonce (NaN, Infinity) is no request, here as later on
     const request =
       navigateTo && isNewRequest(undefined, navigateTo.nonce)
         ? planFor(navigateTo.node, false)
         : undefined;
-    if (request) return { plan: request, fromRequest: true };
+    if (setOnly(request)) return { plan: setOnly(request), fromRequest: true, noStart: false };
+    // a valid request that shows what is shown already (the root ring) is the start as well: it wins
+    // over `startNode` and the remembered page, which then do not open for a moment first
+    if (request?.type === 'none') return { plan: undefined, fromRequest: true, noStart: true };
     const deep =
       startNode !== undefined && !startPageIds.includes(startNode)
-        ? planFor(startNode, true)
+        ? setOnly(planFor(startNode, true))
         : undefined;
-    return deep ? { plan: deep, fromRequest: false } : undefined;
+    return deep ? { plan: deep, fromRequest: false, noStart: false } : undefined;
+  });
+  const [startPage] = useState(() => {
+    const remembered = rememberKey
+      ? loadLastNode(rememberStorage ?? browserStorage(), rememberKey, isStartPage)
+      : undefined;
+    // a startNode the tree no longer has does not block the remembered page
+    const k = startNode === undefined ? -1 : startPageIds.indexOf(startNode);
+    const r = k >= 0 || remembered === undefined ? k : startPageIds.indexOf(remembered);
+    return r >= 0 && !firstWay?.noStart ? r : undefined;
   });
   const initialPlan = firstWay?.plan;
   const initialFromRequest = firstWay?.fromRequest === true;

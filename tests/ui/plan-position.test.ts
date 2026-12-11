@@ -15,6 +15,12 @@ describe('planPosition', () => {
     expect(planPosition(undefined, [], 0, 1)).toBeUndefined();
   });
 
+  it('no t, a target ring other than the root: the place of that ring, not of the first one', () => {
+    expect(planPosition(undefined, [2, 5], 1, 2)).toBe(5);
+    expect(planPosition(undefined, [2], 1, 2)).toBeUndefined();
+    expect(planPosition(undefined, [2, 5], 1, 1)).toBeUndefined();
+  });
+
   it('no t, the target ring is shown already: the wheel stays, a stale place is not used', () => {
     expect(planPosition(undefined, [2], 0, 0)).toBeUndefined();
   });

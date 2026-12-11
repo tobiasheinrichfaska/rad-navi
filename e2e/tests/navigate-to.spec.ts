@@ -136,6 +136,24 @@ test.describe('navigateTo', () => {
     await nav.expectOpen(false);
   });
 
+  // regression (audit wave 19): the start page opened first and the request then closed it again
+  // (open:a/a2, open:null, one history entry more than a start without a page)
+  for (const query of ['nav=root&start=a/a2', 'nav=root&remember=1']) {
+    test(`a first request for the root wins over the start page: no page opens (${query})`, async ({
+      nav,
+      page,
+    }) => {
+      await page.addInitScript(() => localStorage.setItem('e2e-last', 'a/a3'));
+      await nav.goto(query);
+      await nav.quiet(10);
+      await nav.expectOpen(false);
+      const log = await nav.log;
+      expect(log.filter((l) => l.startsWith('open:'))).toEqual(['open:null']);
+      expect(await nav.historyLength).toBe(2); // the same as a start without a page
+      expect(await page.evaluate(() => localStorage.getItem('e2e-last'))).toBe('a/a3');
+    });
+  }
+
   test('a first request for an inner page starts inside the inner ring', async ({ nav, page }) => {
     await nav.goto('nav=box/x2&start=a/a3');
     await expect(nav.sheet).toContainText('Page Xylo');

@@ -148,9 +148,11 @@ test.describe('keyboard', () => {
   });
 
   // A press that is not accepted as a primary press (right button, Ctrl+click) does not end the keyboard
-  // use of a hub: Tab-style keyboard use, then a right click elsewhere, then Backspace still deletes.
+  // use of a hub: keyboard use (Shift+Enter), then the press ON the hub itself, then Backspace still
+  // deletes. The Ctrl+click variant is a synthetic `pointerdown` with `ctrlKey` dispatched on the SVG,
+  // not a real Ctrl+click (that stays manual: MT-09 step 9.7).
   for (const how of ['right click', 'Ctrl+click'] as const) {
-    test(`a ${how} on the wheel does not end the keyboard use of a hub`, async ({ nav, page }) => {
+    test(`a ${how} on the hub does not end the keyboard use of a hub`, async ({ nav, page }) => {
       await nav.goto();
       await nav.settled();
       const at = await nav.gearCentre('bottom');
