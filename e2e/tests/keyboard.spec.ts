@@ -360,7 +360,10 @@ test.describe('keyboard', () => {
     await nav.expectOpen(true);
   });
 
-  test('a held key does nothing, a fresh one acts', async ({ nav, page }) => {
+  test('on a hub a held key does nothing and a fresh Enter, Space, Shift+Enter, Delete or Backspace acts, is default-prevented and is announced', async ({
+    nav,
+    page,
+  }) => {
     await nav.goto();
     await tabToHub(nav, 'top');
     const empty = 'Set shortcut to Avocado (upper hub)';
@@ -412,7 +415,7 @@ test.describe('keyboard', () => {
     await nav.expectOpen(false);
   });
 
-  test('a click event with detail 0 (assistive technology) on a hub acts as a tap, a click event of a mouse does not act twice', async ({
+  test('a click event with detail 1 (the echo of a pointer tap) on a hub does nothing', async ({
     nav,
   }) => {
     await nav.goto();

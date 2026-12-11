@@ -34,6 +34,27 @@ describe('cleanBadge', () => {
     for (const v of ['', '   ', '\n', undefined, null, {}, [], true, NaN, Infinity])
       expect(cleanBadge(v)).toBeUndefined();
   });
+  it('treats a text of only invisible format characters as none', () => {
+    for (const v of [
+      '\u200B',
+      ' \u200B',
+      '\uFEFF',
+      '\u2060',
+      '\u200C\u200D',
+      ' \u200B \uFEFF\u2060 ',
+      '\u{E007F}',
+    ])
+      expect(cleanBadge(v)).toBeUndefined();
+  });
+  it('cuts zero-width characters at the edges but keeps joiners inside a visible text', () => {
+    expect(cleanBadge('\u200B12\uFEFF')).toBe('12');
+    expect(cleanBadge(' \u2060a\u200Bb ')).toBe('a\u200Bb');
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    expect(cleanBadge(family)).toBe(family);
+    expect(cleanBadge(` ${family} `)).toBe(family);
+    const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+    expect(cleanBadge(england)).toBe(england);
+  });
   it('lets a finite number through as text', () => {
     expect(cleanBadge(7)).toBe('7');
     expect(cleanBadge(0)).toBe('0');

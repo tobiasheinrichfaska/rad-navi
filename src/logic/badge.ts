@@ -29,12 +29,18 @@ function characters(text: string): string[] {
 
 /**
  * The text the app gave, made safe: only strings (and finite numbers) count, whitespace is trimmed
- * and runs of it (line breaks, tabs) become one space; nothing left = no badge.
+ * and runs of it (line breaks, tabs) become one space; nothing left = no badge. Invisible format
+ * characters (zero-width space, joiners, word joiner, BOM, tag characters: `\p{Cf}`) do not count as
+ * text: a text of nothing else is no badge, and the zero-width ones at its edges are cut. Inside a
+ * visible text they stay (a joiner holds an emoji sequence together).
  */
 export function cleanBadge(raw: unknown): string | undefined {
   const text =
     typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? `${raw}` : '';
-  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!/[^\s\p{Cf}]/u.test(text)) return undefined;
+  const clean = text
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g, '');
   return clean === '' ? undefined : clean;
 }
 

@@ -256,7 +256,7 @@ outer rim of a ring piece (pages above, areas below). `RingPiece.badge` and `Rin
 | New                          | Meaning                                                                                                                                        |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `badgeFor`                   | The app's badge for a node: cleaned text, or none (a function that throws, or non-text, gives none)                                            |
-| `cleanBadge`                 | Text made safe: strings and finite numbers, whitespace folded and trimmed, empty = none                                                        |
+| `cleanBadge`                 | Text made safe: strings and finite numbers, whitespace folded and trimmed, empty or only invisible format characters = none                    |
 | `clipBadge`                  | What the pill shows: at most 3 characters (graphemes), a longer text cut with `…` as the last one                                              |
 | `fitBadge`, `BadgeBox`       | Where the pill sits (centre, size, `reserve` taken from the name's ray) or none when the piece or ring is too small or the name would get tiny |
 | `BADGE_MAX_CHARS`            | Visible characters in the pill (3)                                                                                                             |
