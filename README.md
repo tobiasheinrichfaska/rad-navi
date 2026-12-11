@@ -183,6 +183,9 @@ export function App() {
 }
 ```
 
+`onOpenChange` runs in a React effect: a throw in it removes the whole tree, so your callback must not
+throw (callbacks of the app are the app's responsibility).
+
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no jump target/extra action takes the page at the contact as its shortcut on the
 first tap. Drag it onto the other hub gear to point it to the page at the contact, onto the small idler gear to remove it. Pass
