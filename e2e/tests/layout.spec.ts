@@ -26,7 +26,7 @@ test.describe('layout', () => {
       return { w: svg?.getAttribute('width') ?? null, h: svg?.getAttribute('height') ?? null };
     });
     expect(first).toEqual(last);
-    // and it is not the default of the first render (390 x 700)
+    // and it is not the default of the first render (390 × 700)
     expect(Number(first?.w)).toBe(520);
   });
 
