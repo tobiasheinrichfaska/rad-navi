@@ -41,7 +41,7 @@ MT-09 bis MT-13 (Hub-Kurzbefehle, `navigateTo`, `badge`, `canLeave`, Tastatur) h
 
 ## Umgebung
 
-Gerät und Browser trägt jede App beim Testen selbst ein; die Beispiel-App ergänzt hier die getesteten Kombinationen.
+Gerät und Browser trägt jede App beim Testen selbst ein (jede App führt ihre eigene Liste der getesteten Kombinationen).
 
 ## MT-09: Hub-Kurzbefehle (Nabenräder)
 

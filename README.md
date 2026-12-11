@@ -78,7 +78,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   shortcut only on a hub in keyboard use (Tab to it, or Enter, Space or Shift+Enter on it): a hub
   that a mouse click or a tap left focused ignores them until a key (not Delete/Backspace) is
   pressed on it (any other key counts, also an arrow key: after a mouse-set shortcut ArrowDown, then
-  Backspace removes it), and a mouse click on a hub ends its keyboard use again, so a habit
+  Backspace removes it), and a mouse click on a hub ends its keyboard use again, so a habitual
   Backspace after a tap does not remove the shortcut (no confirmation exists); only an accepted
   primary press ends keyboard use (a right click or a Ctrl+click on the hub does not). A pure
   Shift, AltGraph or CapsLock press and any combination with Ctrl, Alt or Meta (Ctrl+C, Cmd+R) are
@@ -96,7 +96,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   listener: a hub cleared in another tab comes back with this tab's next change.
 - Cursors: pieces and hubs show the pointer cursor, the wheel screen the `grabbing` cursor while a
   hub gear is carried. The pointer cursor of a hub covers only the drawn gear disc, which is not
-  always the tap and grab zone (measured at 390x700): the lower hub's disc is about 19 px, its zone
+  always the tap and grab zone (measured at 390×700): the lower hub's disc is about 19 px, its zone
   about 32 px (the zone is larger, the cursor ends short of it); an occupied upper hub's disc is
   about 50 px and its zone about 48.5 px (the cursor reaches about 1.5 px beyond the zone,
   negligible); an empty upper hub draws no disc (its cursor stays the default although a tap still
@@ -369,7 +369,7 @@ On a short visible viewport (a phone in landscape, or a portrait phone with the 
 with real clicks on the upper hub's hit zone, whose radius is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport
 leaves about 11 px of it inside the wheel area, 360×520 about 10 px (measured 0..9, computed 9.8), 390×664 about 41 px; it is
 whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel area is the
-viewport minus the 40 px path bar above it) the upper hub lies mostly or wholly above the screen
+viewport minus the path bar above it, about 40 px, 39 px in CI) the upper hub lies mostly or wholly above the screen
 and is hard or impossible to tap or grab by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus
 styles are blocked and the keyboard focus contour disappears; see the known limitations in CLAUDE.md.
 Colours are your app's decision: the names on the rings are white text on the area and page colours
