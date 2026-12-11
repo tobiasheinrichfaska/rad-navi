@@ -213,7 +213,7 @@ describe('effects hand no value to React as cleanup', () => {
     const text = src('ui/WheelNav.tsx');
     expect(text).not.toMatch(/useEffect\(\(\) => openChange\.current/);
     expect(text).toMatch(
-      /useEffect\(\(\) => \{\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
+      /useEffect\(\(\) => \{\s*if \(toldOpen\.current === openNode\) return;\s*toldOpen\.current = openNode;\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
     );
   });
   it('no src effect has an expression body except the two intended cleanup returns', () => {

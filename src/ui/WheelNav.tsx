@@ -245,8 +245,13 @@ export function WheelNav({
   const openNode = here.type === 'page' ? here.node.id : null;
   // The callback is read through a ref: a new function on every render must not fire it again.
   const openChange = useRef(onOpenChange);
+  // Only changes are told (like `announced`): `<Activity>` sets every effect up again at a show, and
+  // StrictMode does the same once; the same page must not be reported twice. undefined = nothing told yet.
+  const toldOpen = useRef<string | null | undefined>(undefined);
   // Block body: an effect must not hand the app callback's return value (e.g. a Promise) to React as cleanup.
   useEffect(() => {
+    if (toldOpen.current === openNode) return;
+    toldOpen.current = openNode;
     openChange.current?.(openNode);
   }, [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).

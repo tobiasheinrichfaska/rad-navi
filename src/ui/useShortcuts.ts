@@ -45,6 +45,10 @@ function readRaw(storage: StorageLike | undefined, key: string): string | null |
  * A new `storageKey` at runtime loads that key's shortcuts, or, when it holds nothing, goes back to the
  * start value (`initial` or empty), never carrying the old key's shortcuts over; the same when the key
  * goes away (becomes `undefined`): the old key's shortcuts leave the state and nothing is saved.
+ * The effect also runs again with an unchanged key when `<Activity>` shows the hidden wheel again (React
+ * cleans every effect up at the hide and sets it up again at the show, the state stays): then nothing is
+ * reset, so shortcuts set at runtime survive. With a key the storage stays the truth (loaded again, it
+ * holds what this tab wrote); without a key, or when the storage is empty or blocked, the state stays.
  * Decided limitation: there is no `storage` event listener. A hub cleared in another tab (the last
  * shortcut removed deletes the key, and a missing key looks like "nothing stored") comes back with
  * this tab's next change, and a hub set in another tab only shows here at the next change or load.
@@ -63,15 +67,17 @@ export function useShortcuts(
   change.current = onChange;
   const given = initial !== undefined;
   const start = useRef(shortcuts); // the start value, as of the first render
-  const mounted = useRef(false);
+  // The key the effect last ran with (null = it never ran). Only a key that really differs from it resets
+  // the state: the effect also runs again with the same key when `<Activity>` shows the wheel again.
+  const seen = useRef<{ key: string | undefined } | null>(null);
   // Loading waits for the mount: for the shortcuts, server rendering and the first client render agree
   // (not for the whole wheel: dark mode and `rememberKey` read the browser while rendering, see
   // CLAUDE.md, Known Limitations, client-side rendering only).
   useEffect(() => {
-    const first = !mounted.current;
-    mounted.current = true;
+    const changed = seen.current !== null && seen.current.key !== storageKey;
+    seen.current = { key: storageKey };
     if (!storageKey) {
-      if (!first) {
+      if (changed) {
         // the key went away: back to the start value, the old key's shortcuts are not kept
         current.current = start.current;
         setState(start.current);
@@ -82,7 +88,7 @@ export function useShortcuts(
     if (!isEmpty(stored)) {
       current.current = stored;
       setState(stored);
-    } else if (!first) {
+    } else if (changed) {
       // a new key that holds nothing: back to the start value, not the old key's shortcuts
       current.current = start.current;
       setState(start.current);
