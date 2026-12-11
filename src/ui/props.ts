@@ -243,7 +243,9 @@ export interface WheelNavProps {
    * Shortcuts on the two hub gears (node ids), the start value. Drag a hub gear onto the other one to
    * point it to the page at the contact, onto the idler gear to remove it; a tap opens the page.
    * Without one a hub does what it always did (jump target, extra action); a hub with neither
-   * takes the page at the contact as its shortcut on a tap.
+   * takes the page at the contact as its shortcut on a tap. A node id longer than 300 characters is
+   * never assigned as a shortcut (silently: the hub is cleared instead) and is dropped from stored or
+   * given shortcuts.
    */
   readonly shortcuts?: HubShortcuts | undefined;
   /**
@@ -264,7 +266,7 @@ export interface WheelNavProps {
    * Opt-in: with a key the package remembers the page that was open (only its node id) in
    * localStorage and opens there on the next start if the page still exists in the tree, else on the
    * first page. `startNode` wins over it when the tree has it. Only pages of the top ring are stored. Blocked or missing storage is tolerated. Without a key
-   * nothing is stored. A page is written when it changes, not on every render.
+   * nothing is stored. A node id longer than 300 characters is neither stored nor read back (silently). A page is written when it changes, not on every render.
    */
   readonly rememberKey?: string | undefined;
   /**
