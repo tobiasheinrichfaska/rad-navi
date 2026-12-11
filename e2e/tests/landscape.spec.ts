@@ -20,7 +20,7 @@ test.describe('landscape phone, full screen: viewport 667x375 (wheel area 667x33
     expect(Math.abs(topY - -62.7)).toBeLessThan(2);
     const top = await nav.hub('top').boundingBox();
     expect(top).not.toBeNull();
-    // above the wheel area (its top is the path bar (about 40 px; 39 in CI)'s bottom), not just above the viewport
+    // above the wheel area (its top is the bottom of the path bar (about 40 px; 39 in CI)), not just above the viewport
     const area = await nav.geometry();
     expect(top!.y + top!.height).toBeLessThanOrEqual(area.top);
     // the path bar is about 40 px (39 in CI: the font differs)
