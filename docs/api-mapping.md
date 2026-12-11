@@ -2,7 +2,7 @@
 
 Source of the old names: the original private web app (`src/logic/navigation/`: `ring.ts`, `rad.ts`, `getriebe.ts`,
 `auswahlrad.ts`, `baum.ts`). New names: `rad-navi/src/logic/`. The ported parts behave as in the
-original; the one structural change is that the tree is an input (see "Tree" below). Since v0.2.0 the
+original; the one structural change is that the tree is an input (see "tree.ts (from baum.ts)" below). Since v0.2.0 the
 package has new props and logic that the original never had (`navigateTo`, `canLeave`, `badge`,
 `keyboardEscape`, `keyboardArrows`, a deeper `startNode`, `onIdle` of the grip, ...): they are
 listed under "New in the English package" and in the table "Props, texts" below, and marked
@@ -11,20 +11,20 @@ translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zae
 
 ## wheel.ts (from rad.ts)
 
-| Old           | New           | Meaning                                                                                          |
-| ------------- | ------------- | ------------------------------------------------------------------------------------------------ |
-| `radWinkel`   | `wheelAngle`  | Angle of a point seen from a centre (0 = top, clockwise)                                         |
-| `winkelDiff`  | `angleDiff`   | Shortest signed turn between two angles                                                          |
-| `feldBreite`  | `fieldWidth`  | Width of one of n equal fields                                                                   |
-| `feldMitte`   | `fieldMiddle` | Centre angle of field i on a wheel turned by `turn`                                              |
-| `Keil`        | `Wedge`       | A drawn field: `middle`, `width` (was `mitte`, `breite`)                                         |
-| `feldKeil`    | `fieldWedge`  | Wedge of field i on a wheel turned by `turn`                                                     |
-| `sanft`       | `smooth`      | Cubic ease in/out of p in [0, 1]                                                                 |
-| `entfalten`   | `unfold`      | Fields of a level unfolding out of the field they were opened from                               |
-| `keilPfad`    | `wedgePath`   | SVG path of a ring piece (arcs in pieces of at most a quarter turn)                              |
-| `zahnradPfad` | `gearPath`    | SVG path of a gear outline (`teeth`, `root`, `tip`); `teeth` a whole number 1 to 1000, else `''` |
-| `abwurf`      | `throwOff`    | Release speed from recent samples (`{t, turn}`); 0 after a rest                                  |
-| `schwung`     | `momentum`    | One step of the wheel running on after a flick; returns `{turn, v}`                              |
+| Old           | New           | Meaning                                                                                                                                                                                                                                                  |
+| ------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `radWinkel`   | `wheelAngle`  | Angle of a point seen from a centre (0 = top, clockwise)                                                                                                                                                                                                 |
+| `winkelDiff`  | `angleDiff`   | Shortest signed turn between two angles                                                                                                                                                                                                                  |
+| `feldBreite`  | `fieldWidth`  | Width of one of n equal fields                                                                                                                                                                                                                           |
+| `feldMitte`   | `fieldMiddle` | Centre angle of field i on a wheel turned by `turn`                                                                                                                                                                                                      |
+| `Keil`        | `Wedge`       | A drawn field: `middle`, `width` (was `mitte`, `breite`)                                                                                                                                                                                                 |
+| `feldKeil`    | `fieldWedge`  | Wedge of field i on a wheel turned by `turn`                                                                                                                                                                                                             |
+| `sanft`       | `smooth`      | Cubic ease in/out of p in [0, 1]                                                                                                                                                                                                                         |
+| `entfalten`   | `unfold`      | Fields of a level unfolding out of the field they were opened from                                                                                                                                                                                       |
+| `keilPfad`    | `wedgePath`   | SVG path of a ring piece (arcs in pieces of at most a quarter turn)                                                                                                                                                                                      |
+| `zahnradPfad` | `gearPath`    | SVG path of a gear outline (`teeth`, `root`, `tip`); `teeth` a whole number 1 to 1000, else `''`; `root` and `tip` must be finite numbers, no guard (the UI passes fixed values), otherwise the path is invalid (`NaN` or `Infinity` in its coordinates) |
+| `abwurf`      | `throwOff`    | Release speed from recent samples (`{t, turn}`); 0 after a rest                                                                                                                                                                                          |
+| `schwung`     | `momentum`    | One step of the wheel running on after a flick; returns `{turn, v}`                                                                                                                                                                                      |
 
 ## ring.ts (from ring.ts)
 

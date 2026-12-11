@@ -1,7 +1,7 @@
 {
   "name": "rad-navi",
   "version": "0.2.0",
-  "description": "Wheel navigation (two coupled friction wheels): UI-free geometry and logic",
+  "description": "Wheel navigation for React web apps (two coupled friction wheels): UI-free geometry and logic plus React components",
   "type": "module",
   "license": "AGPL-3.0-only",
   "keywords": [
