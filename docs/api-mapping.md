@@ -11,20 +11,20 @@ translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zae
 
 ## wheel.ts (from rad.ts)
 
-| Old           | New           | Meaning                                                             |
-| ------------- | ------------- | ------------------------------------------------------------------- |
-| `radWinkel`   | `wheelAngle`  | Angle of a point seen from a centre (0 = top, clockwise)            |
-| `winkelDiff`  | `angleDiff`   | Shortest signed turn between two angles                             |
-| `feldBreite`  | `fieldWidth`  | Width of one of n equal fields                                      |
-| `feldMitte`   | `fieldMiddle` | Centre angle of field i on a wheel turned by `turn`                 |
-| `Keil`        | `Wedge`       | A drawn field: `middle`, `width` (was `mitte`, `breite`)            |
-| `feldKeil`    | `fieldWedge`  | Wedge of field i on a wheel turned by `turn`                        |
-| `sanft`       | `smooth`      | Cubic ease in/out of p in [0, 1]                                    |
-| `entfalten`   | `unfold`      | Fields of a level unfolding out of the field they were opened from  |
-| `keilPfad`    | `wedgePath`   | SVG path of a ring piece (arcs in pieces of at most a quarter turn) |
-| `zahnradPfad` | `gearPath`    | SVG path of a gear outline (`teeth`, `root`, `tip`)                 |
-| `abwurf`      | `throwOff`    | Release speed from recent samples (`{t, turn}`); 0 after a rest     |
-| `schwung`     | `momentum`    | One step of the wheel running on after a flick; returns `{turn, v}` |
+| Old           | New           | Meaning                                                                                          |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| `radWinkel`   | `wheelAngle`  | Angle of a point seen from a centre (0 = top, clockwise)                                         |
+| `winkelDiff`  | `angleDiff`   | Shortest signed turn between two angles                                                          |
+| `feldBreite`  | `fieldWidth`  | Width of one of n equal fields                                                                   |
+| `feldMitte`   | `fieldMiddle` | Centre angle of field i on a wheel turned by `turn`                                              |
+| `Keil`        | `Wedge`       | A drawn field: `middle`, `width` (was `mitte`, `breite`)                                         |
+| `feldKeil`    | `fieldWedge`  | Wedge of field i on a wheel turned by `turn`                                                     |
+| `sanft`       | `smooth`      | Cubic ease in/out of p in [0, 1]                                                                 |
+| `entfalten`   | `unfold`      | Fields of a level unfolding out of the field they were opened from                               |
+| `keilPfad`    | `wedgePath`   | SVG path of a ring piece (arcs in pieces of at most a quarter turn)                              |
+| `zahnradPfad` | `gearPath`    | SVG path of a gear outline (`teeth`, `root`, `tip`); `teeth` a whole number 1 to 1000, else `''` |
+| `abwurf`      | `throwOff`    | Release speed from recent samples (`{t, turn}`); 0 after a rest                                  |
+| `schwung`     | `momentum`    | One step of the wheel running on after a flick; returns `{turn, v}`                              |
 
 ## ring.ts (from ring.ts)
 

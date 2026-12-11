@@ -83,11 +83,18 @@ export function wedgePath(w: Wedge, outer: number, inner: number): string {
   return `${parts.join(' ')}Z`;
 }
 
+/** Most teeth `gearPath` draws (a guard against a never-ending loop on a huge or infinite count). */
+const MAX_GEAR_TEETH = 1000;
+
 /**
  * SVG path of a gear around (0, 0) with `teeth` teeth from `root` to `tip` radius, one tooth
- * centred at the top (equal teeth, equal turn).
+ * centred at the top (equal teeth, equal turn). `teeth` must be a whole number from 1 to
+ * 1000; anything else (`0`, negative, `NaN`, `Infinity`, a fraction, more than
+ * 1000) gives `''`, an empty path (before: `Infinity` never returned, `0`, negative and `NaN` gave
+ * `'Z'`).
  */
 export function gearPath(teeth: number, root: number, tip: number): string {
+  if (!Number.isInteger(teeth) || teeth < 1 || teeth > MAX_GEAR_TEETH) return '';
   const pitch = (2 * Math.PI) / teeth;
   const xy = (angle: number, r: number) =>
     `${num(r * Math.sin(angle))} ${num(-r * Math.cos(angle))}`;

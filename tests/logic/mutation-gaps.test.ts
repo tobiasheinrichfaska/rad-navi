@@ -88,6 +88,34 @@ describe('wheel.ts: gearPath', () => {
   });
 });
 
+describe('wheel.ts: gearPath guard (audit wave 46)', () => {
+  it('gives an empty path, and returns at once, for a count that is no whole number from 1 to 1000', () => {
+    for (const teeth of [
+      0,
+      -1,
+      -12,
+      Number.NaN,
+      Infinity,
+      -Infinity,
+      2 ** 53,
+      1001,
+      2.5,
+      12.0000001,
+      Number.MIN_VALUE,
+    ])
+      expect(gearPath(teeth, 30, 38), String(teeth)).toBe('');
+  });
+  it('keeps drawing every valid count (1 and 1000 included)', () => {
+    for (const teeth of [1, 2, 12, 1000]) {
+      const path = gearPath(teeth, 30, 38);
+      expect(path.startsWith('M'), String(teeth)).toBe(true);
+      expect(path.endsWith('Z')).toBe(true);
+      expect(path.match(/L/g)).toHaveLength(teeth * 4 - 1);
+    }
+    expect(gearPath(1001, 30, 38)).toBe('');
+  });
+});
+
 describe('wheel.ts: gearPath tooth shape', () => {
   it('a tooth runs root -0.27, tip -0.17, tip +0.17, root +0.27 of a pitch around its middle', () => {
     const teeth = 10;

@@ -31,9 +31,9 @@ describe('package.json metadata', () => {
     expect(pkg.bugs?.url).toBe('https://github.com/tobiasheinrichfaska/rad-navi/issues');
     expect(pkg.homepage).toBe('https://github.com/tobiasheinrichfaska/rad-navi#readme');
   });
-  it('carries no personal data fields (author, keywords) and keeps the tag version', () => {
+  it('carries no author field, only neutral keywords, and keeps the tag version', () => {
     expect(pkg.author).toBeUndefined();
-    expect(pkg.keywords).toBeUndefined();
+    expect(pkg.keywords).toEqual(['react', 'navigation', 'wheel', 'swipe', 'svg']);
     // main is ahead of the tag on purpose; the version changes only with Tobias' tag decision
     expect(pkg.version).toBe('0.2.0');
   });
