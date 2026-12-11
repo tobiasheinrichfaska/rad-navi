@@ -59,11 +59,12 @@ test.describe('hub shortcuts', () => {
     await nav.settled();
     const hub = nav.hub('bottom');
     const g = await nav.gearCentre('bottom');
+    const t = await nav.now(); // the assign window (500 ms) starts with this click
     await page.mouse.click(g.x, g.y);
     await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Box (lower hub)'); // the container itself
     await page.keyboard.press('ArrowLeft');
     await nav.expectCurrent('Cocoa');
-    await nav.quiet(40); // the assign window of the hub (500 ms) is over: a tap opens, it is no double tap
+    await nav.untilElapsed(t, 560); // real time: the assign window of the hub (500 ms) is over: a tap opens, it is no double tap
     await page.mouse.click(g.x, g.y); // the shortcut opens the container's ring
     await expect(nav.piece('Xylo')).toHaveCount(2);
     // inside that ring the container is not on the shown level: the hub does not resolve it

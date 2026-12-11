@@ -265,12 +265,13 @@ test.describe('keyboard', () => {
   }) => {
     await nav.goto();
     await tabToHub(nav, 'top');
+    const t = await nav.now(); // the assign window (500 ms) starts with the first key down
     await page.keyboard.down('Enter'); // the key goes down ...
     await page.keyboard.down('Enter'); // ... and repeats (repeat: true), twice
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
-    await nav.quiet(40); // longer than the assign window of the hub (500 ms)
+    await nav.untilElapsed(t, 560); // real time: longer than the assign window of the hub (500 ms)
     await nav.expectOpen(false);
     await page.keyboard.press('Enter'); // a fresh press opens it
     await nav.expectOpen(true);
@@ -323,7 +324,7 @@ test.describe('keyboard', () => {
     await nav.expectOpen(true);
   });
 
-  test('Enter and Space on a piece are default-prevented (no page scroll), other keys are not', async ({
+  test('Enter and Space on a piece are default-prevented fresh and held, only a fresh one opens the page, other keys are not', async ({
     nav,
   }) => {
     await nav.goto();
@@ -349,27 +350,17 @@ test.describe('keyboard', () => {
     expect(await prevented('Enter', true)).toBe(true);
     await nav.quiet();
     await nav.expectOpen(false);
+    expect(await prevented(' ')).toBe(true); // a fresh Space opens it
+    await nav.quiet();
+    await nav.expectOpen(true);
+    // a fresh Enter does the same (a new page load, so the page is closed again)
+    await nav.goto();
     expect(await prevented('Enter')).toBe(true);
     await nav.quiet();
     await nav.expectOpen(true);
   });
 
-  test('Space on a piece is default-prevented too', async ({ nav }) => {
-    await nav.goto();
-    const spacePrevented = await nav.piece('Almond').evaluate((el) => {
-      const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
-      el.dispatchEvent(e);
-      return e.defaultPrevented;
-    });
-    expect(spacePrevented).toBe(true);
-    await nav.quiet();
-    await nav.expectOpen(true);
-  });
-
-  test('the keys of a hub are default-prevented, and a held one acts once (repeat: true does nothing)', async ({
-    nav,
-    page,
-  }) => {
+  test('a held key does nothing, a fresh one acts', async ({ nav, page }) => {
     await nav.goto();
     await tabToHub(nav, 'top');
     const empty = 'Set shortcut to Avocado (upper hub)';
@@ -433,10 +424,11 @@ test.describe('keyboard', () => {
     await nav.quiet(10);
     await expect(hub).toHaveAttribute('aria-label', empty);
     // the same event an assistive technology sends (detail 0) is the tap itself
+    const t = await nav.now(); // the assign window (500 ms) starts with this first valid click
     await hub.dispatchEvent('click', { detail: 0 });
     await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
     await nav.expectOpen(false);
-    await nav.quiet(40); // the assign window of the hub (500 ms) is over
+    await nav.untilElapsed(t, 560); // real time: the assign window of the hub (500 ms) is over
     await hub.dispatchEvent('click', { detail: 0 });
     await nav.expectOpen(true);
   });

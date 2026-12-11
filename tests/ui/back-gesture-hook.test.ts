@@ -250,6 +250,20 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     expect(b.idx).toBe(idx);
   });
 
+  it('a page opened before the popstate of our own back, then closed in the app, takes its entry away again', async () => {
+    const { b, back, setOpen } = setup(nav);
+    const idx = b.idx;
+    setOpen('a');
+    setOpen(null);
+    setOpen('b');
+    await tick();
+    expect(b.idx).toBe(idx + 1);
+    setOpen(null); // the "push when the back arrives" flag must be gone: this close is a normal one
+    await tick();
+    expect(b.idx).toBe(idx);
+    expect(back).not.toHaveBeenCalled();
+  });
+
   it('open, close, open, close before the first popstate leaves the wheel on the base entry', async () => {
     const { b, back, setOpen } = setup(nav);
     const idx = b.idx;
