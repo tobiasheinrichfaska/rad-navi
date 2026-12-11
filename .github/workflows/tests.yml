@@ -50,7 +50,8 @@ jobs:
   # Browser tests (Playwright, Chromium). A separate job: not one of the required checks.
   e2e:
     name: E2E (Chromium)
-    runs-on: ubuntu-latest
+    # pinned: ubuntu-latest alternated with Ubuntu 26.04, where `playwright install --with-deps` found no font packages
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

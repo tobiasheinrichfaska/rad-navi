@@ -40,6 +40,10 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Git-Historie: diese von Hand nach den Wörtern der privaten Liste durchsuchen (zusammen mit Nr. 3).
 5. **Konfiguration:** `.github/workflows/` (Rechte, feste Major-Version der Actions (z. B. `@v7`), keine
    `pull_request_target`), `package.json` mit `"private": true`, `.gitignore`.
+   Der E2E-Job ist auf `runs-on: ubuntu-24.04` festgelegt (`ubuntu-latest` wechselte zeitweise auf
+   Ubuntu 26.04, wo `playwright install --with-deps` die Schriftpakete nicht fand): bei einem
+   Playwright-Upgrade prüfen, ob die Festlegung noch nötig ist, und ob ein E2E-Lauf aus dem Zufall
+   grün oder rot war (Re-Run).
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K skipped)“),
