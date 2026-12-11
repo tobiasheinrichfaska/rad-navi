@@ -16,7 +16,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    ohne `PLAYWRIGHT_CHROMIUM_PATH`) und einmal mit dem vollen Chromium
    (`PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-*/chrome-linux64/chrome` o. ä.). Nur der volle
    Browser hat die Verlaufs-Wischgeste, die die `touch-action`-Schutzmaßnahmen (`pan-y`) prüfen; die CI
-   läuft nur mit der Headless-Shell. Alle vier Läufe getrennt melden (Dev/Production x Shell/voll).
+   läuft nur mit der Headless-Shell. Alle vier Läufe getrennt melden (Dev/Production × Shell/voll).
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie

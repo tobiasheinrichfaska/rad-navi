@@ -47,7 +47,7 @@ translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zae
 | `einrastenSeite`    | `snapToPage`      | Where a wheel turned by the pages settles (nearest page)                                                                               |
 | `tFuerDrehung`      | `positionForTurn` | How far t moves when the finger turns a wheel by an angle                                                                              |
 | `Reibmasse`         | `FrictionSizes`   | Sizes of the two coupled wheels (`rTop`, `rBottom`, `contact`, `topY`, `bottomY`; was `rOben`, `rUnten`, `kontakt`, `obenY`, `untenY`) |
-| `reibmasse`         | `frictionSizes`   | The wheel sizes for a screen `width` x `height` (`margin` was `rand`)                                                                  |
+| `reibmasse`         | `frictionSizes`   | The wheel sizes for a screen `width` × `height` (`margin` was `rand`)                                                                  |
 | `strahlSchrift`     | `rayTextRotation` | SVG rotation of a name along a ray so it never reads upside down                                                                       |
 | `schriftFuerStrahl` | `fontSizeForRay`  | Font size for a name along a ray of a given length                                                                                     |
 | `wischen`           | `swipe`           | Classifies a swipe: +1 next page, -1 previous, 0 none                                                                                  |

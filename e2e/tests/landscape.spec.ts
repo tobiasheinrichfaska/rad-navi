@@ -3,10 +3,9 @@ import { expect, test } from './fixtures.ts';
 // KNOWN LIMITATION (CLAUDE.md "Upper hub out of reach on short viewports"): on a short landscape
 // screen the upper hub lies above the visible area. These tests state the CURRENT behaviour so that
 // a later fix makes them fail on purpose: then flip the expectation in the first test.
-// Two landscape sizes of the same phone, both on purpose: 667x375 is the full-screen viewport, 667x335
+// Two landscape sizes of the same phone, both on purpose: 667×375 is the full-screen viewport, 667×335
 // the visible one with the browser bars showing. The wheel area is the viewport minus the 40 px path
-// bar (295 resp. 335 px high): CLAUDE.md names the sizes of the wheel area ("667x335" there is the
-// area of the 667x375 viewport, `data-top-y` -62.7), these tests name the viewport.
+// bar: 335 px high in the first case, 295 px in the second. These tests name the viewport sizes.
 test.describe('landscape phone, full screen: viewport 667x375 (wheel area 667x335)', () => {
   test.use({ viewport: { width: 667, height: 375 } });
 
