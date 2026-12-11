@@ -44,6 +44,12 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   glides, no longer freezes it: before, React 19.2 cleaned up the animation frame on hide and nothing
   started it again on show, so the wheel stayed locked (a blue circle, no taps, Esc ignored). The
   animation now goes on after the show and ends as it would have.
+- Hiding `WheelNav` with `<Activity mode="hidden">` and showing it again now takes over a change of
+  dark mode, reduced motion or the mouse that happened meanwhile (before, the old value stayed until the
+  next change: `useMedia`, `useDark` and `useReducedMotion` read the query again when they subscribe
+  again).
+- The page piece at the contact point is marked `aria-current="true"` for screen readers (nothing else
+  changes in look or behaviour).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
   event that completed a page was taken).

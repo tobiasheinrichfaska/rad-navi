@@ -11,6 +11,9 @@ export function useMedia(query: string): boolean {
     if (!list) return;
     const change = (event: MediaQueryListEvent) => setMatch(event.matches);
     list.addEventListener('change', change);
+    // A hidden `<Activity>` misses the change events while its effects are cleaned up: read the
+    // current value again after subscribing (React skips a render when it did not change).
+    setMatch(list.matches);
     return () => list.removeEventListener('change', change);
   }, [query]);
   return match;

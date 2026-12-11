@@ -122,6 +122,8 @@ export function Ring({
               tabIndex: 0,
               style: { ...NO_BOX, cursor: 'pointer' },
               'aria-label': s.badge ? badged(baseName, s.badge) : baseName,
+              // the piece standing at the contact (the page that opens on a tap): no `aria-pressed`
+              ...(s.marked ? { 'aria-current': 'true' as const } : {}),
               onKeyDown: (e: KeyboardEvent) => {
                 // Ctrl/Alt/Meta belong to the browser and the system (IME switch, Alt+Space window menu)
                 if (e.ctrlKey || e.altKey || e.metaKey) return;

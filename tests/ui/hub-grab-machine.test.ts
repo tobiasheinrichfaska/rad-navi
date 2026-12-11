@@ -2,7 +2,7 @@
 // capture, stale holds, double firing.
 import { describe, expect, it } from 'vitest';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
-import type { Hub } from '../../src/logic/zones.ts';
+import { TAP_MS, type Hub } from '../../src/logic/zones.ts';
 
 const ev = (
   pointerId: number,
@@ -150,5 +150,87 @@ describe('hub grab machine', () => {
   it('a locked wheel takes no hub grab', () => {
     const { m } = setup({ locked: true });
     expect(m.down(ev(1))).toBe(false);
+  });
+});
+
+describe('hub grab machine: return values, tap window, lost capture (audit wave 52)', () => {
+  it('a move or release without a hold is not taken', () => {
+    const { m, log } = setup();
+    expect(m.move(ev(1, 60, 10))).toBe(false);
+    expect(m.up(ev(1))).toBe(false);
+    expect(log).toEqual([]);
+  });
+
+  it('a move of the grabbing pointer is taken, before and after the grab', () => {
+    const { m } = setup();
+    m.down(ev(1));
+    expect(m.move(ev(1, 12, 10))).toBe(true); // within the tap slop
+    expect(m.move(ev(1, 60, 10))).toBe(true); // grabbed
+    expect(m.move(ev(1, 61, 10))).toBe(true);
+  });
+
+  it("another finger's move is swallowed: it neither grabs nor moves the copy", () => {
+    const drags: unknown[] = [];
+    const m = createHubGrab({
+      zoneOf: () => ({ zone: 'hub', hub: 'bottom' }),
+      locked: () => false,
+      onTap: () => {},
+      onDrop: () => {},
+      setDrag: (d) => drags.push(d),
+      hasCapture: () => true,
+      capture: () => {},
+    });
+    m.down(ev(1));
+    expect(m.move(ev(2, 200, 10))).toBe(true);
+    expect(drags).toEqual([]); // not grabbed by the other finger's far move
+    m.move(ev(1, 60, 10)); // grabbed by its own
+    expect(drags).toHaveLength(1);
+    m.move(ev(2, 300, 10));
+    expect(drags).toHaveLength(1); // the copy did not follow the other finger
+  });
+
+  it('the carried copy follows the grabbing pointer: touch lifted, mouse not', () => {
+    const drags: Array<{ hub: Hub; x: number; y: number } | null> = [];
+    const mk = () =>
+      createHubGrab({
+        zoneOf: () => ({ zone: 'hub', hub: 'top' }),
+        locked: () => false,
+        onTap: () => {},
+        onDrop: () => {},
+        setDrag: (d) => drags.push(d),
+        hasCapture: () => true,
+        capture: () => {},
+      });
+    const touch = mk();
+    touch.down(ev(1, 10, 100));
+    touch.move(ev(1, 60, 100, 5, 'touch'));
+    const mouse = mk();
+    mouse.down(ev(1, 10, 100, 0, 'mouse'));
+    mouse.move(ev(1, 60, 100, 5, 'mouse'));
+    expect(drags[0]).toMatchObject({ hub: 'top', x: 60 });
+    expect(drags[0]!.y).toBeLessThan(100);
+    expect(drags[1]).toEqual({ hub: 'top', x: 60, y: 100 });
+  });
+
+  it('a tap is a release less than TAP_MS after the press, counted from the press time', () => {
+    for (const [since, up, tap] of [
+      [1000, 1000 + TAP_MS - 1, true],
+      [1000, 1000 + TAP_MS, false],
+      [1000, 1000 + TAP_MS + 1, false],
+      [1000, 1000, true],
+      [250, 250 + TAP_MS - 1, true],
+    ] as const) {
+      const { m, log } = setup();
+      m.down(ev(1, 10, 10, since));
+      m.up(ev(1, 10, 10, up));
+      expect(log.includes('tap bottom'), `press ${since}, release ${up}`).toBe(tap);
+    }
+  });
+
+  it('a lost capture without any hold changes nothing and does not throw', () => {
+    const { m, log } = setup();
+    expect(() => m.lostCapture({ pointerId: 1 })).not.toThrow();
+    expect(m.held()).toBe(false);
+    expect(log).toEqual([]);
   });
 });

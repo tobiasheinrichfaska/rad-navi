@@ -92,6 +92,21 @@ describe('WheelNav server render', () => {
     expect(open).toMatch(/<strong aria-current="page"[^>]*>Alpha<\/strong>/);
   });
 
+  it('only the page piece at the contact is aria-current="true" (a button, no aria-pressed anywhere)', () => {
+    const html = render();
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(html).toMatch(/<g role="button"[^>]*aria-label="Beta · One" aria-current="true"/);
+    // not on the other pages, the area pieces or the hubs
+    expect(html).not.toMatch(/aria-label="Alpha · One"[^>]*aria-current/);
+    expect(html).not.toMatch(/aria-label="Gamma · Two"[^>]*aria-current/);
+    expect(html).not.toMatch(/aria-label="(One|Two|Three)"[^>]*aria-current/);
+    expect(html).not.toContain('aria-pressed');
+    // with a page open the wheel is not shown: nothing is at the contact then
+    expect(render({ startNode: 'one/alpha', pageFor: () => undefined })).not.toContain(
+      'aria-current="true"',
+    );
+  });
+
   it('without a jump target the extra action takes the lower hub', () => {
     const html = render({ extraAction: { label: 'Extra', onActivate: () => undefined } });
     expect(html).toContain('>Extra<');
