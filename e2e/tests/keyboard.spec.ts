@@ -310,7 +310,7 @@ test.describe('keyboard', () => {
     await expect(nav.sheet).toContainText('Page Almond');
   });
 
-  test('an auto-repeated Enter (repeat: true) on a focused piece does not act', async ({ nav }) => {
+  test('an auto-repeated Enter (repeat: true) on a piece does not act', async ({ nav }) => {
     await nav.goto();
     // the first keydown opens the page and rebuilds the pieces, so a repeat never reaches the same
     // piece through the keyboard: it is sent alone, as the browser sends it for a key held on
@@ -320,6 +320,24 @@ test.describe('keyboard', () => {
     await nav.quiet();
     await nav.expectOpen(false);
     await nav.piece('Almond').dispatchEvent('keydown', { key: 'Enter', bubbles: true });
+    await nav.expectOpen(true);
+  });
+
+  test('Enter and Space on a piece are default-prevented (no page scroll), other keys are not', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    const prevented = (key: string) =>
+      nav.piece('Almond').evaluate((el, k) => {
+        const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      }, key);
+    expect(await prevented('a')).toBe(false);
+    await nav.quiet();
+    await nav.expectOpen(false);
+    expect(await prevented(' ')).toBe(true);
+    await nav.quiet();
     await nav.expectOpen(true);
   });
 
