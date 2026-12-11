@@ -40,4 +40,24 @@ test.describe('badge', () => {
     await nav.goto();
     await expect(page.locator('[data-badge]')).toHaveCount(0);
   });
+
+  test('the pill cleans odd texts: sign of a right-to-left number, blank fillers, stacked marks', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('badge=1');
+    await nav.app('setBadges', {
+      'a/a2': '\u200E-12',
+      'a/a3': `a${'\u0301'.repeat(200)}`,
+      b: `${'\u2800'.repeat(100)}x`,
+    });
+    const pills = page.locator('[data-badge]');
+    await expect(pills).toHaveCount(3);
+    await expect(pills.filter({ hasText: '-12' })).toHaveCount(1);
+    await expect(pills.filter({ hasText: 'a\u0301\u0301\u0301\u0301' })).toHaveCount(1);
+    await expect(pills.filter({ hasText: /^x$/ })).toHaveCount(1);
+    await expect(nav.piece('Apricot')).toHaveAttribute('aria-label', 'Apricot · Alpha, -12');
+    await expect(nav.piece('Beta')).toHaveAttribute('aria-label', 'Beta, x');
+    if (process.env['RAD_NAVI_SHOT']) await page.screenshot({ path: process.env['RAD_NAVI_SHOT'] });
+  });
 });

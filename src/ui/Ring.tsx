@@ -47,7 +47,7 @@ export interface RingPiece {
   readonly marked?: boolean | undefined;
   /** Name for screen readers when the piece's name alone is ambiguous (a page in two areas). */
   readonly label?: string | undefined;
-  /** The app's badge text for this piece (full, as given); the pill shows it cut, the label in full. */
+  /** The app's badge text for this piece (cleaned by `cleanBadge`: at most 64 code points); the pill shows it cut, the label the cleaned text. */
   readonly badge?: string | undefined;
   /** Keyboard and screen readers open it (pointer taps go through the wheel). */
   readonly choose?: (() => void) | undefined;
