@@ -23,25 +23,47 @@ const segmenter =
 
 /** Most code points a badge keeps (spaces included); the cut falls on a character boundary. */
 const MAX_CODEPOINTS = 64;
-/** Most code points one character (grapheme) keeps; the longest emoji sequences have 11, so they stay whole. */
+/** Most code points one character (grapheme) keeps; the longest RGI emoji sequence has 10 (a family with four skin tones, not RGI, 11), so they stay whole. */
 const MAX_PER_GRAPHEME = 12;
 /** Most combining marks (`\p{M}`) one character keeps, so a stack of them stays inside the pill. */
 const MAX_MARKS = 4;
 
 /** Variation selectors and U+034F: marks that draw nothing, not counted against `MAX_MARKS`. */
 const NO_DRAW_MARK = /^[\u034F\uFE00-\uFE0F\u{E0100}-\u{E01EF}]$/u;
-/** Characters that draw nothing alone: whitespace, format characters, fillers, combining marks. */
-const BLANK = /^[\s\p{Cf}\p{M}\u2800\u3164]$/u;
+/** Control characters, unassigned, private use, lone surrogates: never kept, not even inside a character. */
+const NEVER = /^[\p{Cc}\p{Cn}\p{Co}\p{Cs}]$/u;
+/**
+ * "Draws nothing", defined once: whitespace, `Default_Ignorable_Code_Point` (soft hyphen, U+034F,
+ * Hangul fillers, zero-width and bidi controls, variation selectors, tag characters ...), control
+ * characters (`Cc`), unassigned code points and noncharacters (`Cn`), private use (`Co`), lone
+ * surrogates (`Cs`), U+2800 (braille blank, not default-ignorable) and the interlinear annotation
+ * marks. Format characters that do draw (the Arabic number signs U+0600-0605, U+06DD, U+070F,
+ * U+08E2 ...) are not in it. `BLANK` also holds the combining marks: a character made only of these draws nothing.
+ */
+const BLANK =
+  /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cn}\p{Co}\p{Cs}\p{M}\u2800\uFFF9-\uFFFB]$/u;
 const TAG = /^[\u{E0020}-\u{E007F}]$/u;
 /** Whitespace, but not U+FEFF (zero width: nothing, not a space). */
 const SPACE = /^[^\S\uFEFF]$/u;
-const EXTEND = /^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]$/u;
+/** Fallback only: marks, joiners, skin tones, tag characters, Thai/Lao sara am, Hangul vowel/final jamo. */
+const EXTEND =
+  /^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u0E33\u0EB3\u1160-\u11FF\uD7B0-\uD7FF]$/u;
+/** Fallback only: prepended format characters (Arabic number signs ...) stick to the character after them. */
+const PREPEND = /^[\u0600-\u0605\u06DD\u070F\u08E2\u{110BD}\u{110CD}]$/u;
+/** Fallback only: characters nothing sticks to (control, line/paragraph separators, format characters except joiners). */
+const CONTROL = /^[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]$/u;
+/** Fallback only: what a zero-width joiner joins to. */
+const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
 const REGIONAL = /^[\u{1F1E6}-\u{1F1FF}]$/u;
 
 /**
  * Characters the way a reader sees them, one at a time (lazy: a huge text is read only as far as
- * needed): graphemes with `Intl.Segmenter`, else a small stand-in (marks, joiners, skin tones and tag
- * characters stick to the character before, so do the code points after a joiner, flags are pairs).
+ * needed): graphemes with `Intl.Segmenter`, else a small stand-in (marks, joiners, skin tones, tag
+ * characters, sara am and Hangul vowel/final jamo stick to the character before, so do the code points
+ * after a prepended Arabic number sign, a pictograph sticks after a joiner, flags are pairs, control
+ * characters stand alone). The stand-in does not know
+ * Indic conjuncts (consonant + virama + consonant) and Hangul initial-consonant runs: without
+ * `Intl.Segmenter` Devanagari and similar scripts count finer.
  */
 function* graphemes(text: string): Generator<string> {
   if (segmenter) {
@@ -49,17 +71,26 @@ function* graphemes(text: string): Generator<string> {
     return;
   }
   let cur = '';
-  let joined = false;
+  let joined = false; // the last code point is a zero-width joiner
+  let prepended = false; // the last code point is a prepended format character
+  let curControl = false; // cur is one control character, which nothing sticks to
   let lone = false; // cur is one regional indicator, waiting for its partner
   for (const ch of text) {
+    const control = CONTROL.test(ch) && !EXTEND.test(ch) && !PREPEND.test(ch);
     const pair = lone && REGIONAL.test(ch);
-    if (cur !== '' && !(joined || pair || EXTEND.test(ch))) {
+    const sticks =
+      !control &&
+      !curControl &&
+      (prepended || pair || EXTEND.test(ch) || (joined && PICTOGRAPH.test(ch)));
+    if (cur !== '' && !sticks) {
       yield cur;
       cur = '';
     }
     lone = cur === '' ? REGIONAL.test(ch) : false;
+    curControl = control;
     cur += ch;
     joined = ch === '\u200D';
+    prepended = PREPEND.test(ch);
   }
   if (cur !== '') yield cur;
 }
@@ -67,8 +98,9 @@ function* graphemes(text: string): Generator<string> {
 /**
  * One character as it is drawn: its code points, whitespace as a plain space,
  * at most `MAX_MARKS` combining marks, a run of invisible format characters (not tag characters)
- * reduced to one, and at most `MAX_PER_GRAPHEME` code points in all. `''` for a character that draws
- * nothing (only whitespace, format characters, fillers or marks), `' '` when it holds whitespace.
+ * reduced to one, no control, unassigned, private-use or lone surrogate code point, and at most
+ * `MAX_PER_GRAPHEME` code points in all. `''` for a character that draws nothing (only "draws nothing"
+ * code points and marks), `' '` when it holds only whitespace besides.
  */
 function cleanCharacter(letter: string): string {
   // fast path for a single code point (nearly always): printable ASCII, or one that draws nothing
@@ -86,7 +118,7 @@ function cleanCharacter(letter: string): string {
     const isSpace = SPACE.test(ch);
     if (isSpace) space = true;
     else if (!BLANK.test(ch)) blank = false;
-    if (count >= MAX_PER_GRAPHEME) continue;
+    if (count >= MAX_PER_GRAPHEME || NEVER.test(ch)) continue;
     let keep = ch;
     if (isSpace) keep = ' ';
     else if (/^\p{M}$/u.test(ch) && !NO_DRAW_MARK.test(ch)) {
@@ -105,31 +137,54 @@ function cleanCharacter(letter: string): string {
 /**
  * The one pipeline behind `cleanBadge`, `clipBadge` and the pill's width. Characters (graphemes) of
  * the text, read lazily in order:
- * 1. a character that draws nothing is dropped (bidi controls and zero-width characters are format
- *    characters, so they go too); a run of whitespace in between becomes one space;
+ * 1. a character that draws nothing (see the comment above `BLANK`) is dropped; a run of whitespace in between becomes
+ *    one space;
  * 2. every other character is cleaned (`cleanCharacter`: at most 4 marks, at most
  *    12 code points, so emoji sequences and flags stay whole);
  * 3. reading stops before the character that would take the text past 64 code points (never in the
  *    middle of a character); invisible characters do not use up that budget;
- * 4. no space at either end, no joiner at the very end.
+ * 4. no space at either end (also inside the first or last character), no joiner at the very end;
+ * 5. what was removed can make neighbouring characters grow together (a Hangul pair around a word
+ *    joiner, two joiners around a zero-width space), so the result is cleaned again until it stays
+ *    the same (at most 3 more runs over text of at most 64 code points), which makes the pipeline
+ *    idempotent.
  * Linear in the length of the text. Not a string or finite number = nothing.
  */
 function badgeCharacters(raw: unknown): string[] {
   const text =
     typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? `${raw}` : '';
+  let out = badgeRun(text);
+  for (let run = 0; run < 3; run++) {
+    if (out.join('') === text && run === 0) return out;
+    const next = badgeRun(out.join(''));
+    const same = next.length === out.length && next.every((c, i) => c === out[i]);
+    out = next;
+    if (same) break;
+  }
+  return out;
+}
+
+/** One run of the pipeline (steps 1 to 4 of `badgeCharacters`). */
+function badgeRun(text: string): string[] {
   const out: string[] = [];
   let used = 0;
   let gap = false;
   for (const letter of graphemes(text)) {
-    const clean = cleanCharacter(letter);
+    let clean = cleanCharacter(letter);
     if (clean === '') continue;
     if (clean === ' ') {
       gap = true;
       continue;
     }
-    const size = Array.from(clean).length + (gap && out.length > 0 ? 1 : 0);
+    if (out.length === 0) {
+      let start = 0;
+      while (clean[start] === ' ') start++;
+      clean = clean.slice(start);
+    }
+    const spaced = gap && out.length > 0 && !out[out.length - 1]!.endsWith(' ');
+    const size = Array.from(clean).length + (spaced ? 1 : 0);
     if (used + size > MAX_CODEPOINTS) break;
-    if (gap && out.length > 0) out.push(' ');
+    if (spaced) out.push(' ');
     gap = false;
     out.push(clean);
     used += size;
@@ -137,19 +192,24 @@ function badgeCharacters(raw: unknown): string[] {
   const last = out.length - 1;
   if (last >= 0) {
     let end = out[last]!.length;
-    while (end > 0 && /^[\u200C\u200D]$/.test(out[last]![end - 1]!)) end--;
+    while (end > 0 && /^[\u200C\u200D ]$/.test(out[last]![end - 1]!)) end--;
     out[last] = out[last]!.slice(0, end);
+    if (out[last] === '') out.pop();
   }
   return out;
 }
 
 /**
  * The text the app gave, made safe (pipeline in `badgeCharacters`): only strings and finite numbers
- * count; characters that draw nothing (whitespace, zero-width and other format characters, U+034F,
- * U+2800, U+3164, a lone U+FE0F, marks without a base) are dropped and runs of whitespace become one
- * space, bidi controls (LRM, ALM, embeddings, isolates, overrides) are removed; a character keeps at most 4 combining marks and 12 code points
- * (emoji sequences and flags stay whole); at most 64 code points are kept, cut between characters.
- * Nothing left = `undefined` (no badge).
+ * count. A character (grapheme) that draws nothing is dropped: whitespace, default-ignorable
+ * characters (zero-width, bidi controls, soft hyphen, fillers, variation selectors, tag characters),
+ * control characters, unassigned code points, private use, lone surrogates, U+2800 and marks without a
+ * base; runs of whitespace become one space. Joiners and variation selectors that stand inside a
+ * visible character (emoji sequences, a base character plus joiner) stay, `a\u200Db` keeps its
+ * joiner; control, unassigned, private-use and surrogate code points go even there. Format characters
+ * that draw (the Arabic number signs) stay. A character keeps at most 4 combining marks and 12 code
+ * points (emoji sequences and flags stay whole); at most 64 code points are kept, cut between
+ * characters. Nothing left = `undefined` (no badge). Idempotent.
  */
 export function cleanBadge(raw: unknown): string | undefined {
   const text = badgeCharacters(raw).join('');
@@ -159,6 +219,7 @@ export function cleanBadge(raw: unknown): string | undefined {
 /**
  * What the pill shows: the text as `cleanBadge` would keep it (so at most 64 code points, 4 marks per
  * character), then at most `BADGE_MAX_CHARS` characters; a longer text is cut and ends with `…`.
+ * A space between characters counts as a character of the pill (`' a b c d'` gives `'a …'`).
  */
 export function clipBadge(text: string, max = BADGE_MAX_CHARS): string {
   const letters = badgeCharacters(text);

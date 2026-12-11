@@ -212,6 +212,7 @@ describe('cleanBadge', () => {
       '\u{1F468}\u{1F3FD}\u200D\u{1F469}\u{1F3FD}\u200D\u{1F467}\u{1F3FD}\u200D\u{1F466}\u{1F3FD}';
     const kiss = '\u{1F469}\u{1F3FD}\u200D\u2764\uFE0F\u200D\u{1F48B}\u200D\u{1F468}\u{1F3FE}';
     expect(Array.from(family).length).toBe(11);
+    expect(Array.from(kiss).length).toBe(10);
     for (const e of [family, kiss, `${family}${kiss}${family}`]) {
       expect(cleanBadge(e)).toBe(e);
       expect(clipBadge(e)).toBe(e);
@@ -220,6 +221,115 @@ describe('cleanBadge', () => {
   it('lets a finite number through as text', () => {
     expect(cleanBadge(7)).toBe('7');
     expect(cleanBadge(0)).toBe('0');
+  });
+});
+
+describe('cleanBadge: what draws nothing is defined once', () => {
+  const nothing = [
+    '\u0000',
+    '\u0007',
+    '\u001B',
+    '\u001F',
+    '\u007F',
+    '\u0085',
+    '\u009F',
+    '\uFFFE',
+    '\uFFFF',
+    '\u{10FFFF}',
+    '\u0378', // unassigned
+    '\uE000', // private use
+    '\u{F0000}',
+    '\uD800', // lone surrogates
+    '\uDC00',
+    '\u115F', // Hangul fillers
+    '\u1160',
+    '\u3164',
+    '\uFFA0',
+    '\u034F',
+    '\u2800',
+    '\u00AD',
+    '\u180E',
+    '\uFFF9',
+    '\u{E0001}',
+  ];
+  it('treats a text of only such characters as none (and an empty aria label with it)', () => {
+    for (const c of nothing) {
+      expect(cleanBadge(c), JSON.stringify(c)).toBeUndefined();
+      expect(cleanBadge(c.repeat(5))).toBeUndefined();
+      expect(cleanBadge(` ${c} `)).toBeUndefined();
+      expect(clipBadge(c)).toBe('');
+    }
+  });
+  it('drops them between visible characters', () => {
+    // U+034F and the tag characters are extending: after a visible character they stay with it
+    for (const c of nothing.filter((c) => c !== '\u034F' && c !== '\u{E0001}')) {
+      expect(cleanBadge(`a${c}b`), JSON.stringify(c)).toBe('ab');
+      expect(cleanBadge(`${c}7${c}`)).toBe('7');
+      expect(clipBadge(`${c}12${c}3${c}`)).toBe('123');
+    }
+    expect(cleanBadge('a\u0000b')).toBe('ab');
+  });
+  it('removes control, unassigned, private-use and surrogate code points even inside a character', () => {
+    expect(cleanBadge('a\u200D\u0000b')).toBe('a\u200Db');
+    expect(cleanBadge('\u{1F44B}\u200D\uE000')).toBe('\u{1F44B}');
+    expect(cleanBadge('\u0600\u0000\u0661')).toBe('\u0600\u0661');
+  });
+  it('keeps format characters that do draw: the Arabic number signs', () => {
+    for (const c of [
+      '\u0600',
+      '\u0601',
+      '\u0602',
+      '\u0603',
+      '\u0604',
+      '\u0605',
+      '\u06DD',
+      '\u070F',
+      '\u08E2',
+    ]) {
+      expect(cleanBadge(`${c}\u0661\u0662\u0663`), JSON.stringify(c)).toBe(
+        `${c}\u0661\u0662\u0663`,
+      );
+      expect(cleanBadge(`${c} \u0661`)).toBe(`${c} \u0661`);
+      expect(cleanBadge(c)).toBe(c);
+    }
+    // the sign and its digit are one character: three characters stay whole, five are cut
+    expect(clipBadge('\u0600\u0661\u0662\u0663')).toBe('\u0600\u0661\u0662\u0663');
+    expect(clipBadge('\u0600\u0661\u0662\u0663\u0664')).toBe('\u0600\u0661\u0662…');
+  });
+  it('keeps joiners and variation selectors that stand inside a visible character', () => {
+    expect(cleanBadge('a\u200Db')).toBe('a\u200Db');
+    expect(cleanBadge('\u2764\uFE0F')).toBe('\u2764\uFE0F');
+    // on their own they are gone
+    expect(cleanBadge('a \u200D b')).toBe('a b');
+    expect(cleanBadge('\u200D\uFE0F\u{E0067}')).toBeUndefined();
+  });
+  it('trims spaces that sit inside the first or last character (space + skin tone)', () => {
+    expect(cleanBadge(' \u{1F3FD}x')).toBe('\u{1F3FD}x');
+    expect(cleanBadge('x \u{1F3FD}')).toBe('x \u{1F3FD}');
+    expect(cleanBadge('\u0600 ')).toBe('\u0600');
+    expect(cleanBadge('  \u0600  ')).toBe('\u0600');
+    // a space that belongs to the character before a gap is not doubled
+    expect(cleanBadge('\u0600  a')).toBe('\u0600 a');
+    expect(clipBadge(' \u{1F3FD}x')).toBe('\u{1F3FD}x');
+  });
+  it('is idempotent where removing characters lets the rest grow together', () => {
+    for (const t of [
+      '\u1100\u2060\u1161',
+      '\u200D\u2060\u200D',
+      'a\u200D\u2060\u200D\u200Bb',
+      '\u1100\u00AD\u2060\u1161\u11A8',
+      '\u{1F468}\u200D\u2060\u{1F469}',
+    ]) {
+      const once = cleanBadge(t);
+      expect(cleanBadge(once), JSON.stringify(t)).toBe(once);
+      expect(clipBadge(once ?? '')).toBe(clipBadge(t));
+    }
+    expect(cleanBadge('\u1100\u2060\u1161')).toBe('\u1100\u1161');
+  });
+  it('counts spaces as characters of the pill', () => {
+    expect(clipBadge(' a b c d')).toBe('a …');
+    expect(clipBadge('a b')).toBe('a b');
+    expect(clipBadge('abc', 0)).toBe('a…');
   });
 });
 
@@ -403,6 +513,18 @@ describe('without Intl.Segmenter', () => {
       '\u200E-12',
       `a${'\u0301'.repeat(50)}`,
       '\u3164\u3164 5',
+      '\u0600\u0661\u0662\u0663',
+      '\u0600 \u0661',
+      '\u06DD1',
+      '\u0E01\u0E33',
+      '\u1100\u1161\u11A8x',
+      ' \u{1F3FD}x',
+      'a\u0000b',
+      'a\u200Dbcd',
+      '\u0600\u2060\u0661',
+      '\u0600\u0000\u0661',
+      '\uFFFE\uFFFF',
+      '\uD800a',
     ];
     const withSegmenter = texts.map((t) => [cleanBadge(t), clipBadge(t)]);
     vi.resetModules();
@@ -417,6 +539,17 @@ describe('without Intl.Segmenter', () => {
         '\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}',
       );
       expect(fallback.cleanBadge(`${'\u2800'.repeat(100)}x`)).toBe('x');
+      // prepended Arabic number signs stick to the next character, also with a space in between
+      expect(fallback.cleanBadge('\u0600\u0661\u0662\u0663')).toBe('\u0600\u0661\u0662\u0663');
+      expect(fallback.clipBadge('\u0600\u0661\u0662\u0663\u0664')).toBe('\u0600\u0661\u0662…');
+      expect(fallback.cleanBadge('\u0600 \u0661')).toBe('\u0600 \u0661');
+      // sara am and a Hangul syllable written as jamo count as one character each
+      expect(fallback.clipBadge('\u0E01\u0E33\u0E01\u0E33\u0E01\u0E33\u0E01\u0E33')).toBe(
+        '\u0E01\u0E33\u0E01\u0E33…',
+      );
+      expect(fallback.clipBadge('\u1100\u1161\u11A8'.repeat(4))).toBe(
+        '\u1100\u1161\u11A8'.repeat(2) + '…',
+      );
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();
