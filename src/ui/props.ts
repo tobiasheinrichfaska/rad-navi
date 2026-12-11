@@ -349,8 +349,9 @@ export interface WheelNavProps {
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
    * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are judged by the element they went to (the composed path), not by its host. The key is only
-   * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
-   * without the prop (or `false`) none is registered and nothing changes.
+   * cancelled (`preventDefault`) when it did something. One listener on `window` (the window React
+   * runs in: inside an iframe or a portal into another document the keys do not reach it), removed on
+   * unmount; without the prop (or `false`) none is registered and nothing changes.
    */
   readonly keyboardEscape?: boolean | undefined;
   /**
@@ -361,8 +362,8 @@ export interface WheelNavProps {
    * they act at once). Nothing happens, and the key keeps its own effect, where there is no such page
    * or area. The key is left alone in the same cases as `keyboardEscape`. The directions follow the
    * order of the tree, not the screen's writing direction (no mirroring for right-to-left).
-   * Screen readers in browse mode keep the arrows for themselves. One listener on `window`, removed
-   * on unmount; without the prop (or `false`) none is registered and nothing changes.
+   * Screen readers in browse mode keep the arrows for themselves. One listener on `window` (the
+   * window React runs in, as for `keyboardEscape`), removed on unmount; without the prop (or `false`) none is registered and nothing changes.
    */
   readonly keyboardArrows?: boolean | undefined;
   /** Texts; missing ones (and ones set to `undefined`) come from `DEFAULT_TEXTS`. */

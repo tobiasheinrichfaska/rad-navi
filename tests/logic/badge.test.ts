@@ -180,6 +180,18 @@ describe('cleanBadge', () => {
     for (const n of [200000, 400000])
       expectNoHang(() => cleanBadge(runs.join('').repeat(n / runs.length) + 'x'), `mixed ${n}`);
   });
+  it('does not hang on 900000 characters (30 s guard with room to spare)', () => {
+    // One more size, for the margin of the guard: a quadratic mutant (a loop of n * n / 4 simple steps in
+    // `cleanBadge` or in `clipBadge`; both end in `badgeCharacters`) took 21 to 34 s at 400000 characters,
+    // too little room over the 30 s limit (a 14 % reserve). At 900000 such mutants took 140 s and 150 s
+    // (4.7 and 5 times the limit, measured on a loaded machine); the linear code needs about 0.3 s.
+    // `textWidth` cannot be reached with a long text by the public API (`fitBadge` cuts the text with
+    // `clipBadge` first), so a quadratic mutant there is equivalent.
+    const n = 900000;
+    expectNoHang(() => cleanBadge('\u200B'.repeat(n)), 'cleanBadge 900000 zero-width spaces');
+    expectNoHang(() => clipBadge(`a${'\u0301'.repeat(n)}b`), 'clipBadge 900000 combining marks');
+    expectNoHang(() => cleanBadge(`a${' '.repeat(n)}b`), 'cleanBadge 900000 spaces');
+  });
   it('treats a text of only fillers that draw nothing as none and drops them next to visible text', () => {
     for (const v of [
       '\u3164',

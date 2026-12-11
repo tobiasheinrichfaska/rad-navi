@@ -236,19 +236,30 @@ test.describe('keyboard', () => {
     nav,
     page,
   }) => {
-    await nav.goto();
-    await nav.settled();
-    await tabToHub(nav, 'bottom');
-    await page.keyboard.press('Enter'); // assigns the page at the contact
+    // The click must fall inside the 500 ms window (`FLASH_MS`) that the assigning Enter starts: there
+    // a second tap on the hub is ignored (it would open the new shortcut and take the focus away).
+    // Frames are no clock, so the time is measured in the page: `before` is taken before the Enter,
+    // `after` after the click, so `after - before` is never shorter than the real gap; a run whose
+    // measured gap is 450 ms or more (a loaded machine) is repeated on a fresh page (as in hubs.spec.ts).
+    let gap = Infinity;
+    for (let attempt = 0; attempt < 8 && gap >= 450; attempt++) {
+      await nav.goto();
+      await nav.settled();
+      await tabToHub(nav, 'bottom');
+      const at = await nav.gearCentre('bottom');
+      const before = await nav.now();
+      await page.keyboard.press('Enter'); // assigns the page at the contact
+      await page.mouse.click(at.x, at.y); // a click on the focused hub, inside the window: ignored
+      gap = (await nav.now()) - before;
+    }
+    expect(gap, 'a click inside the 500 ms window after the assigning Enter').toBeLessThan(450);
     await expect(nav.hub('bottom')).toHaveAttribute(
       'aria-label',
       'Shortcut to Avocado (lower hub)',
     );
     await nav.quiet(5);
-    const at = await nav.gearCentre('bottom');
-    await page.mouse.click(at.x, at.y); // a click on the focused hub (the tap rule opens its page or not)
-    await nav.quiet(5);
     await expect(nav.hub('bottom')).toBeFocused();
+    await nav.expectOpen(false);
     for (const key of ['Backspace', 'Delete']) {
       await page.keyboard.press(key);
       await nav.quiet(5);
@@ -662,7 +673,5 @@ test.describe('keyboard', () => {
     expect(seen.style).toBe('solid');
     expect(seen.width).toBe('3px');
     expect(seen.shadow).not.toBe('none');
-    const shot = process.env['RAD_NAVI_FOCUS_SHOT']; // a look at it by hand: path of a PNG
-    if (shot) await page.locator('div[role="region"]').screenshot({ path: shot });
   });
 });

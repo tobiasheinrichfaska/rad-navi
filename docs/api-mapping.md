@@ -229,13 +229,14 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### position.ts (additions)
 
-| New                                             | Meaning                                                                                                                                                |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GripWheel.zone`                                | `'turn' \| 'piece'` (new field), `useGrip().busy()`                                                                                                    |
-| `useGrip().release()`, `useHubGrab().release()` | Drop a hold whose pointer can no longer report (the wheel view was left); true when one was held. `WheelNav` calls them on a view change               |
-| `useRingPath(…, startPage, initial)`            | New optional last argument `initial` (a `set` plan from `planGoTo`): the way and the stack the first `navigateTo` request leads to, taken as the start |
-| `useHubGrab({ onIdle })`                        | New optional callback: the window's blur or pointer cancel ended a grab without any other state change                                                 |
-| `Step`                                          | Now an alias of `RouteStep` (`route.ts`); same shape                                                                                                   |
+| New                                             | Meaning                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GripWheel.zone`                                | `'turn' \| 'piece'` (new field), `useGrip().busy()`                                                                                                                                                                                                                                                                         |
+| `useGrip().release()`, `useHubGrab().release()` | Drop a hold whose pointer can no longer report (the wheel view was left); true when one was held. `WheelNav` calls them on a view change (new, unreleased)                                                                                                                                                                  |
+| `useGrip(…, onIdle)`                            | New optional last argument: the window's blur or pointer cancel ended a hold without any other state change (new, unreleased)                                                                                                                                                                                               |
+| `useRingPath(…, startPage, initial)`            | New optional last argument `initial` (a `set` plan from `planGoTo`): the way and the stack the first `navigateTo` request leads to, taken as the start. The result also has a new member `goTo(plan)` that applies a `set` plan later (replaces the way, sets the position, counts the step and the page) (new, unreleased) |
+| `useHubGrab({ onIdle })`                        | New optional callback: the window's blur or pointer cancel ended a grab without any other state change (new, unreleased)                                                                                                                                                                                                    |
+| `Step`                                          | Now an alias of `RouteStep` (`route.ts`); same shape                                                                                                                                                                                                                                                                        |
 
 ### props.ts (additions: new `WheelNav` props and texts)
 
@@ -244,13 +245,13 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 | `WheelNav` props `shortcuts`, `onShortcutsChange`, `shortcutsStorageKey`                      | Start value, change callback, key for the package's own localStorage                                                                                                                                                                                                                                                |
 | `WheelTexts`: `shortcutFor`, `shortcutAssign`, `shortcutEmpty`, `shortcutDelete`              | New texts (English defaults); `shortcutAssign(name, hub?)` / `shortcutEmpty` label a hub whose tap assigns; `shortcutFor(name, hub?)` / `shortcutAssign` / `shortcutEmpty` get `'lower'` or `'upper'` as the optional hub (the defaults name it; `shortcutEmpty` may be a string or `(hub?) => string`; unreleased) |
 | `WheelNav` props `rememberKey`, `rememberStorage`                                             | Opt-in wiring: key and optional storage (default `browserStorage()`)                                                                                                                                                                                                                                                |
-| `WheelTexts.jumpToTargetNamed`                                                                | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`)                                                                                                                                                                                                             |
+| `WheelTexts.jumpToTargetNamed`                                                                | Label of the lower hub that jumps: contains the shown name (default `Jump to the suggested page: Name`; new, unreleased)                                                                                                                                                                                            |
 | `WheelTexts.shortcutAssigned`, `WheelTexts.shortcutRemoved`, `WheelTexts.shortcutRemovedFrom` | Announced in the status region when a hub shortcut is set / removed (new, unreleased; English defaults)                                                                                                                                                                                                             |
 | `WheelNav` prop `badge`, `WheelTexts.badged`                                                  | Counter pill on a ring piece; optional text `(name, badge) => label` (default `"name, badge"`)                                                                                                                                                                                                                      |
 
 ### badge.ts (counter pill on a ring piece)
 
-New, no old counterpart: `WheelNav` prop `badge?: (node) => string | undefined` draws a small upright pill on the
+New, unreleased (not in v0.2.0), no old counterpart: `WheelNav` prop `badge?: (node) => string | undefined` draws a small upright pill on the
 outer rim of a ring piece (pages above, areas below). `RingPiece.badge` and `Ring`'s `badgedLabel` are the UI side.
 
 | New                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -275,7 +276,7 @@ New, no old counterpart (the original kept the page in app code).
 
 ### scroll.ts
 
-New, no old counterpart (mouse wheel support).
+New, no old counterpart (mouse wheel support). `wheelSteps`, `PIXELS_PER_PAGE`, `turnAngle` and `DEAD_ZONE` are in v0.2.0; the rows marked unreleased are only on `main`.
 
 | New               | Meaning                                                                                                                                                                                                                                                                       |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -283,18 +284,18 @@ New, no old counterpart (mouse wheel support).
 | `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                                                                                                                                                                                  |
 | `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                                                                                                                                                                                |
 | `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                                                                                                                                                                                           |
-| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                                                                                                                                                                                 |
-| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                                                                                                                                                                                               |
-| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                                                                                                                                                                                           |
-| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page                                                                                                                                                                 |
-| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?                                                                                                                                                                    |
-| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                                                                                                                                                                                       |
-| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                                                                                                                                                                                     |
-| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                                                                                                                                                                                     |
+| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms (new, unreleased)                                                                                                                                                                               |
+| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count (new, unreleased)                                                                                                                                                                                             |
+| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser (new, unreleased)                                                                                                                                                                                         |
+| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page (new, unreleased)                                                                                                                                               |
+| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)? (new, unreleased)                                                                                                                                                  |
+| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up (new, unreleased)                                                                                                                                                                                     |
+| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way (new, unreleased)                                                                                                                                                                                   |
+| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick (new, unreleased)                                                                                                                                                                                   |
 
 ### route.ts, useNavigateTo.ts (navigation from outside)
 
-New, no old counterpart: `WheelNav` prop `navigateTo` (`{ node, nonce, force? }`, type `NavigateTo` in `props.ts`) shows a node
+New, unreleased (not in v0.2.0), no old counterpart: `WheelNav` prop `navigateTo` (`{ node, nonce, force? }`, type `NavigateTo` in `props.ts`) shows a node
 from the app's code. `force` skips the `canLeave` check (see leave.ts below).
 
 | New                                  | Meaning                                                                                                                                                                                                                                      |
@@ -307,7 +308,7 @@ from the app's code. `force` skips the `canLeave` check (see leave.ts below).
 
 ### leave.ts, useBackGesture (the "may I leave?" check)
 
-New, no old counterpart: `WheelNav` prop `canLeave` (`(change: { from, to }) => boolean | Promise<boolean>`, type `CanLeave`
+New, unreleased (not in v0.2.0), no old counterpart: `WheelNav` prop `canLeave` (`(change: { from, to }) => boolean | Promise<boolean>`, type `CanLeave`
 in `leave.ts`) is asked before an open page is left. `useBackGesture` takes an optional third argument, the guard.
 
 | New                            | Meaning                                                                                                                                             |
@@ -318,7 +319,7 @@ in `leave.ts`) is asked before an open page is left. `useBackGesture` takes an o
 
 ### keys.ts, useKeyboardNav.ts (the keyboard)
 
-New, no old counterpart: `WheelNav` props `keyboardEscape` and `keyboardArrows` (both `boolean`, off by default; without them no
+New, unreleased (not in v0.2.0), no old counterpart: `WheelNav` props `keyboardEscape` and `keyboardArrows` (both `boolean`, off by default; without them no
 listener is registered and nothing changes). `Frame` takes an optional `rootRef` (no markup of its own) and an optional `current` (`page`, default, or `location`: the `aria-current` value of the last path entry; `WheelNav` passes `location` on the wheel view).
 
 | New                                                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                    |

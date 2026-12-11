@@ -64,9 +64,13 @@ test.describe('navigateTo during a pointer gesture', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);
     await page.mouse.down(); // focuses the piece under it
+    const t = await nav.now();
     await page.keyboard.press('Enter'); // the keyboard opens the page while the mouse is down
     await nav.expectOpen(true);
     await page.mouse.up(); // lands on the page: the wheel never sees it
+    // The sheet is in the DOM from the start of the opening, but Esc is left alone while the
+    // transition (`OPEN_MS`, 260 ms) runs: wait real time, not frames, so that it is over.
+    await nav.untilElapsed(t, 700);
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
   });

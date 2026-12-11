@@ -71,6 +71,23 @@ export function useBackGesture(
     }
   }, [open]);
   useEffect(() => {
+    // Set up again with a page open (React 19.2 `<Activity mode="hidden">` cleans the effects up and
+    // runs them again on show; the state stays): a back that came while the listener was gone took
+    // the page's entry away without anyone noticing. The entry is missing when the history stands on
+    // the same url without the entry's state; push it again, so the next Back closes the page and
+    // Esc does not leave the app. Not while a pending own back owes the push (`pushWhenBack`), not on
+    // another url (a fragment step or the app's own navigation), and never when the entry is there
+    // (first mount, StrictMode's second run, a reload that reused the entry).
+    if (
+      entry.current &&
+      !ownBack.current &&
+      !pushWhenBack.current &&
+      !isEntryState(history.state) &&
+      location.href === entryHref.current
+    ) {
+      history.pushState(ENTRY, '');
+      entryKey.current = currentEntryKey(browserNavigation());
+    }
     const onBack = () => {
       if (ownBack.current) {
         ownBack.current = false;
