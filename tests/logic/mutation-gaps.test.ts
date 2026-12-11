@@ -89,20 +89,14 @@ describe('wheel.ts: gearPath', () => {
 });
 
 describe('wheel.ts: gearPath guard (audit wave 46)', () => {
+  // alone and first: a missing guard loops for ever (or runs out of memory) on Infinity, so the
+  // mutant fails here at once and clearly; the short timeout makes it fail instead of waiting
+  it('gives an empty path at once for Infinity', { timeout: 2000 }, () => {
+    expect(gearPath(Infinity, 30, 38)).toBe('');
+    expect(gearPath(-Infinity, 30, 38)).toBe('');
+  });
   it('gives an empty path, and returns at once, for a count that is no whole number from 1 to 1000', () => {
-    for (const teeth of [
-      0,
-      -1,
-      -12,
-      Number.NaN,
-      Infinity,
-      -Infinity,
-      2 ** 53,
-      1001,
-      2.5,
-      12.0000001,
-      Number.MIN_VALUE,
-    ])
+    for (const teeth of [0, -1, -12, Number.NaN, 2 ** 53, 1001, 2.5, 12.0000001, Number.MIN_VALUE])
       expect(gearPath(teeth, 30, 38), String(teeth)).toBe('');
   });
   it('keeps drawing every valid count (1 and 1000 included)', () => {

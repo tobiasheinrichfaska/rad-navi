@@ -23,7 +23,9 @@ npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 - **TypeScript:** the shipped `.d.ts` files import from `react`, so install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway).
 - **ESM only:** the `exports` map has only the `import` condition (besides `types`), no `require` or `default`, so `require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`. Use `import`.
 
-**Release state:** `v0.2.0` is the last tag and what the line above installs. `main` is ahead of it:
+### Release state
+
+`v0.2.0` is the last tag and what the line above installs. `main` is ahead of it:
 everything marked **(unreleased)** below, and the list under "Changes on main", is only on `main` and comes with the next
 tag (Tobias sets the tags; until then it is not installable by tag, only as
 `github:tobiasheinrichfaska/rad-navi` for the branch head).
@@ -199,7 +201,9 @@ root (or any distributing node), `areaNode(pages, id, name, pageIds)` an area wi
 node has an id that is unique in the tree: the id you give to an area or the root (`'home'`), and
 `<area id>/<page id>` for a page (`'home/today'`, built by `areaNode`; a page that stands in several
 areas has one node per area). The page id (`'today'`, the key in `pages`) is what `pageFor` gets; the
-node id is what `onOpenChange`, `startNode`, `navigateTo`, `shortcuts` and `rememberKey` use.
+node id is what `onOpenChange`, `startNode`, `navigateTo` and the entries of `shortcuts` use, and what
+`jumpTarget` returns; `startArea` takes the id of an area. `rememberKey` is not a node id but the key
+in the storage, under which the package keeps only the node id of the open page.
 
 `onOpenChange` runs in a React effect: a throw in it removes the whole tree (an error boundary of your
 app above `WheelNav` catches it; none inside the package does), so your callback must still not throw
@@ -230,7 +234,7 @@ pages of the top ring are stored and reopened. `rememberStorage` replaces localS
 remembered page only (the shortcuts use `shortcutsStorageKey`, i.e. localStorage, or your own store). Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
 
-**Navigate from your code (unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
+**Navigate from your code (optional, unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
@@ -348,7 +352,7 @@ export function Navigation() {
 }
 ```
 
-**Keyboard (optional, two props, unreleased):** both are off by default; without them no key listener is registered
+**Keyboard (optional, unreleased; two props):** both are off by default; without them no key listener is registered
 and nothing changes.
 
 - `keyboardEscape` makes Esc go back like the back gesture: it closes a view open inside the page
@@ -370,7 +374,7 @@ something that uses these keys itself: `input`, `textarea`, `select`, `contented
 (the full list is the exported `KEY_OWNERS`),
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
-something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
+something matching the `WheelNav` prop `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (see "Known limits": right-to-left is not mirrored); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
@@ -424,8 +428,8 @@ export function Navigation() {
   palette of nine colours (`areaColor`, `colorOf`) in the order of the areas in the tree, and the
   fields below an area its colour a little darker each. The names on the rings are white text on
   them (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
-  WCAG 4.5:1 for several colours (about 3.4 to 4.2:1 worst case, a planned piece about 1.8 to 2.4:1;
-  dark mode 5.4 to 13:1). That is the package's behaviour, a documented limitation, not something an
+  WCAG 4.5:1 for several colours (about 3.4 to 4.3:1 worst case, a planned piece about 1.8 to 2.4:1;
+  dark mode 5.3 to 13:1). That is the package's behaviour, a documented limitation, not something an
   app can fix by passing darker colours. Only the focus contour and the badge contrast are checked by
   the package's tests.
 - **Scrolling and corners.** On an open page the scroll wheel over the neighbour button row, the path
