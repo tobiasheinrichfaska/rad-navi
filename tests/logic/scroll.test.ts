@@ -185,3 +185,16 @@ describe('wheelIsSideways', () => {
     expect(wheelIsSideways({ deltaX: 0, deltaY: 120 })).toBe(false); // old callers: unchanged
   });
 });
+
+describe('wheelSteps: absurd deltas', () => {
+  it('clamps the pages per event and ignores non-finite deltas', () => {
+    for (const mode of [0, 1]) {
+      expect(wheelSteps(0, 1e300, mode)).toEqual({ steps: 100, rest: 0 });
+      expect(wheelSteps(0, -1e300, mode)).toEqual({ steps: -100, rest: 0 });
+    }
+    expect(wheelSteps(0, Infinity, 0).steps).toBe(0);
+    expect(wheelSteps(0, -Infinity, 1).steps).toBe(0);
+    expect(wheelSteps(0, NaN, 0).steps).toBe(0);
+    expect(wheelSteps(30, 1e300, 0).rest).toBe(0);
+  });
+});
