@@ -27,6 +27,11 @@ function characters(text: string): string[] {
   return Array.from(segmenter.segment(text), (s) => s.segment);
 }
 
+/** Whitespace or a zero-width character (U+200B–U+200D, U+2060, U+FEFF): cut at the edges of a badge. */
+function isEdgeBlank(char: string): boolean {
+  return /^[\s\u200B-\u200D\u2060\uFEFF]$/.test(char);
+}
+
 /**
  * The text the app gave, made safe: only strings (and finite numbers) count, whitespace is trimmed
  * and runs of it (line breaks, tabs) become one space; nothing left = no badge. Invisible format
@@ -38,9 +43,13 @@ export function cleanBadge(raw: unknown): string | undefined {
   const text =
     typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? `${raw}` : '';
   if (!/[^\s\p{Cf}]/u.test(text)) return undefined;
-  const clean = text
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s\u200B-\u200D\u2060\uFEFF]+|[\s\u200B-\u200D\u2060\uFEFF]+$/g, '');
+  const folded = text.replace(/\s+/g, ' ');
+  // edges cut by a linear scan (no regex backtracking on long runs of zero-width characters)
+  let start = 0;
+  let end = folded.length;
+  while (start < end && isEdgeBlank(folded[start]!)) start++;
+  while (end > start && isEdgeBlank(folded[end - 1]!)) end--;
+  const clean = folded.slice(start, end);
   return clean === '' ? undefined : clean;
 }
 

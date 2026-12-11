@@ -55,6 +55,18 @@ describe('cleanBadge', () => {
     const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
     expect(cleanBadge(england)).toBe(england);
   });
+  it('stays fast on very long runs of zero-width characters (no quadratic regex)', () => {
+    const zw = '\u200B'.repeat(200000);
+    const mix = '\u200B \u2060\uFEFF\t'.repeat(50000);
+    const t = performance.now();
+    expect(cleanBadge(`${zw}x`)).toBe('x');
+    expect(cleanBadge(`${zw}x${zw}`)).toBe('x');
+    expect(cleanBadge(`${mix}x${mix}`)).toBe('x');
+    expect(cleanBadge(`${zw}x${zw}y`)).toBe(`x${zw}y`);
+    expect(cleanBadge(zw)).toBeUndefined();
+    expect(cleanBadge(mix)).toBeUndefined();
+    expect(performance.now() - t).toBeLessThan(1000);
+  });
   it('lets a finite number through as text', () => {
     expect(cleanBadge(7)).toBe('7');
     expect(cleanBadge(0)).toBe('0');
