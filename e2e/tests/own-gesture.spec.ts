@@ -15,6 +15,35 @@ test.describe('own gesture: swipe', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
+  test('a two-finger sweep on plain page content is no page swipe (the control case moves the page)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&start=a/a2');
+    const box = await page.getByTestId('plain').boundingBox();
+    const y = box!.y + 20;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                { id: 1, x: box!.x + 280 + dx, y },
+                { id: 2, x: box!.x + 240 + dx, y: y + 10 },
+              ],
+      });
+    await touch('touchStart');
+    for (let i = 1; i <= 8; i++) await touch('touchMove', -(220 * i) / 8);
+    await touch('touchEnd');
+    await cdp.detach();
+    await nav.quiet(30);
+    await expect(nav.sheet).toContainText('Page Apricot'); // a one-finger sweep this far shows Avocado
+    await touchDrag(page, { x: box!.x + 280, y }, { x: box!.x + 60, y });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   for (const [name, id] of [
     ['a box that scrolls sideways', 'scroller'],
     ['a canvas', 'canvas'],

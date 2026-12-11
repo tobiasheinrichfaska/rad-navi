@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HubShortcuts } from '../../src/logic/shortcuts.ts';
 import type { NavNode, PageInfo } from '../../src/logic/tree.ts';
+import { mergeTexts, DEFAULT_TEXTS, type WheelNavProps } from '../../src/ui/props.ts';
 
 describe('optional fields of the public types', () => {
   it('accept an explicit undefined (compile-time; the values only keep the file from being empty)', () => {
@@ -25,5 +26,15 @@ describe('optional fields of the public types', () => {
       undefined,
       undefined,
     ]);
+  });
+
+  it('accept an explicit undefined in `texts` and `mergeTexts` (compile-time; runtime keeps the default)', () => {
+    const cond = Math.random() > 2;
+    const neighbour = cond ? (name: string) => name : undefined;
+    // Mutation: change `texts` in `WheelNavProps` back to `Partial<WheelTexts>` and `tsc --noEmit` fails (TS2375).
+    const props: Pick<WheelNavProps, 'texts'> = { texts: { neighbour } };
+    const none: Pick<WheelNavProps, 'texts'> = { texts: undefined };
+    expect(mergeTexts(props.texts).neighbour).toBe(DEFAULT_TEXTS.neighbour);
+    expect(mergeTexts(none.texts).neighbour).toBe(DEFAULT_TEXTS.neighbour);
   });
 });

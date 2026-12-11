@@ -194,6 +194,34 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
+  it('a popstate while no page is open does nothing: no back(), no guard question, no new entry', async () => {
+    const guard = vi.fn();
+    const { b, back } = setup(nav, guard);
+    const len = b.entries.length;
+    b.pop(); // the wheel is showing, the app navigates (a router, a fragment link)
+    b.hash('x');
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    expect(guard).not.toHaveBeenCalled();
+    expect(b.entries.length).toBe(len + 1); // only the app's own hash entry: the hook pushed nothing
+  });
+
+  it('after the page closed by the back gesture a further popstate does not close again', async () => {
+    const { b, back, setOpen } = setup(nav);
+    setOpen('a');
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    setOpen(null); // the app closes the page for its part: the hook's own back is done here
+    await tick();
+    const len = b.entries.length;
+    b.pop();
+    b.pop();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(b.entries.length).toBe(len);
+  });
+
   it('closing in the app takes the entry away and its popstate is ignored', async () => {
     const { b, back, setOpen } = setup(nav);
     const idx = b.idx;

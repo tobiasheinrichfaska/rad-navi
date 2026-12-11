@@ -327,17 +327,117 @@ test.describe('keyboard', () => {
     nav,
   }) => {
     await nav.goto();
-    const prevented = (key: string) =>
-      nav.piece('Almond').evaluate((el, k) => {
-        const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
-        el.dispatchEvent(e);
-        return e.defaultPrevented;
-      }, key);
+    const prevented = (key: string, repeat = false) =>
+      nav.piece('Almond').evaluate(
+        (el, [k, r]) => {
+          const e = new KeyboardEvent('keydown', {
+            key: k as string,
+            repeat: r as boolean,
+            bubbles: true,
+            cancelable: true,
+          });
+          el.dispatchEvent(e);
+          return e.defaultPrevented;
+        },
+        [key, repeat] as const,
+      );
     expect(await prevented('a')).toBe(false);
     await nav.quiet();
     await nav.expectOpen(false);
-    expect(await prevented(' ')).toBe(true);
+    // a held key repeats keydown: it must not scroll either (Space), but it opens nothing
+    expect(await prevented(' ', true)).toBe(true);
+    expect(await prevented('Enter', true)).toBe(true);
     await nav.quiet();
+    await nav.expectOpen(false);
+    expect(await prevented('Enter')).toBe(true);
+    await nav.quiet();
+    await nav.expectOpen(true);
+  });
+
+  test('Space on a piece is default-prevented too', async ({ nav }) => {
+    await nav.goto();
+    const spacePrevented = await nav.piece('Almond').evaluate((el) => {
+      const e = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(spacePrevented).toBe(true);
+    await nav.quiet();
+    await nav.expectOpen(true);
+  });
+
+  test('the keys of a hub are default-prevented, and a held one acts once (repeat: true does nothing)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await tabToHub(nav, 'top');
+    const empty = 'Set shortcut to Avocado (upper hub)';
+    const set = 'Shortcut to Avocado (upper hub)';
+    const hub = nav.hub('top');
+    const prevented = (key: string, init: { repeat?: boolean; shiftKey?: boolean } = {}) =>
+      hub.evaluate(
+        (el, [k, i]) => {
+          const e = new KeyboardEvent('keydown', {
+            key: k as string,
+            ...(i as object),
+            bubbles: true,
+            cancelable: true,
+          });
+          el.dispatchEvent(e);
+          return e.defaultPrevented;
+        },
+        [key, init] as const,
+      );
+    expect(await prevented('a')).toBe(false);
+    // held keys on an empty hub: scroll is still cancelled, but nothing is assigned
+    for (const [key, init] of [
+      ['Enter', { repeat: true }],
+      [' ', { repeat: true }],
+      ['Enter', { repeat: true, shiftKey: true }],
+    ] as const) {
+      expect(await prevented(key, init), `${key} ${JSON.stringify(init)}`).toBe(true);
+    }
+    await nav.quiet(10);
+    await expect(hub).toHaveAttribute('aria-label', empty);
+    // a fresh Space assigns (the same branch as Enter)
+    expect(await prevented(' ')).toBe(true);
+    await expect(hub).toHaveAttribute('aria-label', set);
+    // a held Delete / Backspace does not remove ...
+    expect(await prevented('Delete', { repeat: true })).toBe(true);
+    expect(await prevented('Backspace', { repeat: true })).toBe(true);
+    await nav.quiet(10);
+    await expect(hub).toHaveAttribute('aria-label', set);
+    // ... a fresh one does, and both are cancelled
+    expect(await prevented('Delete')).toBe(true);
+    await expect(hub).toHaveAttribute('aria-label', empty);
+    expect(await prevented('Enter')).toBe(true);
+    await expect(hub).toHaveAttribute('aria-label', set);
+    expect(await prevented('Backspace')).toBe(true);
+    await expect(hub).toHaveAttribute('aria-label', empty);
+    expect(await prevented('Enter', { shiftKey: true })).toBe(true);
+    await expect(hub).toHaveAttribute('aria-label', set);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    await nav.expectOpen(false);
+  });
+
+  test('a click event with detail 0 (assistive technology) on a hub acts as a tap, a click event of a mouse does not act twice', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    const hub = nav.hub('bottom');
+    const empty = 'Set shortcut to Avocado (lower hub)';
+    await expect(hub).toHaveAttribute('aria-label', empty);
+    // a click that comes after a real pointer tap has detail >= 1 and is that tap's echo: no action
+    await hub.dispatchEvent('click', { detail: 1 });
+    await nav.quiet(10);
+    await expect(hub).toHaveAttribute('aria-label', empty);
+    // the same event an assistive technology sends (detail 0) is the tap itself
+    await hub.dispatchEvent('click', { detail: 0 });
+    await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
+    await nav.expectOpen(false);
+    await nav.quiet(40); // the assign window of the hub (500 ms) is over
+    await hub.dispatchEvent('click', { detail: 0 });
     await nav.expectOpen(true);
   });
 
