@@ -379,7 +379,7 @@ dark mode 5.4 to 13:1). Pick darker area and page colours for light mode if you 
 focus contour and the badge contrast are checked by the package's tests.
 On an open page the scroll wheel over the neighbour button row, the path bar and the small wheel
 scrolls the document behind (only the page scroller contains it; the navigation takes the wheel only
-on the wheels themselves). On a `fullHeight` page the small wheel (84 x 84 px, 14 px from the right and bottom
+on the wheels themselves). On a `fullHeight` page the small wheel (84 × 84 px, 14 px from the right and bottom
 edges) lies on top of the page and no room is reserved for it: keep that corner free (a send button
 at the bottom right would be covered). The wheel view blocks pinch zoom (`touch-action: none` on its
 SVG, so a finger can turn the wheels); the open page allows it. In landscape on a small phone
