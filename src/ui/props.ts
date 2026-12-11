@@ -295,7 +295,8 @@ export interface WheelNavProps {
   /**
    * A short text per node shown as a small upright pill on the outer rim of its ring piece (pages
    * above, areas below), for example a count of open items: `(node) => count > 0 ? String(count) : undefined`.
-   * `undefined` or an empty text = no badge. The pill shows at most 3 characters (graphemes: a flag or a
+   * `undefined`, an empty text or one that draws nothing (see `cleanBadge`) = no badge; icon-font glyphs
+   * (private use) are dropped; use real characters or emoji. The pill shows at most 3 characters (graphemes: a flag or a
    * family emoji counts as one; longer: cut, ending with `…`); the cleaned text (at most 64 code points) always goes into the piece's screen reader label (`WheelTexts.badged`),
    * also where the piece is too narrow for a pill. The pill takes no taps. The function runs on every
    * render of the wheels (also while they turn): keep it cheap and pure, and give it the app's current

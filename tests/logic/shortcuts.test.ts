@@ -114,7 +114,7 @@ describe('shortcuts: the text form (restart survival)', () => {
       '{"v":1,"top":"a","extra":1}',
       '{"v":1,"__proto__":{"top":"a"}}',
       `{"v":1,"top":"${'x'.repeat(1000)}"}`,
-      '\u0000￿',
+      '\u0000\uFFFF',
     ];
     for (const text of bad) expect(parseShortcuts(text), String(text)).toEqual({});
     // an invalid hub is dropped on its own; the valid one stays
