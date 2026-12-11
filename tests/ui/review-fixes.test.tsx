@@ -45,11 +45,19 @@ describe('non-primary mouse buttons', () => {
     for (const [type, button] of [
       ['mouse', 0],
       ['touch', 0],
-      ['pen', 2],
+      ['pen', 0],
       ['touch', -1],
     ] as const) {
       const { m } = machine();
       expect(m.down(grab(type, button))).toBe(true);
+    }
+  });
+  it('a pen barrel button (2), eraser (5) or middle button (1) is no tap or grab; the pen tip (0) is', () => {
+    for (const button of [1, 2, 5]) {
+      const { m, log } = machine();
+      expect(m.down(grab('pen', button))).toBe(false);
+      expect(m.held()).toBe(false);
+      expect(log).toEqual([]);
     }
   });
   it('a mouse press with Ctrl is no tap or grab (macOS Ctrl+click is a secondary click); touch and pen are not affected', () => {

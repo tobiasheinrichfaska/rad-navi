@@ -8,7 +8,7 @@
 /** What the app says about one page. `planned` = does not exist yet (shown as a placeholder). */
 export interface PageInfo {
   readonly name: string;
-  readonly planned?: true;
+  readonly planned?: true | undefined;
 }
 
 /** The app's pages by page id (plain strings chosen by the app). */
@@ -18,10 +18,10 @@ export type PageTable = Readonly<Record<string, PageInfo>>;
 export interface NavNode {
   readonly id: string;
   readonly name: string;
-  readonly children?: readonly NavNode[];
+  readonly children?: readonly NavNode[] | undefined;
   /** Page id, for a leaf. Must not be empty (`''` counts as no page). */
-  readonly page?: string;
-  readonly planned?: true;
+  readonly page?: string | undefined;
+  readonly planned?: true | undefined;
 }
 
 /** A distributing node; it is planned only when everything below it is. */

@@ -37,14 +37,14 @@ export function Frame({
   onJump: (index: number) => void;
   /** One short line at the right of the way (for example a sync in the background). */
   status?: string | undefined;
-  texts?: Pick<WheelTexts, 'navigation' | 'path'>;
+  texts?: Pick<WheelTexts, 'navigation' | 'path'> | undefined;
   /** Gets the outer element (no markup of its own; the keyboard hook asks whether a key went inside). */
   rootRef?: Ref<HTMLDivElement> | undefined;
   /**
    * What the last entry of the way is for a screen reader: `page` (a page is open, default) or
    * `location` (the wheels are shown, no page is open: the entry is where the wheels are, not a page).
    */
-  current?: 'page' | 'location';
+  current?: 'page' | 'location' | undefined;
   children: ReactNode;
 }) {
   const f = surfaces(useDark());
@@ -171,7 +171,7 @@ export function Placeholder({
 }: {
   node: NavNode;
   color: string;
-  texts?: Pick<WheelTexts, 'placeholder' | 'placeholderPlanned'>;
+  texts?: Pick<WheelTexts, 'placeholder' | 'placeholderPlanned'> | undefined;
 }) {
   return (
     <div

@@ -41,16 +41,16 @@ export interface RingPiece {
   readonly node: NavNode;
   readonly wedge: Wedge;
   readonly color: string;
-  readonly opacity?: number;
+  readonly opacity?: number | undefined;
   /** Opacity of the name (0 hides it). */
-  readonly labelOpacity?: number;
-  readonly marked?: boolean;
+  readonly labelOpacity?: number | undefined;
+  readonly marked?: boolean | undefined;
   /** Name for screen readers when the piece's name alone is ambiguous (a page in two areas). */
-  readonly label?: string;
+  readonly label?: string | undefined;
   /** The app's badge text for this piece (full, as given); the pill shows it cut, the label in full. */
   readonly badge?: string | undefined;
   /** Keyboard and screen readers open it (pointer taps go through the wheel). */
-  readonly choose?: () => void;
+  readonly choose?: (() => void) | undefined;
 }
 
 /**
@@ -77,13 +77,13 @@ export function Ring({
   outer: number;
   baseFont: number;
   /** Fill opacity of the pieces: below 1 something behind the ring shows through. */
-  seeThrough?: number;
-  plannedLabel?: string;
+  seeThrough?: number | undefined;
+  plannedLabel?: string | undefined;
   /** Label of a piece with a badge: (name, badge); default `DEFAULT_TEXTS.badged`. */
   badgedLabel?: ((name: string, badge: string) => string) | undefined;
   surfaces: Surfaces;
   /** Start value of the keyboard-focused piece (for rendering checks). */
-  initialFocusedId?: string;
+  initialFocusedId?: string | undefined;
 }) {
   // the focused piece's contour is drawn after all pieces, so no neighbour covers it
   const [focusedId, setFocusedId] = useState<string | undefined>(initialFocusedId);

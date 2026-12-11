@@ -35,8 +35,8 @@ export interface ZoneGeometry {
   readonly innerTop: number;
   readonly innerBottom: number;
   /** Size of the drawing; points outside it belong to no zone. Without it everything is inside. */
-  readonly width?: number;
-  readonly height?: number;
+  readonly width?: number | undefined;
+  readonly height?: number | undefined;
 }
 
 export type Zone =
@@ -45,7 +45,7 @@ export type Zone =
       readonly zone: 'turn';
       readonly wheel: Hub | 'behind';
       /** The gear behind that is turned (only with `wheel: 'behind'`). */
-      readonly gear?: GearName;
+      readonly gear?: GearName | undefined;
     }
   | { readonly zone: 'piece'; readonly wheel: Hub }
   | { readonly zone: 'none' };
@@ -66,14 +66,19 @@ export const TURN_SLOP = 2;
 /**
  * Does this press count? A mouse only with its primary button and without Ctrl (on macOS Ctrl+click
  * is a secondary click: it arrives as button 0 with `ctrlKey`, then the context menu opens and no
- * reliable pointer-up follows, which would leave a grip or hub hold busy); touch and pen always.
+ * reliable pointer-up follows, which would leave a grip or hub hold busy). A pen only with its tip
+ * (button 0): the barrel button (2, a right click: `contextmenu` follows) and the eraser (5) are not a
+ * tap; Ctrl does not matter for a pen (a pen has no Ctrl+click convention, the modifier is the keyboard's).
+ * Touch always counts (its `button` is always 0).
  */
 export function isPrimaryPress(e: {
   readonly pointerType: string;
-  readonly button?: number;
-  readonly ctrlKey?: boolean;
+  readonly button?: number | undefined;
+  readonly ctrlKey?: boolean | undefined;
 }): boolean {
-  return e.pointerType !== 'mouse' || ((e.button ?? 0) === 0 && e.ctrlKey !== true);
+  if (e.pointerType === 'mouse') return (e.button ?? 0) === 0 && e.ctrlKey !== true;
+  if (e.pointerType === 'pen') return (e.button ?? 0) === 0;
+  return true;
 }
 
 /**
@@ -84,9 +89,9 @@ export function isPrimaryPress(e: {
  */
 export function isHubKeyUse(e: {
   readonly key: string;
-  readonly ctrlKey?: boolean;
-  readonly altKey?: boolean;
-  readonly metaKey?: boolean;
+  readonly ctrlKey?: boolean | undefined;
+  readonly altKey?: boolean | undefined;
+  readonly metaKey?: boolean | undefined;
 }): boolean {
   if (e.ctrlKey || e.altKey || e.metaKey) return false;
   return !['Delete', 'Backspace', 'Shift', 'AltGraph', 'CapsLock'].includes(e.key);

@@ -19,7 +19,7 @@ export function MiniWheel({
   parent: NavNode;
   here: NavNode;
   onBack: () => void;
-  texts?: Pick<WheelTexts, 'backTo'>;
+  texts?: Pick<WheelTexts, 'backTo'> | undefined;
 }) {
   const f = surfaces(useDark());
   const children = parent.children ?? [];

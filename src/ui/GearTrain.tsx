@@ -29,7 +29,7 @@ function GearShape({
   color: string;
   edge: string;
   axle: string;
-  opacity?: number;
+  opacity?: number | undefined;
 }) {
   const tip = tipRadius(gear, module);
   const root = rootRadius(gear, module);

@@ -15,7 +15,7 @@ export function useHubGrab(options: {
   onTap: (hub: Hub) => void;
   onDrop: (hub: Hub, x: number, y: number) => void;
   /** The window ended a grab (blur, a pointer cancel that did not reach the wheel): nothing else changed. */
-  onIdle?: () => void;
+  onIdle?: (() => void) | undefined;
 }) {
   const [drag, setDrag] = useState<HubDrag | null>(null);
   const target = useRef<SVGSVGElement | null>(null);
