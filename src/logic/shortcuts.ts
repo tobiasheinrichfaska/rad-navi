@@ -81,7 +81,10 @@ export function cleanShortcuts(value: unknown): HubShortcuts {
   for (const key of Object.keys(record)) {
     if (key !== 'top' && key !== 'bottom') return {};
   }
-  const { top, bottom } = record;
+  // own properties only: an inherited `top`/`bottom` (prototype) is no shortcut
+  const own = (key: string): unknown => (Object.hasOwn(record, key) ? record[key] : undefined);
+  const top = own('top');
+  const bottom = own('bottom');
   // each hub on its own: an invalid one is left out, the other stays
   return {
     ...(validId(top) ? { top } : {}),

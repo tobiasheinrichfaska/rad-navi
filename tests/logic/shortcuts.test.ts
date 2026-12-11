@@ -130,6 +130,15 @@ describe('shortcuts: the text form (restart survival)', () => {
     expect(cleanShortcuts('x')).toEqual({});
     expect(cleanShortcuts([])).toEqual({});
   });
+
+  it('reads own properties only (an inherited top or bottom is no shortcut)', () => {
+    expect(cleanShortcuts(Object.create({ top: 'inh' }))).toEqual({});
+    expect(cleanShortcuts(Object.create({ top: 'inh', bottom: 'inh2' }))).toEqual({});
+    expect(serializeShortcuts(Object.create({ top: 'inh' }))).toBe('{"v":1}');
+    const mixed = Object.create({ bottom: 'inh' }) as Record<string, unknown>;
+    mixed.top = 'own';
+    expect(cleanShortcuts(mixed)).toEqual({ top: 'own' });
+  });
 });
 
 describe('shortcuts: the storage wrapper (no DOM needed)', () => {
