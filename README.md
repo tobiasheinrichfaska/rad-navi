@@ -367,7 +367,7 @@ Router import it from a client component (a file that starts with `'use client'`
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing; measured in Chromium
 with real clicks on the upper hub's hit zone, whose radius is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport
-leaves about 11 px of it inside the wheel area, 360×520 about 10 px, 390×664 about 41 px; it is
+leaves about 11 px of it inside the wheel area, 360×520 about 10 px (measured 0..9, computed 9.8), 390×664 about 41 px; it is
 whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel area is the
 viewport minus the 40 px path bar above it) the upper hub lies mostly or wholly above the screen
 and is hard or impossible to tap or grab by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus
