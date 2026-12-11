@@ -205,15 +205,15 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 
 ### shortcuts.ts
 
-| New                                                      | Meaning                                                                |
-| -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `HubShortcuts`                                           | `{ top?: string; bottom?: string }` node ids                           |
-| `assign`, `clear`, `isEmpty`                             | Pure changes of the shortcuts                                          |
-| `resolveShortcut`                                        | Index of the shortcut's page in a layout, or none (unset / stale)      |
-| `serializeShortcuts`, `parseShortcuts`, `cleanShortcuts` | Versioned JSON text form; strict, garbage gives `{}`                   |
-| `loadShortcuts`, `saveShortcuts`, `StorageLike`          | Storage wrapper over an injected storage (try/catch inside)            |
-| `fitLabel`                                               | A name fitted to a hub (shrunk, then cut)                              |
-| `hubTapAction`, `HubTapAction`                           | Tap chain of a hub: `'shortcut'`, else `'old'` action, else `'assign'` |
+| New                                                      | Meaning                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `HubShortcuts`                                           | `{ readonly top?: string \| undefined; readonly bottom?: string \| undefined }` node ids |
+| `assign`, `clear`, `isEmpty`                             | Pure changes of the shortcuts                                                            |
+| `resolveShortcut`                                        | Index of the shortcut's page in a layout, or none (unset / stale)                        |
+| `serializeShortcuts`, `parseShortcuts`, `cleanShortcuts` | Versioned JSON text form; strict, garbage gives `{}`                                     |
+| `loadShortcuts`, `saveShortcuts`, `StorageLike`          | Storage wrapper over an injected storage (try/catch inside)                              |
+| `fitLabel`                                               | A name fitted to a hub (shrunk, then cut)                                                |
+| `hubTapAction`, `HubTapAction`                           | Tap chain of a hub: `'shortcut'`, else `'old'` action, else `'assign'`                   |
 
 ### Hub shortcuts, UI (useShortcuts.ts, useHubGrab.ts, GearTrain.tsx)
 
@@ -277,20 +277,20 @@ New, no old counterpart (the original kept the page in app code).
 
 New, no old counterpart (mouse wheel support).
 
-| New               | Meaning                                                                                                                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up; page mode (`deltaMode` 2) is at most one page, any other event at most `MAX_STEPS_PER_EVENT` = 100 pages; that constant is internal, not exported) |
-| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                                                                                                                                      |
-| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                                                                                                                                    |
-| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                                                                                                                                               |
-| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                                                                                                                                     |
-| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                                                                                                                                                   |
-| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                                                                                                                                               |
-| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page                                                                                                                     |
-| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?                                                                                                                        |
-| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                                                                                                                                           |
-| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                                                                                                                                         |
-| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                                                                                                                                         |
+| New               | Meaning                                                                                                                                                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wheelSteps`      | Mouse wheel delta to whole pages (a notch is one page, touchpad deltas add up; page mode (`deltaMode` 2) is at most one page, any other event at most `MAX_STEPS_PER_EVENT` = 100 pages; that constant is exported from `src/logic/scroll.ts` but not from the package entry) |
+| `PIXELS_PER_PAGE` | Touchpad delta that counts as one page (100)                                                                                                                                                                                                                                  |
+| `turnAngle`       | Turn for a number of pages; direction by the pointer's side of the middle line                                                                                                                                                                                                |
+| `DEAD_ZONE`       | Width in px around the vertical middle line where nothing turns (6)                                                                                                                                                                                                           |
+| `restAfter`       | Leftover wheel travel to carry on: kept, or dropped after a pause over 400 ms                                                                                                                                                                                                 |
+| `WHEEL_PAUSE_MS`  | The pause (400 ms) after which `restAfter` starts a fresh count                                                                                                                                                                                                               |
+| `wheelIsZoom`     | Ctrl/Meta+wheel (browser zoom, touchpad pinch): left to the browser                                                                                                                                                                                                           |
+| `wheelIsSideways` | A mostly horizontal wheel event (`abs(deltaX) > abs(deltaY)`), or any event with Shift held: left to the page                                                                                                                                                                 |
+| `wheelIsTaken`    | Does the wheel under the pointer take this event (no `preventDefault` for `deltaY` 0 or in the dead zone)?                                                                                                                                                                    |
+| `followsQuickly`  | Does a notch follow the previous one within `QUICK_MS`? Then it adds up                                                                                                                                                                                                       |
+| `QUICK_MS`        | Notches closer together than this (250 ms) add up to the place on its way                                                                                                                                                                                                     |
+| `NO_NOTCH_YET`    | The "no earlier notch" time (`-Infinity`): the first notch is never quick                                                                                                                                                                                                     |
 
 ### route.ts, useNavigateTo.ts (navigation from outside)
 

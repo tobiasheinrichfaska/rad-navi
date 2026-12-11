@@ -365,11 +365,12 @@ export function Navigation() {
 `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only. The package has no `'use client'` directive: in the Next.js App
 Router import it from a client component (a file that starts with `'use client'`).
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
-On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing:
-375×553 leaves 1 px of the upper hub's 64 px hit zone, 390×664 25 px, only a full 390×844 shows all
-of it; these are sizes of the wheel area, the viewport minus the 40 px path bar above it) the upper
-hub lies mostly or wholly above the screen and cannot be tapped or grabbed by touch (the keyboard
-still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus
+On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing; measured in Chromium
+with real clicks on the upper hub's hit zone, whose radius is about 39 to 50 px: a 375×553 viewport
+leaves about 11 px of it inside the wheel area, 360×520 about 10 px, 390×664 about 41 px; it is
+whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel area is the
+viewport minus the 40 px path bar above it) the upper hub lies mostly or wholly above the screen
+and is hard or impossible to tap or grab by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus
 styles are blocked and the keyboard focus contour disappears; see the known limitations in CLAUDE.md.
 Colours are your app's decision: the names on the rings are white text on the area and page colours
 you pass (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
@@ -384,6 +385,9 @@ at the bottom right would be covered). The wheel view blocks pinch zoom (`touch-
 SVG, so a finger can turn the wheels); the open page allows it. In landscape on a small phone
 (a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
 overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
+On a viewport shorter than about 242 px (wheel area under about 202 px, e.g. an open on-screen
+keyboard or a very short iframe) no page can be opened by touch, mouse or keyboard, only areas
+are reachable; nothing crashes.
 `engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or later gets
 an `EBADENGINE` warning when it installs by Git tag (an error only with `engine-strict`).
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).

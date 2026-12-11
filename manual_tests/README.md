@@ -21,7 +21,7 @@ dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtes
 | MT-03 Hell/Dunkel          | Hintergrund folgt dem Schema (auch beim Umschalten), Seite bleibt auf hellem Blatt                                                                                                                                                                                       | Lesbarkeit, Kopie und Hervorhebung am Gerät, Safari-Tipp-Kasten                                                          |
 | MT-04 Reduzierte Bewegung  | Öffnen/Schließen ohne Animation, kein Aufleuchten der Nabe                                                                                                                                                                                                               | Gefühl auf dem Gerät                                                                                                     |
 | MT-05 Safe-Area            | nur Querformat 667×335 (Browserleisten sichtbar) oder 667×375 (Vollbild): obere Nabe außerhalb (bekannte Einschränkung als erwartetes Verhalten)                                                                                                                         | Notch, Home-Indikator, Rand                                                                                              |
-| MT-06 Tastaturfokus        | Tab erreicht Ringe und Naben, Enter/Leertaste, Umschalt+Eingabe, Entf und Rücktaste                                                                                                                                                                                      | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                                                   |
+| MT-06 Tastaturfokus        | Tab erreicht Ringe und Naben, Eingabetaste/Leertaste, Umschalt+Eingabetaste, Entf und Rücktaste                                                                                                                                                                          | Aussehen des Fokusrahmens, Fokus nach Öffnen/Schließen                                                                   |
 | MT-07 Nachbar mit Ring     | Pfeiltaste (`keyboardArrows`) auf einen Container öffnet seinen Ring, Esc kommt zurück auf den Container (nicht auf die Seite davor)                                                                                                                                     | Wischen und Nachbar-Button zum Container, Aussehen des geöffneten Rings, Seite ohne Ring                                 |
 | MT-08 Nabe ohne Sprungziel | (nichts)                                                                                                                                                                                                                                                                 | alles von Hand (Nabe mit `jumpTarget` auf einer anderen Ringebene)                                                       |
 | MT-09 Kurzbefehle          | Antippen, Ziehen/Ablegen, Zwischenrad löscht, Neuladen, Kopie 56 px über dem Finger, 500-ms-Schutz gegen das zweite Antippen, Entf/Rücktaste nur bei Tastaturbenutzung, Rechtsklick direkt auf der Nabe und synthetisches Strg+Klick (`keyboard.spec`) beenden sie nicht | Daumen auf echtem Gerät, Safari/iOS-Speicher, Privatfenster, echtes Strg+Klick auf der Nabe                              |
@@ -72,16 +72,16 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 9. **Tastatur / Maus.**
    1. Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“ bzw.
       „… (upper hub)“).
-   2. Eingabe oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu.
-   3. Umschalt+Eingabe weist auch bei vorhandener Aktion zu.
+   2. Eingabetaste oder Leertaste auf einer leeren Nabe weist die Seite am Kontakt zu.
+   3. Umschalt+Eingabetaste weist auch bei vorhandener Aktion zu.
    4. Entf/Rücktaste löscht den Kurzbefehl, aber nur, wenn die Nabe in Tastaturbenutzung ist (Tab auf die
-      Nabe, oder Eingabe, Leertaste, Umschalt+Eingabe darauf).
+      Nabe, oder Eingabetaste, Leertaste, Umschalt+Eingabetaste darauf).
    5. Eine Nabe, die per Maus oder Touch angetippt wurde und den Fokus behält, ignoriert Entf/Rücktaste
       (kein versehentliches Löschen), bis eine andere Taste auf ihr gedrückt wird (z. B.
-      Umschalt+Eingabe, danach löscht Rücktaste).
+      Umschalt+Eingabetaste, danach löscht Rücktaste).
    6. Ein Mausklick (oder Fingerantippen) auf die Nabe beendet die Tastaturbenutzung wieder (Tab auf die
-      Nabe, Eingabe, Mausklick, Rücktaste löscht nicht).
-   7. Ein Rechtsklick oder Strg+Klick beendet die Tastaturbenutzung nicht (Umschalt+Eingabe auf der Nabe,
+      Nabe, Eingabetaste, Mausklick, Rücktaste löscht nicht).
+   7. Ein Rechtsklick oder Strg+Klick beendet die Tastaturbenutzung nicht (Umschalt+Eingabetaste auf der Nabe,
       dann Rechtsklick (und ebenso Strg+Klick) direkt auf die fokussierte Nabe selbst: der Fokus bleibt
       dort; sofort Rücktaste: löscht). Der e2e-Test deckt nur den Rechtsklick direkt auf die Nabe ab; seine
       Strg+Klick-Variante ist ein synthetisches `pointerdown` mit `ctrlKey` auf dem SVG-Wurzelelement
@@ -207,7 +207,7 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 
 1. Im Rad ohne offene Seite die Pfeiltasten Rechts und Links drücken, danach Runter und Hoch.
 2. Rechts oder Links dreimal schnell hintereinander drücken, dann die Taste gedrückt halten.
-3. Eine Seite öffnen (Tab zu einem Stück, Eingabe oder Antippen). Links und Rechts drücken, dann Runter und Hoch (bei einer Seite, die länger als der Bildschirm ist).
+3. Eine Seite öffnen (Tab zu einem Stück, Eingabetaste oder Antippen). Links und Rechts drücken, dann Runter und Hoch (bei einer Seite, die länger als der Bildschirm ist).
 4. Auf der offenen Seite ins Eingabefeld klicken, dort Esc, Links und Rechts drücken, danach den Fokus aus dem Feld nehmen.
 5. In der App einen Dialog oder ein Menü öffnen (falls sie eines hat) und darin Esc und die Pfeile benutzen.
 6. Auf der offenen Seite Esc drücken. Dann dieselbe Seite öffnen, die Innen-Ansicht öffnen und zweimal Esc drücken.
@@ -236,4 +236,4 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 12: Im Browse-Modus fängt der Screenreader die Pfeile selbst ab (das Rad bewegt sich nicht, normal); im Fokus-Modus oder mit Fokus auf einem Stück wirken die Tasten, und der Screenreader sagt dabei nichts Falsches an (die Stücke tragen weiter ihre Namen). Esc wirkt in beiden Modi wie in 6.
 - 13: Links/Rechts folgen weiter der Reihenfolge des Baums, nicht der Schreibrichtung (kein Spiegeln).
 - 14: Keine der Tasten wirkt, Esc und Pfeile behalten ihre Browserwirkung.
-- Bekannte Grenzen: Nach dem Öffnen oder Schließen einer Seite liegt der Fokus auf dem Dokument, nicht auf einem Stück (siehe MT-06); die Tasten wirken trotzdem, aber Enter öffnet nicht das Stück am Berührpunkt, dafür ist Tab zum Stück nötig. Apps, die Esc selbst auswerten, ohne `preventDefault`, bekommen zusätzlich den Rückschritt.
+- Bekannte Grenzen: Nach dem Öffnen oder Schließen einer Seite liegt der Fokus auf dem Dokument, nicht auf einem Stück (siehe MT-06); die Tasten wirken trotzdem, aber die Eingabetaste öffnet nicht das Stück am Berührpunkt, dafür ist Tab zum Stück nötig. Apps, die Esc selbst auswerten, ohne `preventDefault`, bekommen zusätzlich den Rückschritt.
