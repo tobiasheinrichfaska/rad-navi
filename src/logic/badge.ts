@@ -209,8 +209,12 @@ function badgeRun(text: string): string[] {
  * run of whitespace becomes one space. Inside a visible character joiners, variation selectors,
  * U+034F, tag characters and up to 4 combining marks stay (emoji sequences, flags, `a` + joiner);
  * control, unassigned, private-use and surrogate code points go even there. Format characters that
- * draw (the Arabic number signs U+0600 to U+0605, U+06DD, U+070F, U+08E2) stay. Icon-font glyphs
- * (private use) are dropped; use real characters or emoji.
+ * draw stay (not an exhaustive list: every Cf character that is not default-ignorable, except
+ * U+FFF9 to U+FFFB), e.g. the Arabic number signs U+0600 to U+0605, U+06DD, U+0890/U+0891, U+08E2,
+ * the Syriac abbreviation mark U+070F and the Kaithi number signs U+110BD/U+110CD. Consecutive format
+ * code points inside a visible character collapse to the first (`a` + ZWJ + ZWJ + `b` gives `a` +
+ * ZWJ + `b`; tag characters excepted). Icon-font glyphs (private use) are dropped; use real
+ * characters or emoji.
  *
  * Limits: a character keeps at most 12 code points, at most 64 code points are kept, cut between
  * characters; spaces at the ends are trimmed.
