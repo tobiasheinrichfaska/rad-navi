@@ -1,5 +1,5 @@
 // Gaps found by the mutation test of audit wave 44: every test passes on the original and fails on
-// the mutant named in its title (checked by hand). No clocks, no randomness.
+// a hand-applied mutant of the rule named in its title. No clocks, no randomness.
 import { describe, expect, it } from 'vitest';
 import {
   smooth,
@@ -25,6 +25,14 @@ import { gearTrain, tipRadius, type Gear } from '../../src/logic/gears.ts';
 import { areaNode, distributor } from '../../src/logic/tree.ts';
 import { evenTree } from './fixtures.ts';
 
+const PINNED = {
+  module: 8,
+  idlerX: 121.679,
+  idlerY: 301.241,
+  compoundX: 210.459,
+  compoundY: 480.457,
+};
+
 const emptyLayout = () => layoutOf(distributor('root', 'Root', []));
 const onePageLayout = () =>
   layoutOf(distributor('root', 'Root', [{ id: 'a', name: 'A', page: 'a' }]));
@@ -46,7 +54,7 @@ describe('wheel.ts: smooth', () => {
 });
 
 describe('wheel.ts: unfold at p = 1', () => {
-  it.each([1, 2, 3, 4, 5, 8])('%i fields end as the wheel turned by `turn`', (n) => {
+  it.each([1, 2, 3, 4, 5, 8])('%i field(s) end as the wheel turned by `turn`', (n) => {
     const source = fieldWedge(5, 0.3, 8);
     unfold(source, n, 0.2, 1).forEach((k, j) => {
       const want = fieldWedge(j, 0.2, n);
@@ -235,14 +243,6 @@ describe('shortcuts.ts: fitLabel', () => {
     expect(fitLabel('A', 1, 14)).toEqual({ text: 'A', size: 8 });
   });
 });
-
-const PINNED = {
-  module: 8,
-  idlerX: 121.679,
-  idlerY: 301.241,
-  compoundX: 210.459,
-  compoundY: 480.457,
-};
 
 describe('gears.ts: absolute values', () => {
   const gear = (pitchRadius: number): Gear => ({
