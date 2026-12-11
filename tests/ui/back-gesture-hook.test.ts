@@ -332,7 +332,7 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
 describe.each([true, false])(
   'useBackGesture hidden and shown again (Navigation API: %s)',
   (nav) => {
-    it('a Back while hidden took the entry: showing pushes it again, the next Back closes the page', async () => {
+    it('a Back while hidden took the entry: showing pushes it again (only with the Navigation API), the next Back closes the page', async () => {
       const { b, back, setOpen, hide, show } = setup(nav);
       setOpen('a');
       const appIdx = b.idx - 1;
@@ -342,6 +342,13 @@ describe.each([true, false])(
       expect(b.idx).toBe(appIdx);
       expect(b.cur.state).toBeNull();
       show();
+      if (!nav) {
+        // without the Navigation API a missing entry cannot be told from a replaced state: no push
+        expect(b.idx).toBe(appIdx);
+        expect(b.cur.state).toBeNull();
+        expect(back).not.toHaveBeenCalled();
+        return;
+      }
       expect(b.idx).toBe(appIdx + 1);
       expect(b.cur.state).toEqual(ENTRY);
       expect(back).not.toHaveBeenCalled();
@@ -351,15 +358,65 @@ describe.each([true, false])(
       expect(b.cur.href).toBe('https://app.example/?r=app');
     });
 
+    it('the app replaced the entry state (router) while hidden: showing pushes no second entry', async () => {
+      const { b, back, setOpen, hide, show } = setup(nav);
+      setOpen('a');
+      const idx = b.idx;
+      const len = b.entries.length;
+      b.api().history.replaceState({ router: 1 }, '');
+      hide();
+      show();
+      hide();
+      show();
+      expect(b.idx).toBe(idx);
+      expect(b.entries.length).toBe(len);
+      expect(b.cur.state).toEqual({ router: 1 });
+      b.api().history.back(); // one Back leaves the page's entry for the app's
+      await tick();
+      expect(b.idx).toBe(idx - 1);
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('the app replaced state and url (same entry) while hidden: showing pushes nothing', async () => {
+      const { b, setOpen, hide, show } = setup(nav);
+      setOpen('a');
+      const idx = b.idx;
+      const len = b.entries.length;
+      b.api().history.replaceState(null, '', 'https://app.example/?r=app#r');
+      hide();
+      show();
+      expect(b.idx).toBe(idx);
+      expect(b.entries.length).toBe(len);
+    });
+
+    it('a fragment step while hidden and a Back onto the page entry pushes nothing', async () => {
+      const { b, setOpen, hide, show } = setup(nav);
+      setOpen('a');
+      hide();
+      b.hash('x'); // new entry on top, state null
+      const idx = b.idx;
+      b.api().history.back(); // back onto the page's own entry (state ENTRY)
+      await tick();
+      const at = b.idx;
+      expect(at).toBe(idx - 1);
+      show();
+      expect(b.idx).toBe(at);
+      expect(b.cur.state).toEqual(ENTRY);
+    });
+
     it('hidden and shown without a Back pushes nothing', async () => {
       const { b, setOpen, hide, show } = setup(nav);
       setOpen('a');
       const len = b.entries.length;
+      const idx = b.idx;
+      const key = b.cur.key;
       hide();
       show();
       hide();
       show();
       expect(b.entries.length).toBe(len);
+      expect(b.idx).toBe(idx);
+      expect(b.cur.key).toBe(key);
       expect(b.cur.state).toEqual(ENTRY);
     });
 
@@ -377,10 +434,16 @@ describe.each([true, false])(
       setOpen('a');
       setOpen(null);
       await tick();
-      const len = b.entries.length;
+      // the close's Back went to the app's entry; the page's entry lies ahead of it (the push of a
+      // new entry would cut it off, so the length alone would not show a push)
+      const idx = b.idx;
+      const key = b.cur.key;
+      expect(b.cur.state).toBeNull();
       hide();
       show();
-      expect(b.entries.length).toBe(len);
+      expect(b.idx).toBe(idx);
+      expect(b.cur.key).toBe(key);
+      expect(b.cur.state).toBeNull();
     });
 
     it('shown on another url (the app navigated, or a fragment step) pushes nothing', async () => {

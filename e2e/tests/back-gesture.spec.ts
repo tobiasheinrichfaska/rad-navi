@@ -274,4 +274,82 @@ test.describe('back gesture, WheelNav hidden in <Activity>', () => {
     expect(await nav.entryIndex).toBe(idx);
     expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
   });
+
+  test('the app replaces the entry state (router), hide and show: no second entry, Back closes the page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    const len = await page.evaluate(() => navigation.entries().length);
+    await page.evaluate(() => history.replaceState({ router: 1 }, ''));
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+    expect(await page.evaluate(() => navigation.entries().length)).toBe(len);
+    await page.goBack(); // one Back closes the page, no dead entry is left behind
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+    expect(await nav.entryIndex).toBe(idx - 1);
+  });
+
+  test('the app replaces state and url of the entry (hash), hide and show: no second entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    await page.evaluate(() => {
+      history.replaceState(null, '', location.pathname + location.search + '#r');
+    });
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+  });
+
+  test('a fragment step while hidden, then a Back onto the page entry: nothing is pushed', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await nav.quiet(5);
+    await page.evaluate(() => (location.hash = 'x'));
+    await expect.poll(() => nav.entryIndex).toBe(idx + 1);
+    await page.evaluate(() => history.back());
+    await expect.poll(() => nav.entryIndex).toBe(idx);
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+  });
+
+  test('the page closed in the app, then hide and show: the index stays on the app entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1&keys=1');
+    await nav.expectOpen(true);
+    const base = (await nav.entryIndex) - 1;
+    await page.keyboard.press('Escape'); // closes the page in the app: our own history.back()
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await page.evaluate(() => window.__app.setHidden(true));
+    await nav.quiet(5);
+    await page.evaluate(() => window.__app.setHidden(false));
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state?.radNavi)).toBeUndefined();
+  });
 });

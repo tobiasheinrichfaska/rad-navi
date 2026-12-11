@@ -37,8 +37,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page, touchpad deltas add up (`restAfter`).
 - Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
-  Back happens meanwhile, showing it again puts the page's history entry back (before, the next Back
-  or Esc left the app).
+  Back happens meanwhile, showing it again puts the page's history entry back where the browser has
+  the Navigation API (before, the next Back or Esc left the app; an app that replaces the entry's
+  state, such as a router, does not get a second entry).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
   event that completed a page was taken).
@@ -194,6 +195,8 @@ export function App() {
     />
   );
 }
+
+export default App; // the Vite react-ts template imports `import App from './App.tsx'`
 ```
 
 `WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
@@ -414,7 +417,11 @@ export function Navigation() {
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is
   missing and the URL is unchanged); `onOpenChange` reports the open page again then (effects run again
-  on show). Unmounting or hiding while a page is open is still best done after closing the page.
+  on show). This needs the Navigation API (Chromium, recent Safari): only with it can a missing entry
+  be told from an entry whose state the app replaced (a router's `history.replaceState`, which causes
+  no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
+  can still leave the app. Unmounting or hiding while a page is open is still best done after closing
+  the page.
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
   with no page open it leaves the app instead of going one level up (the app's own back, path bar or
   small wheel, still works).
@@ -455,8 +462,9 @@ export function Navigation() {
   (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
   `window`. Inside an iframe or a portal into another document pointer input works, keyboard and blur
   handling do not.
-- **Node ids are plain strings.** The callbacks `pageFor`, `onPage`, `fullHeight` and `onOpenChange`
-  receive node ids as `string`. An app whose own functions take a narrow literal union (`'a' | 'b'`)
+- **Page and node ids are plain strings.** The callbacks `pageFor`, `onPage` and `fullHeight` receive
+  the page id (the key in `pages`), `onOpenChange` the node id (`null` while the wheel shows), all as
+  `string`. An app whose own functions take a narrow literal union (`'a' | 'b'`)
   must accept `string` or cast: a function taking only the union is not assignable (parameter
   contravariance).
 - **Long node ids.** A node id longer than 300 characters is neither stored by `rememberKey` nor

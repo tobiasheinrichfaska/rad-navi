@@ -172,7 +172,7 @@ describe('cleanBadge', () => {
   it('does not hang on 200000 and 400000 characters of every kind of filler (30 s guard)', () => {
     const runs = ['\u200B', '\u0301', '\u3164', '\u2800', ' ', '\u202E', '\u200D', '\uFE0F'];
     // no ratio of times (unstable under load): only the hang guard, at sizes where a quadratic
-    // run takes minutes (about 149 s at 400000) and the linear code a fraction of a second
+    // run is near the limit (21 to 34 s at 400000) and the linear code needs a fraction of a second
     for (const c of runs) {
       expectNoHang(() => cleanBadge(c.repeat(400000)), `cleanBadge ${JSON.stringify(c)}`);
       expectNoHang(() => clipBadge(`a${c.repeat(400000)}b`), `clipBadge ${JSON.stringify(c)}`);
@@ -182,9 +182,9 @@ describe('cleanBadge', () => {
   });
   it('does not hang on 900000 characters (30 s guard with room to spare)', () => {
     // One more size, for the margin of the guard: a quadratic mutant (a loop of n * n / 4 simple steps in
-    // `cleanBadge` or in `clipBadge`; both end in `badgeCharacters`) took 21 to 34 s at 400000 characters,
-    // too little room over the 30 s limit (a 14 % reserve). At 900000 such mutants took 140 s and 150 s
-    // (4.7 and 5 times the limit, measured on a loaded machine); the linear code needs about 0.3 s.
+    // `cleanBadge` or in `clipBadge`; both end in `badgeCharacters`): at 400000 characters the mutants
+    // stay near the limit (21 to 34 s), at 900000 they exceed it by a factor of 4.7 to 5 (140 s and
+    // 150 s, measured on a loaded machine); the linear code needs about 0.3 s.
     // `textWidth` cannot be reached with a long text by the public API (`fitBadge` cuts the text with
     // `clipBadge` first), so a quadratic mutant there is equivalent.
     const n = 900000;
