@@ -216,8 +216,9 @@ export interface WheelNavProps {
    * The open page changed (node id, null = the wheel): keep it so a restarted app opens there. It is
    * also called once on mount with the starting state: `null` when the wheel shows, the page's id when
    * the app starts on a page (`startNode`, `rememberKey`, or a `navigateTo` request on the first render).
-   * It runs in a React effect: a throw removes the whole tree, so the callback must not throw (callbacks
-   * of the app are the app's responsibility).
+   * It runs in a React effect: a throw removes the whole tree (an error boundary of the app above
+   * `WheelNav` catches it; none inside the package does), so the callback must still not throw
+   * (callbacks of the app are the app's responsibility).
    */
   readonly onOpenChange?: ((node: string | null) => void) | undefined;
   /** Every way forward or back. */

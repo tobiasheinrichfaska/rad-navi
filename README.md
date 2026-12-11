@@ -137,7 +137,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 
 Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
 
-ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so with TypeScript install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
+ESM only (`require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`: that is the consequence of ESM only, use `import`). React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so with TypeScript install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
 
 ## Test (in this repo)
 
@@ -183,8 +183,9 @@ export function App() {
 }
 ```
 
-`onOpenChange` runs in a React effect: a throw in it removes the whole tree, so your callback must not
-throw (callbacks of the app are the app's responsibility).
+`onOpenChange` runs in a React effect: a throw in it removes the whole tree (an error boundary of your
+app above `WheelNav` catches it; none inside the package does), so your callback must still not throw
+(callbacks of the app are the app's responsibility).
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no jump target/extra action takes the page at the contact as its shortcut on the
@@ -352,7 +353,7 @@ something that uses these keys itself: `input`, `textarea`, `select`, `contented
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
-order of the tree, not the writing direction (no mirroring for right-to-left); screen readers in browse
+order of the tree, not the writing direction (no mirroring for right-to-left; the frame's inner padding and the small wheel's offset are physical (left/right), not logical, so only the look differs, decided like the keyboard); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
 Focus is not moved by the keys (see the known limits in CLAUDE.md).
