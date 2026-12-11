@@ -366,7 +366,7 @@ export function Navigation() {
 Router import it from a client component (a file that starts with `'use client'`).
 Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
 On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing; measured in Chromium
-with real clicks on the upper hub's hit zone, whose radius is about 39 to 50 px: a 375×553 viewport
+with real clicks on the upper hub's hit zone, whose radius is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport
 leaves about 11 px of it inside the wheel area, 360×520 about 10 px, 390×664 about 41 px; it is
 whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel area is the
 viewport minus the 40 px path bar above it) the upper hub lies mostly or wholly above the screen
@@ -385,9 +385,10 @@ at the bottom right would be covered). The wheel view blocks pinch zoom (`touch-
 SVG, so a finger can turn the wheels); the open page allows it. In landscape on a small phone
 (a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
 overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
-On a viewport shorter than about 242 px (wheel area under about 202 px, e.g. an open on-screen
-keyboard or a very short iframe) no page can be opened by touch, mouse or keyboard, only areas
-are reachable; nothing crashes.
+On a viewport shorter than about 244 px (wheel area under about 204 px, e.g. an open on-screen
+keyboard or a very short iframe) a page can no longer be opened at its label point; a click at the
+very top edge of the wheel area still opens it from about 231 px, and below that not at all (touch,
+mouse or keyboard); only areas are reachable then; nothing crashes.
 `engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or later gets
 an `EBADENGINE` warning when it installs by Git tag (an error only with `engine-strict`).
 The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).

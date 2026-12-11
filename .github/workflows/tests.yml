@@ -62,7 +62,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # up to 3 attempts: the install failed twice on infrastructure (apt 403 from packages.microsoft.com, a 26.04 runner);
+      # the step fails only when the last attempt fails
+      - name: Install Chromium (up to 3 attempts)
+        run: |
+          for i in 1 2 3; do
+            npx playwright install --with-deps chromium && break
+            [ "$i" = 3 ] && exit 1
+            echo "playwright install failed (attempt $i of 3), retrying in 15 s"
+            sleep 15
+          done
       # The default bundle is React's development build on purpose (duplicate keys and bad props are
       # only reported there). The minified one: `RAD_NAVI_E2E_NODE_ENV=production npm run e2e`, run
       # locally and in the weekly check, not here.
