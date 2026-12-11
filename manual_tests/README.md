@@ -41,7 +41,7 @@ MT-09 bis MT-13 (Hub-Kurzbefehle, `navigateTo`, `badge`, `canLeave`, Tastatur) h
 
 ## Umgebung
 
-Gerät und Browser trägt jede App beim Testen selbst in ihr Testprotokoll ein.
+Gerät und Browser trägt jede App beim Testen selbst ein, wo sie ihre Ergebnisse festhält.
 
 ## MT-09: Hub-Kurzbefehle (Nabenräder)
 

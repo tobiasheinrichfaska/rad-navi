@@ -1,6 +1,6 @@
 // Pure functions without DOM: colours, point on a circle, field middle, gear meshing, hub minimum.
 import { describe, expect, it } from 'vitest';
-import { areaColor, colorOf, gearColors } from '../../src/ui/colors.ts';
+import { areaColor, colorOf, fieldColor, gearColors } from '../../src/ui/colors.ts';
 import { pointAt } from '../../src/ui/wheelDrawing.ts';
 import { fieldMiddle, fieldWidth, wheelAngle, angleDiff } from '../../src/logic/wheel.ts';
 import { gearTrain, mesh, type Gear } from '../../src/logic/gears.ts';
@@ -54,6 +54,17 @@ describe('colorOf', () => {
     const one = t.children![0]!.children![1]!; // beta in One
     const two = t.children![1]!.children![0]!; // beta in Two
     expect(colorOf(t, one)).not.toBe(colorOf(t, two));
+  });
+});
+
+describe('fieldColor', () => {
+  it('shades the fields 100, 84 and 70 % and starts over after three', () => {
+    expect([0, 1, 2, 3].map((i) => fieldColor('#123456', i))).toEqual([
+      '#123456',
+      'color-mix(in srgb, #123456 84%, black)',
+      'color-mix(in srgb, #123456 70%, black)',
+      '#123456',
+    ]);
   });
 });
 

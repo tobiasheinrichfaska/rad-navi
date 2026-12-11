@@ -91,7 +91,7 @@ test.describe('mouse wheel', () => {
   }) => {
     await nav.goto();
     const g = await nav.geometry();
-    // In one go inside the page (no pause can come in between): 2 x 40 px on the middle line (not
+    // In one go inside the page (no pause can come in between): 2 × 40 px on the middle line (not
     // taken, adds nothing), then 40 px off the line: 40 px only, no page. Before the fix the 80 px
     // from the dead zone would have counted and turned a page.
     const taken = await page.evaluate(
@@ -151,7 +151,7 @@ test.describe('mouse wheel', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX + 100, g.contactY - 100);
     await recordPrevented(nav);
-    // 6 x 30 px in a row (no pause: a pause of 400 ms would start a fresh count): the first three
+    // 6 × 30 px in a row (no pause: a pause of 400 ms would start a fresh count): the first three
     // only add up, the fourth makes a page; the document behind must not scroll with any of them
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 30);
     await nav.expectCurrent('Apricot'); // 180 px: one page, 80 px left over
