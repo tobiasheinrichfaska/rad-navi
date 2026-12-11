@@ -190,7 +190,8 @@ container opens its ring. A request acts once per `nonce`, so use a new one each
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
 one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself: it wins over `startNode` and
-the remembered page, and no other page is open or stored for a moment first. While a `canLeave`
+the remembered page, and no other page is open or stored for a moment first. For a request on the first
+render `onStep`/`onPage` fire once only when a page is requested (a container fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and a valid request that opens no page (the root or an area) opens neither `startNode` nor the remembered page. While a `canLeave`
 answer is awaited a request without `force` is dropped like any other way off the page, and its
 nonce is used up: send it again with a new one. A page that is open already stays; page to page adds
 no history entry, the first open from the wheel adds one like a tap. `force: true` skips the

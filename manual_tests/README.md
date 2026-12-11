@@ -28,7 +28,7 @@ dieser Fälle mit Maus, simuliertem Touch und Tastatur. Sie ersetzen den Handtes
 | MT-10 `navigateTo`         | Seite, Bereich, Container, Nonce-Wiederholung, unbekannte ID, reduzierte Bewegung, Anforderung beim Start (Seite; die Wurzel öffnet weder Start- noch gemerkte Seite, verlaufsneutral, nichts gespeichert), Anforderung während einer Zeigergeste wartet                 | Aussehen der Animation, Zusammenspiel mit der echten App                                    |
 | MT-11 `badge`              | Pille, Kürzung, Label, Tipp geht durch, Änderung zur Laufzeit                                                                                                                                                                                                            | Lesbarkeit auf kleinen Bildschirmen, Dunkelmodus                                            |
 | MT-12 `canLeave`           | Veto/Zustimmung (sync, async) bei Zurück, Nachbar-Button, kleinem Rad, `navigateTo`, `force`                                                                                                                                                                             | System-Zurück auf dem Gerät, eigener Dialog der App                                         |
-| MT-13 Tastatur             | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt, Strg+Klick (`keys.spec`) lässt die Tasten weiter arbeiten                                                                                                                                                       | Bildschirmleser, echte Tastaturen                                                           |
+| MT-13 Tastatur             | Esc, Pfeile auf Rad und Seite, Felder bleiben unberührt, synthetisches Strg+Klick (`keys.spec`) lässt die Tasten weiter arbeiten                                                                                                                                         | Bildschirmleser, echte Tastaturen                                                           |
 
 MT-08 bleibt ganz von Hand, bei MT-07 deckt der Browser-Test nur die Pfeiltaste ab (Wischen und Button von Hand).
 
@@ -86,9 +86,8 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
       dort; sofort Rücktaste: löscht). Der e2e-Test deckt nur den Rechtsklick direkt auf die Nabe ab; seine
       Strg+Klick-Variante ist ein synthetisches `pointerdown` mit `ctrlKey` auf dem SVG-Wurzelelement
       (der Fokus bleibt unberührt), das echte Strg+Klick auf die fokussierte Nabe ist nur von Hand zu
-      prüfen. Ein
-      Rechtsklick woanders auf dem Rad (freie Fläche) verschiebt den Fokus auf ein Stück, dann tut die
-      Rücktaste nichts: nur von Hand, der e2e-Test deckt das nicht ab.
+      prüfen. Ein Rechtsklick woanders auf dem Rad (freie Fläche)
+      verschiebt den Fokus auf ein Stück, dann tut die Rücktaste nichts: nur von Hand, der e2e-Test deckt das nicht ab.
    8. Eine reine Umschalt-, AltGr- oder Feststelltaste zählt nicht als Tastaturbenutzung (Nabe antippen,
       Umschalt drücken, Rücktaste löscht nicht).
    9. Kombinationen mit Strg, Alt oder Cmd (Strg+C, Cmd+R, Strg+Rücktaste, Alt+Rücktaste) zählen nicht
@@ -124,7 +123,8 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 8. Nach 1, 2 und 5 die System-Zurück-Geste (oder Zurück-Taste) nutzen.
 9. App mit gesetzter Anforderung neu starten (mit und ohne `rememberKey`).
 10. „Bewegung reduzieren“ einschalten und 1, 2, 4 und 7 wiederholen.
-11. Die Wurzel anfordern (oberste Ebene, in der Test-Harness `?nav=root`): App neu starten, mit einer Startseite (`startNode`, Harness `&start=a/a2`) und, getrennt davon, mit `rememberKey` und einer vorher gemerkten Seite (Harness `&remember=1`, im Speicher `e2e-last` = `a/a3`). Verlaufslänge vor dem Start merken.
+11. Die Wurzel anfordern (die oberste Ebene): die App neu starten, einmal mit einer Startseite und, getrennt davon, mit einer vorher gemerkten Seite, jeweils mit der Wurzel-Anforderung bereits beim ersten Zeichnen. Verlaufslänge vor dem Start merken.
+    (Für Entwickler: Test-Harness `?nav=root&start=a/a2` für die Startseite (`startNode`), `?nav=root&remember=1` für die gemerkte Seite (`rememberKey`, Speicherschlüssel `e2e-last` = `a/a3`).)
 
 **Erwartet:**
 

@@ -282,8 +282,11 @@ export interface WheelNavProps {
    * adds one like a tap. Remembered like a normal open (`rememberKey`); `onStep`, `onPage` and
    * `onOpenChange` fire as for a tap. A request that is there on the first render is the start
    * itself: it wins over `startNode` and the remembered page, the way and the wheels begin there
-   * (the app is never told about another page first, nothing else is stored), `onStep`/`onPage` fire
-   * once and `onOpenChange` reports the target. While a `canLeave` answer is awaited a request is
+   * (the app is never told about another page first, nothing else is stored). For such a first-render
+   * request `onStep`/`onPage` fire once from a mount effect only when a PAGE is requested (a container
+   * fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and
+   * `onOpenChange` reports the target. A valid first-render request whose plan is "none" (the root ring
+   * or an area) opens neither `startNode` nor the remembered page. While a `canLeave` answer is awaited a request is
    * dropped like any other way off the page, and its nonce is used up: send it again with a new
    * nonce when the answer is in (`force` goes through). With reduced motion everything is immediate.
    * Without the prop nothing changes.

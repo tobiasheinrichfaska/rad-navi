@@ -349,7 +349,10 @@ export function WheelNav({
   };
   // The name of the hubs, the carried copy and the neighbour buttons: the page table's name wins over the
   // tree's. The rings and the path bar show `node.name` itself.
-  const nameOf = (node: NavNode) => (node.page ? pages?.[node.page]?.name : undefined) ?? node.name;
+  // Own keys only: a page id like `constructor` or `toString` must not find an inherited member.
+  const nameOf = (node: NavNode) =>
+    (node.page && pages && Object.hasOwn(pages, node.page) ? pages[node.page]?.name : undefined) ??
+    node.name;
   const shortcutNode = (hub: Hub) => {
     const k = resolveShortcut(layout, shortcuts[hub]);
     return k === undefined ? undefined : layout.pages[k]?.node;
