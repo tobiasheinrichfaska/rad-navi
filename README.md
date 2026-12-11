@@ -87,10 +87,11 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   discards what the session changed (`shortcuts` is a start value only). There is no `storage` event
   listener: a hub cleared in another tab comes back with this tab's next change.
 - Cursors: pieces and hubs show the pointer cursor, the wheel screen the `grabbing` cursor while a
-  hub gear is carried. The pointer cursor of a hub covers only the drawn gear disc, while the tap
-  and grab zone is at least 32 px: the lower hub's disc is smaller (about 19 px at 390x700, so its
-  cursor ends short of the tap zone), an occupied upper hub's disc and tap zone are both about
-  50 px (equal), and an empty upper hub draws no disc (its cursor stays the default although a tap
+  hub gear is carried. The pointer cursor of a hub covers only the drawn gear disc, which is not
+  always the tap and grab zone (measured at 390x700): the lower hub's disc is about 19 px, its zone
+  about 32 px (the zone is larger, the cursor ends short of it); an occupied upper hub's disc is
+  about 50 px and its zone about 48.5 px (the cursor reaches about 1.5 px beyond the zone,
+  negligible); an empty upper hub draws no disc (its cursor stays the default although a tap still
   assigns).
 - Keys: a held Enter/Space on a hub or a piece acts once (no repeat); Esc is only held back by an open
   popover that Esc closes (`auto`, `hint`), not by `popover="manual"`; a neighbour step onto a
