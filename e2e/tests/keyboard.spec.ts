@@ -310,6 +310,38 @@ test.describe('keyboard', () => {
     await expect(nav.sheet).toContainText('Page Almond');
   });
 
+  test('an auto-repeated Enter (repeat: true) on a focused piece does not act', async ({ nav }) => {
+    await nav.goto();
+    // the first keydown opens the page and rebuilds the pieces, so a repeat never reaches the same
+    // piece through the keyboard: it is sent alone, as the browser sends it for a key held on
+    await nav
+      .piece('Almond')
+      .dispatchEvent('keydown', { key: 'Enter', repeat: true, bubbles: true });
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await nav.piece('Almond').dispatchEvent('keydown', { key: 'Enter', bubbles: true });
+    await nav.expectOpen(true);
+  });
+
+  test('a click event with detail 0 (assistive technology) on a piece opens its page, a mouse click opens it once', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    // an SVG group has no click(): the same event an assistive technology sends (detail 0)
+    await nav.piece('Almond').dispatchEvent('click', { detail: 0 });
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Almond');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    const before = await nav.entryIndex;
+    await nav.clickPiece('Almond');
+    await nav.expectOpen(true);
+    await nav.quiet();
+    expect(await nav.entryIndex).toBe(before + 1);
+  });
+
   test('focus falls back to the document when a page opens and when it closes (known limitation, MT-06)', async ({
     nav,
     page,

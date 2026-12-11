@@ -62,7 +62,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # up to 3 attempts: the install failed twice on infrastructure (apt 403 from packages.microsoft.com, a 26.04 runner);
+      # up to 3 attempts: the apt/browser download occasionally fails on infrastructure, so retry;
       # the step fails only when the last attempt fails
       - name: Install Chromium (up to 3 attempts)
         run: |

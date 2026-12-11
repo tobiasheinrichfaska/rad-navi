@@ -6,7 +6,7 @@ import { expect, test } from './fixtures.ts';
 // Two landscape sizes of the same phone, both on purpose: 667×375 is the full-screen viewport, 667×335
 // the visible one with the browser bars showing. The wheel area is the viewport minus the 40 px path
 // bar: 335 px high in the first case, 295 px in the second. These tests name the viewport sizes.
-test.describe('landscape phone, full screen: viewport 667x375 (wheel area 667x335)', () => {
+test.describe('landscape phone, full screen: viewport 667×375 (wheel area 667×335)', () => {
   test.use({ viewport: { width: 667, height: 375 } });
 
   test('known limitation: the upper hub lies above the visible area (centre -62.7)', async ({
@@ -29,7 +29,7 @@ test.describe('landscape phone, full screen: viewport 667x375 (wheel area 667x33
   });
 });
 
-test.describe('landscape phone 667x335', () => {
+test.describe('landscape phone 667×335', () => {
   test.use({ viewport: { width: 667, height: 335 } });
 
   test('known limitation: the upper hub lies completely above the visible area', async ({

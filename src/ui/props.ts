@@ -190,7 +190,7 @@ export interface WheelNavProps {
   readonly pageFor?: ((page: string) => ReactNode | undefined) | undefined;
   /**
    * The page divides the whole height itself (a chat): no margins, no scrolling of the sheet. The
-   * small wheel (84 x 84 px, 14 px from the right and the bottom edge) stays on top of the page and
+   * small wheel (84 × 84 px, 14 px from the right and the bottom edge) stays on top of the page and
    * no room is reserved for it: keep the bottom right corner of such a page free (a send button
    * there would lie under it), e.g. with padding on the page's own bottom row.
    */
