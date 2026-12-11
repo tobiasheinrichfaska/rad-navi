@@ -60,16 +60,11 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   `role=region` (`getByRole('region', { name: 'Navigation' })`). The last entry of the path carries
   `aria-current` (`page` on an open page, `location` on the wheels; `Frame` prop `current`).
 - `cleanBadge` (behind the `badge` prop) is one pipeline, shared by `clipBadge` and the pill's width:
-  characters (graphemes) that draw nothing are dropped: whitespace, `Default_Ignorable_Code_Point`
-  characters (zero-width and bidi controls, soft hyphen, fillers such as U+3164 and U+115F,
-  variation selectors, tag characters), control characters, unassigned code points, private-use
-  characters, lone surrogates, U+2800 and marks without a base. A text of only those is no badge
-  (before, an empty pill was drawn) and a run of them does not use up the length limit. Only a
-  character that stands for itself goes: a joiner or variation selector inside a visible character
-  (an emoji sequence, `a` + joiner) stays, and format characters that do draw (the Arabic number
-  signs U+0600 to U+0605, U+06DD, U+070F, U+08E2) stay. The minus of an `ar`/`fa`/`he` number stays
-  visible. A character keeps at most 4 combining marks and 12 code points; at most 64 code points
-  are kept, cut between characters; the result is cleaned until it stays the same (`cleanBadge` is
+  what draws nothing is dropped (the definition is in the section "Counters on the pieces" below). A
+  text of only such characters is no badge and a run of them does not use up the length limit. The
+  minus of an `ar`/`fa`/`he` number stays visible. A character keeps at most 4 combining marks and 12
+  code points; at most 64 code points are kept, cut between characters; the result is cleaned until
+  it stays the same (`cleanBadge` is
   idempotent). Spaces at the ends are trimmed, also inside the first or last character. Without
   `Intl.Segmenter` the stand-in counts Devanagari, Thai and Hangul finer (no conjuncts, no initial
   consonant runs); everyday texts, emoji, flags and the Arabic number signs are the same.
@@ -302,7 +297,7 @@ export function Editor() {
 
 **Counters on the pieces (optional, unreleased):** pass `badge={(node) => text}` to show a short text per node (a
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
-above and the area pieces below. `undefined`, an empty text and a text of only characters that draw nothing (whitespace, default-ignorable, control, unassigned and private-use characters, lone surrogates, U+2800) show nothing; such characters that stand alone are dropped (a joiner inside an emoji sequence stays), bidi controls removed. Spaces between characters count as characters of the pill (`' a b c d'` shows `a …`). The pill shows at most 3
+above and the area pieces below. `undefined`, an empty text and a text of only characters that draw nothing show nothing. A character (grapheme) that stands for itself and is made only of whitespace, default-ignorable code points (soft hyphen, U+034F, Hangul fillers, zero-width and bidi controls, variation selectors, tag characters), control characters, unassigned code points and noncharacters, private-use code points, lone surrogates, combining marks, U+2800 or the interlinear annotation marks U+FFF9 to U+FFFB draws nothing and is dropped; a run of whitespace becomes one space. Inside a visible character joiners, variation selectors, U+034F, tag characters and up to 4 combining marks stay (emoji sequences, flags, `a` + joiner); control, unassigned, private-use and surrogate code points go even there. Format characters that draw (the Arabic number signs U+0600 to U+0605, U+06DD, U+070F, U+08E2) stay. Icon-font glyphs (private use) are dropped; use real characters or emoji. Spaces between characters count as characters of the pill (`' a b c d'` shows `a …`). The pill shows at most 3
 characters (graphemes: a flag or a family emoji counts as one; a longer text is cut and ends with `…`; at most 64 code points are kept, cut between characters, and one character keeps at most 4 combining marks and 12 code points, so a stack of marks cannot grow over the pill); the cleaned text (at most 64 code points) always goes into the piece's screen
 reader label, `"Name, 3"` by default; that does not say what is counted, so word it with
 `texts={{ badged: (name, badge) => … }}` (as in the example below, `Name, 3 new`). The hubs say the

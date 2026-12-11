@@ -168,7 +168,7 @@ describe('cleanBadge', () => {
     expect(cleanBadge('a \u200B \n\t b')).toBe('a b');
     expect(cleanBadge('  \u200B ')).toBeUndefined();
   });
-  it('stays linear on 200000 and 400000 characters of every kind of filler', () => {
+  it('stays linear on 200000 and 400000 characters of every kind of filler (each call under 1000 ms)', () => {
     const runs = ['\u200B', '\u0301', '\u3164', '\u2800', ' ', '\u202E', '\u200D', '\uFE0F'];
     for (const n of [200000, 400000]) {
       for (const c of runs) {
@@ -252,7 +252,7 @@ describe('cleanBadge: what draws nothing is defined once', () => {
     '\uFFF9',
     '\u{E0001}',
   ];
-  it('treats a text of only such characters as none (and an empty aria label with it)', () => {
+  it('treats a text of only such characters as none, also repeated or padded with spaces (clipBadge gives an empty text)', () => {
     for (const c of nothing) {
       expect(cleanBadge(c), JSON.stringify(c)).toBeUndefined();
       expect(cleanBadge(c.repeat(5))).toBeUndefined();
@@ -329,6 +329,8 @@ describe('cleanBadge: what draws nothing is defined once', () => {
   it('counts spaces as characters of the pill', () => {
     expect(clipBadge(' a b c d')).toBe('a …');
     expect(clipBadge('a b')).toBe('a b');
+  });
+  it('keeps one character and the ellipsis when the maximum is 0', () => {
     expect(clipBadge('abc', 0)).toBe('a…');
   });
 });
@@ -349,7 +351,7 @@ describe('clipBadge', () => {
   });
   it('keeps a flag or a joined emoji whole (graphemes)', () => {
     expect(clipBadge('🇦🇹🇩🇪🇫🇷🇮🇹')).toBe('🇦🇹🇩🇪…');
-    expect(clipBadge('👨‍👩‍👧x1234')).toBe('👨‍👩‍👧x…');
+    expect(clipBadge('👨\u200D👩\u200D👧x1234')).toBe('👨\u200D👩\u200D👧x…');
   });
   it('applies the same cleaning and bounds as cleanBadge', () => {
     expect(clipBadge('  \u200B ')).toBe('');

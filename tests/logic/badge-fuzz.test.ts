@@ -18,17 +18,17 @@ const POOL = [
   '7',
   ' ',
   '\n',
-  ' ',
+  '\u{A0}',
   'é',
   '中',
-  '́',
-  '̖',
-  '​',
-  '‌',
-  '‍',
-  '⁠',
-  '﻿',
-  '️',
+  '\u{301}',
+  '\u{316}',
+  '\u{200B}',
+  '\u{200C}',
+  '\u{200D}',
+  '\u{2060}',
+  '\u{FEFF}',
+  '\u{FE0F}',
   '\u{E0100}',
   '\u{1F44B}',
   '\u{1F3FD}',
@@ -45,41 +45,63 @@ const POOL = [
   '\u007F',
   '\u0085',
   '\u009F',
-  '￾',
-  '￿',
+  '\u{FFFE}',
+  '\u{FFFF}',
   '\u{10FFFF}',
-  '͸',
-  '',
+  '\u{378}',
+  '\u{E000}',
   '\u{F0000}',
   '\uD800',
   '\uDC00',
-  '⠀',
-  'ㅤ',
-  'ᅟ',
-  'ᅠ',
-  'ﾠ',
-  '͏',
-  '­',
-  '᠎',
-  '‮',
-  '‎',
-  '؜',
-  '⁦',
-  '￹',
-  '؀',
-  '۝',
-  '࣢',
+  '\u{2800}',
+  '\u{3164}',
+  '\u{115F}',
+  '\u{1160}',
+  '\u{FFA0}',
+  '\u{34F}',
+  '\u{AD}',
+  '\u{180E}',
+  '\u{202E}',
+  '\u{200E}',
+  '\u{61C}',
+  '\u{2066}',
+  '\u{FFF9}',
+  '\u{600}',
+  '\u{6DD}',
+  '\u{8E2}',
   '١',
-  'ำ',
+  '\u{E33}',
   'ก',
-  'ᄀ',
-  'ᅡ',
-  'ᆨ',
+  '\u{1100}',
+  '\u{1161}',
+  '\u{11A8}',
   '가',
   'क',
-  '्',
+  '\u{94D}',
   'ष',
 ];
+
+/**
+ * The pool entries that draw by themselves and are never cut away by a neighbour (a character of the
+ * text of its own, or the base of a cluster): a text with one of them must give a badge.
+ */
+const VISIBLE = new Set([
+  'a',
+  '7',
+  'é',
+  '中',
+  '\u{1F44B}',
+  '\u{1F468}',
+  '\u{1F469}',
+  '❤',
+  '\u{1F1E6}',
+  '\u{1F1F9}',
+  '١',
+  'ก',
+  '가',
+  'क',
+  'ष',
+]);
 
 function sample(rand: () => number): string {
   const long = rand() < 0.03;
@@ -89,7 +111,8 @@ function sample(rand: () => number): string {
   return text;
 }
 
-const NOT_DRAWN = /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cn}\p{Co}\p{Cs}\p{M}⠀￹-￻]$/u;
+const NOT_DRAWN =
+  /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cn}\p{Co}\p{Cs}\p{M}\u{2800}\u{FFF9}-\u{FFFB}]$/u;
 const NEVER = /[\p{Cc}\p{Cn}\p{Co}\p{Cs}]/u;
 
 /** The invariants every result of the badge pipeline keeps, for one text: the broken one, or `undefined`. */
@@ -99,7 +122,12 @@ function check(
 ): string | undefined {
   const cleaned = api.cleanBadge(text);
   const clipped = api.clipBadge(text);
-  if (cleaned === undefined) return clipped === '' ? undefined : 'clipBadge of nothing';
+  if (cleaned === undefined) {
+    if (clipped !== '') return 'clipBadge of nothing';
+    // a text with a character that draws must not come out as "no badge"
+    if (Array.from(text).some((c) => VISIBLE.has(c))) return 'visible character lost';
+    return undefined;
+  }
   const points = Array.from(cleaned);
   if (points.length > 64) return 'more than 64 code points';
   // never only something invisible, no control/unassigned/private-use/surrogate code point
@@ -130,6 +158,14 @@ describe('badge pipeline (fuzz, fixed seed)', () => {
     const t = performance.now();
     expect(run({ cleanBadge, clipBadge }, 41, 20000)).toEqual([]);
     expect(performance.now() - t).toBeLessThan(2000);
+  });
+
+  it('knows its visible characters and notices a pipeline that drops everything', () => {
+    for (const c of VISIBLE) expect(POOL, JSON.stringify(c)).toContain(c);
+    expect(check({ cleanBadge, clipBadge }, 'a')).toBeUndefined();
+    const dropsAll = { cleanBadge: () => undefined, clipBadge: () => '' };
+    expect(check(dropsAll, '\u200B7')).toBe('visible character lost');
+    expect(run(dropsAll, 41, 20000)).not.toEqual([]);
   });
 
   it('keeps them without Intl.Segmenter too', async () => {

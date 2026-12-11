@@ -55,11 +55,11 @@ test.describe('badge', () => {
     });
     const pills = page.locator('[data-badge]');
     await expect(pills).toHaveCount(4);
-    await expect(pills.filter({ hasText: '-12' })).toHaveCount(1);
-    await expect(pills.filter({ hasText: 'a\u0301\u0301\u0301\u0301' })).toHaveCount(1);
-    await expect(pills.filter({ hasText: /^x$/ })).toHaveCount(1);
+    // the exact text of every pill (a substring match would also accept 200 marks or a longer text)
+    await expect
+      .poll(async () => (await pills.allTextContents()).sort())
+      .toEqual(['-12', 'a\u0301\u0301\u0301\u0301', 'x', '\u0600\u0661\u0662\u0663'].sort());
     await expect(nav.piece('Apricot')).toHaveAttribute('aria-label', 'Apricot · Alpha, -12');
-    await expect(pills.filter({ hasText: '\u0600\u0661\u0662\u0663' })).toHaveCount(1);
     await expect(nav.piece('Beta')).toHaveAttribute('aria-label', 'Beta, x');
     await expect(nav.piece('Apple')).toHaveAttribute('aria-label', 'Apple · Alpha');
     await expect(nav.piece('Almond')).toHaveAttribute(

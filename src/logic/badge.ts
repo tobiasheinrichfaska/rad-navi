@@ -33,12 +33,9 @@ const NO_DRAW_MARK = /^[\u034F\uFE00-\uFE0F\u{E0100}-\u{E01EF}]$/u;
 /** Control characters, unassigned, private use, lone surrogates: never kept, not even inside a character. */
 const NEVER = /^[\p{Cc}\p{Cn}\p{Co}\p{Cs}]$/u;
 /**
- * "Draws nothing", defined once: whitespace, `Default_Ignorable_Code_Point` (soft hyphen, U+034F,
- * Hangul fillers, zero-width and bidi controls, variation selectors, tag characters ...), control
- * characters (`Cc`), unassigned code points and noncharacters (`Cn`), private use (`Co`), lone
- * surrogates (`Cs`), U+2800 (braille blank, not default-ignorable) and the interlinear annotation
- * marks. Format characters that do draw (the Arabic number signs U+0600-0605, U+06DD, U+070F,
- * U+08E2 ...) are not in it. `BLANK` also holds the combining marks: a character made only of these draws nothing.
+ * One code point of a character that draws nothing: the classes named in the definition at
+ * `cleanBadge` (whitespace, `Default_Ignorable_Code_Point`, `Cc`, `Cn`, `Co`, `Cs`, `\p{M}`, U+2800,
+ * U+FFF9 to U+FFFB). Format characters that do draw (the Arabic number signs) are not in it.
  */
 const BLANK =
   /^[\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cn}\p{Co}\p{Cs}\p{M}\u2800\uFFF9-\uFFFB]$/u;
@@ -137,7 +134,7 @@ function cleanCharacter(letter: string): string {
 /**
  * The one pipeline behind `cleanBadge`, `clipBadge` and the pill's width. Characters (graphemes) of
  * the text, read lazily in order:
- * 1. a character that draws nothing (see the comment above `BLANK`) is dropped; a run of whitespace in between becomes
+ * 1. a character that draws nothing (see `cleanBadge`) is dropped; a run of whitespace in between becomes
  *    one space;
  * 2. every other character is cleaned (`cleanCharacter`: at most 4 marks, at most
  *    12 code points, so emoji sequences and flags stay whole);
@@ -201,15 +198,22 @@ function badgeRun(text: string): string[] {
 
 /**
  * The text the app gave, made safe (pipeline in `badgeCharacters`): only strings and finite numbers
- * count. A character (grapheme) that draws nothing is dropped: whitespace, default-ignorable
- * characters (zero-width, bidi controls, soft hyphen, fillers, variation selectors, tag characters),
- * control characters, unassigned code points, private use, lone surrogates, U+2800 and marks without a
- * base; runs of whitespace become one space. Joiners and variation selectors that stand inside a
- * visible character (emoji sequences, a base character plus joiner) stay, `a\u200Db` keeps its
- * joiner; control, unassigned, private-use and surrogate code points go even there. Format characters
- * that draw (the Arabic number signs) stay. A character keeps at most 4 combining marks and 12 code
- * points (emoji sequences and flags stay whole); at most 64 code points are kept, cut between
- * characters. Nothing left = `undefined` (no badge). Idempotent.
+ * count. Nothing left = `undefined` (no badge). Idempotent.
+ *
+ * What draws nothing, the canonical wording (repeated word for word in the README, CLAUDE.md and,
+ * by reference, `docs/api-mapping.md`; change them together): A character (grapheme) that stands for
+ * itself and is made only of whitespace, default-ignorable code points (soft hyphen, U+034F, Hangul
+ * fillers, zero-width and bidi controls, variation selectors, tag characters), control characters,
+ * unassigned code points and noncharacters, private-use code points, lone surrogates, combining
+ * marks, U+2800 or the interlinear annotation marks U+FFF9 to U+FFFB draws nothing and is dropped; a
+ * run of whitespace becomes one space. Inside a visible character joiners, variation selectors,
+ * U+034F, tag characters and up to 4 combining marks stay (emoji sequences, flags, `a` + joiner);
+ * control, unassigned, private-use and surrogate code points go even there. Format characters that
+ * draw (the Arabic number signs U+0600 to U+0605, U+06DD, U+070F, U+08E2) stay. Icon-font glyphs
+ * (private use) are dropped; use real characters or emoji.
+ *
+ * Limits: a character keeps at most 12 code points, at most 64 code points are kept, cut between
+ * characters; spaces at the ends are trimmed.
  */
 export function cleanBadge(raw: unknown): string | undefined {
   const text = badgeCharacters(raw).join('');
@@ -247,7 +251,7 @@ export function badgeFor(
 function textWidth(text: string, size: number): number {
   let width = 0;
   for (const c of badgeCharacters(text))
-    width += /[⺀-￿]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(c)
+    width += /[\u2E80-\uFFFF]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(c)
       ? 1.15 * size
       : 0.62 * size;
   return width;

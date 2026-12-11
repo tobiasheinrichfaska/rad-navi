@@ -178,7 +178,7 @@ describe('mouse wheel during a finger drag (audit round 4)', () => {
 describe('a node with `children: []` is a page everywhere (audit round 4)', () => {
   it('no UI file tests `children` for truthiness to decide on a ring', () => {
     for (const f of ['ui/position.ts', 'ui/WheelNav.tsx']) {
-      expect(src(f), f).not.toMatch(/\.node\.children/);
+      expect(src(f), f).not.toMatch(/\.node\.children\b/);
     }
   });
 });
