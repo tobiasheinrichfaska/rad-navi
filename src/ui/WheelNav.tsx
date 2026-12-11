@@ -273,6 +273,8 @@ export function WheelNav({
       setSize((old) =>
         old.w === box.width && old.h === box.height ? old : { w: box.width, h: box.height },
       );
+    // without ResizeObserver (old browsers, test environments) the size read above is not followed
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ w: entry.contentRect.width, h: entry.contentRect.height });
     });
@@ -631,7 +633,7 @@ export function WheelNav({
   // `useKeyboardNav`; what a key means is decided by `keyboardAction`. A key counts as handled (and
   // loses its own effect) when something happened or the leave check was asked.
   const root = useRef<HTMLDivElement>(null);
-  const keyTurn = useRef({ target: 0, at: 0 });
+  const keyTurn = useRef({ target: 0, at: -Infinity });
   const neighbourOf = (direction: -1 | 1): NavNode | undefined =>
     here.type === 'page'
       ? neighbour(path[ringIndex + 1]?.node ?? here.node, here.node, direction)
@@ -650,7 +652,8 @@ export function WheelNav({
       return target !== undefined && changeTo(target) !== 'dropped';
     }
     // on the wheels: keys in quick succession add up to the place already on its way
-    const at = Date.now();
+    // monotonic: a wall clock that jumps back or stands still must not make an old key look recent
+    const at = performance.now();
     const base = at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(t);
     let target: number;
     if (action === 'previous' || action === 'next') {

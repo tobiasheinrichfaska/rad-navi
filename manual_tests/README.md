@@ -7,7 +7,7 @@ Anleitung für Menschen am Gerät, ohne Entwicklerwissen. Ergänzt die automatis
 Die Navigation besteht aus Gesten und Animationen, die nur auf einem Gerät prüfbar sind. Die
 Testfälle MT-01 bis MT-06 (Mausrad, Zurück-Geste, Hell/Dunkel, reduzierte Bewegung, Safe-Area,
 Tastaturfokus) stehen in den Dateien unten. MT-07 und MT-08 (Nachbarseite öffnet Ring, Nabe ohne Sprungziel auf der Ebene) stehen in
-`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle) und MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken), MT-12 (Verlassen-Schutz `canLeave`) und MT-13 (Tastatur `keyboardEscape` / `keyboardArrows`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
+`02_zurueck_dunkel.md`. MT-09 (Hub-Kurzbefehle), MT-10 (`navigateTo` aus App-Code), MT-11 (Zähler `badge` auf den Stücken), MT-12 (Verlassen-Schutz `canLeave`) und MT-13 (Tastatur `keyboardEscape` / `keyboardArrows`) stehen weiter unten in dieser Datei. Jede App, die das Paket nutzt, wiederholt alle nach der Einbindung auf einem Gerät.
 
 ## Was schon automatisch im Browser läuft
 
