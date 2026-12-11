@@ -52,6 +52,10 @@ interface FakeKey {
   target?: unknown;
   repeat?: boolean;
   ctrlKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
+  isComposing?: boolean;
   defaultPrevented?: boolean;
   /** What `composedPath()` answers (innermost first); omitted: the event has no `composedPath`. */
   path?: unknown[];
@@ -64,6 +68,10 @@ function press(k: FakeKey): { prevented: number } {
     target: k.target ?? { closest: () => null },
     repeat: k.repeat ?? false,
     ctrlKey: k.ctrlKey ?? false,
+    altKey: k.altKey ?? false,
+    metaKey: k.metaKey ?? false,
+    shiftKey: k.shiftKey ?? false,
+    isComposing: k.isComposing ?? false,
     defaultPrevented: k.defaultPrevented ?? false,
     preventDefault: () => out.prevented++,
     ...(k.path ? { composedPath: () => k.path } : {}),
@@ -189,6 +197,21 @@ describe('useKeyboardNav: what a key does', () => {
     const t = setup();
     t.answer(false);
     expect(press({ key: 'ArrowLeft' }).prevented).toBe(0);
+    expect(t.performed).toEqual(['previous']);
+  });
+
+  // The hook reads every modifier off the event and hands it to `keyboardAction`: a field dropped there
+  // would let Alt+Left (browser back), Cmd+Left, Shift+Left (text selection) or an IME key turn the
+  // wheel and cancel the key.
+  it('passes Alt, Meta, Shift and IME composition on: such an arrow turns nothing and is not cancelled', () => {
+    const t = setup();
+    for (const mod of ['altKey', 'metaKey', 'shiftKey', 'isComposing'] as const) {
+      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Escape']) {
+        expect(press({ key, [mod]: true }).prevented, `${mod} ${key}`).toBe(0);
+      }
+    }
+    expect(t.performed).toEqual([]);
+    expect(press({ key: 'ArrowLeft' }).prevented).toBe(1); // the control: the bare key still acts
     expect(t.performed).toEqual(['previous']);
   });
 

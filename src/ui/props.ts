@@ -131,7 +131,7 @@ export const DEFAULT_TEXTS: Required<WheelTexts> = {
  * (without `jumpToTargetNamed`) makes the named label `<jumpToTarget>: Name`, so an app's own words
  * are not lost.
  */
-export function mergeTexts(overrides: Partial<WheelTexts> | undefined): Required<WheelTexts> {
+export function mergeTexts(overrides: WheelNavProps['texts']): Required<WheelTexts> {
   const merged: Record<string, unknown> = { ...DEFAULT_TEXTS };
   // Only the package's own text names are taken: an own key such as `__proto__` or `constructor` (a
   // `texts` object from JSON.parse has such an own key) must not reach the result.
@@ -359,6 +359,6 @@ export interface WheelNavProps {
    * on unmount; without the prop (or `false`) none is registered and nothing changes.
    */
   readonly keyboardArrows?: boolean | undefined;
-  /** Texts; missing ones come from `DEFAULT_TEXTS`. */
-  readonly texts?: Partial<WheelTexts> | undefined;
+  /** Texts; missing ones (and ones set to `undefined`) come from `DEFAULT_TEXTS`. */
+  readonly texts?: { readonly [K in keyof WheelTexts]?: WheelTexts[K] | undefined } | undefined;
 }
