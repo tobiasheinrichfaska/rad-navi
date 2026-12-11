@@ -31,6 +31,8 @@
 
 **Zusatzschritt (App ändert die URL bei offener Seite):** Eine Seite öffnen, die App ändert per `replaceState` die Query, dann einen Anker-Link in der Seite antippen. Erwartet (mit Navigation-API): die Seite bleibt offen. Ohne Navigation-API schließt sie (bekannt); notieren.
 
+**Zusatzschritt (echter Stift mit Seitentaste):** Mit einem echten Stift (Tablet, z. B. Apple Pencil oder S Pen mit Seitentaste) ein Stück antippen und eine Nabe oder das Rad ziehen: die Spitze tippt und zieht wie ein Finger. Dann mit gedrückter Seitentaste (oder Radierer-Ende, mittlerer Taste) auf ein Stück drücken. Erwartet: nichts öffnet sich, nichts wird gegriffen. Nur von Hand prüfbar: `e2e/tests/pen.spec.ts` benutzt einen synthetischen Stift über das DevTools-Protokoll.
+
 **Zusatzschritt (Neuladen mit offener Seite):** Mit `rememberKey` eine Seite öffnen, die Seite neu laden (sie öffnet wieder), dann Zurück. Erwartet: die Seite schließt mit einer Geste, kein wirkungsloser Zurück-Druck.
 
 **Zusatzschritt (Neuladen mit offener Seite, ohne `rememberKey`):** Eine Seite öffnen, die Seite neu laden (das Rad ist zu sehen, keine Seite offen), dann Zurück. Bekannte Einschränkung: der Verlaufseintrag der Seite überlebt das Neuladen, ein erster Zurück-Druck bewirkt scheinbar nichts (er geht auf den Eintrag davor, dieselbe Ansicht), erst der zweite verlässt die App. Öffnet man danach wieder eine Seite, wird dieser Eintrag wiederverwendet; Zurück und App-Schließen verhalten sich dann wie gewohnt (kein zusätzlicher Eintrag). Notieren, falls abweichend.

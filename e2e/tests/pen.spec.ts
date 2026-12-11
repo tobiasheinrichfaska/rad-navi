@@ -36,7 +36,7 @@ test.describe('pen', () => {
       });
     };
     await press('right', 2);
-    await page.waitForTimeout(300);
+    await nav.quiet(25); // frames, not a time: the page would have opened by now
     await nav.expectOpen(false);
     await press('left', 1);
     await nav.expectOpen(true);
