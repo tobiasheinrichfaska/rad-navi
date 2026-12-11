@@ -164,7 +164,7 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 - 4: Die Pille ändert sich sofort, ohne dass das Rad springt; verschwindet der Zähler, verschwindet die Pille und der Name hat wieder seinen alten Platz.
 - 5: Ein langer Text endet mit `…` (z. B. `12…`), ein Emoji oder eine Flagge wird nicht in der Mitte zerschnitten.
 - 6: In Hell und Dunkel ist die Zahl in der Pille deutlich lesbar (dunkle Pille mit heller Schrift im Hellmodus und umgekehrt), die Pille hebt sich vom Stück ab.
-- 7: Der Screenreader sagt den Namen mit dem vollen Zähler (Standard „Name, 3“, bei gesetztem `texts.badged` die Formulierung der App), auch bei Stücken, die keine Pille zeigen; die Pille selbst wird nicht zusätzlich vorgelesen.
+- 7: Der Screenreader sagt den Namen mit dem bereinigten Zähler (Standard „Name, 3“, bei gesetztem `texts.badged` die Formulierung der App), auch bei Stücken, die keine Pille zeigen; die Pille selbst wird nicht zusätzlich vorgelesen.
 - 8: Die Pille ist wie der Name abgedunkelt.
 - Bekannte Grenze: Die Seitenansicht (Pfadleiste, kleines Rad, Nachbar-Buttons) zeigt keine Zähler. Am Berührpunkt der beiden Ringe können die Pillen eines Seiten- und eines Bereichsstücks nahe beieinander liegen.
 
