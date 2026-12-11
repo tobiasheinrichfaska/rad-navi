@@ -299,3 +299,20 @@ describe('gears.ts: absolute values', () => {
     expect(by('compoundSmall').x).toBeGreaterThan(200);
   });
 });
+
+describe('gears.ts: a chain that does not close (zigzag 1 or less)', () => {
+  // the search turns the first link from 5 to 85 degrees; with no zigzag nothing meets, and the idler
+  // falls back to the middle between the compound gear (last tried place) and the upper hub
+  it.each([0.5, 0.8, 1])(
+    'zigzag %s: the idler sits in the middle of compound gear and top',
+    (z) => {
+      const train = gearTrain({ x: 150, y: 600 }, { x: 260, y: 200 }, z);
+      const by = (name: string) => train.gears.find((g) => g.name === name) as Gear;
+      const c = by('compoundSmall');
+      const top = by('top');
+      expect(by('idler').x).toBeCloseTo((c.x + top.x) / 2, 9);
+      expect(by('idler').y).toBeCloseTo((c.y + top.y) / 2, 9);
+      expect(by('idler').x).not.toBeCloseTo((c.x + 150) / 2, 1); // not the middle with the lower hub
+    },
+  );
+});

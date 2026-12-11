@@ -4,6 +4,10 @@
 import { expect, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
+/** `OPEN_MS` of `WheelNav.tsx`; `MARGIN`: how much earlier than its end the hide must land. */
+const OPEN_MS = 260;
+const MARGIN = 20;
+
 const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((h) => window.__app.setHidden(h), hidden);
 
@@ -24,13 +28,32 @@ for (const delay of [80, 180]) {
       nav,
       page,
     }) => {
-      await nav.goto('activity=1&keys=1');
-      await nav.settled();
-      const g = await nav.geometry();
-      const t0 = await nav.now();
-      await page.mouse.click(g.midX, g.contactY - 14); // the open transition (260 ms) begins
-      await nav.untilElapsed(t0, delay);
-      await setHidden(page, true);
+      // precondition: the hide really lands inside the open transition (OPEN_MS, 260 ms). On a slow
+      // machine the tap's round trip can eat the delay, so such an attempt is repeated on a fresh
+      // page; only attempts that did not meet the precondition are repeated, never a failed check
+      let hiddenAfter = Number.POSITIVE_INFINITY;
+      for (let attempt = 0; attempt < 5 && hiddenAfter >= OPEN_MS - MARGIN; attempt++) {
+        await nav.goto('activity=1&keys=1');
+        await nav.settled();
+        const g = await nav.geometry();
+        const t0 = await nav.now();
+        await page.mouse.click(g.midX, g.contactY - 14); // the open transition (260 ms) begins
+        hiddenAfter = await page.evaluate(
+          ([since, wait]) =>
+            new Promise<number>((resolve) => {
+              const step = () => {
+                if (performance.now() - since < wait) return requestAnimationFrame(step);
+                window.__app.setHidden(true); // in the same task as the time check
+                resolve(performance.now() - since);
+              };
+              step();
+            }),
+          [t0, delay] as const,
+        );
+      }
+      expect(hiddenAfter, 'the hide must land while the open transition still runs').toBeLessThan(
+        OPEN_MS - MARGIN,
+      );
       await nav.quiet(5);
       await setHidden(page, false);
       // the transition ended by itself: the page is open (the tap's effect), nothing is frozen
