@@ -344,11 +344,14 @@ export interface WheelNavProps {
    * a drag runs, and inside fields, dialogs, menus, lists and the like (`input`, `textarea`,
    * `select`, `contenteditable`, `dialog`, `[aria-modal]`, the roles `dialog`, `listbox`, `menu`,
    * `combobox`, `slider`, `tab`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable
-   * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`, `video` or a box that scrolls sideways itself
+   * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`,
+   * `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
-   * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are judged by the element they went to (the composed path), not by its host. The key is only
+   * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor
+   * the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are
+   * judged by the element they went to (the composed path), not by its host. The key is only
    * cancelled (`preventDefault`) when it did something. One listener on `window` (the window React
    * runs in: inside an iframe or a portal into another document the keys do not reach it), removed on
    * unmount; without the prop (or `false`) none is registered and nothing changes.
@@ -363,7 +366,8 @@ export interface WheelNavProps {
    * or area. The key is left alone in the same cases as `keyboardEscape`. The directions follow the
    * order of the tree, not the screen's writing direction (no mirroring for right-to-left).
    * Screen readers in browse mode keep the arrows for themselves. One listener on `window` (the
-   * window React runs in, as for `keyboardEscape`), removed on unmount; without the prop (or `false`) none is registered and nothing changes.
+   * window React runs in, as for `keyboardEscape`), removed on unmount; without the prop (or
+   * `false`) none is registered and nothing changes.
    */
   readonly keyboardArrows?: boolean | undefined;
   /** Texts; missing ones (and ones set to `undefined`) come from `DEFAULT_TEXTS`. */
