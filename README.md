@@ -47,7 +47,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   and the middle button are no tap or grab (like the mouse right click).
 - Optional fields of the public types (`NavNode`, `PageInfo`, `HubShortcuts`, `Route`, `Plan`, the
   props of `Ring`, `Frame`, `MiniWheel`, `GearTrain`) accept an explicit `undefined` under
-  `exactOptionalPropertyTypes`; the optional text functions of `WheelTexts` are excluded.
+  `exactOptionalPropertyTypes`; the optional text fields (strings and functions) of `WheelTexts` are excluded.
 - A page id such as `constructor` or `toString` shows the node's own name (own-property lookup in the
   page table, no inherited `Object.prototype` member).
 - At most 100 pages per wheel event (a very large delta no longer spins the wheel for ages).
