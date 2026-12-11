@@ -48,6 +48,10 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   dark mode, reduced motion or the mouse that happened meanwhile (before, the old value stayed until the
   next change: `useMedia`, `useDark` and `useReducedMotion` read the query again when they subscribe
   again).
+- Hub shortcuts and the page report survive `<Activity mode="hidden">`: hiding and showing `WheelNav`
+  again no longer drops the shortcuts set meanwhile (before, without `shortcutsStorageKey` they went
+  back to the start value at the show, silently), and `onOpenChange` is no longer called again with the
+  same page at the show (only changes are reported; it still reports the start state once on mount).
 - The page piece at the contact point is marked `aria-current="true"` for screen readers (nothing else
   changes in look or behaviour).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
@@ -426,8 +430,8 @@ export function Navigation() {
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is
-  missing and the URL is unchanged); `onOpenChange` reports the open page again then (effects run again
-  on show). This needs the Navigation API (Chromium, recent Safari): only with it can a missing entry
+  missing and the URL is unchanged); `onOpenChange` does not report the same page again then (only a change
+  is reported). This needs the Navigation API (Chromium, recent Safari): only with it can a missing entry
   be told from an entry whose state the app replaced (a router's `history.replaceState`, which causes
   no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
   can still leave the app. Unmounting or hiding while a page is open is still best done after closing

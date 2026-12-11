@@ -198,7 +198,7 @@ describe('Navigation: no boxes around fields', () => {
     expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
     // the open-page callback is read through a ref: it must not be a dependency of its effect
     expect(nav).toMatch(
-      /useEffect\(\(\) => \{\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
+      /useEffect\(\(\) => \{\s*if \(toldOpen\.current === openNode\) return;\s*toldOpen\.current = openNode;\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
     );
   });
 });

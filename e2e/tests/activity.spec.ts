@@ -132,3 +132,63 @@ test.describe('<Activity> hidden in the middle of a glide', () => {
     await expectOperable(nav, page);
   });
 });
+
+// A shortcut set at runtime is state of the wheel: hiding and showing it again must not lose it (the
+// effect of `useShortcuts` runs again at the show with an unchanged key).
+for (const query of ['activity=1&keys=1', 'activity=1&keys=1&shortcuts=1']) {
+  test.describe(`<Activity> hide and show, ${query}`, () => {
+    test('a shortcut set with Shift+Enter on the lower hub survives', async ({ nav, page }) => {
+      await nav.goto(query);
+      await nav.settled();
+      const hub = nav.hub('bottom');
+      await expect(hub).toHaveAttribute('aria-label', 'Set shortcut to Avocado (lower hub)');
+      await hub.focus();
+      await page.keyboard.press('Shift+Enter');
+      await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
+      await setHidden(page, true);
+      await nav.quiet(5);
+      await setHidden(page, false);
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+      await nav.settled();
+      // and it still works: a tap on the hub opens the page
+      const g = await nav.gearCentre('bottom');
+      await page.mouse.click(g.x, g.y);
+      await nav.expectOpen(true);
+    });
+  });
+}
+
+test.describe('<Activity> hide and show: onOpenChange', () => {
+  test('the same open page is not reported again at the show', async ({ nav, page }) => {
+    await nav.goto('activity=1&keys=1&start=b/b1');
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    const before = (await nav.log).filter((l) => l.startsWith('open:'));
+    expect(before).toEqual(['open:b/b1']);
+    await setHidden(page, true);
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await nav.expectOpen(true);
+    expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual(before);
+    // a real change is still reported
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual([
+      'open:b/b1',
+      'open:null',
+    ]);
+  });
+
+  test('on mount the wheel reports null once, and not again at a show', async ({ nav, page }) => {
+    await nav.goto('activity=1&keys=1');
+    await nav.settled();
+    await setHidden(page, true);
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await nav.settled();
+    expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual(['open:null']);
+  });
+});
