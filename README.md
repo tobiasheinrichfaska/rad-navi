@@ -59,6 +59,11 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   gesture, not a focus trap, leaves it). App tests or selectors that look for `role=dialog` need
   `role=region` (`getByRole('region', { name: 'Navigation' })`). The last entry of the path carries
   `aria-current` (`page` on an open page, `location` on the wheels; `Frame` prop `current`).
+- `cleanBadge` (behind the `badge` prop): a text of only invisible characters (`\p{Cf}` such as a
+  zero-width space or joiner, plus U+034F, U+2800, U+3164 and a lone U+FE0F) is no badge (before, an
+  empty pill was drawn); the text is bounded to 64 code points and 12 per character (`clipBadge` too).
+- `cleanShortcuts` / `parseShortcuts` read own properties only: an inherited `top` / `bottom` is no
+  shortcut.
 - `WheelTexts.badged` (optional label of a piece with a badge, `Name, 7`) and `DEFAULT_TEXTS` typed as
   `Required<WheelTexts>`; hooks and types `useNavigateTo`, `NavigateTo`, `useKeyboardNav`,
   `KeyboardNav` exported (they back the props `navigateTo` and `keyboardEscape` / `keyboardArrows`).
@@ -286,8 +291,8 @@ export function Editor() {
 
 **Counters on the pieces (optional, unreleased):** pass `badge={(node) => text}` to show a short text per node (a
 count of open items, say) as a small upright pill on the outer rim of its piece, on the page pieces
-above and the area pieces below. `undefined` or an empty text shows nothing. The pill shows at most 3
-characters (graphemes: a flag or a family emoji counts as one; a longer text is cut and ends with `…`); the full text always goes into the piece's screen
+above and the area pieces below. `undefined`, an empty text and a text of only invisible characters (spaces, zero-width characters, joiners, U+2800, U+3164, U+034F, a lone U+FE0F) show nothing. The pill shows at most 3
+characters (graphemes: a flag or a family emoji counts as one; a longer text is cut and ends with `…`; only the first 64 code points of a text are looked at and one character keeps at most 12, so a stack of combining marks cannot grow over the pill); the full text always goes into the piece's screen
 reader label, `"Name, 3"` by default; that does not say what is counted, so word it with
 `texts={{ badged: (name, badge) => … }}` (as in the example below, `Name, 3 new`). The hubs say the
 name of their page only, no badge. The pill

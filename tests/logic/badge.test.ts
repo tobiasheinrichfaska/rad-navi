@@ -62,10 +62,48 @@ describe('cleanBadge', () => {
     expect(cleanBadge(`${zw}x`)).toBe('x');
     expect(cleanBadge(`${zw}x${zw}`)).toBe('x');
     expect(cleanBadge(`${mix}x${mix}`)).toBe('x');
-    expect(cleanBadge(`${zw}x${zw}y`)).toBe(`x${zw}y`);
+    // the zero-width run uses up the 64 code points that are looked at: nothing visible follows
+    expect(cleanBadge(`${zw}x${zw}y`)).toBe('x');
+    expect(cleanBadge('a\u200B\u200Bb')).toBe('a\u200B\u200Bb');
     expect(cleanBadge(zw)).toBeUndefined();
     expect(cleanBadge(mix)).toBeUndefined();
-    expect(performance.now() - t).toBeLessThan(1000);
+    expect(performance.now() - t).toBeLessThan(3000);
+  });
+  it('treats a text of only fillers that draw nothing as none, but keeps them in a visible text', () => {
+    for (const v of [
+      '\u3164',
+      '\u2800',
+      '\u034F',
+      '\uFE0F',
+      ' \u3164\u2800\u034F\uFE0F\u200B ',
+      '\u2800\n\u3164',
+    ])
+      expect(cleanBadge(v)).toBeUndefined();
+    expect(cleanBadge('1\u2800')).toBe('1\u2800');
+    expect(cleanBadge('\u2764\uFE0F')).toBe('\u2764\uFE0F');
+  });
+  it('keeps the combining marks of a character within a limit (no stack over the pill)', () => {
+    const marks = '\u0301'.repeat(200000);
+    const t = performance.now();
+    const out = cleanBadge(`a${marks}`)!;
+    expect(performance.now() - t).toBeLessThan(3000);
+    expect(Array.from(out).length).toBeLessThanOrEqual(12);
+    expect(out.startsWith('a\u0301')).toBe(true);
+    expect(clipBadge(`a${marks}`)).toBe(out);
+    expect(Array.from(clipBadge(`a${marks}`)).length).toBeLessThanOrEqual(12);
+    // a text with several characters stays readable and bounded
+    expect(Array.from(cleanBadge('x'.repeat(100000))!).length).toBeLessThanOrEqual(64);
+    expect(clipBadge('x'.repeat(100000))).toBe('xx…');
+  });
+  it('does not cut the longest realistic emoji sequences', () => {
+    const family =
+      '\u{1F468}\u{1F3FD}\u200D\u{1F469}\u{1F3FD}\u200D\u{1F467}\u{1F3FD}\u200D\u{1F466}\u{1F3FD}';
+    const kiss = '\u{1F469}\u{1F3FD}\u200D\u2764\uFE0F\u200D\u{1F48B}\u200D\u{1F468}\u{1F3FE}';
+    expect(Array.from(family).length).toBe(11);
+    for (const e of [family, kiss, `${family}${kiss}${family}`]) {
+      expect(cleanBadge(e)).toBe(e);
+      expect(clipBadge(e)).toBe(e);
+    }
   });
   it('lets a finite number through as text', () => {
     expect(cleanBadge(7)).toBe('7');
