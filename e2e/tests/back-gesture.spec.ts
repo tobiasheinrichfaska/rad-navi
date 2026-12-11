@@ -263,6 +263,30 @@ test.describe('back gesture, WheelNav hidden in <Activity>', () => {
     expect(await nav.entryIndex).toBe(base);
   });
 
+  test('two rounds of hide, Back and show: the entry is brought back both times', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const base = (await nav.entryIndex) - 1;
+    for (let round = 0; round < 2; round++) {
+      await page.evaluate(() => window.__app.setHidden(true));
+      await expect(nav.sheet).toBeHidden();
+      await nav.quiet(5);
+      await page.evaluate(() => history.back()); // the page's entry goes unnoticed
+      await expect.poll(() => nav.entryIndex).toBe(base);
+      await page.evaluate(() => window.__app.setHidden(false));
+      await expect(nav.sheet).toBeVisible();
+      // the second round finds the entry pushed by the first (its key was kept)
+      await expect.poll(() => nav.entryIndex).toBe(base + 1);
+      expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+    }
+    await page.goBack();
+    await nav.expectOpen(false);
+    expect(await nav.entryIndex).toBe(base);
+  });
+
   test('hiding and showing without a Back adds no entry', async ({ nav, page }) => {
     await nav.goto('start=b/b1&activity=1');
     const idx = await nav.entryIndex;

@@ -40,6 +40,10 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   Back happens meanwhile, showing it again puts the page's history entry back where the browser has
   the Navigation API (before, the next Back or Esc left the app; an app that replaces the entry's
   state, such as a router, does not get a second entry).
+- Hiding `WheelNav` with `<Activity mode="hidden">` while a page opens or closes, or while a wheel
+  glides, no longer freezes it: before, React 19.2 cleaned up the animation frame on hide and nothing
+  started it again on show, so the wheel stayed locked (a blue circle, no taps, Esc ignored). The
+  animation now goes on after the show and ends as it would have.
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
   event that completed a page was taken).
@@ -422,6 +426,15 @@ export function Navigation() {
   no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
   can still leave the app. Unmounting or hiding while a page is open is still best done after closing
   the page.
+  A transition or a glide that is running at the hide goes on when `WheelNav` is shown again (the
+  animation counts from its own start time, so it ends at once and the page opens or closes as the tap
+  or key intended). With `rememberKey` the shown wheel writes the same page id to the storage again
+  (idempotent). Not repaired: a Back during the hide when the app also changes the history before
+  the show, e.g. a router that normalises the url of the entry it landed on with `replaceState`, or an
+  app that pushes after the Back and goes back again (the page's entry is cut off): the entry is not
+  put back and the next Back or Esc can leave the app.
+- **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the page's
+  history entry (one state, one `popstate` handling each): not supported.
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
   with no page open it leaves the app instead of going one level up (the app's own back, path bar or
   small wheel, still works).

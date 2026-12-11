@@ -332,30 +332,94 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
 describe.each([true, false])(
   'useBackGesture hidden and shown again (Navigation API: %s)',
   (nav) => {
-    it('a Back while hidden took the entry: showing pushes it again (only with the Navigation API), the next Back closes the page', async () => {
-      const { b, back, setOpen, hide, show } = setup(nav);
-      setOpen('a');
-      const appIdx = b.idx - 1;
-      hide();
-      b.api().history.back(); // nobody listens: no popstate handler runs
-      await tick();
-      expect(b.idx).toBe(appIdx);
-      expect(b.cur.state).toBeNull();
-      show();
-      if (!nav) {
-        // without the Navigation API a missing entry cannot be told from a replaced state: no push
+    it.runIf(nav)(
+      'a Back while hidden took the entry: showing pushes it again, the next Back closes the page',
+      async () => {
+        const { b, back, setOpen, hide, show } = setup(nav);
+        setOpen('a');
+        const appIdx = b.idx - 1;
+        hide();
+        b.api().history.back(); // nobody listens: no popstate handler runs
+        await tick();
+        expect(b.idx).toBe(appIdx);
+        expect(b.cur.state).toBeNull();
+        show();
+        expect(b.idx).toBe(appIdx + 1);
+        expect(b.cur.state).toEqual(ENTRY);
+        expect(back).not.toHaveBeenCalled();
+        b.api().history.back(); // the real Back now closes the page and stays in the app
+        await tick();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(b.cur.href).toBe('https://app.example/?r=app');
+      },
+    );
+
+    it.runIf(!nav)(
+      'a Back while hidden took the entry: without the Navigation API showing pushes nothing',
+      async () => {
+        const { b, back, setOpen, hide, show } = setup(nav);
+        setOpen('a');
+        const appIdx = b.idx - 1;
+        hide();
+        b.api().history.back();
+        await tick();
+        // a missing entry cannot be told from a replaced state: no push (a known limit)
+        show();
         expect(b.idx).toBe(appIdx);
         expect(b.cur.state).toBeNull();
         expect(back).not.toHaveBeenCalled();
-        return;
-      }
-      expect(b.idx).toBe(appIdx + 1);
-      expect(b.cur.state).toEqual(ENTRY);
-      expect(back).not.toHaveBeenCalled();
-      b.api().history.back(); // the real Back now closes the page and stays in the app
+      },
+    );
+
+    it.runIf(nav)(
+      'two rounds of hide, Back and show: the entry is pushed again each time',
+      async () => {
+        const { b, back, setOpen, hide, show } = setup(nav);
+        setOpen('a');
+        const idx = b.idx;
+        for (let round = 0; round < 2; round++) {
+          hide();
+          b.api().history.back();
+          await tick();
+          expect(b.idx).toBe(idx - 1);
+          show();
+          // the second round finds the entry by the key of the first push (`entryKey`)
+          expect(b.idx).toBe(idx);
+          expect(b.cur.state).toEqual(ENTRY);
+        }
+        b.api().history.back();
+        await tick();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(b.idx).toBe(idx - 1);
+      },
+    );
+
+    it('the current entry still carries the page state (an old dead entry), the own one lies ahead: nothing is pushed', async () => {
+      const { b, setOpen, hide, show } = setup(nav);
+      setOpen('a');
+      hide();
+      // back on the app's entry, which holds a left-over page state (an earlier page that was
+      // closed): the page's own entry is ahead of it, but an entry with that state is not missing
+      b.idx -= 1;
+      b.cur.state = ENTRY;
+      const len = b.entries.length;
+      show();
+      expect(b.entries.length).toBe(len);
+      expect(b.idx).toBe(1);
+    });
+
+    it('the own entry lies ahead but the entry reached has another url: nothing is pushed', async () => {
+      const { b, setOpen, hide, show } = setup(nav);
+      setOpen('a');
+      hide();
+      b.api().history.go(-2); // out of the wheel's url, onto the entry the app stood on before
       await tick();
-      expect(back).toHaveBeenCalledTimes(1);
-      expect(b.cur.href).toBe('https://app.example/?r=app');
+      expect(b.cur.href).toBe('https://app.example/?r=prev');
+      const len = b.entries.length;
+      show();
+      expect(b.entries.length).toBe(len);
+      expect(b.idx).toBe(0);
+      expect(b.cur.state).toBeNull();
     });
 
     it('the app replaced the entry state (router) while hidden: showing pushes no second entry', async () => {
