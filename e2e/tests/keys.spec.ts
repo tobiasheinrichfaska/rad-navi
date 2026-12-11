@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, test, type Nav } from './fixtures.ts';
 
 test.describe('keyboardEscape', () => {
   test('Esc closes a view inside the page first, then the page', async ({ nav, page }) => {
@@ -224,5 +224,47 @@ test.describe('keys in a shadow root', () => {
     // with the popover closed, Esc closes the page again
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
+  });
+});
+
+/** One mouse wheel notch on the right half of the upper wheel: back one page. */
+async function turnBack(nav: Nav): Promise<void> {
+  const g = await nav.geometry();
+  await nav.page.mouse.move(g.midX + 100, g.contactY - 100);
+  await nav.page.mouse.wheel(0, 100);
+}
+
+test.describe('keys on the wheels and the wall clock', () => {
+  test('a wall clock set back does not make an old key look recent', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond');
+    await nav.settled();
+    await turnBack(nav); // the wheel moves on by another way than the keys
+    await nav.expectCurrent('Avocado');
+    await nav.settled();
+    // an hour back (a clock change, or a mocked Date): with Date.now the 250 ms window would hold
+    await page.evaluate(() => {
+      const real = Date.now.bind(Date);
+      Date.now = () => real() - 3_600_000;
+    });
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond'); // relative to where the wheel stands, not to the old target
+  });
+
+  test('a frozen wall clock does not make every key look recent', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await page.evaluate(() => {
+      Date.now = () => 0;
+    });
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond');
+    await nav.settled();
+    await turnBack(nav); // the wheel moves on by another way than the keys
+    await nav.expectCurrent('Avocado');
+    await nav.settled();
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond');
   });
 });
