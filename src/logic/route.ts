@@ -24,11 +24,11 @@ export interface Route {
    */
   readonly stack: readonly { readonly index: number; readonly t: number }[];
   /** `page`: the page's index in the layout of its ring. */
-  readonly k?: number;
+  readonly k?: number | undefined;
   /** `area`: the area's index in the layout of its ring. */
-  readonly group?: number;
+  readonly group?: number | undefined;
   /** `ring`: where the new ring's wheel stands (its first area, settled on a page). */
-  readonly t?: number;
+  readonly t?: number | undefined;
 }
 
 /**
@@ -92,13 +92,13 @@ export type Plan =
       readonly path: readonly RouteStep[];
       readonly stack: Route['stack'];
       /** Where the wheels stand afterwards (none: unchanged). */
-      readonly t?: number;
+      readonly t?: number | undefined;
       /** Turn there in an animation (the wheel is shown and stays on its ring), else at once. */
       readonly glide: boolean;
       /** The way changed: counts as a step. */
       readonly step: boolean;
       /** A page is shown now: its page id for `onPage`. */
-      readonly page?: string;
+      readonly page?: string | undefined;
     };
 
 const sameWay = (a: readonly RouteStep[], b: readonly RouteStep[]): boolean =>

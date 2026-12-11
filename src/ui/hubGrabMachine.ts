@@ -12,9 +12,9 @@ export interface GripEvent {
   readonly pointerId: number;
   readonly pointerType: string;
   /** Mouse button of the press (0 = primary); absent counts as primary. */
-  readonly button?: number;
+  readonly button?: number | undefined;
   /** Ctrl held at the press: a mouse press with Ctrl is no tap or grab (macOS Ctrl+click = secondary). */
-  readonly ctrlKey?: boolean;
+  readonly ctrlKey?: boolean | undefined;
   readonly timeStamp: number;
   readonly x: number;
   readonly y: number;

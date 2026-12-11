@@ -6,8 +6,8 @@ import type { Layout } from './ring.ts';
 import type { Hub } from './zones.ts';
 
 export interface HubShortcuts {
-  readonly top?: string;
-  readonly bottom?: string;
+  readonly top?: string | undefined;
+  readonly bottom?: string | undefined;
 }
 
 /** The parts of `Storage` used here, so a test (or an app) can pass its own. */

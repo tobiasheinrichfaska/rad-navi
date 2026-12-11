@@ -21,6 +21,7 @@ import {
   gesture,
   hubRadius,
   isHubKeyUse,
+  isPrimaryPress,
   zoneAt,
   type Zone,
   type ZoneGeometry,
@@ -284,5 +285,26 @@ describe('isHubKeyUse: which key press on a hub counts as keyboard use', () => {
     expect(isHubKeyUse({ key: 'r', metaKey: true })).toBe(false);
     expect(isHubKeyUse({ key: 'x', altKey: true })).toBe(false);
     expect(isHubKeyUse({ key: 'Enter', ctrlKey: false, altKey: false, metaKey: false })).toBe(true);
+  });
+});
+
+describe('isPrimaryPress', () => {
+  it('mouse: primary button without Ctrl only', () => {
+    expect(isPrimaryPress({ pointerType: 'mouse', button: 0 })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'mouse' })).toBe(true);
+    for (const button of [1, 2, 3, 4])
+      expect(isPrimaryPress({ pointerType: 'mouse', button })).toBe(false);
+    expect(isPrimaryPress({ pointerType: 'mouse', button: 0, ctrlKey: true })).toBe(false);
+  });
+  it('pen: the tip (button 0) only, not the barrel button (2), middle (1) or eraser (5); Ctrl does not matter', () => {
+    expect(isPrimaryPress({ pointerType: 'pen', button: 0 })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'pen' })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'pen', button: 0, ctrlKey: true })).toBe(true);
+    for (const button of [1, 2, 5])
+      expect(isPrimaryPress({ pointerType: 'pen', button })).toBe(false);
+  });
+  it('touch always counts', () => {
+    expect(isPrimaryPress({ pointerType: 'touch', button: 0 })).toBe(true);
+    expect(isPrimaryPress({ pointerType: 'touch', button: -1, ctrlKey: true })).toBe(true);
   });
 });

@@ -268,7 +268,7 @@ export interface GripWheel {
    */
   readonly tap: (angle: number, distance: number) => void;
   /** How far t moves for a turn of the finger by `angle` (a gear behind turns at its ratio). */
-  readonly dt?: (angle: number) => number;
+  readonly dt?: ((angle: number) => number) | undefined;
 }
 
 interface Grip {
