@@ -6,6 +6,8 @@ import { WheelNav, DEFAULT_TEXTS } from '../../src/index.ts';
 import { distributor } from '../../src/logic/tree.ts';
 
 describe('page names are looked up by own key', () => {
+  // `__proto__` passes even without the own-property check (pages['__proto__'].name is undefined and falls
+  // back to node.name): a guard for a future change, not mutation-sensitive today.
   for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
     it(`id "${id}" with an empty page table`, () => {
       const tree = distributor('root', 'Root', [
