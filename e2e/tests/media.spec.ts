@@ -1,4 +1,5 @@
 import { expect, test, type Nav } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 
 declare global {
   interface Window {
@@ -159,5 +160,45 @@ test.describe('dark mode', () => {
     });
     expect(sheet.bg).toBe('rgb(255, 255, 255)');
     expect(sheet.color).toBe('rgb(29, 35, 42)'); // dark text on it, readable
+  });
+});
+
+// `<Activity mode="hidden">` cleans the media listeners up: a change during the hide fires no event.
+// After the show the wheel must read the current value again (harness option `activity=1`).
+test.describe('hidden in an <Activity>', () => {
+  const setHidden = (page: Page, hidden: boolean) =>
+    page.evaluate((h) => window.__app.setHidden(h), hidden);
+
+  test('a colour scheme change while hidden shows after the show', async ({ nav, page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await nav.goto('activity=1');
+    expect(await lightness(nav)).toBeGreaterThan(0.85);
+    await setHidden(page, true);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await expect.poll(() => lightness(nav)).toBeLessThan(0.25);
+    // and the other way round
+    await setHidden(page, true);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await expect.poll(() => lightness(nav)).toBeGreaterThan(0.85);
+  });
+
+  test('reduced motion set while hidden is taken over after the show', async ({ nav, page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await countAnimateCalls(nav);
+    await nav.goto('activity=1');
+    await setHidden(page, true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await nav.quiet(5);
+    await watchTransitions(nav);
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await page.evaluate(() => window.__animateCalls)).toBe(0);
+    expect(await page.evaluate(() => window.__transitionStates)).toBe(0);
   });
 });

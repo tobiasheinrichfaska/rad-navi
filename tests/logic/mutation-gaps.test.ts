@@ -1,6 +1,6 @@
 // Gaps found by the mutation test of audit wave 44: every test passes on the original and fails on
 // a hand-applied mutant of the rule named in its title. No clocks, no randomness.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   smooth,
   unfold,
@@ -24,6 +24,15 @@ import { fitLabel } from '../../src/logic/shortcuts.ts';
 import { gearTrain, tipRadius, type Gear } from '../../src/logic/gears.ts';
 import { areaNode, distributor } from '../../src/logic/tree.ts';
 import { evenTree } from './fixtures.ts';
+import {
+  BADGE_FONT,
+  BADGE_HEIGHT,
+  MIN_NAME_FONT,
+  clipBadge,
+  cleanBadge,
+  fitBadge,
+} from '../../src/logic/badge.ts';
+import { areaColor, FOCUS_CSS } from '../../src/ui/colors.ts';
 
 const PINNED = {
   module: 8,
@@ -315,4 +324,249 @@ describe('gears.ts: a chain that does not close (zigzag 1 or less)', () => {
       expect(by('idler').x).not.toBeCloseTo((c.x + 150) / 2, 1); // not the middle with the lower hub
     },
   );
+});
+
+// ---- audit wave 52 ----
+
+describe('colors.ts: areaColor', () => {
+  const NINE = [
+    '#e0481f',
+    '#2563c9',
+    '#7a4fc9',
+    '#1a7f37',
+    '#b45309',
+    '#0e7490',
+    '#a21caf',
+    '#4d7c0f',
+    '#4338ca',
+  ];
+  it('index to colour, in the order of the tree', () => {
+    NINE.forEach((c, i) => expect(areaColor(i)).toBe(c));
+  });
+  it('wraps after nine', () => {
+    expect(areaColor(9)).toBe(NINE[0]);
+    expect(areaColor(10)).toBe(NINE[1]);
+    expect(areaColor(17)).toBe(NINE[8]);
+    expect(areaColor(18)).toBe(NINE[0]);
+    expect(areaColor(22)).toBe(NINE[4]);
+  });
+  it('negative indices count from the end (not a hole, not NaN)', () => {
+    expect(areaColor(-1)).toBe(NINE[8]);
+    expect(areaColor(-2)).toBe(NINE[7]);
+    expect(areaColor(-9)).toBe(NINE[0]);
+    expect(areaColor(-10)).toBe(NINE[8]);
+    expect(areaColor(-19)).toBe(NINE[8]);
+  });
+});
+
+describe('colors.ts: FOCUS_CSS', () => {
+  const rule = (selector: string): string => {
+    const at = FOCUS_CSS.indexOf(`${selector}{`);
+    expect(at, selector).toBeGreaterThanOrEqual(0);
+    return FOCUS_CSS.slice(at + selector.length + 1, FOCUS_CSS.indexOf('}', at));
+  };
+  it('the contour is invisible and inert until focus-visible, then fully opaque', () => {
+    expect(rule('.rn-wheel .rn-focus')).toBe('stroke-width:2;stroke-opacity:0;pointer-events:none');
+    expect(rule('.rn-wheel .rn-focus-on')).toBe('stroke-opacity:1');
+    expect(rule('.rn-wheel [role="button"]:focus-visible>.rn-focus')).toBe('stroke-opacity:1');
+  });
+  it('the outer line is wide and the inner narrow, in the colours the wheel sets', () => {
+    expect(rule('.rn-wheel .rn-focus-out')).toBe(
+      'stroke:var(--rn-focus-out,#1d232a);stroke-width:6',
+    );
+    expect(rule('.rn-wheel .rn-focus-in')).toBe('stroke:var(--rn-focus-in,#ffffff)');
+  });
+  it('the opacity rules come after the base rule (later rule wins at equal weight)', () => {
+    const base = FOCUS_CSS.indexOf('.rn-wheel .rn-focus{');
+    expect(FOCUS_CSS.indexOf('.rn-wheel .rn-focus-on{')).toBeGreaterThan(base);
+    expect(FOCUS_CSS.indexOf(':focus-visible>.rn-focus{')).toBeGreaterThan(base);
+    expect(FOCUS_CSS.match(/stroke-opacity/g)).toHaveLength(3);
+  });
+});
+
+describe('badge.ts: fitBadge values and thresholds', () => {
+  const wedge = (middle: number, width = 1) => ({ middle, width });
+  // '1': one narrow character, width 0.62 * 11 + 10, the pill is 16 high
+  const WIDTH_1 = 0.62 * BADGE_FONT + 10;
+  const RESERVE_1 = (WIDTH_1 + BADGE_HEIGHT) / 2 + 4;
+
+  it('width, reserve and font of a pill', () => {
+    const box = fitBadge('1', wedge(0), 60, 150)!;
+    expect(box.width).toBeCloseTo(16.82, 9);
+    expect(box.height).toBe(16);
+    expect(box.fontSize).toBe(11);
+    expect(box.reserve).toBeCloseTo(20.41, 9);
+    const three = fitBadge('999', wedge(0), 60, 150)!;
+    expect(three.width).toBeCloseTo(3 * 0.62 * 11 + 10, 9);
+    expect(three.reserve).toBeCloseTo((three.width + 16) / 2 + 4, 9);
+    const wide = fitBadge('😀', wedge(0), 60, 150)!;
+    expect(wide.width).toBeCloseTo(1.15 * 11 + 10, 9);
+  });
+
+  it('the centre lies on the middle ray, 2 px inside the rim, by the half extent of the pill', () => {
+    const top = fitBadge('1', wedge(0), 60, 150)!;
+    expect(top.x).toBeCloseTo(0, 9);
+    expect(top.y).toBeCloseTo(-(150 - 2 - BADGE_HEIGHT / 2), 9); // 140, above the centre
+    const right = fitBadge('1', wedge(Math.PI / 2), 60, 150)!;
+    expect(right.x).toBeCloseTo(150 - 2 - WIDTH_1 / 2, 9);
+    expect(right.y).toBeCloseTo(0, 9);
+    const bottom = fitBadge('1', wedge(Math.PI), 60, 150)!;
+    expect(bottom.y).toBeCloseTo(150 - 2 - BADGE_HEIGHT / 2, 9);
+    const m = 0.9;
+    const half = (WIDTH_1 * Math.sin(m) + BADGE_HEIGHT * Math.cos(m)) / 2;
+    const slant = fitBadge('1', wedge(m), 60, 150)!;
+    expect(slant.x).toBeCloseTo((150 - 2 - half) * Math.sin(m), 9);
+    expect(slant.y).toBeCloseTo(-(150 - 2 - half) * Math.cos(m), 9);
+    // the left and the lower left use the absolute values
+    const left = fitBadge('1', wedge(-Math.PI / 2), 60, 150)!;
+    expect(left.x).toBeCloseTo(-(150 - 2 - WIDTH_1 / 2), 9);
+    const lowerLeft = fitBadge('1', wedge(-2.3), 60, 150)!;
+    const halfLL =
+      (WIDTH_1 * Math.abs(Math.sin(-2.3)) + BADGE_HEIGHT * Math.abs(Math.cos(-2.3))) / 2;
+    expect(lowerLeft.x).toBeCloseTo((150 - 2 - halfLL) * Math.sin(-2.3), 9);
+    expect(lowerLeft.y).toBeCloseTo(-(150 - 2 - halfLL) * Math.cos(-2.3), 9);
+  });
+
+  it('the ring must leave the name 36 px beside the pill: exactly 36 is enough', () => {
+    for (const inner of [0, 60]) {
+      const at = inner + 36 + RESERVE_1;
+      expect(fitBadge('1', wedge(0), inner, at), `inner ${inner}`).not.toBeUndefined();
+      expect(fitBadge('1', wedge(0), inner, at - 1e-6), `inner ${inner}`).toBeUndefined();
+      expect(fitBadge('1', wedge(0), inner, at + 1e-6), `inner ${inner}`).not.toBeUndefined();
+    }
+  });
+
+  it('the wedge must be at least the pill plus 2 px wide at the middle of the pill', () => {
+    const outer = 150;
+    const rim = outer - RESERVE_1 / 2;
+    const need = WIDTH_1 + 2;
+    const widthFor = (across: number) => 2 * Math.asin(across / (2 * rim));
+    expect(fitBadge('1', wedge(0, widthFor(need + 0.01)), 60, outer)).not.toBeUndefined();
+    expect(fitBadge('1', wedge(0, widthFor(need - 0.01)), 60, outer)).toBeUndefined();
+    // exactly the needed width: the one double w for which 2 * rim * sin(w / 2) is width + 2 at outer 100
+    const rim100 = 100 - RESERVE_1 / 2;
+    const exact = 0.20997402646749702;
+    expect(2 * rim100 * Math.sin(exact / 2)).toBe(need);
+    expect(fitBadge('1', wedge(0, exact), 0, 100)).not.toBeUndefined();
+    // a wedge of half a turn or more is as wide as the ring is across, however it is measured
+    expect(fitBadge('1', wedge(0, Math.PI + 0.5), 60, outer)).not.toBeUndefined();
+  });
+
+  it('a name the pill would push below 9 px takes the pill away, exactly 9 px does not', () => {
+    const six = { text: 'xxxxxx', base: 16 };
+    // 63.73 - 20.41 = 43.32 px of ray: (43.32 - 12) / (0.58 * 6) is exactly 9
+    expect(fitBadge('1', wedge(0), 0, 63.73, six)).not.toBeUndefined();
+    expect(fitBadge('1', wedge(0), 0, 63.72, six)).toBeUndefined();
+    expect(MIN_NAME_FONT).toBe(9);
+  });
+
+  it('a name that stays at 9 px or more with the pill keeps its pill, though the pill shrinks it', () => {
+    const six = { text: 'xxxxxx', base: 16 };
+    // ray 53.76 - 20.41: font 12 with the pill, 14.4 without
+    expect(fitBadge('1', wedge(0), 0, 74.17, six)).not.toBeUndefined();
+  });
+
+  it('a name that is already below 9 px and is not made smaller by the pill keeps its pill', () => {
+    // base 8: 8 px with and without the pill
+    expect(fitBadge('1', wedge(0), 0, 70, { text: 'xxxxxx', base: 8 })).not.toBeUndefined();
+    // small but still pushed down by the pill: no pill
+    expect(fitBadge('1', wedge(0), 0, 60, { text: 'xxxxxx', base: 16 })).toBeUndefined();
+  });
+
+  it('no name given: only the room and the wedge count', () => {
+    expect(fitBadge('1', wedge(0), 0, 60)).not.toBeUndefined();
+  });
+});
+
+describe('badge.ts: pipeline pass over joined text', () => {
+  it('a Hangul pair that only meets once a word joiner is gone counts as one character', () => {
+    expect(clipBadge('\u1100\u2060\u1100', 1)).toBe('\u1100\u1100');
+    expect(clipBadge('\u1100\u2060\u1100\u2060\u1100', 1)).toBe('\u1100\u1100\u1100');
+    expect(clipBadge('x\u1100\u2060\u1100y', 3)).toBe('x\u1100\u1100y');
+    expect(clipBadge('x\u1100\u2060\u1100y', 2)).toBe('x…');
+  });
+});
+
+describe('badge.ts: a character that draws nothing', () => {
+  it('marks without a base between two letters leave no space, a space with a mark stays one', () => {
+    expect(cleanBadge('a\u200B\u0301\u0302b')).toBe('ab');
+    expect(cleanBadge('a \u0301b')).toBe('a b');
+    expect(cleanBadge('a\u200B\u0301b')).toBe('ab');
+    expect(cleanBadge('\u0301\u0302')).toBeUndefined();
+    expect(cleanBadge(' \u0301')).toBeUndefined();
+  });
+});
+
+describe('badge.ts: what one character keeps when part of it is cut', () => {
+  it('after the fourth mark the rest of the character is still read', () => {
+    expect(cleanBadge(`a${'\u0301'.repeat(5)}\u200Db`)).toBe(`a${'\u0301'.repeat(4)}\u200Db`);
+  });
+  it('a second joiner is dropped, what follows it stays', () => {
+    expect(cleanBadge('a\u200D\u200D\u0301b')).toBe('a\u200D\u0301b');
+  });
+});
+
+describe('badge.ts: without Intl.Segmenter, flags and what sticks', () => {
+  const RI = (n: number) => String.fromCodePoint(0x1f1e6 + n); // 0 = A, 1 = B ...
+  const cases: Array<[string, string, number, string]> = [
+    // [title, text, max, what clipBadge gives]
+    [
+      'a regional indicator after a plain letter is its own character',
+      `x${RI(0)}${RI(1)}`,
+      1,
+      'x…',
+    ],
+    ['two indicators are one flag', `${RI(0)}${RI(1)}x`, 1, `${RI(0)}${RI(1)}…`],
+    ['the third indicator starts a new flag', `${RI(0)}${RI(1)}${RI(2)}`, 1, `${RI(0)}${RI(1)}…`],
+    [
+      'four are two flags',
+      `${RI(0)}${RI(1)}${RI(2)}${RI(3)}`,
+      2,
+      `${RI(0)}${RI(1)}${RI(2)}${RI(3)}`,
+    ],
+    [
+      'five: two flags and one alone',
+      `${RI(0)}${RI(1)}${RI(2)}${RI(3)}${RI(4)}`,
+      2,
+      `${RI(0)}${RI(1)}…`,
+    ],
+    [
+      'an indicator after a letter with a mark is not its partner',
+      `e\u0301${RI(0)}`,
+      1,
+      'e\u0301…',
+    ],
+    ['a lone indicator and a letter are two characters', `${RI(0)}x`, 1, `${RI(0)}…`],
+    ['an odd count after a letter', `x${RI(0)}${RI(1)}${RI(2)}`, 2, 'x…'],
+  ];
+  it('an unassigned code point that sticks to a letter goes, what sticks after it stays', async () => {
+    vi.resetModules();
+    vi.stubGlobal('Intl', {});
+    try {
+      const fallback = await import('../../src/logic/badge.ts');
+      expect(typeof Intl.Segmenter).toBe('undefined');
+      // U+D7FF is unassigned and counts as Hangul-extend here: a + U+D7FF + mark is one character
+      expect(fallback.cleanBadge('a\uD7FF\u0301')).toBe('a\u0301');
+      expect(fallback.clipBadge('a\uD7FF\u0301b', 1)).toBe('a\u0301…');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+  it('matches Intl.Segmenter on every case', async () => {
+    const seg = cases.map(([, text, max]) => clipBadge(text, max));
+    vi.resetModules();
+    vi.stubGlobal('Intl', {});
+    try {
+      const fallback = await import('../../src/logic/badge.ts');
+      expect(typeof Intl.Segmenter).toBe('undefined');
+      cases.forEach(([title, text, max, want], i) => {
+        expect(fallback.clipBadge(text, max), title).toBe(want);
+        expect(seg[i], `Segmenter: ${title}`).toBe(want);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
 });
