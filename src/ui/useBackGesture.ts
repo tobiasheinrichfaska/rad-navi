@@ -71,6 +71,30 @@ export function useBackGesture(
     }
   }, [open]);
   useEffect(() => {
+    // Set up again with a page open (React 19.2 `<Activity mode="hidden">` cleans the effects
+    // up and runs them again on show; the state stays): a back that came while the listener was
+    // gone took the page's entry away without anyone noticing. Only the Navigation API can tell
+    // a missing entry (gone) from an entry whose state the app replaced (a router's
+    // `replaceState`): the entry is missing when the history stands on the same url, the
+    // current entry does not carry the page state, and the page's entry (found by its key) lies
+    // ahead of the current one (we went back past it). Then it is pushed again, so the next
+    // Back closes the page and Esc does not leave the app. Without the Navigation API nothing
+    // is pushed (a second entry after a state replacement would be worse than the missed one).
+    // Not while a pending own back is on its way (`ownBack`; `pushWhenBack` is only ever set
+    // while it is, so it needs no check of its own; no test can tell that check from the
+    // others, it stays as a guard), not on another url (a fragment step or the app's own
+    // navigation), and never when the entry is there (first mount, StrictMode's second run, a
+    // reload that reused the entry).
+    if (
+      entry.current &&
+      !ownBack.current &&
+      !isEntryState(history.state) &&
+      location.href === entryHref.current &&
+      (locateEntry(browserNavigation(), entryKey.current)?.steps ?? 0) < 0
+    ) {
+      history.pushState(ENTRY, '');
+      entryKey.current = currentEntryKey(browserNavigation());
+    }
     const onBack = () => {
       if (ownBack.current) {
         ownBack.current = false;

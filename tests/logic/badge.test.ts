@@ -9,6 +9,7 @@ import {
   fitBadge,
 } from '../../src/logic/badge.ts';
 import type { NavNode } from '../../src/logic/tree.ts';
+import { expectNoHang } from './timing.ts';
 
 const node: NavNode = { id: 'n', name: 'N' };
 
@@ -55,19 +56,19 @@ describe('cleanBadge', () => {
     const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
     expect(cleanBadge(england)).toBe(england);
   });
-  it('reads x from 200000 zero-width characters around it, and nothing from them alone, in well under 3 s (linear)', () => {
+  it('reads x from 200000 zero-width characters around it, and nothing from them alone, without a hang', () => {
     const zw = '\u200B'.repeat(200000);
     const mix = '\u200B \u2060\uFEFF\t'.repeat(50000);
-    const t = performance.now();
-    expect(cleanBadge(`${zw}x`)).toBe('x');
-    expect(cleanBadge(`${zw}x${zw}`)).toBe('x');
-    expect(cleanBadge(`${mix}x${mix}`)).toBe('x');
-    // invisible characters do not use up the 64 code points: what is visible behind them is kept
-    expect(cleanBadge(`${zw}x${zw}y`)).toBe('xy');
-    expect(cleanBadge('a\u200B\u200Bb')).toBe('ab');
-    expect(cleanBadge(zw)).toBeUndefined();
-    expect(cleanBadge(mix)).toBeUndefined();
-    expect(performance.now() - t).toBeLessThan(3000);
+    expectNoHang(() => {
+      expect(cleanBadge(`${zw}x`)).toBe('x');
+      expect(cleanBadge(`${zw}x${zw}`)).toBe('x');
+      expect(cleanBadge(`${mix}x${mix}`)).toBe('x');
+      // invisible characters do not use up the 64 code points: what is visible behind them is kept
+      expect(cleanBadge(`${zw}x${zw}y`)).toBe('xy');
+      expect(cleanBadge('a\u200B\u200Bb')).toBe('ab');
+      expect(cleanBadge(zw)).toBeUndefined();
+      expect(cleanBadge(mix)).toBeUndefined();
+    }, 'zero-width text');
   });
   it('is not used up by invisible characters before the text (fillers, braille blank, soft hyphen)', () => {
     expect(cleanBadge(`${'\u2800'.repeat(100)}x`)).toBe('x');
@@ -168,20 +169,28 @@ describe('cleanBadge', () => {
     expect(cleanBadge('a \u200B \n\t b')).toBe('a b');
     expect(cleanBadge('  \u200B ')).toBeUndefined();
   });
-  it('stays linear on 200000 and 400000 characters of every kind of filler (each call under 1000 ms)', () => {
+  it('does not hang on 200000 and 400000 characters of every kind of filler (30 s guard)', () => {
     const runs = ['\u200B', '\u0301', '\u3164', '\u2800', ' ', '\u202E', '\u200D', '\uFE0F'];
-    for (const n of [200000, 400000]) {
-      for (const c of runs) {
-        for (const run of [() => cleanBadge(c.repeat(n)), () => clipBadge(`a${c.repeat(n)}b`)]) {
-          const t = performance.now();
-          run();
-          expect(performance.now() - t).toBeLessThan(1000);
-        }
-      }
-      const t = performance.now();
-      cleanBadge(runs.join('').repeat(n / runs.length) + 'x');
-      expect(performance.now() - t).toBeLessThan(1000);
+    // no ratio of times (unstable under load): only the hang guard, at sizes where a quadratic
+    // run is near the limit (21 to 34 s at 400000) and the linear code needs a fraction of a second
+    for (const c of runs) {
+      expectNoHang(() => cleanBadge(c.repeat(400000)), `cleanBadge ${JSON.stringify(c)}`);
+      expectNoHang(() => clipBadge(`a${c.repeat(400000)}b`), `clipBadge ${JSON.stringify(c)}`);
     }
+    for (const n of [200000, 400000])
+      expectNoHang(() => cleanBadge(runs.join('').repeat(n / runs.length) + 'x'), `mixed ${n}`);
+  });
+  it('does not hang on 900000 characters (30 s guard with room to spare)', () => {
+    // One more size, for the margin of the guard: a quadratic mutant (a loop of n * n / 4 simple steps in
+    // `cleanBadge` or in `clipBadge`; both end in `badgeCharacters`): at 400000 characters the mutants
+    // stay near the limit (21 to 34 s), at 900000 they exceed it by a factor of 4.7 to 5 (140 s and
+    // 150 s, measured on a loaded machine); the linear code needs about 0.3 s.
+    // `textWidth` cannot be reached with a long text by the public API (`fitBadge` cuts the text with
+    // `clipBadge` first), so a quadratic mutant there is equivalent.
+    const n = 900000;
+    expectNoHang(() => cleanBadge('\u200B'.repeat(n)), 'cleanBadge 900000 zero-width spaces');
+    expectNoHang(() => clipBadge(`a${'\u0301'.repeat(n)}b`), 'clipBadge 900000 combining marks');
+    expectNoHang(() => cleanBadge(`a${' '.repeat(n)}b`), 'cleanBadge 900000 spaces');
   });
   it('treats a text of only fillers that draw nothing as none and drops them next to visible text', () => {
     for (const v of [
@@ -198,9 +207,10 @@ describe('cleanBadge', () => {
   });
   it('keeps the combining marks of a character within a limit (no stack over the pill)', () => {
     const marks = '\u0301'.repeat(200000);
-    const t = performance.now();
-    const out = cleanBadge(`a${marks}`)!;
-    expect(performance.now() - t).toBeLessThan(3000);
+    let out: string | undefined;
+    expectNoHang(() => {
+      out = cleanBadge(`a${marks}`);
+    }, 'combining marks');
     expect(out).toBe('a\u0301\u0301\u0301\u0301');
     expect(clipBadge(`a${marks}`)).toBe(out);
     // a text with several characters stays readable and bounded

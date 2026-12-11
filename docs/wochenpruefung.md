@@ -14,7 +14,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (läuft nicht in der CI). Beide Läufe getrennt melden.
    **Beide Chromium-Bauarten:** jeden dieser Läufe einmal mit Playwrights Headless-Shell (Standard,
    ohne `PLAYWRIGHT_CHROMIUM_PATH`) und einmal mit dem vollen Chromium
-   (`PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-*/chrome-linux64/chrome` o. ä.). Nur der volle
+   (`PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1255/chrome-linux64/chrome` o. ä.; der Stern `chromium-*` wird in einer Umgebungsvariable nicht expandiert, also die Revision aus `node_modules/playwright-core/browsers.json` (Eintrag `chromium`, Feld `revision`) einsetzen; liegen mehrere Revisionen vor, läuft nur die zur installierten Playwright-Version passende). Nur der volle
    Browser hat die Verlaufs-Wischgeste, die die `touch-action`-Schutzmaßnahmen (`pan-y`) prüfen; die CI
    läuft nur mit der Headless-Shell. Alle vier Läufe getrennt melden (Dev/Production × Shell/voll).
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne

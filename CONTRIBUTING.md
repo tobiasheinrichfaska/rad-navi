@@ -19,7 +19,13 @@ By submitting code you confirm that you have read and accepted these terms.
 
 - Open an Issue before starting significant work so we can align on scope.
 - Fork the repository, make your changes on a feature branch, then open a Pull Request.
-- Follow the existing code style and conventions documented in CLAUDE.md.
+- Follow the existing code style and conventions: CLAUDE.md describes the project conventions of this repository.
+- Requirements: Node `>=22 <25`; install the dependencies with `npm ci`. On a fresh Linux machine the
+  browser tests also need Chromium and its system libraries: `npx playwright install --with-deps chromium`.
+- Do not commit app data, real names or names of private projects: this repository is public (see "Key
+  rules" in CLAUDE.md), and so is its git history.
+- `manual_tests/` and `docs/wochenpruefung.md` are written in German; the code, its comments and the
+  other documentation are in English.
 - Keep Pull Requests focused — one logical change per PR.
 - Before opening a PR run `npm run typecheck`, `npm run format:check`, `npm test`, `npm run build` and
   the browser tests `npm run e2e` (Chromium via Playwright). The browser tests use React's

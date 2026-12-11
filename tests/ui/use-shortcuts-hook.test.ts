@@ -107,6 +107,11 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
       initial = i;
       render();
     },
+    /** `<Activity>` hide then show (or StrictMode's simulated cleanup and setup): every effect runs again. */
+    remount() {
+      inst.effects = [];
+      render();
+    },
     setKey(k: string | undefined) {
       key = k;
       render();
@@ -310,5 +315,69 @@ describe("useShortcuts: an app-given `shortcuts` value is the app's own (no load
     a.setInitial({ top: 'x' }); // the app starts owning the value
     a.set({ top: 'y' });
     expect(storage.data.get('k')).not.toContain('other tab');
+  });
+});
+
+describe('useShortcuts: effects run again with an unchanged key (<Activity> hide then show, StrictMode)', () => {
+  it('without a key: shortcuts set at runtime survive', () => {
+    const a = tab(fakeStorage());
+    a.setKey(undefined);
+    a.set({ bottom: 'y' });
+    a.remount();
+    expect(a.shortcuts).toEqual({ bottom: 'y' });
+    expect(a.changes).toEqual([{ bottom: 'y' }]); // no extra onChange
+  });
+
+  it('without a key, with an app start value: the runtime value survives, not the start value', () => {
+    const a = tab(fakeStorage(), { top: 'start' });
+    a.setKey(undefined);
+    a.set({ top: 'start', bottom: 'y' });
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'start', bottom: 'y' });
+  });
+
+  it('with a key and an app start value over an empty storage: the runtime value survives', () => {
+    const a = tab(fakeStorage(), { top: 'start' });
+    a.setKey('k');
+    a.set({ top: 'other' });
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'other' });
+  });
+
+  it('with a key and a storage that refuses to read: the runtime value survives', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x' });
+    storage.getItem = () => {
+      throw new Error('blocked');
+    };
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'x' });
+  });
+
+  it('with a key: the storage is the truth and is loaded again', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x' });
+    storage.data.set('k', JSON.stringify({ v: 1, top: 'x', bottom: 'other tab' }));
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'x', bottom: 'other tab' });
+    expect(a.changes).toHaveLength(1);
+  });
+
+  it('a key change after a remount still resets (the remount does not swallow it)', () => {
+    const a = tab(fakeStorage());
+    a.setKey('one');
+    a.set({ top: 'x' });
+    a.remount();
+    a.setKey('two');
+    expect(a.shortcuts).toEqual({});
+    a.setKey(undefined);
+    a.remount();
+    a.set({ top: 'q' });
+    a.setKey('one');
+    expect(a.shortcuts).toEqual({ top: 'x' });
   });
 });

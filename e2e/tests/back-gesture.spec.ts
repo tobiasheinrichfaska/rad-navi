@@ -234,3 +234,146 @@ test.describe('back gesture', () => {
     expect(await page.evaluate(() => history.state?.radNavi)).toBeUndefined();
   });
 });
+
+test.describe('back gesture, WheelNav hidden in <Activity>', () => {
+  test('a Back while hidden: showing it again brings the page entry back, Back closes the page in the app', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const base = (await nav.entryIndex) - 1; // the app's own entry below the page's
+    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+
+    await page.evaluate(() => window.__app.setHidden(true)); // React cleans the effects up
+    await expect(nav.sheet).toBeHidden(); // committed; its passive cleanups follow within a frame or two
+    await nav.quiet(5);
+    await page.evaluate(() => history.back()); // nobody listens: the page's entry goes unnoticed
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state)).toBeNull();
+
+    await page.evaluate(() => window.__app.setHidden(false));
+    await nav.entryReady();
+    expect(await nav.entryIndex).toBe(base + 1); // the entry is back, exactly one
+    await nav.expectOpen(true);
+
+    await page.goBack(); // the real back gesture: the page closes, the app stays
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+    expect(await nav.entryIndex).toBe(base);
+  });
+
+  test('two rounds of hide, Back and show: the entry is brought back both times', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const base = (await nav.entryIndex) - 1;
+    for (let round = 0; round < 2; round++) {
+      await page.evaluate(() => window.__app.setHidden(true));
+      await expect(nav.sheet).toBeHidden();
+      await nav.quiet(5);
+      await page.evaluate(() => history.back()); // the page's entry goes unnoticed
+      await expect.poll(() => nav.entryIndex).toBe(base);
+      await page.evaluate(() => window.__app.setHidden(false));
+      await expect(nav.sheet).toBeVisible();
+      // the second round finds the entry pushed by the first (its key was kept)
+      await expect.poll(() => nav.entryIndex).toBe(base + 1);
+      expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+    }
+    await page.goBack();
+    await nav.expectOpen(false);
+    expect(await nav.entryIndex).toBe(base);
+  });
+
+  test('hiding and showing without a Back adds no entry', async ({ nav, page }) => {
+    await nav.goto('start=b/b1&activity=1');
+    const idx = await nav.entryIndex;
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(5);
+    expect(await nav.entryIndex).toBe(idx);
+    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+  });
+
+  test('the app replaces the entry state (router), hide and show: no second entry, Back closes the page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    const len = await page.evaluate(() => navigation.entries().length);
+    await page.evaluate(() => history.replaceState({ router: 1 }, ''));
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+    expect(await page.evaluate(() => navigation.entries().length)).toBe(len);
+    await page.goBack(); // one Back closes the page, no dead entry is left behind
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+    expect(await nav.entryIndex).toBe(idx - 1);
+  });
+
+  test('the app replaces state and url of the entry (hash), hide and show: no second entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    await page.evaluate(() => {
+      history.replaceState(null, '', location.pathname + location.search + '#r');
+    });
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+  });
+
+  test('a fragment step while hidden, then a Back onto the page entry: nothing is pushed', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1');
+    await nav.expectOpen(true);
+    const idx = await nav.entryIndex;
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await nav.quiet(5);
+    await page.evaluate(() => (location.hash = 'x'));
+    await expect.poll(() => nav.entryIndex).toBe(idx + 1);
+    await page.evaluate(() => history.back());
+    await expect.poll(() => nav.entryIndex).toBe(idx);
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(idx);
+  });
+
+  test('the page closed in the app, then hide and show: the index stays on the app entry', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&activity=1&keys=1');
+    await nav.expectOpen(true);
+    const base = (await nav.entryIndex) - 1;
+    await page.keyboard.press('Escape'); // closes the page in the app: our own history.back()
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    await page.evaluate(() => window.__app.setHidden(true));
+    await nav.quiet(5);
+    await page.evaluate(() => window.__app.setHidden(false));
+    await nav.quiet(10);
+    expect(await nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state?.radNavi)).toBeUndefined();
+  });
+});

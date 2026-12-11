@@ -14,9 +14,10 @@
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
+//   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
-import { useRef, useState } from 'react';
+import { Activity, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
@@ -178,6 +179,8 @@ declare global {
       setLeave: (mode: LeaveMode) => void;
       /** Answers the oldest question that 'held-yes' keeps waiting: "yes". */
       resolve: () => void;
+      /** `activity=1`: hides (true) or shows the wheel in an <Activity>. */
+      setHidden: (hidden: boolean) => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
@@ -198,6 +201,7 @@ function App() {
   const [badges, setBadges] = useState<Record<string, string>>(
     q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
   );
+  const [hidden, setHidden] = useState(false);
   const leave = useRef<LeaveMode>('yes');
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
   const held = useRef<Array<() => void>>([]);
@@ -209,6 +213,7 @@ function App() {
     setBadges,
     setLeave: (m) => (leave.current = m),
     resolve: () => held.current.shift()?.(),
+    setHidden,
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
@@ -230,7 +235,7 @@ function App() {
       }, 60),
     );
   };
-  return (
+  const wheel = (
     <WheelNav
       tree={buildTree()}
       pages={PAGES}
@@ -261,6 +266,11 @@ function App() {
       {...(q.get('quietremove') ? { texts: { shortcutRemoved: '' } } : {})}
       {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}
     />
+  );
+  return q.get('activity') ? (
+    <Activity mode={hidden ? 'hidden' : 'visible'}>{wheel}</Activity>
+  ) : (
+    wheel
   );
 }
 

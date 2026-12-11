@@ -38,17 +38,23 @@ export function currentEntryKey(nav: NavigationLike | undefined): string | undef
 /**
  * Where the page's entry (found by its key) is now: its current url (also after the app's
  * `replaceState`) and how many entries the current one lies after it (negative: before it).
- * Undefined without the Navigation API or when the entry is gone (e.g. dropped by the browser).
+ * Undefined without the Navigation API, when the entry is gone (e.g. dropped by the browser) or
+ * when reading the API throws.
  */
 export function locateEntry(
   nav: NavigationLike | undefined,
   key: string | undefined,
 ): { url: string; steps: number } | undefined {
-  const current = nav?.currentEntry;
-  if (!nav || !current || key === undefined) return undefined;
-  const entry = nav.entries().find((e) => e.key === key);
-  if (!entry || entry.url === null) return undefined;
-  return { url: entry.url, steps: current.index - entry.index };
+  try {
+    const current = nav?.currentEntry;
+    if (!nav || !current || key === undefined) return undefined;
+    const entry = nav.entries().find((e) => e.key === key);
+    if (!entry || entry.url === null) return undefined;
+    return { url: entry.url, steps: current.index - entry.index };
+  } catch {
+    // the API throws (a document that is not fully active): as if it were not there
+    return undefined;
+  }
 }
 
 /**

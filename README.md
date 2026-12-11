@@ -15,15 +15,45 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-**Release state:** `v0.2.0` is the last tag and what the line above installs. `main` is ahead of it:
-everything marked **(unreleased)** below, and the list here, is only on `main` and comes with the next
+### Requirements
+
+- **Browser:** ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
+- **Node:** `>=22 <25` (for the build on install by Git tag).
+- **React:** `^19.2.6` is a peer dependency (react-dom is not needed by the package itself).
+- **TypeScript:** the shipped `.d.ts` files import from `react`, so install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway).
+- **ESM only:** the `exports` map has only the `import` condition (besides `types`), no `require` or `default`, so `require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`. Use `import`.
+
+### Release state
+
+`v0.2.0` is the last tag and what the line above installs. `main` is ahead of it:
+everything marked **(unreleased)** below, and the list under "Changes on main", is only on `main` and comes with the next
 tag (Tobias sets the tags; until then it is not installable by tag, only as
-`github:tobiasheinrichfaska/rad-navi` for the branch head). Added or changed since v0.2.0 (unreleased):
+`github:tobiasheinrichfaska/rad-navi` for the branch head).
+
+### Changes on main since v0.2.0 (unreleased)
 
 - New props: `navigateTo`, `canLeave`, `badge`, `keyboardEscape`, `keyboardArrows`; a `startNode` that
   is a page deeper in the tree (a ring in a ring) now opens there.
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page, touchpad deltas add up (`restAfter`).
+- Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
+  Back happens meanwhile, showing it again puts the page's history entry back where the browser has
+  the Navigation API (before, the next Back or Esc left the app; an app that replaces the entry's
+  state, such as a router, does not get a second entry).
+- Hiding `WheelNav` with `<Activity mode="hidden">` while a page opens or closes, or while a wheel
+  glides, no longer freezes it: before, React 19.2 cleaned up the animation frame on hide and nothing
+  started it again on show, so the wheel stayed locked (a blue circle, no taps, Esc ignored). The
+  animation now goes on after the show and ends as it would have.
+- Hiding `WheelNav` with `<Activity mode="hidden">` and showing it again now takes over a change of
+  dark mode, reduced motion or the mouse that happened meanwhile (before, the old value stayed until the
+  next change: `useMedia`, `useDark` and `useReducedMotion` read the query again when they subscribe
+  again).
+- Hub shortcuts and the page report survive `<Activity mode="hidden">`: hiding and showing `WheelNav`
+  again no longer drops the shortcuts set meanwhile (before, without `shortcutsStorageKey` they went
+  back to the start value at the show, silently), and `onOpenChange` is no longer called again with the
+  same page at the show (only changes are reported; it still reports the start state once on mount).
+- The page piece at the contact point is marked `aria-current="true"` for screen readers (nothing else
+  changes in look or behaviour).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
   event that completed a page was taken).
@@ -135,14 +165,12 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
-Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
-
-ESM only (`require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`: that is the consequence of ESM only, use `import`). React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so with TypeScript install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
-
 ## Test (in this repo)
 
+Development setup, code style and what to run before a pull request: [CONTRIBUTING.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CONTRIBUTING.md).
+
 ```bash
-npm install
+npm ci
 npm test            # unit and render tests (vitest)
 npm run typecheck
 npm run format:check
@@ -181,7 +209,23 @@ export function App() {
     />
   );
 }
+
+export default App; // the Vite react-ts template imports `import App from './App.tsx'`
 ```
+
+`WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
+mount it as the app's top-level view, not inside a box of a given size. `pageFor` returns the real
+content of a page; without it (or when it returns nothing for a page) a placeholder card with the
+page's name shows.
+
+**Node ids.** The tree runs root, then areas, then pages. `distributor(id, name, children)` makes the
+root (or any distributing node), `areaNode(pages, id, name, pageIds)` an area with its pages. Every
+node has an id that is unique in the tree: the id you give to an area or the root (`'home'`), and
+`<area id>/<page id>` for a page (`'home/today'`, built by `areaNode`; a page that stands in several
+areas has one node per area). The page id (`'today'`, the key in `pages`) is what `pageFor` gets; the
+node id is what `onOpenChange`, `startNode`, `navigateTo` and the entries of `shortcuts` use, and what
+`jumpTarget` returns; `startArea` takes the id of an area. `rememberKey` is not a node id but the key
+in the storage, under which the package keeps only the node id of the open page.
 
 `onOpenChange` runs in a React effect: a throw in it removes the whole tree (an error boundary of your
 app above `WheelNav` catches it; none inside the package does), so your callback must still not throw
@@ -212,7 +256,7 @@ pages of the top ring are stored and reopened. `rememberStorage` replaces localS
 remembered page only (the shortcuts use `shortcutsStorageKey`, i.e. localStorage, or your own store). Blocked storage is tolerated silently; without a key nothing is stored. Without
 the UI: `loadLastNode` / `saveLastNode`.
 
-**Navigate from your code (unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
+**Navigate from your code (optional, unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
@@ -248,7 +292,7 @@ export function App({ link }: { link?: string }) {
 }
 ```
 
-(Unreleased) `tree` is a start value only: the first tree is used for everything (the way, the colours, the start
+(unreleased) `tree` is a start value only: the first tree is used for everything (the way, the colours, the start
 pages, the routes) and a later `tree` prop is ignored, so an app that builds an equal tree on every
 render sees nothing change. To show a new tree, remount `WheelNav` with a new `key`.
 
@@ -330,7 +374,7 @@ export function Navigation() {
 }
 ```
 
-**Keyboard (optional, two props, unreleased):** both are off by default; without them no key listener is registered
+**Keyboard (optional, unreleased; two props):** both are off by default; without them no key listener is registered
 and nothing changes.
 
 - `keyboardEscape` makes Esc go back like the back gesture: it closes a view open inside the page
@@ -352,11 +396,11 @@ something that uses these keys itself: `input`, `textarea`, `select`, `contented
 (the full list is the exported `KEY_OWNERS`),
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
-something matching `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
-order of the tree, not the writing direction (no mirroring for right-to-left; the frame's inner padding and the small wheel's offset are physical (left/right), not logical, so only the look differs, decided like the keyboard); screen readers in browse
+something matching the `WheelNav` prop `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
+order of the tree, not the writing direction (see "Known limits": right-to-left is not mirrored); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
-Focus is not moved by the keys (see the known limits in CLAUDE.md).
+Focus is not moved by the keys (see the [known limitations in CLAUDE.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CLAUDE.md)).
 
 ```tsx
 import { WheelNav, type NavNode } from 'rad-navi';
@@ -376,37 +420,80 @@ export function Navigation() {
 }
 ```
 
-**Client-side only:** the first render reads `window` (dark mode, reduced motion, mouse) and, with
-`rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only. The package has no `'use client'` directive: in the Next.js App
-Router import it from a client component (a file that starts with `'use client'`).
-Unmounting it while a page is open leaves one history entry (one extra Back press does nothing).
-On a short visible viewport (a phone in landscape, or a portrait phone with the browser bars showing; measured in Chromium
-with real clicks on the upper hub's hit zone, whose radius is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport
-leaves about 11 px of it inside the wheel area, 360×520 about 10 px (measured 0..9, computed 9.8), 390×664 about 41 px; it is
-whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel area is the
-viewport minus the path bar above it, about 40 px, 39 px in CI) the upper hub lies mostly or wholly above the screen
-and is hard or impossible to tap or grab by touch (the keyboard still reaches it). Under a strict CSP without `'unsafe-inline'` in `style-src` the inline focus
-styles are blocked and the keyboard focus contour disappears; see the known limitations in CLAUDE.md.
-Colours are your app's decision: the names on the rings are white text on the area and page colours
-you pass (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
-WCAG 4.5:1 for several colours (about 3.4 to 4.2:1 worst case, a planned piece about 1.8 to 2.4:1;
-dark mode 5.4 to 13:1). Pick darker area and page colours for light mode if you need AA; only the
-focus contour and the badge contrast are checked by the package's tests.
-On an open page the scroll wheel over the neighbour button row, the path bar and the small wheel
-scrolls the document behind (only the page scroller contains it; the navigation takes the wheel only
-on the wheels themselves). On a `fullHeight` page the small wheel (84 × 84 px, 14 px from the right and bottom
-edges) lies on top of the page and no room is reserved for it: keep that corner free (a send button
-at the bottom right would be covered). The wheel view blocks pinch zoom (`touch-action: none` on its
-SVG, so a finger can turn the wheels); the open page allows it. In landscape on a small phone
-(a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
-overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
-On a viewport shorter than about 244 px (wheel area under about 204 px, e.g. an open on-screen
-keyboard or a very short iframe) a page can no longer be opened at its label point; a click at the
-very top edge of the wheel area still opens it from about 231 px, and below that not at all (touch,
-mouse or keyboard); only areas are reachable then; nothing crashes.
-`engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or later gets
-an `EBADENGINE` warning when it installs by Git tag (an error only with `engine-strict`).
-The system Back gesture only has a history entry for open pages: on an inner ring with no page open it leaves the app instead of going one level up (the app's own back, path bar or small wheel, still works).
+### Known limits
+
+- **Client-side only.** The first render reads `window` (dark mode, reduced motion, mouse) and, with
+  `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
+  The package has no `'use client'` directive: in the Next.js App Router import it from a client
+  component (a file that starts with `'use client'`).
+- **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
+- **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
+  listener is removed while hidden, so a Back during that time takes the page's history entry away
+  unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is
+  missing and the URL is unchanged); `onOpenChange` does not report the same page again then (only a change
+  is reported). This needs the Navigation API (Chromium, recent Safari): only with it can a missing entry
+  be told from an entry whose state the app replaced (a router's `history.replaceState`, which causes
+  no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
+  can still leave the app. Unmounting or hiding while a page is open is still best done after closing
+  the page.
+  A transition or a glide that is running at the hide goes on when `WheelNav` is shown again (the
+  animation counts from its own start time, so it ends at once and the page opens or closes as the tap
+  or key intended). With `rememberKey` the shown wheel writes the same page id to the storage again
+  (idempotent). Not repaired: a Back during the hide when the app also changes the history before
+  the show, e.g. a router that normalises the url of the entry it landed on with `replaceState`, or an
+  app that pushes after the Back and goes back again (the page's entry is cut off): the entry is not
+  put back and the next Back or Esc can leave the app.
+- **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the page's
+  history entry (one state, one `popstate` handling each): not supported.
+- **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
+  with no page open it leaves the app instead of going one level up (the app's own back, path bar or
+  small wheel, still works).
+- **Short viewports.** On a short visible viewport (a phone in landscape, or a portrait phone with the
+  browser bars showing; measured in Chromium with real clicks on the upper hub's hit zone, whose radius
+  is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport leaves
+  about 11 px of it inside the wheel area, 360×520 about 10 px (measured 0..9, computed 9.8), 390×664
+  about 41 px; it is whole from a 390×780 viewport up, and a landscape phone shows none of it; the wheel
+  area is the viewport minus the path bar above it, about 40 px, 39 px in CI) the upper hub lies mostly
+  or wholly above the screen and is hard or impossible to tap or grab by touch (the keyboard still
+  reaches it). On a viewport shorter than about 244 px (wheel area under about 204 px, e.g. an open
+  on-screen keyboard or a very short iframe) a page can no longer be opened at its label point; a click
+  at the very top edge of the wheel area still opens it from about 231 px, and below that not at all
+  (touch, mouse or keyboard); only areas are reachable then; nothing crashes. In landscape on a small
+  phone (a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
+  overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
+- **Content security policy.** Under a strict CSP without `'unsafe-inline'` in `style-src` the inline
+  focus styles are blocked and the keyboard focus contour disappears; see the [known limitations in
+  CLAUDE.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CLAUDE.md).
+- **Colours.** The colours are not a setting: there is no prop for them. The areas take a fixed
+  palette of nine colours (`areaColor`, `colorOf`) in the order of the areas in the tree, and the
+  fields below an area its colour a little darker each. The names on the rings are white text on
+  them (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
+  WCAG 4.5:1 for several colours (about 3.4 to 4.3:1 worst case, a planned piece about 1.8 to 2.4:1;
+  dark mode 5.3 to 13:1). That is the package's behaviour, a documented limitation, not something an
+  app can fix by passing darker colours. Only the focus contour and the badge contrast are checked by
+  the package's tests.
+- **Scrolling and corners.** On an open page the scroll wheel over the neighbour button row, the path
+  bar and the small wheel scrolls the document behind (only the page scroller contains it; the
+  navigation takes the wheel only on the wheels themselves). On a `fullHeight` page the small wheel
+  (84 × 84 px, 14 px from the right and bottom edges) lies on top of the page and no room is reserved
+  for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
+  blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page
+  allows it.
+- **Right-to-left: not mirrored.** The frame's inner padding and the small wheel's offset are physical
+  (left/right), not logical, so only the look differs; the keys follow the order of the tree.
+- **Other documents.** The package supports the window React runs in: keyboard keys
+  (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
+  `window`. Inside an iframe or a portal into another document pointer input works, keyboard and blur
+  handling do not.
+- **Page and node ids are plain strings.** The callbacks `pageFor`, `onPage` and `fullHeight` receive
+  the page id (the key in `pages`), `onOpenChange` the node id (`null` while the wheel shows), all as
+  `string`. An app whose own functions take a narrow literal union (`'a' | 'b'`)
+  must accept `string` or cast: a function taking only the union is not assignable (parameter
+  contravariance).
+- **Long node ids.** A node id longer than 300 characters is neither stored by `rememberKey` nor
+  assigned as a hub shortcut (silently: nothing is written, and assigning such an id clears that hub).
+- **Node.** `engines` is `>=22 <25` on purpose (the CI matrix and `@types/node`): an app on Node 25 or
+  later gets an `EBADENGINE` warning when it installs by Git tag (an error only with `engine-strict`).
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
 equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a

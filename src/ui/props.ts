@@ -216,6 +216,8 @@ export interface WheelNavProps {
    * The open page changed (node id, null = the wheel): keep it so a restarted app opens there. It is
    * also called once on mount with the starting state: `null` when the wheel shows, the page's id when
    * the app starts on a page (`startNode`, `rememberKey`, or a `navigateTo` request on the first render).
+   * Only changes are reported: the same page is not told twice in a row (not again when a hidden
+   * `<Activity>` is shown, not twice in StrictMode).
    * It runs in a React effect: a throw removes the whole tree (an error boundary of the app above
    * `WheelNav` catches it; none inside the package does), so the callback must still not throw
    * (callbacks of the app are the app's responsibility).
@@ -243,7 +245,9 @@ export interface WheelNavProps {
    * Shortcuts on the two hub gears (node ids), the start value. Drag a hub gear onto the other one to
    * point it to the page at the contact, onto the idler gear to remove it; a tap opens the page.
    * Without one a hub does what it always did (jump target, extra action); a hub with neither
-   * takes the page at the contact as its shortcut on a tap.
+   * takes the page at the contact as its shortcut on a tap. A node id longer than 300 characters is
+   * never assigned as a shortcut (silently: the hub is cleared instead) and is dropped from stored or
+   * given shortcuts.
    */
   readonly shortcuts?: HubShortcuts | undefined;
   /**
@@ -264,7 +268,7 @@ export interface WheelNavProps {
    * Opt-in: with a key the package remembers the page that was open (only its node id) in
    * localStorage and opens there on the next start if the page still exists in the tree, else on the
    * first page. `startNode` wins over it when the tree has it. Only pages of the top ring are stored. Blocked or missing storage is tolerated. Without a key
-   * nothing is stored. A page is written when it changes, not on every render.
+   * nothing is stored. A node id longer than 300 characters is neither stored nor read back (silently). A page is written when it changes, not on every render.
    */
   readonly rememberKey?: string | undefined;
   /**
@@ -342,13 +346,17 @@ export interface WheelNavProps {
    * a drag runs, and inside fields, dialogs, menus, lists and the like (`input`, `textarea`,
    * `select`, `contenteditable`, `dialog`, `[aria-modal]`, the roles `dialog`, `listbox`, `menu`,
    * `combobox`, `slider`, `tab`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable
-   * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`, `video` or a box that scrolls sideways itself
+   * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`,
+   * `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
    * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
-   * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are judged by the element they went to (the composed path), not by its host. The key is only
-   * cancelled (`preventDefault`) when it did something. One listener on `window`, removed on unmount;
-   * without the prop (or `false`) none is registered and nothing changes.
+   * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor
+   * the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are
+   * judged by the element they went to (the composed path), not by its host. The key is only
+   * cancelled (`preventDefault`) when it did something. One listener on `window` (the window React
+   * runs in: inside an iframe or a portal into another document the keys do not reach it), removed on
+   * unmount; without the prop (or `false`) none is registered and nothing changes.
    */
   readonly keyboardEscape?: boolean | undefined;
   /**
@@ -359,8 +367,9 @@ export interface WheelNavProps {
    * they act at once). Nothing happens, and the key keeps its own effect, where there is no such page
    * or area. The key is left alone in the same cases as `keyboardEscape`. The directions follow the
    * order of the tree, not the screen's writing direction (no mirroring for right-to-left).
-   * Screen readers in browse mode keep the arrows for themselves. One listener on `window`, removed
-   * on unmount; without the prop (or `false`) none is registered and nothing changes.
+   * Screen readers in browse mode keep the arrows for themselves. One listener on `window` (the
+   * window React runs in, as for `keyboardEscape`), removed on unmount; without the prop (or
+   * `false`) none is registered and nothing changes.
    */
   readonly keyboardArrows?: boolean | undefined;
   /** Texts; missing ones (and ones set to `undefined`) come from `DEFAULT_TEXTS`. */

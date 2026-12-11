@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanBadge, clipBadge } from '../../src/logic/badge.ts';
+import { expectNoHang } from './timing.ts';
 
 /** Deterministic generator (mulberry32), so a failure can be reproduced. */
 function random(seed: number): () => number {
@@ -154,10 +155,10 @@ function run(api: Parameters<typeof check>[0], seed: number, count: number): str
 }
 
 describe('badge pipeline (fuzz, fixed seed)', () => {
-  it('keeps its invariants on 20000 random texts from every critical class, fast', () => {
-    const t = performance.now();
-    expect(run({ cleanBadge, clipBadge }, 41, 20000)).toEqual([]);
-    expect(performance.now() - t).toBeLessThan(2000);
+  it('keeps its invariants on 20000 random texts from every critical class (no hang)', () => {
+    expectNoHang(() => {
+      expect(run({ cleanBadge, clipBadge }, 41, 20000)).toEqual([]);
+    }, 'fuzz');
   });
 
   it('knows its visible characters and notices a pipeline that drops everything', () => {
