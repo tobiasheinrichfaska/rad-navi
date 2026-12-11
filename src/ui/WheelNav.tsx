@@ -273,7 +273,7 @@ export function WheelNav({
       setSize((old) =>
         old.w === box.width && old.h === box.height ? old : { w: box.width, h: box.height },
       );
-    // without ResizeObserver (old browsers, test environments) the size read above is not followed
+    // without ResizeObserver (test DOMs such as jsdom/happy-dom) the size read above is not followed
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ w: entry.contentRect.width, h: entry.contentRect.height });

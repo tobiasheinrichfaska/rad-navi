@@ -116,12 +116,17 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   so Esc, the small wheel or back on the new page are asked at once instead of being dropped.
 - `Frame` takes a `rootRef` prop (no markup of its own); the `role="status"` element is always in the
   page, empty without `status` (a live region must exist before it has content).
+- Missing browser APIs: opening a page no longer crashes without `Element.prototype.animate` (the page
+  just appears, no fade), and `WheelNav` mounts without `ResizeObserver` (its size is read at mount
+  and when the view type changes, not followed on later resizes).
+- The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
+  set back or jumps no longer makes an old key look recent.
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
 Browser baseline: ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
 
-ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so with TypeScript install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck` it can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
+ESM only. React `^19.2.6` is a peer dependency (react-dom is not needed by the package itself); the shipped `.d.ts` files import from `react`, so with TypeScript install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway). Node `>=22 <25`.
 
 ## Test (in this repo)
 

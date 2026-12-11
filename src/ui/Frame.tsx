@@ -147,7 +147,7 @@ export function FadeIn({ children }: { children: ReactNode }) {
   const reducedMotion = useReducedMotion();
   useEffect(() => {
     if (reducedMotion) return;
-    // `animate` is missing in some environments (jsdom, old Safari): then the page just appears
+    // `animate` is missing in some environments (test DOMs such as jsdom/happy-dom): then the page just appears
     ref.current?.animate?.(
       [
         { opacity: 0, transform: 'translateY(10px)' },

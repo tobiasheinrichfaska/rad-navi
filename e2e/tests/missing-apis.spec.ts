@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures.ts';
 
-// Environments without a browser API (old Safari, test DOMs): the navigation must still mount and work.
+// Environments without a browser API (test DOMs such as jsdom/happy-dom): the navigation must still mount and work.
 test.describe('missing browser APIs', () => {
   test('without Element.prototype.animate a page still opens and shows', async ({ nav, page }) => {
     await page.addInitScript(() => {
@@ -15,7 +15,10 @@ test.describe('missing browser APIs', () => {
     await expect(nav.sheet).toBeVisible();
   });
 
-  test('without ResizeObserver the wheel mounts at the size read once', async ({ nav, page }) => {
+  test('without ResizeObserver the wheel mounts at the size read at mount', async ({
+    nav,
+    page,
+  }) => {
     await page.addInitScript(() => {
       // @ts-expect-error: deliberately removed
       delete window.ResizeObserver;

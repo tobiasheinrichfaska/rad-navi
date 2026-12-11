@@ -32,7 +32,7 @@
 - Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
 - Schritt 9 (Strg+Mausrad): der Browser zoomt weiter, das Rad dreht sich nicht.
-- Schritt 10 (Umschalt+Mausrad): das Rad dreht sich nicht und das Ereignis wird nicht abgefangen (`preventDefault` bleibt aus), der Browser macht daraus sein seitliches Scrollen oder gar nichts. `wheelIsSideways` prüft dafür `shiftKey`, denn Chromium unter Linux und Windows meldet Umschalt+Rad als `deltaX` 0 und `deltaY` 120; unter macOS kommt es als `deltaX`.
+- Schritt 10 (Umschalt+Mausrad): das Rad dreht sich nicht und das Ereignis wird nicht abgefangen (`preventDefault` bleibt aus), der Browser macht daraus sein seitliches Scrollen oder gar nichts. `wheelIsSideways` prüft dafür `shiftKey`, denn Chromium unter Linux und Windows meldet Umschalt+Mausrad als `deltaX` 0 und `deltaY` 120; unter macOS kommt es als `deltaX`.
 - Schritt 11 und 12 (horizontales Scrollen, Touchpad seitwärts): keine Drehung, die Seite oder der Browser behält das Ereignis (seitliches Scrollen, Verlaufs-Wischen), auch der kleine senkrechte Anteil zählt nicht als Raste und summiert sich nicht zu einer Seite auf. Ein schräges Wischen mit gleich großen Anteilen zählt als senkrecht. Die nächste normale senkrechte Raste dreht wieder genau eine Seite.
 - Schritt 13: die Seite scrollt normal (falls sie scrollbar ist), das Rad dreht sich nicht (Totzone: 6 px um die Mittellinie).
 - Schritt 14: genau fünf Seiten, unabhängig von der Rastengröße.
