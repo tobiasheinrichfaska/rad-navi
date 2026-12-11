@@ -161,22 +161,59 @@ export function useRingPath(
 }
 
 /**
+ * An animation loop that survives the cleanup of its effects. React 19.2 `<Activity mode="hidden">`
+ * cleans every effect up on hide and runs it again on show, with state and refs kept: a loop that
+ * the cleanup cancelled would never run again, and what it was to end (the transition's `after`,
+ * the settling of a wheel) would stay open for good. So the cleanup only cancels the pending frame
+ * and keeps the step; the next setup asks for a frame again, and the step (which counts from its own
+ * start time) finishes what it was doing. StrictMode's simulated cleanup/setup right after mount
+ * costs one frame and changes nothing; an unmount has no setup, so nothing runs on afterwards.
+ */
+function useFrameLoop() {
+  const frame = useRef<number | undefined>(undefined);
+  const step = useRef<((time: number) => void) | undefined>(undefined);
+  useEffect(() => {
+    if (step.current && frame.current === undefined) {
+      frame.current = requestAnimationFrame(step.current);
+    }
+    return () => {
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined;
+    };
+  }, []);
+  return {
+    /** Runs `next` on the coming frame; it is the loop to resume after a hide. */
+    request: (next: (time: number) => void) => {
+      step.current = next;
+      frame.current = requestAnimationFrame(next);
+    },
+    /** The loop ended by itself: nothing to resume. */
+    end: () => {
+      step.current = undefined;
+      frame.current = undefined;
+    },
+    /** Stops for good (a new start, a touch): nothing to resume. */
+    stop: () => {
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      step.current = undefined;
+      frame.current = undefined;
+    },
+  };
+}
+
+/**
  * Position `t` (in pages) of the wheels with two rings: glide to a place, run on after a flick and
  * settle. One position turns both rings — and both coupled wheels.
  */
 export function usePosition(reducedMotion: boolean, initial = 0) {
   const [t, setTState] = useState(initial);
   const now = useRef(initial);
-  const run = useRef<number | undefined>(undefined);
+  const loop = useFrameLoop();
   const setT = useCallback((value: number) => {
     now.current = value;
     setTState(value);
   }, []);
-  const stop = useCallback(() => {
-    if (run.current !== undefined) cancelAnimationFrame(run.current);
-    run.current = undefined;
-  }, []);
-  useEffect(() => stop, [stop]);
+  const stop = loop.stop;
 
   const glide = (target: number, ms = 200) => {
     stop();
@@ -190,9 +227,10 @@ export function usePosition(reducedMotion: boolean, initial = 0) {
       begin ??= time;
       const share = Math.min(1, (time - begin) / ms);
       setT(from + (target - from) * (1 - (1 - share) ** 3));
-      run.current = share < 1 ? requestAnimationFrame(step) : undefined;
+      if (share < 1) loop.request(step);
+      else loop.end();
     };
-    run.current = requestAnimationFrame(step);
+    loop.request(step);
   };
 
   /** Runs on with `v` (pages/ms, at most `vMax`), then settles where `snap` says. */
@@ -210,9 +248,9 @@ export function usePosition(reducedMotion: boolean, initial = 0) {
       speed = s.v;
       setT(s.turn);
       if (speed === 0) glide(snap(now.current), 160);
-      else run.current = requestAnimationFrame(step);
+      else loop.request(step);
     };
-    run.current = requestAnimationFrame(step);
+    loop.request(step);
   };
 
   return { t, now, setT, stop, glide, coast };
@@ -221,15 +259,9 @@ export function usePosition(reducedMotion: boolean, initial = 0) {
 /** A change between page and wheel in progress: what `move` describes, how far (`p`, 0 … 1). */
 export function useProgress<M>(reducedMotion: boolean) {
   const [state, setState] = useState<{ move: M; p: number } | null>(null);
-  const run = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (run.current !== undefined) cancelAnimationFrame(run.current);
-    },
-    [],
-  );
+  const loop = useFrameLoop();
   const start = (move: M, ms: number, after?: () => void) => {
-    if (run.current !== undefined) cancelAnimationFrame(run.current);
+    loop.stop();
     if (reducedMotion) {
       setState(null);
       after?.();
@@ -242,14 +274,14 @@ export function useProgress<M>(reducedMotion: boolean) {
       const p = Math.min(1, (time - begin) / ms);
       if (p < 1) {
         setState({ move, p });
-        run.current = requestAnimationFrame(step);
+        loop.request(step);
         return;
       }
-      run.current = undefined;
+      loop.end();
       setState(null);
       after?.();
     };
-    run.current = requestAnimationFrame(step);
+    loop.request(step);
   };
   return { state, start };
 }

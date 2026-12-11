@@ -62,6 +62,22 @@ describe('locateEntry', () => {
     expect(currentEntryKey(undefined)).toBeUndefined();
     expect(currentEntryKey(nav(2))).toBe('k2');
   });
+  it('is undefined when reading the API throws', () => {
+    const throwing = {
+      get currentEntry(): never {
+        throw new Error('not fully active');
+      },
+      entries: () => [],
+    };
+    const throwingEntries = {
+      currentEntry: { key: 'k1', index: 1 },
+      entries: (): never => {
+        throw new Error('not fully active');
+      },
+    };
+    expect(locateEntry(throwing, 'k1')).toBeUndefined();
+    expect(locateEntry(throwingEntries, 'k1')).toBeUndefined();
+  });
 });
 
 describe('isEntryState', () => {
