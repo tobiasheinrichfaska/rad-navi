@@ -21,72 +21,148 @@ const segmenter =
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     : undefined;
 
-/** Characters the way a reader sees them: graphemes (a flag or a family emoji stays whole), else code points. */
-function characters(text: string): string[] {
-  if (!segmenter) return Array.from(text);
-  return Array.from(segmenter.segment(text), (s) => s.segment);
-}
-
-/** Most code points of a badge text that are looked at (more is cut before it is segmented). */
+/** Most code points a badge keeps (spaces included); the cut falls on a character boundary. */
 const MAX_CODEPOINTS = 64;
 /** Most code points one character (grapheme) keeps; the longest emoji sequences have 11, so they stay whole. */
 const MAX_PER_GRAPHEME = 12;
+/** Most combining marks (`\p{M}`) one character keeps, so a stack of them stays inside the pill. */
+const MAX_MARKS = 4;
+
+/** Variation selectors and U+034F: marks that draw nothing, not counted against `MAX_MARKS`. */
+const NO_DRAW_MARK = /^[\u034F\uFE00-\uFE0F\u{E0100}-\u{E01EF}]$/u;
+/** Characters that draw nothing alone: whitespace, format characters, fillers, combining marks. */
+const BLANK = /^[\s\p{Cf}\p{M}\u2800\u3164]$/u;
+const TAG = /^[\u{E0020}-\u{E007F}]$/u;
+/** Whitespace, but not U+FEFF (zero width: nothing, not a space). */
+const SPACE = /^[^\S\uFEFF]$/u;
+const EXTEND = /^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]$/u;
+const REGIONAL = /^[\u{1F1E6}-\u{1F1FF}]$/u;
 
 /**
- * The text bounded in work and in looks: only its first `MAX_CODEPOINTS` code points are used (so a
- * huge text is never segmented whole), and a character keeps at most `MAX_PER_GRAPHEME` code points
- * (a stack of 200000 combining marks would otherwise draw far over the pill). Linear in the length
- * of the text; a text within both limits comes back unchanged.
+ * Characters the way a reader sees them, one at a time (lazy: a huge text is read only as far as
+ * needed): graphemes with `Intl.Segmenter`, else a small stand-in (marks, joiners, skin tones and tag
+ * characters stick to the character before, so do the code points after a joiner, flags are pairs).
  */
-function bounded(text: string): string {
-  let cut = 0;
-  for (let n = 0; n < MAX_CODEPOINTS && cut < text.length; n++)
-    cut += text.codePointAt(cut)! > 0xffff ? 2 : 1;
-  let result = '';
-  for (const letter of characters(text.slice(0, cut))) {
-    const points = Array.from(letter);
-    result +=
-      points.length <= MAX_PER_GRAPHEME ? letter : points.slice(0, MAX_PER_GRAPHEME).join('');
+function* graphemes(text: string): Generator<string> {
+  if (segmenter) {
+    for (const s of segmenter.segment(text)) yield s.segment;
+    return;
   }
-  return result;
-}
-
-/** Whitespace or a zero-width character (U+200B–U+200D, U+2060, U+FEFF): cut at the edges of a badge. */
-function isEdgeBlank(char: string): boolean {
-  return /^[\s\u200B-\u200D\u2060\uFEFF]$/.test(char);
+  let cur = '';
+  let joined = false;
+  let lone = false; // cur is one regional indicator, waiting for its partner
+  for (const ch of text) {
+    const pair = lone && REGIONAL.test(ch);
+    if (cur !== '' && !(joined || pair || EXTEND.test(ch))) {
+      yield cur;
+      cur = '';
+    }
+    lone = cur === '' ? REGIONAL.test(ch) : false;
+    cur += ch;
+    joined = ch === '\u200D';
+  }
+  if (cur !== '') yield cur;
 }
 
 /**
- * The text the app gave, made safe: only strings (and finite numbers) count, whitespace is trimmed
- * and runs of it (line breaks, tabs) become one space; nothing left = no badge. Invisible format
- * characters (zero-width space, joiners, word joiner, BOM, tag characters: `\p{Cf}`) do not count as
- * text: a text of nothing else is no badge, and the zero-width ones at its edges are cut. Inside a
- * visible text they stay (a joiner holds an emoji sequence together). The same goes for the fillers
- * that draw nothing (U+034F, U+2800, U+3164, U+FE0F). The result is bounded (`bounded`): at most 64
- * code points, at most 12 per character.
+ * One character as it is drawn: its code points, whitespace as a plain space,
+ * at most `MAX_MARKS` combining marks, a run of invisible format characters (not tag characters)
+ * reduced to one, and at most `MAX_PER_GRAPHEME` code points in all. `''` for a character that draws
+ * nothing (only whitespace, format characters, fillers or marks), `' '` when it holds whitespace.
  */
-export function cleanBadge(raw: unknown): string | undefined {
+function cleanCharacter(letter: string): string {
+  // fast path for a single code point (nearly always): printable ASCII, or one that draws nothing
+  if (letter.length === 1 || (letter.length === 2 && letter.codePointAt(0)! > 0xffff)) {
+    if (letter.length === 1 && letter > ' ' && letter < '\x7f') return letter;
+    if (BLANK.test(letter)) return SPACE.test(letter) ? ' ' : '';
+  }
+  let out = '';
+  let count = 0;
+  let marks = 0;
+  let blank = true;
+  let space = false;
+  let lastFormat = false;
+  for (const ch of letter) {
+    const isSpace = SPACE.test(ch);
+    if (isSpace) space = true;
+    else if (!BLANK.test(ch)) blank = false;
+    if (count >= MAX_PER_GRAPHEME) continue;
+    let keep = ch;
+    if (isSpace) keep = ' ';
+    else if (/^\p{M}$/u.test(ch) && !NO_DRAW_MARK.test(ch)) {
+      if (marks >= MAX_MARKS) continue;
+      marks++;
+    }
+    const format = /^\p{Cf}$/u.test(ch) && !TAG.test(ch);
+    if (format && lastFormat) continue;
+    lastFormat = format;
+    out += keep;
+    count++;
+  }
+  return blank ? (space ? ' ' : '') : out;
+}
+
+/**
+ * The one pipeline behind `cleanBadge`, `clipBadge` and the pill's width. Characters (graphemes) of
+ * the text, read lazily in order:
+ * 1. a character that draws nothing is dropped (bidi controls and zero-width characters are format
+ *    characters, so they go too); a run of whitespace in between becomes one space;
+ * 2. every other character is cleaned (`cleanCharacter`: at most 4 marks, at most
+ *    12 code points, so emoji sequences and flags stay whole);
+ * 3. reading stops before the character that would take the text past 64 code points (never in the
+ *    middle of a character); invisible characters do not use up that budget;
+ * 4. no space at either end, no joiner at the very end.
+ * Linear in the length of the text. Not a string or finite number = nothing.
+ */
+function badgeCharacters(raw: unknown): string[] {
   const text =
     typeof raw === 'string' ? raw : typeof raw === 'number' && Number.isFinite(raw) ? `${raw}` : '';
-  if (!/[^\s\p{Cf}\u034F\u2800\u3164\uFE0F]/u.test(text)) return undefined;
-  const folded = text.replace(/\s+/g, ' ');
-  // edges cut by a linear scan (no regex backtracking on long runs of zero-width characters)
-  let start = 0;
-  let end = folded.length;
-  while (start < end && isEdgeBlank(folded[start]!)) start++;
-  while (end > start && isEdgeBlank(folded[end - 1]!)) end--;
-  const clean = bounded(folded.slice(start, end));
-  // the cut may leave zero-width characters at the end
-  let last = clean.length;
-  while (last > 0 && isEdgeBlank(clean[last - 1]!)) last--;
-  return last === 0 ? undefined : clean.slice(0, last);
+  const out: string[] = [];
+  let used = 0;
+  let gap = false;
+  for (const letter of graphemes(text)) {
+    const clean = cleanCharacter(letter);
+    if (clean === '') continue;
+    if (clean === ' ') {
+      gap = true;
+      continue;
+    }
+    const size = Array.from(clean).length + (gap && out.length > 0 ? 1 : 0);
+    if (used + size > MAX_CODEPOINTS) break;
+    if (gap && out.length > 0) out.push(' ');
+    gap = false;
+    out.push(clean);
+    used += size;
+  }
+  const last = out.length - 1;
+  if (last >= 0) {
+    let end = out[last]!.length;
+    while (end > 0 && /^[\u200C\u200D]$/.test(out[last]![end - 1]!)) end--;
+    out[last] = out[last]!.slice(0, end);
+  }
+  return out;
 }
 
-/** What the pill shows: at most `BADGE_MAX_CHARS` characters, a longer text cut with `…` as the last one. */
+/**
+ * The text the app gave, made safe (pipeline in `badgeCharacters`): only strings and finite numbers
+ * count; characters that draw nothing (whitespace, zero-width and other format characters, U+034F,
+ * U+2800, U+3164, a lone U+FE0F, marks without a base) are dropped and runs of whitespace become one
+ * space, bidi controls (LRM, ALM, embeddings, isolates, overrides) are removed; a character keeps at most 4 combining marks and 12 code points
+ * (emoji sequences and flags stay whole); at most 64 code points are kept, cut between characters.
+ * Nothing left = `undefined` (no badge).
+ */
+export function cleanBadge(raw: unknown): string | undefined {
+  const text = badgeCharacters(raw).join('');
+  return text === '' ? undefined : text;
+}
+
+/**
+ * What the pill shows: the text as `cleanBadge` would keep it (so at most 64 code points, 4 marks per
+ * character), then at most `BADGE_MAX_CHARS` characters; a longer text is cut and ends with `…`.
+ */
 export function clipBadge(text: string, max = BADGE_MAX_CHARS): string {
-  const safe = bounded(text);
-  const letters = characters(safe);
-  if (letters.length <= max) return safe;
+  const letters = badgeCharacters(text);
+  if (letters.length <= max) return letters.join('');
   return `${letters.slice(0, Math.max(1, max - 1)).join('')}…`;
 }
 
@@ -109,7 +185,7 @@ export function badgeFor(
 /** Estimated width of a text in the pill: wide characters (emoji, CJK) take more than Latin ones. */
 function textWidth(text: string, size: number): number {
   let width = 0;
-  for (const c of characters(text))
+  for (const c of badgeCharacters(text))
     width += /[⺀-￿]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(c)
       ? 1.15 * size
       : 0.62 * size;

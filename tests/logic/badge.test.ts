@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BADGE_HEIGHT,
   BADGE_MAX_CHARS,
@@ -46,30 +46,144 @@ describe('cleanBadge', () => {
     ])
       expect(cleanBadge(v)).toBeUndefined();
   });
-  it('cuts zero-width characters at the edges but keeps joiners inside a visible text', () => {
+  it('cuts zero-width characters at the edges and between characters, but keeps joiners inside emoji', () => {
     expect(cleanBadge('\u200B12\uFEFF')).toBe('12');
-    expect(cleanBadge(' \u2060a\u200Bb ')).toBe('a\u200Bb');
+    expect(cleanBadge(' \u2060a\u200Bb ')).toBe('ab');
     const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
     expect(cleanBadge(family)).toBe(family);
     expect(cleanBadge(` ${family} `)).toBe(family);
     const england = '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
     expect(cleanBadge(england)).toBe(england);
   });
-  it('stays fast on very long runs of zero-width characters (no quadratic regex)', () => {
+  it('reads x from 200000 zero-width characters around it, and nothing from them alone, in well under 3 s (linear)', () => {
     const zw = '\u200B'.repeat(200000);
     const mix = '\u200B \u2060\uFEFF\t'.repeat(50000);
     const t = performance.now();
     expect(cleanBadge(`${zw}x`)).toBe('x');
     expect(cleanBadge(`${zw}x${zw}`)).toBe('x');
     expect(cleanBadge(`${mix}x${mix}`)).toBe('x');
-    // the zero-width run uses up the 64 code points that are looked at: nothing visible follows
-    expect(cleanBadge(`${zw}x${zw}y`)).toBe('x');
-    expect(cleanBadge('a\u200B\u200Bb')).toBe('a\u200B\u200Bb');
+    // invisible characters do not use up the 64 code points: what is visible behind them is kept
+    expect(cleanBadge(`${zw}x${zw}y`)).toBe('xy');
+    expect(cleanBadge('a\u200B\u200Bb')).toBe('ab');
     expect(cleanBadge(zw)).toBeUndefined();
     expect(cleanBadge(mix)).toBeUndefined();
     expect(performance.now() - t).toBeLessThan(3000);
   });
-  it('treats a text of only fillers that draw nothing as none, but keeps them in a visible text', () => {
+  it('is not used up by invisible characters before the text (fillers, braille blank, soft hyphen)', () => {
+    expect(cleanBadge(`${'\u2800'.repeat(100)}x`)).toBe('x');
+    expect(cleanBadge(`${'\u3164'.repeat(100)}x`)).toBe('x');
+    expect(cleanBadge(`${'\u00AD'.repeat(100)}x`)).toBe('x');
+    expect(cleanBadge(`${'\u2800'.repeat(100)}`)).toBeUndefined();
+    expect(cleanBadge('\u3164\u3164\u3164\u3164 5')).toBe('5');
+    expect(cleanBadge('\u200E\u200E\u200E5')).toBe('5');
+    expect(cleanBadge('\u00AD\u00AD\u00AD5')).toBe('5');
+    expect(clipBadge('\u3164\u3164\u3164\u3164 5')).toBe('5');
+    expect(clipBadge('\u200E\u200E\u200E5')).toBe('5');
+    expect(clipBadge('\u00AD\u00AD\u00AD5')).toBe('5');
+  });
+  it('keeps the sign of a right-to-left number format whole (LRM/ALM in front of it)', () => {
+    for (const mark of ['\u200E', '\u200F', '\u061C']) {
+      expect(cleanBadge(`${mark}-12`)).toBe('-12');
+      expect(clipBadge(`${mark}-12`)).toBe('-12');
+    }
+    for (const locale of ['ar', 'fa', 'he']) {
+      const shown = new Intl.NumberFormat(locale, { signDisplay: 'always' }).format(-12);
+      expect(clipBadge(shown)).toBe(shown.replace(/[\u061C\u200E\u200F]/g, ''));
+      expect(clipBadge(shown).length).toBeLessThanOrEqual(3);
+    }
+  });
+  it('removes bidi controls that change the drawing', () => {
+    for (const c of [
+      '\u202A',
+      '\u202B',
+      '\u202C',
+      '\u202D',
+      '\u202E',
+      '\u2066',
+      '\u2067',
+      '\u2068',
+      '\u2069',
+    ]) {
+      expect(cleanBadge(`${c}abc`)).toBe('abc');
+      expect(cleanBadge(`a${c}bc`)).toBe('abc');
+    }
+    expect(cleanBadge('\u202Eabc')).toBe('abc');
+    expect(cleanBadge('\u2066abc')).toBe('abc');
+    expect(cleanBadge('\u202E\u2066')).toBeUndefined();
+  });
+  it('keeps at most four combining marks per character, one stack per character', () => {
+    expect(cleanBadge(`a${'\u0301'.repeat(200)}`)).toBe('a\u0301\u0301\u0301\u0301');
+    expect(cleanBadge(`a${'\u0301'.repeat(4)}`)).toBe('a\u0301\u0301\u0301\u0301');
+    expect(cleanBadge(`a${'\u0301'.repeat(5)}`)).toBe('a\u0301\u0301\u0301\u0301');
+    expect(cleanBadge(`a${'\u0301'.repeat(3)}`)).toBe('a\u0301\u0301\u0301');
+    expect(cleanBadge('a\u0301\u0316\u0302\u0317\u0303b')).toBe('a\u0301\u0316\u0302\u0317b');
+    // marks without a base draw nothing alone
+    expect(cleanBadge('\u0301\u0301')).toBeUndefined();
+    expect(cleanBadge('a\u200B\u0301b')).toBe('ab');
+    // variation selectors are not counted as marks
+    expect(cleanBadge('\u2764\uFE0F')).toBe('\u2764\uFE0F');
+    expect(cleanBadge('1\uFE0F\u20E3')).toBe('1\uFE0F\u20E3');
+    const supplement = `a${'\u{E0100}\u{E01EF}'.repeat(5)}`;
+    expect(cleanBadge(supplement)).toBe(supplement);
+  });
+  it('does not let a run of joiners or variation selectors stack up behind a character', () => {
+    expect(cleanBadge(`a${'\u200D'.repeat(500)}b`)).toBe('a\u200Db');
+    expect(Array.from(cleanBadge(`a${'\uFE0F'.repeat(500)}`)!).length).toBe(12);
+    expect(cleanBadge('a\u200D')).toBe('a');
+    expect(cleanBadge('a\u200C')).toBe('a');
+  });
+  it('keeps a cluster of exactly 12 code points whole and cuts one of 13 to 12', () => {
+    const twelve = `\u{1F3F4}${'\u{E0067}'.repeat(11)}`;
+    expect(Array.from(twelve).length).toBe(12);
+    expect(cleanBadge(twelve)).toBe(twelve);
+    const thirteen = `\u{1F3F4}${'\u{E0067}'.repeat(12)}`;
+    expect(Array.from(thirteen).length).toBe(13);
+    expect(cleanBadge(thirteen)).toBe(twelve);
+    expect(Array.from(clipBadge(thirteen)).length).toBe(12);
+  });
+  it('cuts at 64 code points between characters, never inside one', () => {
+    for (const [n, expected] of [
+      [63, 63],
+      [64, 64],
+      [65, 64],
+    ] as const)
+      expect(Array.from(cleanBadge('a'.repeat(n))!).length).toBe(expected);
+    // an astral character (surrogate pair) at the limit: it counts as one code point
+    expect(Array.from(cleanBadge(`${'a'.repeat(63)}\u{1F600}`)!).length).toBe(64);
+    expect(cleanBadge(`${'a'.repeat(63)}\u{1F600}\u{1F600}`)).toBe(`${'a'.repeat(63)}\u{1F600}`);
+    expect(cleanBadge(`${'a'.repeat(64)}\u{1F600}`)).toBe('a'.repeat(64));
+    // a family emoji that would cross the limit is left out whole
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}';
+    expect(cleanBadge(`${'a'.repeat(60)}${family}`)).toBe('a'.repeat(60));
+    expect(cleanBadge(`${'a'.repeat(57)}${family}`)).toBe(`${'a'.repeat(57)}${family}`);
+    // a space in between counts too
+    expect(Array.from(cleanBadge(`${'a'.repeat(63)} b`)!).length).toBe(63);
+    expect(cleanBadge(`${'a'.repeat(62)} b`)).toBe(`${'a'.repeat(62)} b`);
+  });
+  it('treats U+FEFF at the edges and inside as nothing, not as a space', () => {
+    expect(cleanBadge('\uFEFFa\uFEFFb\uFEFF')).toBe('ab');
+    expect(cleanBadge('a \uFEFF b')).toBe('a b');
+  });
+  it('folds runs of whitespace between characters into one space', () => {
+    expect(cleanBadge('a \u200B \n\t b')).toBe('a b');
+    expect(cleanBadge('  \u200B ')).toBeUndefined();
+  });
+  it('stays linear on 200000 and 400000 characters of every kind of filler', () => {
+    const runs = ['\u200B', '\u0301', '\u3164', '\u2800', ' ', '\u202E', '\u200D', '\uFE0F'];
+    for (const n of [200000, 400000]) {
+      for (const c of runs) {
+        for (const run of [() => cleanBadge(c.repeat(n)), () => clipBadge(`a${c.repeat(n)}b`)]) {
+          const t = performance.now();
+          run();
+          expect(performance.now() - t).toBeLessThan(1000);
+        }
+      }
+      const t = performance.now();
+      cleanBadge(runs.join('').repeat(n / runs.length) + 'x');
+      expect(performance.now() - t).toBeLessThan(1000);
+    }
+  });
+  it('treats a text of only fillers that draw nothing as none and drops them next to visible text', () => {
     for (const v of [
       '\u3164',
       '\u2800',
@@ -79,7 +193,7 @@ describe('cleanBadge', () => {
       '\u2800\n\u3164',
     ])
       expect(cleanBadge(v)).toBeUndefined();
-    expect(cleanBadge('1\u2800')).toBe('1\u2800');
+    expect(cleanBadge('1\u2800')).toBe('1');
     expect(cleanBadge('\u2764\uFE0F')).toBe('\u2764\uFE0F');
   });
   it('keeps the combining marks of a character within a limit (no stack over the pill)', () => {
@@ -87,10 +201,8 @@ describe('cleanBadge', () => {
     const t = performance.now();
     const out = cleanBadge(`a${marks}`)!;
     expect(performance.now() - t).toBeLessThan(3000);
-    expect(Array.from(out).length).toBeLessThanOrEqual(12);
-    expect(out.startsWith('a\u0301')).toBe(true);
+    expect(out).toBe('a\u0301\u0301\u0301\u0301');
     expect(clipBadge(`a${marks}`)).toBe(out);
-    expect(Array.from(clipBadge(`a${marks}`)).length).toBeLessThanOrEqual(12);
     // a text with several characters stays readable and bounded
     expect(Array.from(cleanBadge('x'.repeat(100000))!).length).toBeLessThanOrEqual(64);
     expect(clipBadge('x'.repeat(100000))).toBe('xx…');
@@ -128,6 +240,12 @@ describe('clipBadge', () => {
   it('keeps a flag or a joined emoji whole (graphemes)', () => {
     expect(clipBadge('🇦🇹🇩🇪🇫🇷🇮🇹')).toBe('🇦🇹🇩🇪…');
     expect(clipBadge('👨‍👩‍👧x1234')).toBe('👨‍👩‍👧x…');
+  });
+  it('applies the same cleaning and bounds as cleanBadge', () => {
+    expect(clipBadge('  \u200B ')).toBe('');
+    expect(clipBadge(`${'\u2800'.repeat(100)}xyz9`)).toBe('xy…');
+    expect(clipBadge(`a${'\u0301'.repeat(200)}`)).toBe('a\u0301\u0301\u0301\u0301');
+    expect(clipBadge('\u202Eabc')).toBe('abc');
   });
   it('copes with a custom limit', () => {
     expect(clipBadge('abcdef', 5)).toBe('abcd…');
@@ -199,6 +317,16 @@ describe('fitBadge', () => {
     expect(emoji.width).toBeGreaterThan(digit.width);
   });
 
+  it('counts a flag (two regional indicators) as one wide character, and invisible ones not at all', () => {
+    const digit = fitBadge('1', wedge(0), inner, outer)!;
+    const flag = fitBadge('\u{1F1E6}\u{1F1F9}', wedge(0), inner, outer)!;
+    expect(flag.text).toBe('\u{1F1E6}\u{1F1F9}');
+    expect(flag.width).toBeCloseTo(1.15 * 11 + 10, 6);
+    expect(digit.width).toBeCloseTo(0.62 * 11 + 10, 6);
+    const plain = fitBadge('12', wedge(0), inner, outer)!;
+    expect(fitBadge('\u200E1\u200B2\u3164', wedge(0), inner, outer)!.width).toBe(plain.width);
+  });
+
   it('reserves room on the name that does not depend on the angle', () => {
     const a = fitBadge('12', wedge(0), inner, outer)!;
     const b = fitBadge('12', wedge(1.9), inner, outer)!;
@@ -252,5 +380,46 @@ describe('fitBadge', () => {
     expect(fitBadge('1', wedge(NaN), inner, outer)).toBeUndefined();
     expect(fitBadge('1', wedge(0, NaN), inner, outer)).toBeUndefined();
     expect(fitBadge('1', wedge(0), NaN, outer)).toBeUndefined();
+  });
+});
+
+describe('without Intl.Segmenter', () => {
+  it('gives the same result as with it for everyday texts', async () => {
+    const texts = [
+      '3',
+      '99+',
+      ' 12 ',
+      '\u00E9',
+      'e\u0301',
+      'Hello world',
+      '\u{1F600}\u{1F600}x',
+      '\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}',
+      '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}x1234',
+      '\u{1F44B}\u{1F3FD}',
+      '\u{1F44B}\u{1F3FD}\u{1F44B}\u{1F3FD}',
+      '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}',
+      '\u2764\uFE0F',
+      '\u4E2D\u6587\u5B57',
+      '\u200E-12',
+      `a${'\u0301'.repeat(50)}`,
+      '\u3164\u3164 5',
+    ];
+    const withSegmenter = texts.map((t) => [cleanBadge(t), clipBadge(t)]);
+    vi.resetModules();
+    vi.stubGlobal('Intl', {});
+    try {
+      const fallback = await import('../../src/logic/badge.ts');
+      expect(typeof Intl.Segmenter).toBe('undefined');
+      expect(texts.map((t) => [fallback.cleanBadge(t), fallback.clipBadge(t)])).toEqual(
+        withSegmenter,
+      );
+      expect(fallback.clipBadge('\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}')).toBe(
+        '\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}',
+      );
+      expect(fallback.cleanBadge(`${'\u2800'.repeat(100)}x`)).toBe('x');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });
