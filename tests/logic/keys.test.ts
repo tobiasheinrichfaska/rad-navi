@@ -409,3 +409,76 @@ describe("isKeyOwner (what the page swipe leaves alone, the keys' own list)", ()
       expect(isKeyOwner(x)).toBe(false);
   });
 });
+
+describe('popoverOpenFor: shadow-root chain and composed path', () => {
+  /** `levels` nested shadow roots above the target; only the outermost one holds an open popover. */
+  const chain = (levels: number, opts: { openAt?: number } = {}) => {
+    const openAt = opts.openAt ?? levels;
+    const roots: {
+      nodeType: number;
+      host: unknown;
+      getRootNode: () => unknown;
+      querySelector: (s: string) => unknown;
+    }[] = [];
+    for (let i = 1; i <= levels; i++) {
+      const root = {
+        nodeType: 11,
+        host: undefined as unknown,
+        getRootNode: () => root,
+        querySelector: (s: string) => (i === openAt && s === OPEN_ESC_POPOVER ? {} : null),
+      };
+      roots.push(root);
+    }
+    // the host of root i sits in root i + 1
+    const target = { closest: () => null, getRootNode: () => roots[0] };
+    roots.forEach((root, i) => {
+      const next = roots[i + 1];
+      root.host = next ? { getRootNode: () => next } : undefined;
+    });
+    return target;
+  };
+  const escape = (target: unknown, path?: unknown[]) =>
+    act('Escape', {}, path ? { target, path } : { target });
+
+  it('looks up 32 shadow-root levels, not 31 and not 33', () => {
+    expect(escape(chain(32))).toBeNull(); // the 32nd root is asked
+    expect(escape(chain(33, { openAt: 33 }))).toBe('back'); // the 33rd is not
+    expect(escape(chain(33, { openAt: 32 }))).toBeNull();
+    expect(escape(chain(31))).toBeNull();
+  });
+
+  it('the walk ends at a root without a host (undefined or null) without throwing', () => {
+    for (const host of [undefined, null]) {
+      const shadow = {
+        nodeType: 11,
+        host,
+        getRootNode: () => shadow,
+        querySelector: (s: string) => (s === OPEN_ESC_POPOVER ? {} : null),
+      };
+      const target = { closest: () => null, getRootNode: () => shadow };
+      expect(escape(target)).toBeNull();
+      const plain = {
+        nodeType: 11,
+        host,
+        getRootNode: () => plain,
+        querySelector: () => null,
+      };
+      expect(escape({ closest: () => null, getRootNode: () => plain })).toBe('back');
+    }
+  });
+
+  it('only objects with nodeType 11 on the composed path count as shadow roots', () => {
+    const open = { querySelector: (s: string) => (s === OPEN_ESC_POPOVER ? {} : null) };
+    const target = { closest: () => null };
+    // an element (nodeType 1) that answers the question is not a shadow root
+    expect(escape(target, [{ ...open, nodeType: 1 }])).toBe('back');
+    expect(escape(target, [{ ...open }])).toBe('back');
+    // a non-object (a function) is never taken, even with the right fields
+    const fn = Object.assign(() => undefined, { ...open, nodeType: 11 });
+    expect(escape(target, [fn])).toBe('back');
+    // garbage on the path neither throws nor matches
+    expect(escape(target, [null, undefined, 5, 'x', 11, true])).toBe('back');
+    // the real thing
+    expect(escape(target, [null, { ...open, nodeType: 11 }])).toBeNull();
+  });
+});

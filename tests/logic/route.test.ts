@@ -187,3 +187,49 @@ describe('isNewRequest', () => {
     expect(isNewRequest(undefined, '1' as unknown as number)).toBe(false);
   });
 });
+
+describe('planGoTo: a node with children AND a page id is no page route', () => {
+  // `page` is set on the nodes that own a ring: the plan must carry a page id only for kind 'page'
+  // (mutant `route.kind === 'page' || page`: onPage would fire for an area or a ring)
+  const container = (): NavNode => ({
+    id: 'c',
+    name: 'C',
+    page: 'c-page',
+    children: [distributor('y', 'Y', [leaf('q1'), leaf('q2')])],
+  });
+  const tree = (): NavNode => ({
+    id: 'root',
+    name: 'Root',
+    page: 'root-page',
+    children: [
+      distributor('x', 'X', [leaf('p1'), container()]),
+      distributor('w', 'W', [leaf('w1')]),
+    ],
+  });
+
+  it('an area of a ring whose node has a page: set without a page id', () => {
+    const t = tree();
+    const route = routeTo(t, 'w')!;
+    expect(route.kind).toBe('area');
+    expect(route.path.at(-1)?.node.page).toBe('root-page');
+    const plan = planGoTo(route, [{ node: t, type: 'ring' }], 0);
+    expect(plan.type).toBe('set');
+    expect(plan).not.toHaveProperty('page');
+  });
+
+  it('a container with children and a page: its ring opens, no page id', () => {
+    const t = tree();
+    const route = routeTo(t, 'c')!;
+    expect(route.kind).toBe('ring');
+    expect(route.path.at(-1)?.node.page).toBe('c-page');
+    const plan = planGoTo(route, [{ node: t, type: 'ring' }], 0);
+    expect(plan.type).toBe('set');
+    expect(plan).not.toHaveProperty('page');
+  });
+
+  it('a real page still carries its id (the guard is not dropped)', () => {
+    const t = tree();
+    const plan = planGoTo(routeTo(t, 'w1')!, [{ node: t, type: 'ring' }], 0, false);
+    expect(plan).toMatchObject({ type: 'set', page: 'w1' });
+  });
+});
