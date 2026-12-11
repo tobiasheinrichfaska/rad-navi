@@ -49,6 +49,22 @@ describe('hub grab machine', () => {
     expect(log).not.toContain('tap bottom');
   });
 
+  it('a move of 3 px (within the tap slop) is still a tap: no drag, no drop', () => {
+    const { m, log } = setup();
+    m.down(ev(1, 10, 10, 0));
+    m.move(ev(1, 13, 10, 20));
+    m.up(ev(1, 13, 10, 50));
+    expect(log).toEqual(['nodrag', 'tap bottom']); // 'nodrag' is the clean-up at the end, never a 'drag'
+  });
+
+  it('a move of more than 8 px grabs: drag and drop, no tap', () => {
+    const { m, log } = setup();
+    m.down(ev(1, 10, 10, 0));
+    m.move(ev(1, 19, 10, 20));
+    m.up(ev(1, 19, 10, 50));
+    expect(log).toEqual(['drag', 'nodrag', 'drop bottom']);
+  });
+
   it('a drag drops once', () => {
     const { m, log } = setup();
     m.down(ev(1));
