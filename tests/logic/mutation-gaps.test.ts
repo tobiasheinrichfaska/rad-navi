@@ -264,14 +264,14 @@ describe('shortcuts.ts: fitLabel', () => {
     expect(fitLabel('', 2, 14)).toEqual({ text: '', size: 8 });
   });
   it('a name that fits keeps its size, a longer one shrinks and is cut only at the minimum', () => {
-    expect(fitLabel('ABCD', 40, 14)).toEqual({ text: 'ABCD', size: 14 });
-    const shrunk = fitLabel('ABCDEFGH', 40, 14);
-    expect(shrunk.text).toBe('ABCDEFGH');
+    expect(fitLabel('abcd', 40, 14)).toEqual({ text: 'abcd', size: 14 });
+    const shrunk = fitLabel('abcdeghn', 40, 14);
+    expect(shrunk.text).toBe('abcdeghn');
     expect(shrunk.size).toBeCloseTo(40 / (0.58 * 8), 9);
-    expect(fitLabel('ABCDEFGHIJ', 20, 14)).toEqual({ text: 'ABC…', size: 8 });
+    expect(fitLabel('abcdeghnop', 24, 14)).toEqual({ text: 'abc…', size: 8 });
   });
   it('a one-letter name is never cut, however narrow', () => {
-    expect(fitLabel('A', 1, 14)).toEqual({ text: 'A', size: 8 });
+    expect(fitLabel('a', 1, 14)).toEqual({ text: 'a', size: 8 });
   });
 });
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fontSizeForRay } from '../../src/logic/ring.ts';
 import { fitLabel } from '../../src/logic/shortcuts.ts';
-import { characterUnits, graphemes, textWidthEm } from '../../src/logic/text.ts';
+import { characterUnits, ELLIPSIS_UNITS, graphemes, textWidthEm } from '../../src/logic/text.ts';
 
 // The shared, DOM-free width estimate behind `fontSizeForRay` (names on the wheel), `fitLabel` (hub
 // labels) and, through `fontSizeForRay`, `fitBadge`. Audit wave 55: it used to be 0.58 em for every
@@ -21,7 +21,8 @@ describe('textWidthEm', () => {
     expect(textWidthEm('W')).toBe(1.05);
     expect(textWidthEm('M')).toBe(0.9);
     expect(textWidthEm('MMMMMMMM')).toBeGreaterThan(8 * 0.58 * 1.4);
-    expect(textWidthEm('illij.,')).toBe(7 * 0.3);
+    expect(textWidthEm('illij')).toBe(5 * 0.3);
+    expect(textWidthEm('illij.,')).toBe(2.22);
     expect(textWidthEm('Wide')).toBeCloseTo(1.05 + 0.3 + 0.58 + 0.58, 10);
   });
 
@@ -47,7 +48,7 @@ describe('textWidthEm', () => {
   });
 
   it('takes a digit for a keycap only with the keycap mark', () => {
-    expect(textWidthEm('1')).toBe(0.58);
+    expect(textWidthEm('1')).toBe(0.45);
     expect(textWidthEm('1⃣')).toBe(1.25);
   });
 
@@ -108,9 +109,147 @@ describe('textWidthEm', () => {
   it('fixes the widths of m, w, AE, OE and the narrow punctuation', () => {
     expect(characterUnits('m')).toBe(90);
     expect(characterUnits('w')).toBe(85);
-    expect(characterUnits('Æ')).toBe(90);
-    expect(characterUnits('Œ')).toBe(90);
-    for (const ch of "ijl.,:;!|'`") expect(characterUnits(ch), ch).toBe(30);
+    expect(characterUnits('Æ')).toBe(105);
+    expect(characterUnits('æ')).toBe(95);
+    expect(characterUnits('Œ')).toBe(105);
+    expect(characterUnits('œ')).toBe(95);
+    for (const ch of 'ijl') expect(characterUnits(ch), ch).toBe(30);
+    for (const ch of ".,:;!|'`") expect(characterUnits(ch), ch).toBe(36);
+  });
+
+  // Audit wave 57: the classes below were measured 11 to 17 % wider than the 0.58 average (Chromium,
+  // system sans, bold). Exact values, so a changed table shows up here.
+  it('counts Latin capitals 0.78, but E F J L alone, I and small letters as before', () => {
+    for (const ch of 'ABCDGHKNOPQRSTUVXYZÀÖØÞÄÜŁŠ') expect(characterUnits(ch), ch).toBe(78);
+    for (const ch of 'EFJL') expect(characterUnits(ch), ch).toBe(58);
+    for (const ch of 'abcdeghnopqsuvxyz') expect(characterUnits(ch), ch).toBe(58);
+    expect(characterUnits('I')).toBe(30);
+    expect(characterUnits('M')).toBe(90);
+    expect(characterUnits('W')).toBe(105);
+    expect(characterUnits('×')).toBe(58); // not a letter
+    expect(characterUnits('E\u0301')).toBe(78); // a capital with a mark, as the precomposed one
+    expect(characterUnits('\u00C9')).toBe(78);
+    expect(textWidthEm('QUOKKAQUOKKA')).toBe(12 * 0.78);
+    expect(textWidthEm('DATENSCHUTZERKLÄRUNG')).toBe(15); // 17 capitals at 0.78 and E, E, L at 0.58
+    expect(textWidthEm('Apple')).toBe(2.82); // A 0.78, p p 0.58, l 0.30, e 0.58
+  });
+
+  it('counts digits 0.67 and the digit one 0.45; other decimal digits as an average letter', () => {
+    for (const ch of '0234567890'.replace('1', '')) expect(characterUnits(ch), ch).toBe(67);
+    expect(characterUnits('1')).toBe(45);
+    expect(textWidthEm('100')).toBeCloseTo(0.45 + 0.67 + 0.67, 10);
+    expect(characterUnits('٣')).toBe(58); // an Arabic-Indic digit is not in the table
+  });
+
+  it('counts % @ 1.00, per mille 1.40, numero 1.12, vulgar fractions 0.92 and the ellipsis 0.95', () => {
+    expect(characterUnits('%')).toBe(100);
+    expect(characterUnits('@')).toBe(100);
+    expect(characterUnits('‰')).toBe(140);
+    expect(characterUnits('№')).toBe(112);
+    for (const ch of '¼½¾') expect(characterUnits(ch), ch).toBe(92);
+    expect(characterUnits('…')).toBe(95);
+    expect(ELLIPSIS_UNITS).toBe(95);
+    expect(characterUnits('&')).toBe(58); // not measured: stays the average
+  });
+
+  it('counts the digraph letters Ǆ ǅ ǆ Ǉ ǈ ǉ Ǌ ǋ ǌ Ǳ ǲ ǳ 1.40', () => {
+    for (const ch of 'ǄǅǆǇǈǉǊǋǌǱǲǳ') expect(characterUnits(ch), ch).toBe(140);
+    expect(characterUnits('\u01C3')).toBe(58); // ǃ, just below the block
+    expect(characterUnits('\u01CD')).toBe(78); // Ǎ, just above it: a capital
+    expect(characterUnits('\u01F0')).toBe(58); // ǰ, just below the second block (a small letter)
+    expect(characterUnits('\u01F4')).toBe(78); // Ǵ, just above it
+  });
+
+  it('counts Cyrillic: capitals 0.76, wide capitals 1.05, Ы 0.95, small letters 0.66, wide small 0.88', () => {
+    for (const ch of 'АБВГДЕЗИКЛНОПРСТУХЧЭЯ') expect(characterUnits(ch), ch).toBe(76);
+    for (const ch of 'ЖШЩЮЉЊ') expect(characterUnits(ch), ch).toBe(105);
+    expect(characterUnits('Ы')).toBe(95);
+    for (const ch of 'абвгдезиклнопрстухчэя') expect(characterUnits(ch), ch).toBe(66);
+    for (const ch of 'жшщюымфљњ') expect(characterUnits(ch), ch).toBe(88);
+    expect(textWidthEm('ПОЛЬЗОВАТЕЛЬСКОЕ СОГЛАШЕНИЕ')).toBeGreaterThan(27 * 0.7);
+    expect(characterUnits('\u03FF')).toBe(78); // Ͽ is Greek, a capital
+    expect(characterUnits('Ѐ')).toBe(76); // U+0400, the first of the block
+    expect(characterUnits('\u052F')).toBe(66); // the last of the Cyrillic Supplement: a small letter
+  });
+
+  it('counts Greek: capitals 0.78, small letters 0.65', () => {
+    for (const ch of 'ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ') expect(characterUnits(ch), ch).toBe(78);
+    for (const ch of 'αβγδεζηθικλμνξοπρστυφχψω') expect(characterUnits(ch), ch).toBe(65);
+    expect(characterUnits('\u1F08')).toBe(78); // Ἀ: polytonic capital
+    expect(characterUnits('\u1F00')).toBe(65); // ἀ
+  });
+
+  it('counts Armenian, Georgian, Ethiopic and Thai per character', () => {
+    expect(characterUnits('Ա')).toBe(77);
+    expect(characterUnits('ა')).toBe(77);
+    expect(characterUnits('\u10A0')).toBe(77); // Georgian block start
+    expect(characterUnits('ሀ')).toBe(72);
+    expect(characterUnits('ก')).toBe(64);
+    expect(characterUnits('ກ')).toBe(64); // Lao, not measured: as Thai
+    expect(characterUnits('\u0530')).toBe(77); // block start
+    expect(characterUnits('\u058F')).toBe(77); // block end
+  });
+
+  it('counts a grapheme of an Indic script, Khmer, Myanmar or Mongolian by its script', () => {
+    const table: Array<[string, number]> = [
+      ['क', 85], // Devanagari
+      ['ক', 88], // Bengali
+      ['ਕ', 92], // Gurmukhi
+      ['ક', 82], // Gujarati
+      ['କ', 85], // Oriya
+      ['க', 112], // Tamil
+      ['క', 105], // Telugu
+      ['ಕ', 105], // Kannada (not measured)
+      ['ക', 100], // Malayalam
+      ['ක', 85], // Sinhala
+      ['ក', 160], // Khmer
+      ['က', 72], // Myanmar
+      ['ᠠ', 105], // Mongolian
+    ];
+    for (const [ch, units] of table) expect(characterUnits(ch), ch).toBe(units);
+    // block edges: the first and last code point of each block, and the one just outside
+    expect(characterUnits('\u0900')).toBe(85);
+    expect(characterUnits('\u097F')).toBe(85);
+    expect(characterUnits('\u0980')).toBe(88);
+    expect(characterUnits('\u0A00')).toBe(92);
+    expect(characterUnits('\u0A80')).toBe(82);
+    expect(characterUnits('\u0B00')).toBe(85);
+    expect(characterUnits('\u0B80')).toBe(112);
+    expect(characterUnits('\u0C00')).toBe(105);
+    expect(characterUnits('\u0D00')).toBe(100);
+    expect(characterUnits('\u0D80')).toBe(85);
+    expect(characterUnits('\u17FF')).toBe(160);
+    expect(characterUnits('\u19E0')).toBe(160);
+    expect(characterUnits('\u1000')).toBe(72);
+    expect(characterUnits('\u109F')).toBe(72);
+    expect(characterUnits('\u1800')).toBe(105);
+    expect(characterUnits('\u18AF')).toBe(105);
+    // an Indic conjunct (one grapheme with Intl.Segmenter) counts once
+    expect(textWidthEm('क्ष')).toBeGreaterThanOrEqual(0.85);
+    expect(textWidthEm('கணக்கு மற்றும் அமைப்புகள்')).toBeGreaterThan(10);
+  });
+
+  it('counts arrows 0.95, geometric shapes and dingbats 0.92, miscellaneous symbols 1.05', () => {
+    for (const ch of '←↑→↓') expect(characterUnits(ch), ch).toBe(95);
+    expect(characterUnits('■')).toBe(92);
+    expect(characterUnits('✓')).toBe(92);
+    for (const ch of '★☆') expect(characterUnits(ch), ch).toBe(105);
+    expect(textWidthEm('★☆★☆★')).toBe(5 * 1.05);
+    expect(characterUnits('\u2190')).toBe(95);
+    expect(characterUnits('\u21FF')).toBe(95);
+    expect(characterUnits('\u25A0')).toBe(92);
+    expect(characterUnits('\u25FF')).toBe(92);
+    expect(characterUnits('\u2605')).toBe(105);
+    expect(characterUnits('\u26FF')).toBe(105);
+    expect(characterUnits('\u2700')).toBe(92);
+    expect(characterUnits('\u2713')).toBe(92);
+    expect(characterUnits('\u2600')).toBe(102); // a pictograph (sun): the 1.02 of the pictographs
+    expect(characterUnits('\u219F')).toBe(95);
+  });
+
+  it('a small Latin name is as before (0.58 per small letter)', () => {
+    // s c h e b s c h 0.58 each, r 0.41, i i 0.30, t 0.37
+    expect(textWidthEm('schreibtisch')).toBe(6.02);
   });
 
   it('gives the same numbers without Intl.Segmenter', async () => {

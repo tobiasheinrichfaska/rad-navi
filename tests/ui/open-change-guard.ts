@@ -48,15 +48,18 @@ export function openChangeEffectProblems(source: string): string[] {
   const { body, rest } = effects[0] ?? { body: '', rest: '' };
   if (!rest.startsWith(', [openNode])'))
     problems.push('the effect does not depend on [openNode] alone');
-  const ref = init?.[1];
-  if (!ref) return problems; // the rest names the ref
+  const declared = init?.[1];
+  if (!declared) return problems; // the rest names the ref
+  // the name goes into a regular expression: escape every character that means something there
+  // (backslash and `$` included; `$` is legal in an identifier)
+  const ref = declared.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
   if (!new RegExp(`\\b${ref}\\.current\\b`).test(body))
     problems.push('the effect does not use the declared ref');
   if (!new RegExp(`if \\(${ref}\\.current === openNode\\) return;`).test(body))
     problems.push('no early return when the ref already holds openNode');
   if (!new RegExp(`${ref}\\.current = openNode;`).test(body))
     problems.push('the ref is not set to openNode');
-  if (body.indexOf(`${ref}.current = openNode`) > body.indexOf(CALL))
+  if (body.indexOf(`${declared}.current = openNode`) > body.indexOf(CALL))
     problems.push('the ref is set after the callback ran');
   return problems;
 }

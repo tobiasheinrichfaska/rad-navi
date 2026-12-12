@@ -15,6 +15,7 @@
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
 //   widenames=1       the pages of area a get wide names (WIDE_NAMES in tree.ts: MMMMMMMM, CJK, WWWWWWWWWWWW, flags);
 //                     widenames=emoji: names of emoji only (keycaps, faces, families, flags)
+//   names=A|B|C|D     the four pages of area a get exactly these names (split at |; wave 57)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
 //   tiny=pages|areas|one  the smallest trees: one area with two pages, two areas with one page each, one page
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
