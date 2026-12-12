@@ -30,6 +30,9 @@ everything marked **(unreleased)** below, and the list under "Changes on main", 
 tag (Tobias sets the tags; until then it is not installable by tag, only as
 `github:tobiasheinrichfaska/rad-navi` for the branch head).
 
+**Known problem of `v0.2.0`:** the build on install (`prepare`) fails under a path with spaces or umlauts
+(`ENOENT` with `%20` in the path); fixed on `main` and with the next tag.
+
 ### Changes on main since v0.2.0 (unreleased)
 
 - New props: `navigateTo`, `canLeave`, `badge`, `keyboardEscape`, `keyboardArrows`; a `startNode` that

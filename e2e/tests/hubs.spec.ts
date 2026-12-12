@@ -342,6 +342,25 @@ test.describe('hub shortcuts', () => {
     );
   });
 
+  test('dropping an empty hub on the idler gear removes nothing and announces nothing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.dragHubTo('bottom', await nav.gearCentre('idler'));
+    await nav.quiet(20);
+    expect(await page.getByRole('status').textContent()).toBe(''); // nothing announced
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+    // control: with a shortcut the same drop is announced
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y);
+    await nav.dragHubTo('bottom', await nav.gearCentre('idler'));
+    await expect(page.getByRole('status')).toHaveText('Shortcut removed from the lower hub');
+  });
+
   test('shortcuts survive a reload (localStorage) and a removal does too', async ({
     nav,
     page,
@@ -378,6 +397,80 @@ test.describe('hub shortcuts', () => {
     await page.addInitScript((k) => localStorage.setItem(k, '{not json'), STORE);
     await nav.goto('shortcuts=1');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
+  });
+});
+
+// The hubs' old actions (no shortcut set): the lower hub jumps to `jumpTarget` (or, without one on the
+// level shown, runs `extraAction`), the upper hub runs `extraAction` while a jump target exists.
+test.describe('hub jump target and extra action', () => {
+  test('the lower hub opens the jump target, even the first page of the level; the upper hub runs the extra action', async ({
+    nav,
+    page,
+  }) => {
+    // Apple (a/a1) is index 0 of the level: `k < 0` (no target) must not be taken for `k <= 0`
+    await nav.goto('jump=a/a1&extra=1');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Extra');
+    const top = await nav.gearCentre('top');
+    await page.mouse.click(top.x, top.y);
+    await expect.poll(() => nav.log).toContain('extra');
+    await nav.expectOpen(false); // the upper hub never opens the target
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apple');
+    expect((await nav.log).filter((l) => l === 'extra')).toHaveLength(1); // the lower hub did not run it
+  });
+
+  test('without a jump target the lower hub runs the extra action itself', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('extra=1');
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Extra');
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y);
+    await expect.poll(() => nav.log).toContain('extra');
+    await nav.expectOpen(false);
+  });
+
+  test('a jump target that is not on the level shown falls back to the extra action', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('jump=nowhere&extra=1');
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y);
+    await expect.poll(() => nav.log).toContain('extra');
+    await nav.expectOpen(false);
+  });
+
+  test('the jump target is read again every minute: the label follows a target that changed meanwhile', async ({
+    nav,
+    page,
+  }) => {
+    // the clock is installed before the page loads, so the hook's interval is the fake one
+    await page.clock.install();
+    await nav.goto('jump=a/a1');
+    await page.clock.resume(); // time flows again (animations, the effects of the first render)
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await page.evaluate(() => window.__app.setJump('a/a4')); // changes the answer, renders nothing
+    await nav.quiet(10);
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await page.clock.fastForward(61_000); // the minute tick
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Almond',
+    );
   });
 });
 

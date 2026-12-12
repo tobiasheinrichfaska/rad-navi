@@ -35,6 +35,43 @@ test.describe('turning with the mouse', () => {
     await nav.expectOpen(false);
   });
 
+  // A tap is a short touch that did not move (`!far && dt < TAP_MS`): a long hold on the current page is
+  // none, and neither is a quick drag that ends on the piece it started on.
+  test('holding the current page for 700 ms without moving does not open it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    const t = await nav.now();
+    await page.mouse.down();
+    await nav.untilElapsed(t, 700);
+    await page.mouse.up();
+    await nav.quiet(25);
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Avocado');
+    await nav.tapCurrent(); // control: a quick click on the same spot opens it
+    await nav.expectOpen(true);
+  });
+
+  test('a quick drag of 60 px in two steps that ends on the same piece turns, it does not open', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const y = g.contactY - 14;
+    await page.mouse.move(g.midX, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 60, y, { steps: 2 });
+    await page.mouse.up();
+    await nav.quiet(40);
+    await nav.expectOpen(false);
+  });
+
   test('a drag of less than half a page that rests springs back', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.geometry();
