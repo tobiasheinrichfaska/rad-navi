@@ -190,7 +190,7 @@ place) and `uebung.ts` (practice run). Also dropped from the props: the probe's 
 
 ## New in the English package (no old name)
 
-Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the German original.
+Everything here was added after the extraction (hub shortcuts first, 2026-11-22) and has no counterpart in the German original.
 
 ### zones.ts
 

@@ -472,6 +472,36 @@ test.describe('hub shortcuts', () => {
     );
   });
 
+  test('a hub whose shortcut is not on the level shown assigns there and overwrites the stored one (known limitation, wave 68)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('shortcuts=1');
+    const top = await nav.gearCentre('top');
+    await page.mouse.click(top.x, top.y); // assigns the page at the contact on the top level
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    expect(
+      JSON.parse((await page.evaluate((k) => localStorage.getItem(k), STORE)) ?? 'null'),
+    ).toMatchObject({
+      top: 'a/a3',
+    });
+    await nav.app('navigate', 'c/box'); // the inner ring of a container: another level
+    await nav.expectCurrent('Xigua');
+    await nav.settled();
+    // a/a3 is not on this level: the hub does not resolve it, the tap assigns here
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to Xigua/);
+    const t = await nav.now();
+    await nav.untilElapsed(t, 560); // keep clear of the double-tap window of the first assignment
+    const again = await nav.gearCentre('top');
+    await page.mouse.click(again.x, again.y);
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Xigua (upper hub)');
+    const stored = JSON.parse(
+      (await page.evaluate((k) => localStorage.getItem(k), STORE)) ?? 'null',
+    );
+    expect(stored.top).toBe('box/x1'); // the stored a/a3 of the top level is gone
+    expect(JSON.stringify(stored)).not.toContain('a/a3');
+  });
+
   test('broken stored data is ignored: the hubs start empty', async ({ nav, page }) => {
     await page.addInitScript((k) => localStorage.setItem(k, '{not json'), STORE);
     await nav.goto('shortcuts=1');
