@@ -27,9 +27,11 @@
 //   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
 //                     it returns without a render, undefined = no target); extra=1 an extraAction
 //                     (label "Extra", logs `extra`)
+//                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
+//                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
-import { Activity, StrictMode, useRef, useState } from 'react';
+import { Activity, StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
@@ -202,6 +204,8 @@ declare global {
       setLeave: (mode: LeaveMode) => void;
       /** Answers the oldest question that 'held-yes' keeps waiting: "yes". */
       resolve: () => void;
+      /** A new label for `canLeave`: the app re-renders with a new `canLeave` function that closes over it (wave 62). */
+      setLeaveLabel: (label: string) => void;
       /** `activity=1`: hides (true) or shows the wheel in an <Activity>. */
       setHidden: (hidden: boolean) => void;
       /** `jump=<id>`: what `jumpTarget` answers from now on (no render of its own). */
@@ -209,8 +213,12 @@ declare global {
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
+    /** The label the asked `canLeave` function closed over, per question (wave 62: which render's function was called). */
+    __leaveLabels: string[];
     /** Unmounts the app (the root is gone, the page stays). */
     __unmount: () => void;
+    /** `activity=1`: how often the effects of a probe inside the Activity were cleaned up (hides, StrictMode). */
+    __activityCleanups: number;
     /** How many slow (async) canLeave answers have been given. */
     __leaveAnswers: number;
     /** Writes seen by the inline `rememberStorage` of `remember=inline`. */
@@ -218,8 +226,21 @@ declare global {
   }
 }
 window.__leaveCalls = [];
+window.__leaveLabels = [];
 window.__storeWrites = 0;
 window.__leaveAnswers = 0;
+window.__activityCleanups = 0;
+
+/** Renders nothing; its cleanup is a signal that a hide has run the passive cleanups of its Activity. */
+function ActivityProbe() {
+  useEffect(
+    () => () => {
+      window.__activityCleanups++;
+    },
+    [],
+  );
+  return null;
+}
 
 function App() {
   const [nav, setNav] = useState<NavigateTo | undefined>(
@@ -229,6 +250,7 @@ function App() {
     q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
   );
   const [hidden, setHidden] = useState(false);
+  const [leaveLabel, setLeaveLabel] = useState('first');
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
@@ -241,11 +263,13 @@ function App() {
     setBadges,
     setLeave: (m) => (leave.current = m),
     resolve: () => held.current.shift()?.(),
+    setLeaveLabel,
     setHidden,
     setJump: (id) => (jump.current = id),
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
+    window.__leaveLabels.push(leaveLabel);
     const m = leave.current;
     if (m === 'yes') return true;
     if (m === 'no') return false;
@@ -301,7 +325,10 @@ function App() {
     />
   );
   return q.get('activity') ? (
-    <Activity mode={hidden ? 'hidden' : 'visible'}>{wheel}</Activity>
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      {wheel}
+      <ActivityProbe />
+    </Activity>
   ) : (
     wheel
   );
