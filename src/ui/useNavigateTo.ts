@@ -38,7 +38,7 @@ export function useNavigateTo(
     // an unknown or empty id is no request: the nonce is used up, a waiting valid request stays
     if (isKnown && !isKnown(request.node)) return;
     queued.current = { node: request.node, force: request.force === true, initial: first };
-    // only a new nonce takes a request: the same nonce with another node is not one
+    // the nonce is taken before the isKnown check: A, B (unknown), A is three requests, the last one a new one
   }, [nonce]);
   useEffect(() => {
     const next = queued.current;

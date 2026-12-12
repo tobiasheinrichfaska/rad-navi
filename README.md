@@ -285,7 +285,7 @@ the UI: `loadLastNode` / `saveLastNode`.
 **Navigate from your code (optional, unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
 container opens its ring. A request acts when its `nonce` differs from the last one taken, so use a new one each time (a counter, or
-`Date.now()`), also for the same node again; the same `nonce` twice in a row acts once, a `nonce` that comes back after others (A, B, A) is a new request and runs like any other (also through `canLeave`). An unknown or empty id is ignored. During an open/close
+`Date.now()`), also for the same node again; the same `nonce` twice in a row acts once, a `nonce` that comes back after others (A, B, A) is a new request and runs like any other (also through `canLeave`). An unknown or empty id is ignored and does not push out a valid request that is still waiting. During an open/close
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
 one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself (told by its `nonce`, so a later request with another nonce is a new one, also when the first effects only run at the first show of a hidden `<Activity>`): it wins over `startNode` and
 the remembered page, and no other page is open or stored for a moment first. For a request on the first
@@ -503,7 +503,7 @@ export function Navigation() {
   on-screen keyboard or a very short iframe) a page can no longer be opened at its label point; a click
   at the very top edge of the wheel area still opens it from about 231 px, and below that not at all
   (touch, mouse or keyboard); only areas are reachable then; nothing crashes. In landscape on a small
-  phone (a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
+  phone (a 667×375 viewport, 667×335 with the browser bars showing) a long name on the lower ring
   overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
 - **CSS `scale` and `zoom`.** The pointer maths assume an unscaled layout: inside an ancestor with
   `transform: scale(s)` or with CSS `zoom` other than 1 on `html` the touch and click zones are wrong
