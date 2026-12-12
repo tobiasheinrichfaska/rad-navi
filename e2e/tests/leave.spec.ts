@@ -149,4 +149,69 @@ test.describe('canLeave', () => {
     await nav.quiet(30);
     expect(await nav.log).toEqual(['open:a/a2']);
   });
+  // Wave 61: `<Activity>` hide/show runs the effects again without the way having changed. An open
+  // question belongs to the page that is still open, so it stays open and its answer is honoured.
+  test.describe('inside <Activity>', () => {
+    const hide = (page: import('@playwright/test').Page, hidden: boolean) =>
+      page.evaluate((h) => window.__app.setHidden(h), hidden);
+    const blurAndEsc = async (page: import('@playwright/test').Page) => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press('Escape');
+    };
+
+    test('a question open over a hide and show: its "yes" still closes the page, a second Esc asks nothing more', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('activity=1&keys=1&leave=1&start=a/a2');
+      await nav.app('setLeave', 'held-yes');
+      await blurAndEsc(page);
+      await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+      await hide(page, true);
+      await hide(page, false);
+      await blurAndEsc(page); // the first question is still open: dropped, no second dialog
+      await nav.quiet(10);
+      expect(await nav.leaveCalls).toEqual(['a/a2>null']);
+      await nav.app('resolve');
+      await nav.answered(1);
+      await nav.expectOpen(false);
+    });
+
+    test('a "yes" that comes while the wheel is hidden counts once it is shown again', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('activity=1&keys=1&leave=1&start=a/a2');
+      await nav.app('setLeave', 'held-yes');
+      await blurAndEsc(page);
+      await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+      await hide(page, true);
+      await nav.quiet(5); // the hide's cleanups (passive effects) have run
+      await nav.app('resolve');
+      await nav.answered(1);
+      await nav.quiet(5);
+      await hide(page, false);
+      await nav.quiet(20); // settled: nothing may still be about to change
+      await nav.expectOpen(false);
+      expect(await nav.leaveCalls).toEqual(['a/a2>null']);
+    });
+
+    test('the way really changing after a hide and show still ignores the old question', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('activity=1&keys=1&leave=1&start=a/a2');
+      await nav.app('setLeave', 'held-yes');
+      await blurAndEsc(page);
+      await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+      await hide(page, true);
+      await hide(page, false);
+      await nav.app('navigate', 'a/a4', true);
+      await expect(nav.sheet).toContainText('Page Almond');
+      await nav.app('resolve'); // the old "yes": ignored
+      await nav.answered(1);
+      await nav.quiet(10);
+      await expect(nav.sheet).toContainText('Page Almond');
+    });
+  });
 });

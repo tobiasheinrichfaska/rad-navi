@@ -408,7 +408,12 @@ export function WheelNav({
   // value" refs (`onMouseWheel` here, `useKeyboardNav`, `useHubGrab`, `useShortcuts`, `position`) are
   // assigned during render on purpose: they only copy the latest props, so a thrown-away render at
   // worst leaves a newer prop for a handler that runs before the next commit.
+  // The path last seen by this effect: `<Activity>` runs the effect again on show with the same path,
+  // and then the way did not change (an open question stays open).
+  const seenPath = useRef<typeof path | null>(null);
   useLayoutEffect(() => {
+    if (seenPath.current === path) return;
+    seenPath.current = path;
     wayChanges.current++;
     // a question about the page that was left is stale: its answer is ignored, and the gate is free
     // for the next question (Esc, the small wheel, back on the page that is open now)
