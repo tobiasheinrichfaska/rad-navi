@@ -16,6 +16,8 @@
 //   widenames=1       the pages of area a get wide names (WIDE_NAMES in tree.ts: MMMMMMMM, CJK, WWWWWWWWWWWW, flags);
 //                     widenames=emoji: names of emoji only (keycaps, faces, families, flags)
 //   names=A|B|C|D     the four pages of area a get exactly these names (split at |; wave 57)
+//   font=inter|liberation|dejavu  every font-family on the page is forced to Inter, Liberation Sans (Arial metrics) or DejaVu Sans
+//                     (wave 57: the width table does not depend on what system-ui resolves to)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
 //   tiny=pages|areas|one  the smallest trees: one area with two pages, two areas with one page each, one page
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
@@ -36,6 +38,17 @@ declare global {
   }
 }
 const q = new URLSearchParams(location.search);
+const FONTS: Record<string, string> = {
+  inter: 'Inter',
+  liberation: '"Liberation Sans", Arimo, Arial',
+  dejavu: '"DejaVu Sans"',
+};
+const forced = FONTS[q.get('font') ?? ''];
+if (forced) {
+  const style = document.createElement('style');
+  style.textContent = `* { font-family: ${forced} !important; }`;
+  document.head.appendChild(style);
+}
 // `tall=1`: the document behind the wheels can scroll (page scroll chaining test)
 if (q.get('tall')) document.body.style.minHeight = '3000px';
 window.__log = [];

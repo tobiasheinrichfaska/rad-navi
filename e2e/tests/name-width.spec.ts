@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { appendFileSync } from 'node:fs';
 
 // `RAD_NAVI_WIDTH_LOG=<file>` appends every measurement to a file (for before/after tables)
@@ -65,29 +65,60 @@ async function overshoots(wheel: Locator, names: readonly string[]): Promise<Ove
   }, names as string[]);
 }
 
-for (const [width, height] of [
-  [320, 568],
-  [390, 700],
-] as const) {
-  GROUPS.forEach((group, index) => {
-    test(`names stay inside their piece at ${width}x${height} (group ${index + 1})`, async ({
-      nav,
-      page,
-    }) => {
-      await page.setViewportSize({ width, height });
-      await nav.goto(`names=${encodeURIComponent(group.join('|'))}`);
-      const rows = await overshoots(nav.wheel, group);
-      for (const row of rows) {
-        note(
-          `OVERSHOOT ${width}x${height} ${row.name} size ${row.size.toFixed(2)} start ${row.start} end ${row.end}`,
-        );
-        expect.soft(row.size, `${row.name} is on the wheel`).toBeGreaterThan(0);
-        expect.soft(row.start, `${row.name}: start past the piece`).toBeLessThanOrEqual(TOLERANCE);
-        expect.soft(row.end, `${row.name}: end past the piece`).toBeLessThanOrEqual(TOLERANCE);
-      }
-    });
-  });
+// The fonts the table is calibrated on, forced by the harness (`font=`) so that the result does not
+// depend on what `system-ui` resolves to on the machine: Inter, and Liberation Sans (Arial metrics,
+// what a CI runner with fonts-liberation resolves to). DejaVu Sans Bold is wider and not supported
+// (Known Limitations in CLAUDE.md).
+const FONTS = (process.env['RAD_NAVI_WIDTH_FONTS'] ?? 'inter,liberation').split(',');
+const FAMILY: Record<string, string> = {
+  inter: 'Inter',
+  liberation: 'Liberation Sans',
+  dejavu: 'DejaVu Sans',
+};
+
+/**
+ * Whether the browser has this font: a probe text is as wide in `<family>, monospace` as in `monospace`
+ * alone when the family is missing. A machine without the font cannot measure it (the CI runner has
+ * Liberation Sans and DejaVu Sans, not Inter); the test then says so and stops, it does not pass.
+ */
+async function hasFont(page: Page, font: string): Promise<boolean> {
+  return page.evaluate((family) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    const width = (face: string) => {
+      ctx.font = `bold 100px ${face}`;
+      return ctx.measureText('Hamburgefonstivwm@%ЖЮШ').width;
+    };
+    return width(`"${family}", monospace`) !== width('monospace');
+  }, FAMILY[font] ?? font);
 }
+
+for (const font of FONTS)
+  for (const [width, height] of [
+    [320, 568],
+    [390, 700],
+  ] as const) {
+    GROUPS.forEach((group, index) => {
+      test(`names stay inside their piece at ${width}x${height} in ${font} (group ${index + 1})`, async ({
+        nav,
+        page,
+      }) => {
+        test.skip(!(await hasFont(page, font)), `${font} is not installed on this machine`);
+        await page.setViewportSize({ width, height });
+        await nav.goto(`font=${font}&names=${encodeURIComponent(group.join('|'))}`);
+        const rows = await overshoots(nav.wheel, group);
+        for (const row of rows) {
+          note(
+            `OVERSHOOT ${font} ${width}x${height} ${row.name} size ${row.size.toFixed(2)} start ${row.start} end ${row.end}`,
+          );
+          expect.soft(row.size, `${row.name} is on the wheel`).toBeGreaterThan(0);
+          expect
+            .soft(row.start, `${row.name}: start past the piece`)
+            .toBeLessThanOrEqual(TOLERANCE);
+          expect.soft(row.end, `${row.name}: end past the piece`).toBeLessThanOrEqual(TOLERANCE);
+        }
+      });
+    });
+  }
 
 // A hub shows the name of its shortcut, fitted to the gear's disc by `fitLabel`: the drawn text must
 // not be wider than the disc.
@@ -101,40 +132,41 @@ const HUB_NAMES = [
   'DATENSCHUTZERKLÄRUNG',
   '100% 200% 300% 400% 500%',
 ];
-for (let from = 0; from < HUB_NAMES.length; from += 4) {
-  const group = HUB_NAMES.slice(from, from + 4);
-  group.forEach((name, i) => {
-    test(`the lower hub fits the shortcut name ${name}`, async ({ nav, page }) => {
-      await nav.goto(`names=${encodeURIComponent(group.join('|'))}`);
-      const w = await nav.geometry();
-      await page.mouse.move(w.midX - 100, w.contactY - 100);
-      const steps = i - 2; // a1 sits two pages before the middle one, a4 one after
-      for (let k = 0; k < Math.abs(steps); k += 1) {
-        await page.mouse.wheel(0, Math.sign(steps) * 100);
-        await nav.quiet(25);
-      }
-      await nav.settled();
-      await nav.expectCurrent(name);
-      const g = await nav.gearCentre('bottom');
-      await page.mouse.click(g.x, g.y); // assigns the page at the contact to the hub
-      const hub = nav.hub('bottom');
-      await expect(hub).toContainText(name.slice(0, 1));
-      const m = await hub.evaluate((el) => {
-        const disc = [...el.querySelectorAll('circle')].find(
-          (c) => !c.classList.contains('rn-focus'),
-        )!;
-        const text = el.querySelector('text')!;
-        return {
-          discWidth: 2 * Number(disc.getAttribute('r')),
-          length: text.getComputedTextLength(),
-          shown: text.textContent,
-        };
+for (const font of FONTS)
+  for (let from = 0; from < HUB_NAMES.length; from += 4) {
+    const group = HUB_NAMES.slice(from, from + 4);
+    group.forEach((name, i) => {
+      test(`the lower hub fits the shortcut name ${name} in ${font}`, async ({ nav, page }) => {
+        await nav.goto(`font=${font}&names=${encodeURIComponent(group.join('|'))}`);
+        const w = await nav.geometry();
+        await page.mouse.move(w.midX - 100, w.contactY - 100);
+        const steps = i - 2; // a1 sits two pages before the middle one, a4 one after
+        for (let k = 0; k < Math.abs(steps); k += 1) {
+          await page.mouse.wheel(0, Math.sign(steps) * 100);
+          await nav.quiet(25);
+        }
+        await nav.settled();
+        await nav.expectCurrent(name);
+        const g = await nav.gearCentre('bottom');
+        await page.mouse.click(g.x, g.y); // assigns the page at the contact to the hub
+        const hub = nav.hub('bottom');
+        await expect(hub).toContainText(name.slice(0, 1));
+        const m = await hub.evaluate((el) => {
+          const disc = [...el.querySelectorAll('circle')].find(
+            (c) => !c.classList.contains('rn-focus'),
+          )!;
+          const text = el.querySelector('text')!;
+          return {
+            discWidth: 2 * Number(disc.getAttribute('r')),
+            length: text.getComputedTextLength(),
+            shown: text.textContent,
+          };
+        });
+        note(`HUB ${font} ${name} text ${m.length.toFixed(1)} disc ${m.discWidth.toFixed(1)}`);
+        expect(
+          m.length,
+          `${m.shown} is ${m.length} px in a disc of ${m.discWidth} px`,
+        ).toBeLessThanOrEqual(m.discWidth);
       });
-      note(`HUB ${name} text ${m.length.toFixed(1)} disc ${m.discWidth.toFixed(1)}`);
-      expect(
-        m.length,
-        `${m.shown} is ${m.length} px in a disc of ${m.discWidth} px`,
-      ).toBeLessThanOrEqual(m.discWidth);
     });
-  });
-}
+  }
