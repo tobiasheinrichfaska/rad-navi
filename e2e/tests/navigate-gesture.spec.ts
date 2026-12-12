@@ -91,3 +91,74 @@ test.describe('navigateTo during a pointer gesture', () => {
     await page.mouse.up();
   });
 });
+
+// Wave 60: a pointer that is cancelled or loses its capture in the middle of a gesture ends the gesture
+// (`onPointerCancel` / `onLostPointerCapture` of `useGrip` and `useHubGrab`). The window has listeners
+// for `pointercancel` as well, so the page stops the event at the document: only the handlers of the
+// wheel's own svg (React's) are left to end the hold.
+test.describe('a gesture that is cancelled or loses its pointer capture', () => {
+  for (const type of ['pointercancel', 'lostpointercapture'] as const) {
+    test(`wheel drag, ${type} on the svg: the waiting request runs, the wheel is usable again`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1');
+      await page.evaluate(() =>
+        document.addEventListener('pointercancel', (e) => e.stopPropagation()),
+      );
+      const g = await nav.geometry();
+      const y = g.contactY - 100;
+      await page.mouse.move(g.midX, y);
+      await page.mouse.down();
+      await page.mouse.move(g.midX + 40, y, { steps: 6 });
+      await nav.app('navigate', 'c/c3');
+      await nav.quiet();
+      await nav.expectOpen(false); // still held
+      await nav.wheel.evaluate((svg, t) => {
+        svg.dispatchEvent(
+          new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', bubbles: true }),
+        );
+      }, type);
+      await expect(nav.sheet).toContainText('Page Cashew'); // no mouse-up was needed
+      await page.mouse.up();
+      await page.keyboard.press('Escape');
+      await nav.expectOpen(false);
+      await nav.settled();
+      // nothing hangs: a new drag turns the wheel as before
+      const before = await nav.current();
+      const g2 = await nav.geometry();
+      await page.mouse.move(g2.midX, g2.contactY - 100);
+      await page.mouse.down();
+      await page.mouse.move(g2.midX + 100, g2.contactY - 100, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(() => nav.current()).not.toBe(before);
+    });
+
+    test(`hub gear carried, ${type} on the svg: the waiting request runs, the hub is usable again`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1');
+      await page.evaluate(() =>
+        document.addEventListener('pointercancel', (e) => e.stopPropagation()),
+      );
+      const from = await nav.gearCentre('bottom');
+      const g = await nav.geometry();
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(g.midX + 120, g.contactY + 40, { steps: 8 });
+      await nav.app('navigate', 'c/c3');
+      await nav.quiet();
+      await nav.expectOpen(false);
+      await nav.wheel.evaluate((svg, t) => {
+        svg.dispatchEvent(
+          new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', bubbles: true }),
+        );
+      }, type);
+      await expect(nav.sheet).toContainText('Page Cashew');
+      await page.mouse.up();
+      await page.keyboard.press('Escape');
+      await nav.expectOpen(false);
+    });
+  }
+});

@@ -27,6 +27,7 @@
 //   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
 //                     it returns without a render, undefined = no target); extra=1 an extraAction
 //                     (label "Extra", logs `extra`)
+//   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { Activity, StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -208,6 +209,8 @@ declare global {
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
+    /** Unmounts the app (the root is gone, the page stays). */
+    __unmount: () => void;
     /** How many slow (async) canLeave answers have been given. */
     __leaveAnswers: number;
     /** Writes seen by the inline `rememberStorage` of `remember=inline`. */
@@ -305,6 +308,6 @@ function App() {
 }
 
 const app = <App />;
-createRoot(document.getElementById('root')!).render(
-  q.get('strict') ? <StrictMode>{app}</StrictMode> : app,
-);
+const root = createRoot(document.getElementById('root')!);
+window.__unmount = () => root.unmount();
+root.render(q.get('strict') ? <StrictMode>{app}</StrictMode> : app);
