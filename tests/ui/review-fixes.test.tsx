@@ -9,6 +9,7 @@ import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { Ring, type RingPiece } from '../../src/ui/Ring.tsx';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
 import { isPrimaryPress, TAP_MS, type Hub } from '../../src/logic/zones.ts';
+import { openChangeEffectProblems } from './open-change-guard.ts';
 
 const src = (f: string) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 
@@ -212,9 +213,7 @@ describe('effects hand no value to React as cleanup', () => {
   it('onOpenChange effect has a block body (a callback result must not become a cleanup)', () => {
     const text = src('ui/WheelNav.tsx');
     expect(text).not.toMatch(/useEffect\(\(\) => openChange\.current/);
-    expect(text).toMatch(
-      /useEffect\(\(\) => \{\s*if \(toldOpen\.current === openNode\) return;\s*toldOpen\.current = openNode;\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
-    );
+    expect(openChangeEffectProblems(text)).toEqual([]);
   });
   it('no src effect has an expression body except the two intended cleanup returns', () => {
     for (const f of [

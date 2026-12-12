@@ -16,4 +16,17 @@ test.describe('rememberStorage', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
     await expect.poll(() => nav.storeWrites).toBe(2);
   });
+
+  test('a startNode on the first page of the level wins over the remembered page', async ({
+    nav,
+  }) => {
+    // Beet is remembered; Apple (a/a1) is index 0 of the level: `k >= 0` must not be `k > 0`
+    await nav.goto('remember=1&start=b/b1');
+    await expect(nav.sheet).toContainText('Page Beet');
+    await expect
+      .poll(() => nav.page.evaluate(() => localStorage.getItem('e2e-last')))
+      .toContain('b1');
+    await nav.goto('remember=1&start=a/a1');
+    await expect(nav.sheet).toContainText('Page Apple');
+  });
 });

@@ -16,6 +16,9 @@
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
+//   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
+//                     it returns without a render, undefined = no target); extra=1 an extraAction
+//                     (label "Extra", logs `extra`)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { Activity, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -181,6 +184,8 @@ declare global {
       resolve: () => void;
       /** `activity=1`: hides (true) or shows the wheel in an <Activity>. */
       setHidden: (hidden: boolean) => void;
+      /** `jump=<id>`: what `jumpTarget` answers from now on (no render of its own). */
+      setJump: (id: string | undefined) => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
@@ -203,6 +208,7 @@ function App() {
   );
   const [hidden, setHidden] = useState(false);
   const leave = useRef<LeaveMode>('yes');
+  const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
   const held = useRef<Array<() => void>>([]);
   const nonce = useRef(q.get('nav') ? 1 : 0);
@@ -214,6 +220,7 @@ function App() {
     setLeave: (m) => (leave.current = m),
     resolve: () => held.current.shift()?.(),
     setHidden,
+    setJump: (id) => (jump.current = id),
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
@@ -262,6 +269,10 @@ function App() {
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
+      {...(q.get('jump') ? { jumpTarget: () => jump.current } : {})}
+      {...(q.get('extra')
+        ? { extraAction: { label: 'Extra', onActivate: () => log('extra') } }
+        : {})}
       {...(q.get('status') ? { status: q.get('status') as string } : {})}
       {...(q.get('quietremove') ? { texts: { shortcutRemoved: '' } } : {})}
       {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}

@@ -174,6 +174,21 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Avocado');
   });
 
+  // The area is not at the top of the viewport (the path bar is above it): the pointer position is
+  // taken relative to the area. Just above the contact (the upper wheel) a position that still carried
+  // the bar's height would already be on the lower wheel, which turns the other way.
+  test('the pointer position is taken relative to the area: just above the contact the upper wheel turns', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    expect(g.top).toBeGreaterThan(20); // the path bar is above the area: the offset is not zero
+    await page.mouse.move(g.midX + 60, g.contactY - 10);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Apricot'); // the upper wheel: down on the right half = the page before
+  });
+
   test('on the middle line nothing turns and the event is not taken', async ({ nav, page }) => {
     await nav.goto();
     await recordPrevented(nav);

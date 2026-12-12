@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FOCUS_CSS, NEIGHBOUR_FOCUS_CSS, NO_BOX } from '../../src/ui/colors.ts';
 import { FADED } from '../../src/ui/GearTrain.tsx';
 import { FLASH_MS } from '../../src/ui/WheelNav.tsx';
+import { openChangeEffectProblems } from './open-change-guard.ts';
 
 const source = (name: string) =>
   readFileSync(new URL(`../../src/ui/${name}`, import.meta.url), 'utf8');
@@ -197,9 +198,7 @@ describe('Navigation: no boxes around fields', () => {
     expect(nav).toMatch(/className="rn-focus rn-focus-in"[^>]*r=\{r \+ 2\}/);
     expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
     // the open-page callback is read through a ref: it must not be a dependency of its effect
-    expect(nav).toMatch(
-      /useEffect\(\(\) => \{\s*if \(toldOpen\.current === openNode\) return;\s*toldOpen\.current = openNode;\s*openChange\.current\?\.\(openNode\);\s*\}, \[openNode\]\)/,
-    );
+    expect(openChangeEffectProblems(source('WheelNav.tsx'))).toEqual([]);
   });
 });
 
