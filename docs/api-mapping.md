@@ -28,30 +28,30 @@ translated too (`dreh` to `turn`, `mitte` to `middle`, `breite` to `width`, `zae
 
 ## ring.ts (from ring.ts)
 
-| Old                 | New               | Meaning                                                                                                                                |
-| ------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `Gruppe`            | `Group`           | An area in the row: `node`, `start`, `count` (was `knoten`, `start`, `anzahl`)                                                         |
-| `Gliederung`        | `Layout`          | Areas and pages of a level: `groups`, `pages` (each `{node, group}`)                                                                   |
-| `gliederung`        | `layoutOf`        | Layout of a level node (a field without children is its own page)                                                                      |
-| `seitenBreite`      | `pageWidth`       | Angle one page takes                                                                                                                   |
-| `gruppenMitte`      | `groupMiddle`     | Coordinate of an area's middle                                                                                                         |
-| `Lage`              | `Placement`       | How a wheel lies: `offset`, `direction` (was `versatz`, `richtung`)                                                                    |
-| `OBEN`              | `TOP`             | Placement of the wheel with offset 0, counting clockwise                                                                               |
-| `seitenKeil`        | `pageWedge`       | Wedge of page k at position t                                                                                                          |
-| `gruppenKeil`       | `groupWedge`      | Wedge of area i at position t (as wide as its pages)                                                                                   |
-| `seiteBei`          | `pageAtPointer`   | The page at the pointer for position t                                                                                                 |
-| `seiteUnter`        | `pageUnder`       | The page under an angle of a wheel lying as `placement`                                                                                |
-| `gruppeUnter`       | `groupUnder`      | The area under an angle                                                                                                                |
-| `zuGruppe`          | `toGroup`         | Position nearest to t at which area i stands at the pointer                                                                            |
-| `einrastenGruppe`   | `snapToGroup`     | Where a wheel turned by the areas settles (nearest area middle)                                                                        |
-| `einrastenSeite`    | `snapToPage`      | Where a wheel turned by the pages settles (nearest page)                                                                               |
-| `tFuerDrehung`      | `positionForTurn` | How far t moves when the finger turns a wheel by an angle                                                                              |
-| `Reibmasse`         | `FrictionSizes`   | Sizes of the two coupled wheels (`rTop`, `rBottom`, `contact`, `topY`, `bottomY`; was `rOben`, `rUnten`, `kontakt`, `obenY`, `untenY`) |
-| `reibmasse`         | `frictionSizes`   | The wheel sizes for a screen `width` × `height` (`margin` was `rand`)                                                                  |
-| `strahlSchrift`     | `rayTextRotation` | SVG rotation of a name along a ray so it never reads upside down                                                                       |
-| `schriftFuerStrahl` | `fontSizeForRay`  | Font size for a name along a ray of a given length                                                                                     |
-| `wischen`           | `swipe`           | Classifies a swipe: +1 next page, -1 previous, 0 none                                                                                  |
-| `nachbar`           | `neighbour`       | Page beside another in its area, none at the ends (no wrap)                                                                            |
+| Old                 | New               | Meaning                                                                                                                                        |
+| ------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Gruppe`            | `Group`           | An area in the row: `node`, `start`, `count` (was `knoten`, `start`, `anzahl`)                                                                 |
+| `Gliederung`        | `Layout`          | Areas and pages of a level: `groups`, `pages` (each `{node, group}`)                                                                           |
+| `gliederung`        | `layoutOf`        | Layout of a level node (a field without children is its own page)                                                                              |
+| `seitenBreite`      | `pageWidth`       | Angle one page takes                                                                                                                           |
+| `gruppenMitte`      | `groupMiddle`     | Coordinate of an area's middle                                                                                                                 |
+| `Lage`              | `Placement`       | How a wheel lies: `offset`, `direction` (was `versatz`, `richtung`)                                                                            |
+| `OBEN`              | `TOP`             | Placement of the wheel with offset 0, counting clockwise                                                                                       |
+| `seitenKeil`        | `pageWedge`       | Wedge of page k at position t                                                                                                                  |
+| `gruppenKeil`       | `groupWedge`      | Wedge of area i at position t (as wide as its pages)                                                                                           |
+| `seiteBei`          | `pageAtPointer`   | The page at the pointer for position t                                                                                                         |
+| `seiteUnter`        | `pageUnder`       | The page under an angle of a wheel lying as `placement`                                                                                        |
+| `gruppeUnter`       | `groupUnder`      | The area under an angle                                                                                                                        |
+| `zuGruppe`          | `toGroup`         | Position nearest to t at which area i stands at the pointer                                                                                    |
+| `einrastenGruppe`   | `snapToGroup`     | Where a wheel turned by the areas settles (nearest area middle)                                                                                |
+| `einrastenSeite`    | `snapToPage`      | Where a wheel turned by the pages settles (nearest page)                                                                                       |
+| `tFuerDrehung`      | `positionForTurn` | How far t moves when the finger turns a wheel by an angle                                                                                      |
+| `Reibmasse`         | `FrictionSizes`   | Sizes of the two coupled wheels (`rTop`, `rBottom`, `contact`, `topY`, `bottomY`; was `rOben`, `rUnten`, `kontakt`, `obenY`, `untenY`)         |
+| `reibmasse`         | `frictionSizes`   | The wheel sizes for a screen `width` × `height` (`margin` was `rand`)                                                                          |
+| `strahlSchrift`     | `rayTextRotation` | SVG rotation of a name along a ray so it never reads upside down                                                                               |
+| `schriftFuerStrahl` | `fontSizeForRay`  | Font size for a name along a ray of a given length (the width comes from an estimate per character: CJK, emoji, M and W are wider, unreleased) |
+| `wischen`           | `swipe`           | Classifies a swipe: +1 next page, -1 previous, 0 none                                                                                          |
+| `nachbar`           | `neighbour`       | Page beside another in its area, none at the ends (no wrap)                                                                                    |
 
 ## gears.ts (from getriebe.ts)
 
@@ -171,7 +171,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | ----------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `useDunkel`                         | `useDark`                                    | Device prefers dark (false when server rendering)                                                                             |
 | `useWenigBewegung`                  | `useReducedMotion`                           | Device prefers reduced motion (false when server rendering)                                                                   |
-| `bereichsfarbe`                     | `areaColor`                                  | One of nine area colours                                                                                                      |
+| `bereichsfarbe`                     | `areaColor`                                  | One of nine area colours; optional `count` (unreleased): the last of 10, 19, 28 ... areas differs from the first              |
 | `feldfarbe`                         | `fieldColor`                                 | Area colour, darker per field                                                                                                 |
 | `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`                      | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
 | `farbeIn`                           | `colorOf`                                    | Colour of a node in a tree                                                                                                    |
@@ -212,7 +212,7 @@ Hub shortcuts, added 2026-11-22 after the extraction; nothing here exists in the
 | `resolveShortcut`                                        | Index of the shortcut's page in a layout, or none (unset / stale)                        |
 | `serializeShortcuts`, `parseShortcuts`, `cleanShortcuts` | Versioned JSON text form; strict, garbage gives `{}`                                     |
 | `loadShortcuts`, `saveShortcuts`, `StorageLike`          | Storage wrapper over an injected storage (try/catch inside)                              |
-| `fitLabel`                                               | A name fitted to a hub (shrunk, then cut)                                                |
+| `fitLabel`                                               | A name fitted to a hub (shrunk, then cut on character boundaries; unreleased)            |
 | `hubTapAction`, `HubTapAction`                           | Tap chain of a hub: `'shortcut'`, else `'old'` action, else `'assign'`                   |
 
 ### Hub shortcuts, UI (useShortcuts.ts, useHubGrab.ts, GearTrain.tsx)

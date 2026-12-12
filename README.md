@@ -165,6 +165,13 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   and when the view type changes, not followed on later resizes).
 - The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
   set back or jumps no longer makes an old key look recent.
+- Names and hub labels are sized by an estimate of their real width: CJK, fullwidth characters, emoji
+  and flags count about 1 em, `M` and `W` more than the average letter, `i`, `l` and punctuation less
+  (before, every character was 0.58 em wide, so such names ran out of their piece). `fitLabel` cuts a
+  hub label between characters, never inside a flag, a joined emoji or a letter with its marks.
+- `areaColor(index, count?)` takes the number of areas as an optional second argument: with 10, 19,
+  28 ... areas the last one no longer has the colour of the first, which it touches where the ring
+  closes (`colorOf` passes it; every other colour is unchanged).
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
@@ -425,6 +432,10 @@ export function Navigation() {
 
 ### Known limits
 
+- **Neighbours need an area.** The page beside an open page (neighbour buttons, swipe, Left/Right
+  with `keyboardArrows`) is the next or previous page of the same area. A page without an area of its
+  own, i.e. a flat tree made only of leaves, or a page in a ring whose children are all leaves, has no
+  neighbours: those do nothing there. Group such pages with `areaNode` if they should be swiped through.
 - **Client-side only.** The first render reads `window` (dark mode, reduced motion, mouse) and, with
   `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
   The package has no `'use client'` directive: in the Next.js App Router import it from a client

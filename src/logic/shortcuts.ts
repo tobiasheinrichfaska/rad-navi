@@ -4,6 +4,7 @@
 
 import type { Layout } from './ring.ts';
 import type { Hub } from './zones.ts';
+import { characterUnits, ELLIPSIS_UNITS, graphemes } from './text.ts';
 
 export interface HubShortcuts {
   readonly top?: string | undefined;
@@ -142,7 +143,9 @@ export function saveShortcuts(
 
 /**
  * A name made to fit a hub of `width` px: the font shrinks down to `minSize`, then the text is cut
- * with an ellipsis. (Letters are taken as 0.58 of the font size wide.)
+ * with an ellipsis. The width is estimated by `textWidthEm` (CJK and emoji 1 em, wide capitals more,
+ * the average letter 0.58 em); the cut falls on a character (grapheme) boundary, so a flag, a
+ * joined emoji or a letter with its marks is never cut in half and no joiner stands before the ellipsis.
  */
 export function fitLabel(
   name: string,
@@ -150,13 +153,18 @@ export function fitLabel(
   size: number,
   minSize = 8,
 ): { readonly text: string; readonly size: number } {
-  const letters = Array.from(name); // by code points, so a surrogate pair is never cut in half
-  const chars = Math.max(1, letters.length);
-  const fitting = Math.min(size, width / (0.58 * chars));
+  const letters = Array.from(graphemes(name));
+  const widths = letters.map(characterUnits);
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const fitting = Math.min(size, width / (Math.max(ELLIPSIS_UNITS, total) / 100));
   if (fitting >= minSize) return { text: name, size: fitting };
-  const room = Math.max(1, Math.floor(width / (0.58 * minSize)));
-  return {
-    text: room >= chars ? name : `${letters.slice(0, Math.max(1, room - 1)).join('')}…`,
-    size: minSize,
-  };
+  const budget = (width / minSize) * 100;
+  if (letters.length <= 1 || total <= budget) return { text: name, size: minSize };
+  let kept = 0;
+  let used = ELLIPSIS_UNITS;
+  while (kept < letters.length - 1 && used + (widths[kept] ?? 0) <= budget) {
+    used += widths[kept] ?? 0;
+    kept += 1;
+  }
+  return { text: `${letters.slice(0, Math.max(1, kept)).join('')}…`, size: minSize };
 }

@@ -44,6 +44,7 @@ import {
   toGroup,
   type Placement,
 } from '../../src/logic/ring.ts';
+import { textWidthEm } from '../../src/logic/text.ts';
 import { topIndex, turnFor } from '../../src/logic/picker.ts';
 import { distributor, type NavNode } from '../../src/logic/tree.ts';
 import { evenTree } from './fixtures.ts';
@@ -431,20 +432,23 @@ describe('friction wheels', () => {
   });
 
   it('a name written along a ray fits into the ring for many ring sizes and name lengths', () => {
-    // Average glyph width as a share of the font size: the assumption the layout documents; the
-    // size itself always comes from fontSizeForRay.
-    const glyph = 0.58;
+    // Glyph widths come from the shared estimate (`textWidthEm`: CJK and emoji 1 em, M and W wide,
+    // the average letter 0.58 em); the size itself always comes from fontSizeForRay.
     const margin = 12; // the ray keeps this much free
     for (const length of [24, 40, 60, 96, 138, 150, 220, 400]) {
       for (const chars of [0, 1, 2, 5, 10, 15, 25, 40, 80]) {
         for (const base of [12, 16, 24]) {
-          const name = 'W'.repeat(chars);
-          const size = fontSizeForRay(name, length, base);
-          expect(size).toBeGreaterThan(0);
-          expect(size).toBeLessThanOrEqual(base);
-          expect(size * glyph * Math.max(1, chars)).toBeLessThanOrEqual(length - margin + 1e-9);
-          // never smaller than needed: a longer name gets a size that is not larger
-          expect(fontSizeForRay(name + 'W', length, base)).toBeLessThanOrEqual(size);
+          for (const unit of ['W', 'M', '日', 'a', 'i']) {
+            const name = unit.repeat(chars);
+            const size = fontSizeForRay(name, length, base);
+            expect(size).toBeGreaterThan(0);
+            expect(size).toBeLessThanOrEqual(base);
+            expect(size * Math.max(0.58, textWidthEm(name))).toBeLessThanOrEqual(
+              length - margin + 1e-9,
+            );
+            // never smaller than needed: a longer name gets a size that is not larger
+            expect(fontSizeForRay(name + unit, length, base)).toBeLessThanOrEqual(size);
+          }
         }
       }
     }

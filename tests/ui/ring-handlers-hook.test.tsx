@@ -148,3 +148,66 @@ describe('Ring piece: click', () => {
     expect(n).toBe(1);
   });
 });
+
+describe('Ring pieces: the contour follows the focus from one piece to the next', () => {
+  // The recorder keeps what was passed to `setFocusedId`; a value is applied, an updater function
+  // is called with the current id (as React does).
+  const settle = (start: string | undefined) =>
+    focusSets.reduce<string | undefined>(
+      (cur, v) =>
+        typeof v === 'function'
+          ? (v as (c?: string) => string | undefined)(cur)
+          : (v as string | undefined),
+      start,
+    );
+  const two = () => {
+    const pieces: RingPiece[] = ['A', 'B'].map((id, i) => ({
+      id,
+      node: { id, name: id },
+      wedge: fieldWedge(i, 0, 2),
+      color: '#123456',
+      choose: () => undefined,
+    }));
+    const tree = Ring({
+      pieces,
+      cx: 0,
+      cy: 0,
+      inner: 40,
+      outer: 100,
+      baseFont: 14,
+      surfaces: surfaces(false),
+    });
+    const [a, b] = walk(tree).filter((el) => el.props.role === 'button');
+    return { a: a!.props, b: b!.props };
+  };
+  const keyboard = { currentTarget: { matches: () => true } };
+  const mouse = { currentTarget: { matches: () => false } };
+
+  // mutants: `id === s.id ? undefined : id` as `id !== s.id ? ...` or as `() => undefined`
+  it('Tab to A, then a mouse press on B: no contour is left standing', () => {
+    focusSets.length = 0;
+    const { a, b } = two();
+    a.onFocus!(keyboard);
+    expect(settle(undefined)).toBe('A');
+    a.onBlur!(); // the press moves the focus away from A ...
+    b.onFocus!(mouse); // ... to B, which is not keyboard focus: no contour of its own
+    expect(settle(undefined)).toBeUndefined();
+  });
+
+  it('a blur of A does not take away the contour that already belongs to B', () => {
+    focusSets.length = 0;
+    const { a, b } = two();
+    b.onFocus!(keyboard); // the focus event of the new piece comes first in some browsers
+    a.onBlur!();
+    expect(settle(undefined)).toBe('B');
+  });
+
+  it('Tab from A to B: the contour moves, one is left', () => {
+    focusSets.length = 0;
+    const { a, b } = two();
+    a.onFocus!(keyboard);
+    a.onBlur!();
+    b.onFocus!(keyboard);
+    expect(settle(undefined)).toBe('B');
+  });
+});

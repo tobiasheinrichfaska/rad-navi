@@ -22,7 +22,10 @@ export function useMedia(query: string): boolean {
 export const useDark = () => useMedia('(prefers-color-scheme: dark)');
 export const useReducedMotion = () => useMedia('(prefers-reduced-motion: reduce)');
 
-/** One colour per area (nine), in the order of the tree — neighbours on the wheel differ. */
+/**
+ * One colour per area (nine), in the order of the tree. Neighbours on the wheel differ, also where
+ * the ring closes, when `areaColor` is told how many areas there are (see there).
+ */
 const AREAS = [
   '#e0481f',
   '#2563c9',
@@ -35,7 +38,19 @@ const AREAS = [
   '#4338ca',
 ] as const;
 
-export function areaColor(index: number): string {
+/** The colour of the last area when it would repeat the first one (10, 19, 28, ... areas). */
+const WRAP_COLOR = AREAS[4];
+
+/**
+ * Colour of the area at `index`. With `count` (the number of areas), the last area of 10, 19, 28 ...
+ * areas, whose index falls on the first colour again and so touches area 0 where the ring closes, gets
+ * another colour (neither that of area 0 nor that of the area before it). Without `count`, and for
+ * every other count, the colours are the plain cycle of nine.
+ */
+export function areaColor(index: number, count?: number): string {
+  const wraps =
+    count !== undefined && count > 1 && index === count - 1 && (count - 1) % AREAS.length === 0;
+  if (wraps) return WRAP_COLOR;
   return AREAS[((index % AREAS.length) + AREAS.length) % AREAS.length] ?? AREAS[0];
 }
 
@@ -77,7 +92,8 @@ export function surfaces(dark: boolean): Surfaces {
 /** Colour of a node: its area's colour, fields below the start a little darker each. */
 export function colorOf(tree: NavNode, node: NavNode): string {
   const area = areaOf(tree, node.id);
-  const base = areaColor((tree.children ?? []).indexOf(area));
+  const areas = tree.children ?? [];
+  const base = areaColor(areas.indexOf(area), areas.length);
   if (area === node || area === tree) return base;
   const parent = pathTo(tree, node.id).at(-2);
   return fieldColor(base, (parent?.children ?? []).indexOf(node));

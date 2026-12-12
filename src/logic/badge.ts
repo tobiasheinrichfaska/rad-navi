@@ -3,6 +3,7 @@
 // whether it fits at all. No DOM, no colours (those live in `src/ui`).
 
 import { fontSizeForRay } from './ring.ts';
+import { graphemes } from './text.ts';
 import type { NavNode } from './tree.ts';
 import type { Wedge } from './wheel.ts';
 
@@ -15,11 +16,6 @@ export const BADGE_HEIGHT = 16;
 const MIN_NAME_ROOM = 36;
 /** Smallest name size (px) the pill may push a name down to; below it the pill is not drawn. */
 export const MIN_NAME_FONT = 9;
-
-const segmenter =
-  typeof Intl !== 'undefined' && 'Segmenter' in Intl
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    : undefined;
 
 /** Most code points a badge keeps (spaces included); the cut falls on a character boundary. */
 const MAX_CODEPOINTS = 64;
@@ -42,56 +38,6 @@ const BLANK =
 const TAG = /^[\u{E0020}-\u{E007F}]$/u;
 /** Whitespace, but not U+FEFF (zero width: nothing, not a space). */
 const SPACE = /^[^\S\uFEFF]$/u;
-/** Fallback only: marks, joiners, skin tones, tag characters, Thai/Lao sara am, Hangul vowel/final jamo. */
-const EXTEND =
-  /^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u0E33\u0EB3\u1160-\u11FF\uD7B0-\uD7FF]$/u;
-/** Fallback only: prepended format characters (Arabic number signs ...) stick to the character after them. */
-const PREPEND = /^[\u0600-\u0605\u06DD\u070F\u08E2\u{110BD}\u{110CD}]$/u;
-/** Fallback only: characters nothing sticks to (control, line/paragraph separators, format characters except joiners). */
-const CONTROL = /^[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]$/u;
-/** Fallback only: what a zero-width joiner joins to. */
-const PICTOGRAPH = /^\p{Extended_Pictographic}$/u;
-const REGIONAL = /^[\u{1F1E6}-\u{1F1FF}]$/u;
-
-/**
- * Characters the way a reader sees them, one at a time (lazy: a huge text is read only as far as
- * needed): graphemes with `Intl.Segmenter`, else a small stand-in (marks, joiners, skin tones, tag
- * characters, sara am and Hangul vowel/final jamo stick to the character before, so do the code points
- * after a prepended Arabic number sign, a pictograph sticks after a joiner, flags are pairs, control
- * characters stand alone). The stand-in does not know
- * Indic conjuncts (consonant + virama + consonant) and Hangul initial-consonant runs: without
- * `Intl.Segmenter` Devanagari and similar scripts count finer.
- */
-function* graphemes(text: string): Generator<string> {
-  if (segmenter) {
-    for (const s of segmenter.segment(text)) yield s.segment;
-    return;
-  }
-  let cur = '';
-  let joined = false; // the last code point is a zero-width joiner
-  let prepended = false; // the last code point is a prepended format character
-  let curControl = false; // cur is one control character, which nothing sticks to
-  let lone = false; // cur is one regional indicator, waiting for its partner
-  for (const ch of text) {
-    const control = CONTROL.test(ch) && !EXTEND.test(ch) && !PREPEND.test(ch);
-    const pair = lone && REGIONAL.test(ch);
-    const sticks =
-      !control &&
-      !curControl &&
-      (prepended || pair || EXTEND.test(ch) || (joined && PICTOGRAPH.test(ch)));
-    if (cur !== '' && !sticks) {
-      yield cur;
-      cur = '';
-    }
-    lone = cur === '' ? REGIONAL.test(ch) : false;
-    curControl = control;
-    cur += ch;
-    joined = ch === '\u200D';
-    prepended = PREPEND.test(ch);
-  }
-  if (cur !== '') yield cur;
-}
-
 /**
  * One character as it is drawn: its code points, whitespace as a plain space,
  * at most `MAX_MARKS` combining marks, a run of invisible format characters (not tag characters)

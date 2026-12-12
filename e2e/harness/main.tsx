@@ -13,6 +13,7 @@
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
+//   widenames=1       the pages of area a get wide names (WIDE_NAMES in tree.ts: MMMMMMMM, CJK, WWWWWWWWWWWW, flags)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render

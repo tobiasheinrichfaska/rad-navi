@@ -1,31 +1,62 @@
 // Shared source guard for the `onOpenChange` effect in WheelNav.tsx (used by navigation-ui and
-// review-fixes). The behaviour itself is covered by e2e `activity.spec.ts`; this only pins the shape:
+// review-fixes; the guard itself is tested in open-change-guard.test.ts). The behaviour is covered by
+// e2e `activity.spec.ts`; this only pins the shape:
 //  - a block body (a callback result must not become a cleanup) with the `[openNode]` dependency only
 //    (the callback is read through a ref and must not be a dependency),
 //  - a ref that starts as `undefined` (not `null`: `null` would swallow the "wheel shows" report that
-//    the first run must tell), compared with `openNode` before the callback runs and set to it.
-// It does not depend on the ref's name or on the order of the two ref lines.
+//    the first run must tell), compared with `openNode` before the callback runs and set to it, and
+//    that ref is the one the effect uses.
+// It does not depend on the ref's name or on the order of the two ref lines. The effect body is found
+// by counting braces, so a `}` inside it (an `if` block, a template string) does not cut it short.
 const squash = (text: string) => text.replace(/\s+/g, ' ');
+
+const CALL = 'openChange.current?.(openNode)';
+
+/** The text between the braces that open at `open` (the index of `{`), or undefined when unbalanced. */
+function braceBody(text: string, open: number): { body: string; end: number } | undefined {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return { body: text.slice(open + 1, i), end: i + 1 };
+    }
+  }
+  return undefined;
+}
 
 export function openChangeEffectProblems(source: string): string[] {
   const text = squash(source);
   const problems: string[] = [];
   const init = /const (\w+) = useRef<string \| null \| undefined>\(undefined\)/.exec(text);
   if (!init) problems.push('no ref typed string | null | undefined and initialised to undefined');
-  const effects = [...text.matchAll(/useEffect\(\(\) => \{([^}]*)\}, \[openNode\]\)/g)].filter(
-    (m) => (m[1] ?? '').includes('openChange.current?.(openNode)'),
-  );
+  if (text.includes(`useEffect(() => ${CALL}`))
+    problems.push(
+      'an effect with an expression body hands the callback result to React as cleanup',
+    );
+  const effects: Array<{ body: string; rest: string }> = [];
+  for (const m of text.matchAll(/useEffect\(\(\) => \{/g)) {
+    const found = braceBody(text, m.index + m[0].length - 1);
+    if (found && found.body.includes(CALL))
+      effects.push({ body: found.body, rest: text.slice(found.end) });
+  }
   if (effects.length !== 1) {
-    problems.push(`${effects.length} block-body effects on [openNode] call onOpenChange, not 1`);
+    problems.push(`${effects.length} block-body effects call onOpenChange, not 1`);
     return problems;
   }
-  const body = effects[0]?.[1] ?? '';
-  const ref = init?.[1] ?? '?';
+  const { body, rest } = effects[0] ?? { body: '', rest: '' };
+  if (!rest.startsWith(', [openNode])'))
+    problems.push('the effect does not depend on [openNode] alone');
+  const ref = init?.[1];
+  if (!ref) return problems; // the rest names the ref
+  if (!new RegExp(`\\b${ref}\\.current\\b`).test(body))
+    problems.push('the effect does not use the declared ref');
   if (!new RegExp(`if \\(${ref}\\.current === openNode\\) return;`).test(body))
     problems.push('no early return when the ref already holds openNode');
   if (!new RegExp(`${ref}\\.current = openNode;`).test(body))
     problems.push('the ref is not set to openNode');
-  if (body.indexOf(`${ref}.current = openNode`) > body.indexOf('openChange.current?.(openNode)'))
+  if (body.indexOf(`${ref}.current = openNode`) > body.indexOf(CALL))
     problems.push('the ref is set after the callback ran');
   return problems;
 }

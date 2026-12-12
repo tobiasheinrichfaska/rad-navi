@@ -1,7 +1,7 @@
 // useHubGrab: the glue between React's pointer events and the state machine (position relative to the
 // svg, pointer capture of the event's own target, the window safety nets) with React's hooks replaced
 // by a tiny runner and a fake window. The machine itself is in hub-grab-machine.test.ts.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runner = {
   refs: [] as Array<{ current: unknown }>,
@@ -97,6 +97,12 @@ function setup(opts: { withHas?: boolean; rect?: { left: number; top: number } }
     }) as never;
   return { hub: render(), render, target, seen, taps, drops, onIdle, event };
 }
+
+afterEach(() => {
+  // the effect cleanups still need the fake `window`, so they run before it goes
+  runner.cleanups.splice(0).forEach((c) => c());
+  vi.unstubAllGlobals(); // and it must not leak into other tests of this worker
+});
 
 beforeEach(() => {
   runner.refs = [];

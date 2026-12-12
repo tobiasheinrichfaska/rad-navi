@@ -454,8 +454,11 @@ describe('badge.ts: fitBadge values and thresholds', () => {
 
   it('a name the pill would push below 9 px takes the pill away, exactly 9 px does not', () => {
     const six = { text: 'xxxxxx', base: 16 };
-    // 63.73 - 20.41 = 43.32 px of ray: (43.32 - 12) / (0.58 * 6) is exactly 9
-    expect(fitBadge('1', wedge(0), 0, 63.73, six)).not.toBeUndefined();
+    // about 63.73 - 20.41 = 43.32 px of ray: (43.32 - 12) / (0.58 * 6) is 9 in exact arithmetic. The
+    // name width is 3.48 em (whole hundredths, see `characterUnits`); the double 63.73 falls one
+    // rounding step short of 9, the next double up reaches it (found by stepping the doubles).
+    expect(fitBadge('1', wedge(0), 0, 63.730000000000004, six)).not.toBeUndefined();
+    expect(fitBadge('1', wedge(0), 0, 63.73, six)).toBeUndefined();
     expect(fitBadge('1', wedge(0), 0, 63.72, six)).toBeUndefined();
     expect(MIN_NAME_FONT).toBe(9);
   });
