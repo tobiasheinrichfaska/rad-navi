@@ -143,11 +143,14 @@ test.describe('canLeave', () => {
     await nav.goto('leave=1&keys=1&start=a/a2');
     await nav.app('setLeave', 'no');
     await page.evaluate(() => window.__app.setLeaveLabel('second'));
+    // the new canLeave reaches WheelNav in the effects of a commit: wait for that commit
+    await expect.poll(() => page.evaluate(() => window.__leaveRendered)).toBe('second');
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Escape');
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
     expect(await page.evaluate(() => window.__leaveLabels)).toEqual(['second']);
     await page.evaluate(() => window.__app.setLeaveLabel('third'));
+    await expect.poll(() => page.evaluate(() => window.__leaveRendered)).toBe('third');
     await page.getByRole('button', { name: 'Next page: Avocado' }).click();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>a/a3']);
     expect(await page.evaluate(() => window.__leaveLabels)).toEqual(['second', 'third']);

@@ -50,6 +50,15 @@ function setup() {
   return {
     run,
     render,
+    /** A render whose effects do not run (a hidden `<Activity>`): they run with the next `set`. */
+    renderHidden(r: NavigateTo | undefined) {
+      request = r;
+      runner.ri = 0;
+      runner.ei = 0;
+      runner.pending = [];
+      useNavigateTo(request, busy, run);
+      runner.pending = [];
+    },
     set(r: NavigateTo | undefined, b = busy) {
       request = r;
       busy = b;
@@ -163,5 +172,36 @@ describe('useNavigateTo', () => {
     t.set({ node: 'c', nonce: 3, force: true }, true);
     t.set({ node: 'c', nonce: 3, force: true }, false);
     expect(t.run.mock.calls).toEqual([['c', false, true]]);
+  });
+
+  // Wave 63 (mutant: `initial` is "first effect run" again): mounted hidden, the first effects run at
+  // the show, with a request that came while hidden; that one is not the first render's request
+  it("mounted hidden: a later request (another nonce) is a new one, the first render's one is initial", () => {
+    const t = setup();
+    t.renderHidden({ node: 'a', nonce: 1 });
+    t.set({ node: 'b', nonce: 2 }); // the show: the first effect run, with nonce 2
+    expect(t.run.mock.calls).toEqual([['b', false, false]]);
+  });
+
+  it('mounted hidden: the request of the first render alone is still initial at the show', () => {
+    const t = setup();
+    t.renderHidden({ node: 'a', nonce: 1 });
+    t.set({ node: 'a', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
+  });
+
+  it('mounted hidden without a request: the first one that comes is not initial', () => {
+    const t = setup();
+    t.renderHidden(undefined);
+    t.set({ node: 'a', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([['a', false, false]]);
+  });
+
+  it("the first render's request waiting behind a busy wheel is still initial when it runs", () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 }, true);
+    expect(t.run).not.toHaveBeenCalled();
+    t.set({ node: 'a', nonce: 1 }, false);
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
   });
 });

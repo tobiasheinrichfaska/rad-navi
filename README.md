@@ -55,6 +55,12 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   again no longer drops the shortcuts set meanwhile (before, without `shortcutsStorageKey` they went
   back to the start value at the show, silently), and `onOpenChange` is no longer called again with the
   same page at the show (only changes are reported; it still reports the start state once on mount).
+- A `navigateTo` request that comes while `WheelNav` is still hidden from its first render (mounted
+  inside `<Activity mode="hidden">`, a later request with a new `nonce`) is carried out at the first show
+  (before, it was dropped as if it were the first render's request, which is already the start). It
+  goes through `canLeave` like any other request unless it has `force`. A page that has been open all
+  along no longer fades in again at every show of the `<Activity>` (the fade-in plays once, when the
+  page appears).
 - The page piece at the contact point is marked `aria-current="true"` for screen readers (nothing else
   changes in look or behaviour).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
@@ -281,7 +287,7 @@ notification, a search hit). `node` is a node id: a page opens, an area turns th
 container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
 `Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
-one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself: it wins over `startNode` and
+one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself (told by its `nonce`, so a later request with another nonce is a new one, also when the first effects only run at the first show of a hidden `<Activity>`): it wins over `startNode` and
 the remembered page, and no other page is open or stored for a moment first. For a request on the first
 render `onStep`/`onPage` fire once only when a page is requested (a container fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and a valid request that opens no page (the root or an area) opens neither `startNode` nor the remembered page. While a `canLeave`
 answer is awaited a request without `force` is dropped like any other way off the page, and its
