@@ -1,4 +1,4 @@
-// The request from outside (`WheelNavProps.navigateTo`) as a hook: taken once per nonce, kept while
+// The request from outside (`WheelNavProps.navigateTo`) as a hook: taken when its nonce differs from the last one taken, kept while
 // the wheels are busy (the last one wins), carried out when they are free. Only useRef/useEffect,
 // so it is tested with a tiny hook runner.
 import { useEffect, useRef } from 'react';
@@ -15,13 +15,16 @@ import type { NavigateTo } from './props.ts';
  * (skips the `canLeave` check). The nonce, not "the first effect run", decides: a component mounted
  * inside a hidden `<Activity>` runs its first effects only at the first show, and a request that came
  * meanwhile (another nonce) is a new one, not the first render's request again; the same goes for
- * that nonce coming back after others (A, B, A: the third is a new request like any other). A request that comes while a gesture runs waits for its end, also when the gesture itself
+ * that nonce coming back after others (A, B, A: the third is a new request like any other).
+ * `isKnown` (optional): an id it rejects (unknown or empty) is ignored: it takes the nonce but does not
+ * replace a valid request that is still waiting. A request that comes while a gesture runs waits for its end, also when the gesture itself
  * opens a page (a tap on a piece): the request is carried out afterwards, the last one wins.
  */
 export function useNavigateTo(
   request: NavigateTo | undefined,
   busy: boolean,
   run: (node: string, initial: boolean, force: boolean) => void,
+  isKnown?: (node: string) => boolean,
 ): void {
   const lastNonce = useRef<number | undefined>(undefined);
   const queued = useRef<{ node: string; force: boolean; initial: boolean } | undefined>(undefined);
@@ -32,6 +35,8 @@ export function useNavigateTo(
     // initial only while nothing was taken yet: the same nonce coming back after others is a new request
     const first = lastNonce.current === undefined && request.nonce === firstNonce.current;
     lastNonce.current = request.nonce;
+    // an unknown or empty id is no request: the nonce is used up, a waiting valid request stays
+    if (isKnown && !isKnown(request.node)) return;
     queued.current = { node: request.node, force: request.force === true, initial: first };
     // only a new nonce takes a request: the same nonce with another node is not one
   }, [nonce]);

@@ -282,8 +282,8 @@ export interface WheelNavProps {
   /**
    * Show a node from outside (a link, a notification, a search hit): a page opens, an area or a
    * container turns/opens its ring, the way through the rings is the one a tap chain would have built.
-   * An unknown or empty id is ignored without an error. A request acts once per `nonce` (the same
-   * node again needs a new `nonce`); one that arrives during an open/close animation waits for its
+   * An unknown or empty id is ignored without an error (it also does not replace a valid request that is still waiting). A request acts when its `nonce` differs from the
+   * last one taken (once per nonce in a row; the same node again needs a new `nonce`); one that arrives during an open/close animation waits for its
    * end, the last one wins; the same holds while a pointer gesture runs (a wheel, a gear or a hub is
    * held by a finger or the mouse): it is carried out when the gesture is over, also when that gesture
    * itself opens a page (a tap on a piece): the request comes after it, the last one wins. A page already open

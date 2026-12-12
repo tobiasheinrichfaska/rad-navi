@@ -100,6 +100,41 @@ test.describe('navigateTo', () => {
     await nav.expectCurrent('Avocado');
   });
 
+  // Wave 65: an unknown id that comes while a request waits does not push the valid one out
+  test('an unknown or empty id does not replace a request that waits for a gesture', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    await page.mouse.down();
+    // a frame between the calls: requests set within one render would be batched into the last one
+    await nav.app('navigate', 'c/c3');
+    await nav.quiet(3);
+    await nav.app('navigate', 'zzz');
+    await nav.quiet(3);
+    await nav.app('navigate', '');
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await page.mouse.up(); // the tap opens Avocado, then the waiting request shows Cashew
+    await expect(nav.sheet).toContainText('Page Cashew');
+  });
+
+  // Wave 65 (mutant: the "nothing to do" return removed): the open page again asks no question
+  test('a new nonce for the page that is open asks nothing (canLeave) and changes nothing', async ({
+    nav,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.expectOpen(true);
+    await nav.app('navigate', 'a/a2');
+    await nav.app('navigate', 'a/a2');
+    await nav.quiet(10);
+    expect(await nav.leaveCalls).toEqual([]);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('with reduced motion the page is there at once', async ({ nav, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // no animation is started: counted, not timed (no wall-clock limit that a slow machine could miss)
