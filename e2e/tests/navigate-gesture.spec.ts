@@ -74,4 +74,20 @@ test.describe('navigateTo during a pointer gesture', () => {
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
   });
+  test('a hold whose wheel is gone ends the gesture at once: the waiting request runs without a mouse-up', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    await page.mouse.down(); // the piece is held
+    await nav.app('navigate', 'c/c3'); // waits for the gesture to end
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await page.keyboard.press('Enter'); // the keyboard opens Avocado under the held mouse
+    // the wheel is gone, its hold is released and that render lets the request run, the mouse is still down
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await page.mouse.up();
+  });
 });

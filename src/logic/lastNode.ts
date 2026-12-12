@@ -23,7 +23,9 @@ export function loadLastNode(
 ): string | undefined {
   try {
     const raw = storage?.getItem(key);
-    return raw && raw.length <= MAX_ID && isValid(raw) ? raw : undefined;
+    return typeof raw === 'string' && raw !== '' && raw.length <= MAX_ID && isValid(raw)
+      ? raw
+      : undefined;
   } catch {
     return undefined;
   }

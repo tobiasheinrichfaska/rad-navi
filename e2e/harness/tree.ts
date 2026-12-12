@@ -28,6 +28,8 @@ const longNext = params?.has('longnext') ?? false;
 /**
  * `?widenames=1`: the four pages of area a get names whose letters are wider than the 0.58 em
  * average: wide capitals, CJK, wide capitals again, a flag row (see `long-names.spec.ts`).
+ * `?widenames=emoji`: the same four pages get names made only of emoji: six keycaps, eight
+ * faces, four joined families, six flags (the hub label test in `long-names.spec.ts`).
  */
 export const WIDE_NAMES: Readonly<Record<string, string>> = {
   a1: 'MMMMMMMM',
@@ -35,15 +37,23 @@ export const WIDE_NAMES: Readonly<Record<string, string>> = {
   a3: 'WWWWWWWWWWWW',
   a4: '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪',
 };
-const wide = params?.has('widenames') ?? false;
+export const EMOJI_NAMES: Readonly<Record<string, string>> = {
+  a1: '1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣',
+  a2: '😀😀😀😀😀😀😀😀',
+  a3: '👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧',
+  a4: '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪',
+};
+const wideValue = params?.get('widenames');
+const wide = wideValue !== null && wideValue !== undefined;
+const wideNames = wideValue === 'emoji' ? EMOJI_NAMES : WIDE_NAMES;
 
 export const PAGES: PageTable = Object.fromEntries(
   Object.entries(names).map(([id, name]) => [
     id,
     {
       name:
-        wide && WIDE_NAMES[id] !== undefined
-          ? WIDE_NAMES[id]
+        wide && wideNames[id] !== undefined
+          ? wideNames[id]
           : (long && id === 'a1') || (longNext && id === 'a3')
             ? LONG_NAME
             : name,
@@ -51,7 +61,21 @@ export const PAGES: PageTable = Object.fromEntries(
   ]),
 );
 
+/**
+ * `?tiny=pages`: one area with exactly two pages (a1, a2). `?tiny=areas`: exactly two areas with one
+ * page each (a1, b1). `?tiny=one`: one area with one page. For the key tests at the smallest sizes.
+ */
+const tiny = params?.get('tiny') ?? undefined;
+
 export function buildTree(): NavNode {
+  if (tiny === 'pages')
+    return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2'])]);
+  if (tiny === 'areas')
+    return distributor('root', 'Test', [
+      areaNode(PAGES, 'a', 'Alpha', ['a1']),
+      areaNode(PAGES, 'b', 'Beta', ['b1']),
+    ]);
+  if (tiny === 'one') return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1'])]);
   const c = areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2', 'c3']).children ?? [];
   const box = { ...areaNode(PAGES, 'box', 'Box', ['x1', 'x2', 'x3']), id: 'c/box' };
   return distributor('root', 'Test', [

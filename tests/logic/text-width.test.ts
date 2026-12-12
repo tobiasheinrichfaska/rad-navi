@@ -7,15 +7,16 @@ import { characterUnits, graphemes, textWidthEm } from '../../src/logic/text.ts'
 // labels) and, through `fontSizeForRay`, `fitBadge`. Audit wave 55: it used to be 0.58 em for every
 // UTF-16 unit, which let CJK, wide capitals and emoji run out of the ring.
 
-const CJK = '日本語のとても長いページ名前です'; // 16 characters, one em each
+const CJK = '日本語のとても長いページ名前です'; // 16 characters, about one em (1.02)
 const FLAG = '\u{1F1E9}\u{1F1EA}'; // Germany: two regional indicators
+const KEYCAP = '1\uFE0F\u20E3'; // digit one, U+FE0F, combining keycap
 const FAMILY = '\u{1F468}‍\u{1F469}‍\u{1F467}'; // man, woman, girl joined
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('textWidthEm', () => {
   it('counts the average letter 0.58 em, wide capitals more, narrow letters less', () => {
-    expect(textWidthEm('abcdef')).toBe(3.48);
+    expect(textWidthEm('abcdeg')).toBe(3.48);
     expect(textWidthEm('')).toBe(0);
     expect(textWidthEm('W')).toBe(1.05);
     expect(textWidthEm('M')).toBe(0.9);
@@ -24,20 +25,92 @@ describe('textWidthEm', () => {
     expect(textWidthEm('Wide')).toBeCloseTo(1.05 + 0.3 + 0.58 + 0.58, 10);
   });
 
-  it('counts CJK, fullwidth forms, kana, Hangul and emoji as one em each', () => {
+  it('counts CJK, fullwidth forms, kana and Hangul as about one em (1.02) each', () => {
     expect(textWidthEm(CJK)).toBeCloseTo(16 * 1.02, 10);
     expect(textWidthEm('ＡＢＣ')).toBeCloseTo(3.06, 10); // fullwidth Latin
     expect(textWidthEm('한국어')).toBeCloseTo(3.06, 10);
-    expect(textWidthEm('\u{1F4C5}\u{1F4C5}')).toBeCloseTo(2.04, 10); // a surrogate pair is one character
     expect(textWidthEm('\u{20000}\u{20001}')).toBeCloseTo(2.04, 10); // CJK extension B
   });
 
-  it('counts a flag, a joined emoji and a letter with marks once', () => {
-    expect(textWidthEm(FLAG)).toBe(1.02);
-    expect(textWidthEm(FAMILY)).toBe(1.02);
+  it('counts an emoji, a flag, a joined emoji and a keycap 1.25 em, once each', () => {
+    // Noto Color Emoji measured in Chromium: all of them 1.25 em, six keycaps 7.5 em
+    expect(textWidthEm('\u{1F4C5}\u{1F4C5}')).toBe(2.5); // a surrogate pair is one character
+    expect(textWidthEm(FLAG)).toBe(1.25);
+    expect(textWidthEm(FAMILY)).toBe(1.25);
+    expect(textWidthEm(KEYCAP)).toBe(1.25);
+    expect(textWidthEm('#️⃣')).toBe(1.25);
+    expect(textWidthEm(KEYCAP.repeat(6))).toBe(7.5);
+    expect(textWidthEm('\u{1F44D}\u{1F3FD}')).toBe(1.25); // thumbs up with a skin tone
+    expect(textWidthEm('❤️')).toBe(1.25); // a text symbol made an emoji by U+FE0F
+    expect(textWidthEm('©️')).toBe(1.25);
+    expect(characterUnits('\u{1F4C5}')).toBe(125);
+  });
+
+  it('takes a digit for a keycap only with the keycap mark', () => {
+    expect(textWidthEm('1')).toBe(0.58);
+    expect(textWidthEm('1⃣')).toBe(1.25);
+  });
+
+  it('counts the text symbols (c), (R) and TM by their own, narrower width', () => {
+    expect(characterUnits('©')).toBe(92);
+    expect(characterUnits('®')).toBe(70);
+    expect(characterUnits('™')).toBe(70);
+    expect(characterUnits('\u263A')).toBe(102); // another text symbol: as wide as CJK
+  });
+
+  it('counts a letter with marks once', () => {
     expect(textWidthEm('é')).toBe(0.58);
     expect(textWidthEm('Ḿ')).toBe(0.9);
-    expect(characterUnits('\u{1F4C5}')).toBe(102);
+  });
+
+  it('counts zero-width and direction characters as nothing', () => {
+    const zero = [
+      '​',
+      '‌',
+      '‍',
+      '‎',
+      '‏',
+      '‪',
+      '‫',
+      '‬',
+      '‭',
+      '‮',
+      '⁦',
+      '⁧',
+      '⁨',
+      '⁩',
+      '﻿',
+      '⁠',
+      '؜',
+      '\u{E0067}',
+    ];
+    for (const ch of zero) expect(characterUnits(ch), ch.codePointAt(0)?.toString(16)).toBe(0);
+    expect(textWidthEm('a​b‎c')).toBe(1.74);
+    expect(textWidthEm('﻿abc')).toBe(1.74);
+  });
+
+  it('gives the narrow letters their measured width, never less', () => {
+    // measured in Chromium, bold sans (em): I .281, t .366, f .398, r .407, ( ) [ ] .377, space .237
+    expect(characterUnits('I')).toBe(30);
+    expect(characterUnits(' ')).toBe(30);
+    expect(characterUnits('t')).toBe(37);
+    expect(characterUnits('f')).toBe(40);
+    expect(characterUnits('r')).toBe(41);
+    for (const ch of '()[]') expect(characterUnits(ch), ch).toBe(38);
+  });
+
+  it('counts a Hebrew letter 0.6 em (measured 0.57 to 0.60), Arabic as the average letter', () => {
+    expect(characterUnits('א')).toBe(60);
+    expect(textWidthEm('שלום')).toBe(2.4);
+    expect(characterUnits('ب')).toBe(58);
+  });
+
+  it('fixes the widths of m, w, AE, OE and the narrow punctuation', () => {
+    expect(characterUnits('m')).toBe(90);
+    expect(characterUnits('w')).toBe(85);
+    expect(characterUnits('Æ')).toBe(90);
+    expect(characterUnits('Œ')).toBe(90);
+    for (const ch of "ijl.,:;!|'`") expect(characterUnits(ch), ch).toBe(30);
   });
 
   it('gives the same numbers without Intl.Segmenter', async () => {
@@ -105,8 +178,8 @@ describe('fitLabel with wide and joined characters', () => {
       const body = text.endsWith('…') ? text.slice(0, -1) : text;
       expect(body.length % FLAG.length).toBe(0);
     }
-    // 8 flags are 8 em: at 30 px and size 8 only (30/8 - 0.58) / 1 = 3 flags are left
-    expect(fitLabel(FLAG.repeat(8), 30, 12)).toEqual({ text: `${FLAG.repeat(3)}…`, size: 8 });
+    // 8 flags are 10 em: at 30 px and size 8 only (30/8 - 0.58) / 1.25 = 2 flags are left
+    expect(fitLabel(FLAG.repeat(8), 30, 12)).toEqual({ text: `${FLAG.repeat(2)}…`, size: 8 });
   });
 
   it('cuts a joined emoji only whole, with no joiner before the ellipsis', () => {

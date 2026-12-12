@@ -167,19 +167,19 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 
 ### Colours and drawing (colors.ts from farben.ts, wheelDrawing.ts from radZeichnung.ts)
 
-| Old                                 | New                                          | Meaning                                                                                                                       |
-| ----------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `useDunkel`                         | `useDark`                                    | Device prefers dark (false when server rendering)                                                                             |
-| `useWenigBewegung`                  | `useReducedMotion`                           | Device prefers reduced motion (false when server rendering)                                                                   |
-| `bereichsfarbe`                     | `areaColor`                                  | One of nine area colours; optional `count` (unreleased): the last of 10, 19, 28 ... areas differs from the first              |
-| `feldfarbe`                         | `fieldColor`                                 | Area colour, darker per field                                                                                                 |
-| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`                      | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)               |
-| `farbeIn`                           | `colorOf`                                    | Colour of a node in a tree                                                                                                    |
-| `OHNE_KASTEN`                       | `NO_BOX`                                     | Style that switches off tap highlight and focus ring                                                                          |
-| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors`                  | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                          |
-| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF` (`wheelDrawing.ts`) | Drawing units of the small wheel                                                                                              |
-| `punkt`                             | `pointAt` (`wheelDrawing.ts`)                | Point on a circle for an angle                                                                                                |
-| (none, new)                         | `useMedia`                                   | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion` |
+| Old                                 | New                                          | Meaning                                                                                                                                                |
+| ----------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `useDunkel`                         | `useDark`                                    | Device prefers dark (false when server rendering)                                                                                                      |
+| `useWenigBewegung`                  | `useReducedMotion`                           | Device prefers reduced motion (false when server rendering)                                                                                            |
+| `bereichsfarbe`                     | `areaColor`                                  | One of nine area colours; optional `count` (unreleased): the last of 10, 19, 28 ... areas gets a green clearly apart from the first and the one before |
+| `feldfarbe`                         | `fieldColor`                                 | Area colour, darker per field                                                                                                                          |
+| `Flaechen` / `flaechen`             | `Surfaces` / `surfaces`                      | Light or dark surface colours (`grund` to `ground`, `zurueck` to `back`, `leise` to `quiet`, `leer` to `empty`)                                        |
+| `farbeIn`                           | `colorOf`                                    | Colour of a node in a tree                                                                                                                             |
+| `OHNE_KASTEN`                       | `NO_BOX`                                     | Style that switches off tap highlight and focus ring                                                                                                   |
+| `Getriebefarben` / `getriebeFarben` | `GearColors` / `gearColors`                  | Steel greys for the gears (`hell`, `mittel`, `dunkel`, `nebel` to `light`, `middle`, `dark`, `mist`)                                                   |
+| `AUSSEN`, `INNEN`, `HALB`           | `OUTER`, `INNER`, `HALF` (`wheelDrawing.ts`) | Drawing units of the small wheel                                                                                                                       |
+| `punkt`                             | `pointAt` (`wheelDrawing.ts`)                | Point on a circle for an angle                                                                                                                         |
+| (none, new)                         | `useMedia`                                   | New, no old counterpart: device matches a media query (false when server rendering); base of `useDark` and `useReducedMotion`                          |
 
 ## Not ported (app specific)
 

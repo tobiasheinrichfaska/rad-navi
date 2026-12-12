@@ -165,13 +165,15 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   and when the view type changes, not followed on later resizes).
 - The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
   set back or jumps no longer makes an old key look recent.
-- Names and hub labels are sized by an estimate of their real width: CJK, fullwidth characters, emoji
-  and flags count about 1 em, `M` and `W` more than the average letter, `i`, `l` and punctuation less
+- Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
+  count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter,
+  `i`, `l`, `t`, `f`, `r` and punctuation less, zero-width characters nothing
   (before, every character was 0.58 em wide, so such names ran out of their piece). `fitLabel` cuts a
   hub label between characters, never inside a flag, a joined emoji or a letter with its marks.
 - `areaColor(index, count?)` takes the number of areas as an optional second argument: with 10, 19,
   28 ... areas the last one no longer has the colour of the first, which it touches where the ring
-  closes (`colorOf` passes it; every other colour is unchanged).
+  closes: it takes a green that is clearly apart from both neighbours (`colorOf` passes it; every
+  other colour is unchanged).
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
@@ -475,6 +477,9 @@ export function Navigation() {
   (touch, mouse or keyboard); only areas are reachable then; nothing crashes. In landscape on a small
   phone (a 667×375 viewport, 667×335 with the browser bars showing) the name "Gamma" on the lower ring
   overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
+- **CSS `scale` and `zoom`.** The pointer maths assume an unscaled layout: inside an ancestor with
+  `transform: scale(s)` or with CSS `zoom` other than 1 on `html` the touch and click zones are wrong
+  (a wrong page or nothing opens). Browser zoom (Ctrl +/-) is not affected.
 - **Content security policy.** Under a strict CSP without `'unsafe-inline'` in `style-src` the inline
   focus styles are blocked and the keyboard focus contour disappears; see the [known limitations in
   CLAUDE.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CLAUDE.md).

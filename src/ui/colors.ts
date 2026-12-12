@@ -38,8 +38,13 @@ const AREAS = [
   '#4338ca',
 ] as const;
 
-/** The colour of the last area when it would repeat the first one (10, 19, 28, ... areas). */
-const WRAP_COLOR = AREAS[4];
+/**
+ * The colour of the last area when it would repeat the first one (10, 19, 28, ... areas): the green
+ * (index 3), which is far from the first colour (OKLab distance x100: 29.4) and from the ninth, the
+ * area before the last one (32.9). The earlier choice, index 4, was the worst pair of the palette next
+ * to the first colour (8.6; the closest regular neighbours are 11.1 apart).
+ */
+const WRAP_COLOR = AREAS[3];
 
 /**
  * Colour of the area at `index`. With `count` (the number of areas), the last area of 10, 19, 28 ...

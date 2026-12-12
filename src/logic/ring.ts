@@ -180,7 +180,7 @@ export function rayTextRotation(angle: number): number {
  * estimated by `textWidthEm` (CJK, emoji and wide capitals such as M and W count more than 0.58 em).
  */
 export function fontSizeForRay(name: string, length: number, base = 16): number {
-  return Math.min(base, (length - 12) / Math.max(0.58, textWidthEm(name)));
+  return Math.max(0, Math.min(base, (length - 12) / Math.max(0.58, textWidthEm(name))));
 }
 
 /**

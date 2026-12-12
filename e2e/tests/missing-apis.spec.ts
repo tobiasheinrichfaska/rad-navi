@@ -30,4 +30,24 @@ test.describe('missing browser APIs', () => {
     const geometry = await nav.geometry();
     expect(geometry.width).toBeGreaterThan(300);
   });
+  test('without ResizeObserver a wheel area as wide as the default but of another height is measured', async ({
+    nav,
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      // @ts-expect-error: deliberately removed
+      delete window.ResizeObserver;
+    });
+    await page.setViewportSize({ width: 390, height: 560 }); // the default size is 390 x 700
+    await nav.goto();
+    const m = await nav.wheel.evaluate((svg) => ({
+      area: svg.getBoundingClientRect().height,
+      contact: Number(svg.getAttribute('data-contact')),
+      bottomY: Number(svg.getAttribute('data-bottom-y')),
+    }));
+    expect(m.area).toBeLessThan(560);
+    // the layout follows the measured area (state kept at the default 700 would put the lower gear below it)
+    expect(m.bottomY).toBeLessThan(m.area + 1);
+    expect(m.contact).toBeLessThan(m.area);
+  });
 });
