@@ -176,40 +176,121 @@ describe('createLeaveGate', () => {
     expect(gate.pending).toBe(false);
   });
 
-  it('an answer after the unmount is ignored; a remount works again', async () => {
+  it('an answer after the unmount is never applied, not even by a later connect', async () => {
     const gate = createLeaveGate();
     const disconnect = gate.connect();
     const d = deferred();
     const go = vi.fn();
     gate.request(() => d.promise, change, go);
     disconnect();
-    expect(gate.pending).toBe(false);
     d.resolve(true);
     await flush();
     expect(go).not.toHaveBeenCalled();
-    // StrictMode: connect, disconnect, connect, then a new request is answered normally
+    expect(gate.pending).toBe(false);
+  });
+
+  it('a hide keeps the open question: a second request is dropped and its "yes" counts', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const d = deferred();
+    const go = vi.fn();
+    gate.request(() => d.promise, change, go);
+    disconnect(); // hidden
+    gate.connect(); // shown again
+    const ask = vi.fn(() => true);
+    expect(gate.request(ask, change, go)).toBe('dropped');
+    expect(ask).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(true);
+    d.resolve(true);
+    await flush();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(gate.pending).toBe(false);
+  });
+
+  it('a "yes" that comes while hidden is applied when shown again, not before', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const d = deferred();
+    const go = vi.fn();
+    gate.request(() => d.promise, change, go);
+    disconnect();
+    d.resolve(true);
+    await flush();
+    expect(go).not.toHaveBeenCalled();
     gate.connect();
-    expect(gate.request(() => true, change, go)).toBe('passed');
+    expect(go).toHaveBeenCalledTimes(1);
+    gate.connect(); // a further show applies nothing twice
     expect(go).toHaveBeenCalledTimes(1);
   });
 
-  it('an old answer after unmount and remount does not release a newer request', async () => {
+  it('a "no" while hidden stays; a late "yes" is dropped when the page is no longer valid', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const no = deferred();
+    const go = vi.fn();
+    gate.request(() => no.promise, change, go);
+    disconnect();
+    no.resolve(false);
+    await flush();
+    gate.connect();
+    expect(go).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(false);
+    let valid = true;
+    const yes = deferred();
+    const disconnect2 = gate.connect();
+    gate.request(
+      () => yes.promise,
+      change,
+      go,
+      () => valid,
+    );
+    disconnect2();
+    yes.resolve(true);
+    await flush();
+    valid = false;
+    gate.connect();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('an answer that comes after invalidate, with no newer request, is ignored', async () => {
+    const gate = createLeaveGate();
+    const d = deferred();
+    const go = vi.fn();
+    gate.request(() => d.promise, change, go);
+    gate.invalidate();
+    d.resolve(true);
+    await flush();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('invalidate while hidden drops the parked "yes" and frees the gate', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const d = deferred();
+    const go = vi.fn();
+    gate.request(() => d.promise, change, go);
+    disconnect();
+    d.resolve(true);
+    await flush();
+    gate.invalidate();
+    gate.connect();
+    expect(go).not.toHaveBeenCalled();
+    expect(gate.request(() => true, change, go)).toBe('passed');
+  });
+
+  it('a new request drops the parked answer of an older one', async () => {
     const gate = createLeaveGate();
     const disconnect = gate.connect();
     const old = deferred();
     const go1 = vi.fn();
     gate.request(() => old.promise, change, go1);
     disconnect();
-    gate.connect();
-    const fresh = deferred();
-    const go2 = vi.fn();
-    expect(gate.request(() => fresh.promise, change, go2)).toBe('waiting');
     old.resolve(true);
     await flush();
+    const go2 = vi.fn();
+    expect(gate.request(() => true, change, go2)).toBe('passed');
+    gate.connect();
     expect(go1).not.toHaveBeenCalled();
-    expect(gate.pending).toBe(true); // the old answer did not free the new request's wait
-    fresh.resolve(true);
-    await flush();
     expect(go2).toHaveBeenCalledTimes(1);
   });
 

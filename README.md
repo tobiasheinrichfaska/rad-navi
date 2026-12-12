@@ -156,6 +156,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   focus (`:focus-visible` only, never after a tap). Keys inside a shadow root keep their field (the
   window only sees the host, so the composed path is read), and focus inside an open
   `popover="manual"` holds neither Esc nor the arrows back (as outside it).
+- `canLeave` and `<Activity mode="hidden">`: hiding and showing `WheelNav` no longer throws away an open
+  question (before, its answer was ignored and a second Esc asked again, so the app could open a second
+  dialog); the answer is honoured, also one that comes while hidden (applied at the show).
 - `canLeave`: a `force` request that leaves the page now also ends the wait for a still open question,
   so Esc, the small wheel or back on the new page are asked at once instead of being dropped.
 - `Frame` takes a `rootRef` prop (no markup of its own); the `role="status"` element is always in the
@@ -321,7 +324,11 @@ or any answer other than `true`. An answer may come later (`Promise<boolean>`, y
 page stays until then. Not asked: opening a page from the wheel, turning the wheels, closing a view
 inside the page (`useInnerLevel`) or a `navigateTo` that changes nothing. While an answer is awaited
 another request to leave is dropped (the first dialog decides), and an answer that arrives after
-the page changed (a `force` request) or after the component unmounted is ignored. The wheels are
+the page changed (a `force` request) or after the component unmounted is ignored. Hiding `WheelNav` with
+`<Activity mode="hidden">` and showing it again does not end an open question (the way did not change):
+a second request is still dropped, and its answer counts. An answer that comes while it is hidden is kept
+and applied at the show (if the page is still the same one); a hidden wheel does not leave a page by
+itself. The wheels are
 never locked by the question, but there is **no timeout**: a promise that never settles blocks
 leaving, so your dialog must always end. For the system's back the page's history entry is put back
 first and then you are asked, so a "no" leaves the history as it was. Not covered: closing the tab

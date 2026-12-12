@@ -40,7 +40,12 @@ export interface LeaveGate {
    * free again, so the next question about the new page is asked and not dropped.
    */
   invalidate(): void;
-  /** The component is mounted: answers count. Returns the function that disconnects (unmount). */
+  /**
+   * The component is mounted (or shown again): answers count. Returns the function that disconnects
+   * (unmount, or hidden in `<Activity>`). Disconnecting keeps an awaited question: an answer that
+   * comes while disconnected waits and is applied at the next `connect` (if the way did not change
+   * meanwhile); after an unmount there is no next `connect`, so it is never applied.
+   */
   connect(): () => void;
 }
 
@@ -55,6 +60,8 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 export function createLeaveGate(): LeaveGate {
   let waiting = false;
   let connected = true;
+  // a "yes" that came while disconnected (hidden): applied when the gate is connected again
+  let parked: (() => void) | undefined;
   // a number per request: an answer of an older one (after a disconnect and reconnect) is stale
   let serial = 0;
   return {
@@ -63,18 +70,21 @@ export function createLeaveGate(): LeaveGate {
     },
     invalidate() {
       waiting = false;
+      parked = undefined;
       serial++;
     },
     connect() {
       connected = true;
+      const late = parked;
+      parked = undefined;
+      late?.();
       return () => {
         connected = false;
-        waiting = false;
-        serial++;
       };
     },
     request(canLeave, change, proceed, stillValid) {
       const from = change.from;
+      parked = undefined; // a new request: an older answer that waits for the show is obsolete
       if (!canLeave || from === null) {
         proceed();
         return 'passed';
@@ -94,9 +104,17 @@ export function createLeaveGate(): LeaveGate {
       waiting = true;
       const mine = ++serial;
       const done = (yes: boolean) => {
-        if (mine !== serial) return; // unmounted meanwhile (or reconnected): ignore
+        if (mine !== serial) return; // the way changed meanwhile: ignore
         waiting = false;
-        if (yes && connected && (stillValid?.() ?? true)) proceed();
+        if (!yes) return;
+        if (!connected) {
+          // hidden (or unmounted: then no `connect` follows and this never runs)
+          parked = () => {
+            if (stillValid?.() ?? true) proceed();
+          };
+          return;
+        }
+        if (stillValid?.() ?? true) proceed();
       };
       try {
         answer.then(
