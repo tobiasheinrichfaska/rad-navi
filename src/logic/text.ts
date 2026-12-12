@@ -57,7 +57,8 @@ export function* graphemes(text: string): Generator<string> {
 }
 
 /** Width of a character the table below does not know: the average Latin letter (hundredths of an em). */
-const NORMAL = 58;
+export const NORMAL_UNITS = 58;
+const NORMAL = NORMAL_UNITS;
 /** Fullwidth, CJK, kana, Hangul: one square em (a little more: measured runs of CJK come to 1.01 em per character). */
 const WIDE_UNITS = 102;
 const WIDE =
@@ -79,21 +80,27 @@ const TEXT_SYMBOL: Readonly<Record<string, number>> = {
 /** Characters that take no room: zero-width space/joiners, direction marks and controls, word joiner, BOM, tags. */
 const ZERO_WIDTH =
   /^[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]$/u;
-/** Narrow letters and punctuation. */
-const NARROW = /^[ijl.,:;!|'`]$/;
+/** Narrow letters: `i j l` stay at 0.30. */
+const NARROW_LETTER = /^[ijl]$/;
+/** Narrow punctuation `. , : ; ! | ' \``: measured 0.32 to 0.36 (wave 57; the estimate used to be 0.30). */
+const NARROW_PUNCT = /^[.,:;!|'`]$/;
+const NARROW_PUNCT_UNITS = 36;
 /** Widths (hundredths of an em) of the wide Latin letters: M and W are far wider than the average. */
 const WIDE_LATIN: Readonly<Record<string, number>> = {
   W: 105,
   M: 90,
   m: 90,
   w: 85,
-  Æ: 90,
-  Œ: 90,
+  Æ: 105, // measured 1.01 (wave 57; was 90)
+  æ: 95, // measured 0.91
+  Œ: 105, // not measured, as Æ
+  œ: 95, // not measured, as æ
 };
 /**
- * Widths of narrow characters that are above the 0.30 of the group `NARROW` (measured in Chromium,
- * bold sans, in hundredths of an em, rounded up): `I` 0.281, `t` 0.366, `f` 0.398, `r` 0.407, brackets
- * 0.377, a space inside a text 0.237.
+ * Widths of the narrow characters that stay at or near the 0.30 of the narrow group, in hundredths of
+ * an em (measured in Chromium, bold sans): `I` 0.281 and a space inside a text 0.237 are both set to
+ * 0.30 (above what was measured); `t` 0.366, `f` 0.398, `r` 0.407 and the brackets 0.377 are rounded
+ * up to the next hundredth.
  */
 const SLIM: Readonly<Record<string, number>> = {
   I: 30,
@@ -106,6 +113,84 @@ const SLIM: Readonly<Record<string, number>> = {
   '[': 38,
   ']': 38,
 };
+/*
+ * Wave 57: the average of 0.58 was too tight for whole classes of characters (the audit measured
+ * names 11 to 17 % over their piece in Chromium). The classes below are set at or above what was
+ * measured with the system sans of that browser (Inter-like, bold). Hundredths of an em.
+ */
+/** Latin capitals other than I, J, L, E, F, M, W: measured 0.70 to 0.77 (À to Þ 0.73 to 0.77). */
+const LATIN_CAPITAL_UNITS = 78;
+/** E F J L stay at the average when they stand alone (a capital with marks is as wide as the others). */
+const LATIN_NARROW_CAPITAL = /^[EFJL]$/;
+/** Digraph letters Ǆ ǅ ǆ Ǉ ǈ ǉ Ǌ ǋ ǌ and Ǳ ǲ ǳ: Ǳ measured 1.37. */
+const DIGRAPH = /^[Ǆ-ǌǱ-ǳ]$/;
+const DIGRAPH_UNITS = 140;
+/** ASCII digits: 0.62 to 0.67; the `1` is narrower (0.42). */
+const DIGIT_UNITS = 67;
+const DIGIT_ONE_UNITS = 45;
+/** Symbols that are wider than a letter (measured, rounded up). */
+const SYMBOLS: Readonly<Record<string, number>> = {
+  '%': 100,
+  '@': 100,
+  '‰': 140, // ‰
+  '№': 112, // №
+  '¼': 92, // ¼
+  '½': 92, // ½
+  '¾': 92, // ¾
+  '…': 95, // … (measured about 0.95)
+};
+const UPPER = /^\p{Lu}$/u;
+const LATIN = /^\p{Script=Latin}$/u;
+/** Not a capital (small letters, modifier letters ...): the small width of Cyrillic and Greek. */
+const NOT_UPPER = /^\P{Lu}$/u;
+const CYRILLIC = /^\p{Script=Cyrillic}$/u;
+/** Cyrillic capitals with a wide shape (Ж 1.03, Ш 0.98, Щ 1.00, Ю 1.03, Љ and Њ 1.12). */
+const CYRILLIC_WIDE_CAPITAL = /^[ЖШЩЮЉЊ]$/;
+const CYRILLIC_WIDE_CAPITAL_UNITS = 105;
+/** Ы measured 0.91 (the audit's table did not list it). */
+const CYRILLIC_YERU_UNITS = 95;
+/** Cyrillic small letters with a wide shape: ж ш щ ю ы м 0.80 to 0.87; ф, љ and њ are set with them. */
+const CYRILLIC_WIDE_SMALL = /^[жшщюымфљњ]$/;
+const CYRILLIC_WIDE_SMALL_UNITS = 88;
+const CYRILLIC_CAPITAL_UNITS = 76;
+const CYRILLIC_SMALL_UNITS = 66;
+const GREEK = /^\p{Script=Greek}$/u;
+const GREEK_CAPITAL_UNITS = 78;
+const GREEK_SMALL_UNITS = 65;
+/**
+ * Scripts and symbols with a width of their own, by Unicode block (per grapheme, so an Indic
+ * conjunct counts once where `Intl.Segmenter` joins it). Hundredths of an em. Measured in Chromium:
+ * Armenian 0.67 to 0.77, Georgian 0.70, Ethiopic 0.71, Thai 0.63, Devanagari 0.72 to 0.83, Bengali 0.74
+ * to 0.86, Gurmukhi 0.91, Gujarati 0.80, Oriya 0.83, Tamil 0.71 to 1.11, Telugu 1.02, Malayalam 0.98,
+ * Sinhala 0.83, Khmer 1.59, Myanmar 0.71, Mongolian 1.03, arrows 0.93, ■ 0.91, ✓ 0.88, ★ ☆ 1.04. The Indic
+ * scripts, Khmer and Mongolian were measured with a fallback font (the test machine had no font of its
+ * own for them), so their values are set above the measurement; Kannada and Lao were not measured at
+ * all (set as Telugu and Thai).
+ */
+const SCRIPT_BLOCKS: ReadonlyArray<readonly [RegExp, number]> = [
+  [/^[԰-֏]$/, 77], // Armenian
+  [/^[Ⴀ-ჿᲐ-Ჿⴀ-⴯]$/, 77], // Georgian
+  [/^[ሀ-᎟ⶀ-⷟]$/, 72], // Ethiopic
+  [/^[฀-๿]$/, 64], // Thai
+  [/^[຀-໿]$/, 64], // Lao (not measured)
+  [/^[ऀ-ॿ]$/, 85], // Devanagari
+  [/^[ঀ-৿]$/, 88], // Bengali
+  [/^[਀-੿]$/, 92], // Gurmukhi
+  [/^[઀-૿]$/, 82], // Gujarati
+  [/^[଀-୿]$/, 85], // Oriya
+  [/^[஀-௿]$/, 112], // Tamil
+  [/^[ఀ-౿]$/, 105], // Telugu
+  [/^[ಀ-೿]$/, 105], // Kannada (not measured)
+  [/^[ഀ-ൿ]$/, 100], // Malayalam
+  [/^[඀-෿]$/, 85], // Sinhala
+  [/^[ក-៿᧠-᧿]$/, 160], // Khmer
+  [/^[က-႟]$/, 72], // Myanmar
+  [/^[᠀-᢯]$/, 105], // Mongolian
+  [/^[←-⇿]$/, 95], // arrows
+  [/^[■-◿]$/, 92], // geometric shapes
+  [/^[☀-⛿]$/, 105], // miscellaneous symbols
+  [/^[✀-➿]$/, 92], // dingbats
+];
 /** The Hebrew block: measured 0.57 to 0.60 em per letter (a little above the average letter). */
 const HEBREW = /^[\u0590-\u05FF]$/;
 const HEBREW_UNITS = 60;
@@ -135,17 +220,36 @@ export function characterUnits(character: string): number {
   if (Object.hasOwn(WIDE_LATIN, first)) return WIDE_LATIN[first] ?? NORMAL;
   if (Object.hasOwn(SLIM, first)) return SLIM[first] ?? NORMAL;
   if (HEBREW.test(first)) return HEBREW_UNITS;
-  return NARROW.test(first) ? 30 : NORMAL;
+  if (NARROW_LETTER.test(first)) return 30;
+  if (NARROW_PUNCT.test(first)) return NARROW_PUNCT_UNITS;
+  if (first >= '0' && first <= '9') return first === '1' ? DIGIT_ONE_UNITS : DIGIT_UNITS;
+  if (Object.hasOwn(SYMBOLS, first)) return SYMBOLS[first] ?? NORMAL;
+  if (DIGRAPH.test(first)) return DIGRAPH_UNITS;
+  if (CYRILLIC.test(first)) {
+    if (CYRILLIC_WIDE_CAPITAL.test(first)) return CYRILLIC_WIDE_CAPITAL_UNITS;
+    if (first === '\u042B') return CYRILLIC_YERU_UNITS;
+    if (CYRILLIC_WIDE_SMALL.test(first)) return CYRILLIC_WIDE_SMALL_UNITS;
+    return NOT_UPPER.test(first) ? CYRILLIC_SMALL_UNITS : CYRILLIC_CAPITAL_UNITS;
+  }
+  if (GREEK.test(first)) return NOT_UPPER.test(first) ? GREEK_SMALL_UNITS : GREEK_CAPITAL_UNITS;
+  if (UPPER.test(first) && LATIN.test(first)) {
+    return LATIN_NARROW_CAPITAL.test(first) && length === 1 ? NORMAL : LATIN_CAPITAL_UNITS;
+  }
+  for (const [block, units] of SCRIPT_BLOCKS) if (block.test(first)) return units;
+  return NORMAL;
 }
 
-/** Width of the ellipsis `…` (hundredths of an em), as an average letter. */
-export const ELLIPSIS_UNITS = NORMAL;
+/** Width of the ellipsis `…` (hundredths of an em): measured about 0.95, the same as the character in the table. */
+export const ELLIPSIS_UNITS = 95;
 
 /**
  * Estimated width of a text in em, deterministic and without a DOM: fullwidth and CJK 1.02; emoji,
- * flags, joined emoji and keycaps 1.25; `W` 1.05, `M` and `m` 0.9 and a few more wide letters; `i l j
- * . , : ; ! | ' \`` 0.3, `I`, a space, `t f r ( ) [ ]` 0.3 to 0.41; Hebrew 0.6; zero-width characters
- * 0; everything else 0.58. A flag, a joined emoji, a keycap or a letter with marks counts once.
+ * flags, joined emoji and keycaps 1.25; `W` 1.05, `M` and `m` 0.9 and a few more wide letters; `i l j`
+ * 0.3, `. , : ; ! | ' \`` 0.36, `I`, a space, `t f r ( ) [ ]` 0.3 to 0.41; Latin capitals 0.78; digits
+ * 0.67 (`1` 0.45); `% @` 1; Cyrillic, Greek, Armenian, Georgian, Hebrew, Thai, the Indic scripts, Khmer
+ * and Mongolian by their own entries; zero-width characters 0; everything else (Latin small letters)
+ * 0.58. A flag, a joined emoji, a keycap or a letter with marks counts once. A table calibrated on one
+ * font: see the Known Limitations in CLAUDE.md (wave 57).
  */
 export function textWidthEm(text: string): number {
   let units = 0;

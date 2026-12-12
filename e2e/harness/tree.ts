@@ -43,20 +43,30 @@ export const EMOJI_NAMES: Readonly<Record<string, string>> = {
   a3: '👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧',
   a4: '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪',
 };
+/**
+ * `?names=A|B|C|D`: the four pages of area a get exactly these names (split at `|`; fewer names leave
+ * the rest as they are). For the width measurements in `long-names.spec.ts` (wave 57).
+ */
+const ownNames = params?.get('names')?.split('|') ?? [];
 const wideValue = params?.get('widenames');
 const wide = wideValue !== null && wideValue !== undefined;
 const wideNames = wideValue === 'emoji' ? EMOJI_NAMES : WIDE_NAMES;
+
+/** The name `?names=` gives to a page of area a, if any. */
+const ownName = (id: string): string | undefined =>
+  id.startsWith('a') ? ownNames[Number(id.slice(1)) - 1] : undefined;
 
 export const PAGES: PageTable = Object.fromEntries(
   Object.entries(names).map(([id, name]) => [
     id,
     {
       name:
-        wide && wideNames[id] !== undefined
+        ownName(id) ??
+        (wide && wideNames[id] !== undefined
           ? wideNames[id]
           : (long && id === 'a1') || (longNext && id === 'a3')
             ? LONG_NAME
-            : name,
+            : name),
     },
   ]),
 );

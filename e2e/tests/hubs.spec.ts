@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, finger, test, type Nav } from './fixtures.ts';
 
 const STORE = 'e2e-shortcuts';
@@ -29,7 +29,7 @@ test.describe('hub shortcuts', () => {
     });
     await page.mouse.click(g.x, g.y);
     await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
-    await expect(hub).toContainText('Avocado'); // the hub shows the name at once
+    await expect(hub).toContainText('Avoca'); // the hub shows the name at once (cut: 4.26 em do not fit at 8 px, wave 57)
     // lit blue ... for a moment (not lit, lit, not lit again), waited for by the signal
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __lit: boolean[] }).__lit))
@@ -48,14 +48,8 @@ test.describe('hub shortcuts', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
-  test('the shortcut name on a hub is shrunk to fit the gear (Avocado at the lower hub)', async ({
-    nav,
-    page,
-  }) => {
-    await nav.goto();
-    const g = await nav.gearCentre('bottom');
-    await page.mouse.click(g.x, g.y); // assign Avocado
-    const m = await nav.hub('bottom').evaluate((el) => {
+  const hubText = (hub: Locator) =>
+    hub.evaluate((el) => {
       const disc = [...el.querySelectorAll('circle')].find(
         (c) => !c.classList.contains('rn-focus'),
       )!;
@@ -67,10 +61,38 @@ test.describe('hub shortcuts', () => {
         shown: text.textContent,
       };
     });
-    expect(m.shown).toBe('Avocado'); // short enough to stay whole
-    // the base size of the lower hub is larger (about 12 px) than what fits: fitted down, measured 8.1
-    expect(m.size).toBeGreaterThan(8);
-    expect(m.size).toBeLessThan(9);
+
+  test('the shortcut name on a hub is shrunk to fit the gear (Apricot at the lower hub)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const w = await nav.geometry();
+    await page.mouse.move(w.midX - 100, w.contactY - 100);
+    await page.mouse.wheel(0, -100); // Apricot, the page before Avocado
+    await nav.settled();
+    await nav.expectCurrent('Apricot');
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y); // assign Apricot
+    const m = await hubText(nav.hub('bottom'));
+    expect(m.shown).toBe('Apricot'); // short enough to stay whole
+    // the base size of the lower hub is larger (about 12 px) than what fits: fitted down (3.6 em in
+    // 33 px: 9.2 px; wave 57: the capital A is 0.78 em, it was 0.58 and the size 9.7)
+    expect(m.size).toBeGreaterThan(9);
+    expect(m.size).toBeLessThan(10);
+    expect(m.length).toBeLessThanOrEqual(m.discWidth);
+  });
+
+  test('a name that does not fit even at the smallest size is cut with an ellipsis (Avocado)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y); // assign Avocado: 4.26 em, 34 px at 8 px, 33 px of room
+    const m = await hubText(nav.hub('bottom'));
+    expect(m.shown).toBe('Avoca…');
+    expect(m.size).toBe(8);
     expect(m.length).toBeLessThanOrEqual(m.discWidth);
   });
 

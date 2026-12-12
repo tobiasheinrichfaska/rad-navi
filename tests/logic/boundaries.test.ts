@@ -101,27 +101,30 @@ describe('rayTextRotation: the turn-round threshold and the wrap at 180 degrees'
 });
 
 describe('fitLabel: the cut', () => {
-  it('cuts to room - 1 letters and an ellipsis, at the smallest size', () => {
-    // room = floor(20 / (0.58 * 8)) = 4: three letters and the ellipsis
-    expect(fitLabel('ABCDEFGHIJ', 20, 14)).toEqual({ text: 'ABC…', size: 8 });
-    // room = floor(14 / 4.64) = 3: two letters
-    expect(fitLabel('ABCDEFGHIJ', 14, 14)).toEqual({ text: 'AB…', size: 8 });
+  it('cuts to the letters that fit before the ellipsis (0.95 em), at the smallest size', () => {
+    // budget = 24 / 8 * 100 = 300: the ellipsis 95 and three letters of 58 make 269, a fourth 327
+    expect(fitLabel('abcdeghnop', 24, 14)).toEqual({ text: 'abc…', size: 8 });
+    // budget 250: 95 + 2 * 58 = 211 fits, a third letter (269) does not
+    expect(fitLabel('abcdeghnop', 20, 14)).toEqual({ text: 'ab…', size: 8 });
+    // the exact edge: 211 units at size 8 are 16.88 px
+    expect(fitLabel('abcdeghnop', 16.88, 14)).toEqual({ text: 'ab…', size: 8 });
+    expect(fitLabel('abcdeghnop', 16.87, 14)).toEqual({ text: 'a…', size: 8 });
   });
 
   it('keeps one letter however little room there is', () => {
-    expect(fitLabel('ABCDEFGHIJ', 1, 14)).toEqual({ text: 'A…', size: 8 });
-    expect(fitLabel('ABCDEFGHIJ', 0, 14)).toEqual({ text: 'A…', size: 8 });
+    expect(fitLabel('abcdeghnop', 1, 14)).toEqual({ text: 'a…', size: 8 });
+    expect(fitLabel('abcdeghnop', 0, 14)).toEqual({ text: 'a…', size: 8 });
   });
 
   it('a one-letter name is never cut, however narrow the hub', () => {
-    expect(fitLabel('A', 1, 14)).toEqual({ text: 'A', size: 8 });
+    expect(fitLabel('a', 1, 14)).toEqual({ text: 'a', size: 8 });
   });
 
   it('a name that just fits at the smallest size is kept whole', () => {
     // 4 letters: 0.58 * 8 * 4 = 18.56 px
-    expect(fitLabel('ABCD', 18.56, 14)).toEqual({ text: 'ABCD', size: 8 });
+    expect(fitLabel('abcd', 18.56, 14)).toEqual({ text: 'abcd', size: 8 });
     // a hair less: shrunk to the minimum and cut (room 3)
-    expect(fitLabel('ABCD', 18.5, 14)).toEqual({ text: 'AB…', size: 8 });
+    expect(fitLabel('abcd', 18.5, 14)).toEqual({ text: 'ab…', size: 8 });
   });
 });
 

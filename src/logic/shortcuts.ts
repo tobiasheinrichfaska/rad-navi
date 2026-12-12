@@ -4,7 +4,7 @@
 
 import type { Layout } from './ring.ts';
 import type { Hub } from './zones.ts';
-import { characterUnits, ELLIPSIS_UNITS, graphemes } from './text.ts';
+import { characterUnits, ELLIPSIS_UNITS, graphemes, NORMAL_UNITS } from './text.ts';
 
 export interface HubShortcuts {
   readonly top?: string | undefined;
@@ -156,7 +156,7 @@ export function fitLabel(
   const letters = Array.from(graphemes(name));
   const widths = letters.map(characterUnits);
   const total = widths.reduce((sum, w) => sum + w, 0);
-  const fitting = Math.min(size, width / (Math.max(ELLIPSIS_UNITS, total) / 100));
+  const fitting = Math.min(size, width / (Math.max(NORMAL_UNITS, total) / 100));
   if (fitting >= minSize) return { text: name, size: fitting };
   const budget = (width / minSize) * 100;
   if (letters.length <= 1 || total <= budget) return { text: name, size: minSize };
