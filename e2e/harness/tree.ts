@@ -40,7 +40,7 @@ export const WIDE_NAMES: Readonly<Record<string, string>> = {
 export const EMOJI_NAMES: Readonly<Record<string, string>> = {
   a1: '1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣',
   a2: '😀😀😀😀😀😀😀😀',
-  a3: '👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧',
+  a3: '👨\u200D👩\u200D👧👨\u200D👩\u200D👧👨\u200D👩\u200D👧👨\u200D👩\u200D👧',
   a4: '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪',
 };
 /**

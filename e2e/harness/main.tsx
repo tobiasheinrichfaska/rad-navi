@@ -18,6 +18,7 @@
 //   names=A|B|C|D     the four pages of area a get exactly these names (split at |; wave 57)
 //   font=inter|liberation|dejavu  every font-family on the page is forced to Inter, Liberation Sans (Arial metrics) or DejaVu Sans
 //                     (wave 57: the width table does not depend on what system-ui resolves to)
+//   tall=1           the document behind the wheels is 3000 px tall (page scroll chaining tests)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
 //   tiny=pages|areas|one  the smallest trees: one area with two pages, two areas with one page each, one page
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too

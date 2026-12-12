@@ -6,6 +6,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEXTS, WheelNav, browserStorage } from '../../src/index.ts';
 import { evenTree, smallTree } from '../logic/fixtures.ts';
+import { escapeRegExp } from '../escape-regexp.ts';
 
 const render = (props: Partial<Parameters<typeof WheelNav>[0]> = {}) =>
   renderToString(createElement(WheelNav, { tree: evenTree(), ...props }));
@@ -14,7 +15,7 @@ const source = (name: string) =>
 
 describe('WheelNav shortcuts: first render', () => {
   const hubTag = (html: string, hub: string) =>
-    html.match(new RegExp(`<g[^>]*data-hub="${hub}"[^>]*>`))?.[0] ?? '';
+    html.match(new RegExp(`<g[^>]*data-hub="${escapeRegExp(hub)}"[^>]*>`))?.[0] ?? '';
   const extra = { label: 'Extra', onActivate: () => undefined };
 
   it('an app without shortcuts or hub actions gets two focusable hubs that offer to assign', () => {

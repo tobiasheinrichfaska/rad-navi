@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { escapeRegExp } from '../escape-regexp.ts';
 
 const root = new URL('../../', import.meta.url);
 const indexSrc = readFileSync(new URL('src/index.ts', root), 'utf8');
@@ -38,7 +39,9 @@ describe('docs/api-mapping.md', () => {
   }
 
   it('mentions every exported name as a whole word', () => {
-    const missing = names.filter((n) => !new RegExp(`(?<![\\w])${n}(?![\\w])`).test(mapping));
+    const missing = names.filter(
+      (n) => !new RegExp(`(?<![\\w])${escapeRegExp(n)}(?![\\w])`).test(mapping),
+    );
     expect(missing).toEqual([]);
   });
 
@@ -124,7 +127,7 @@ describe('docs/api-mapping.md', () => {
       exported.has(t) ||
       ['ts', 'tsx'].includes(t) ||
       fileBases.has(t) ||
-      new RegExp(`(?<![\\w])${t}\\??\\s*:`).test(srcText) ||
+      new RegExp(`(?<![\\w])${escapeRegExp(t)}\\??\\s*:`).test(srcText) ||
       srcText.includes(`'${t}'`);
 
     it('reads the New column of the tables', () => {

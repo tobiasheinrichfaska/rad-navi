@@ -8,6 +8,8 @@
 //    that ref is the one the effect uses.
 // It does not depend on the ref's name or on the order of the two ref lines. The effect body is found
 // by counting braces, so a `}` inside it (an `if` block, a template string) does not cut it short.
+
+import { escapeRegExp } from '../escape-regexp.ts';
 const squash = (text: string) => text.replace(/\s+/g, ' ');
 
 const CALL = 'openChange.current?.(openNode)';
@@ -52,7 +54,7 @@ export function openChangeEffectProblems(source: string): string[] {
   if (!declared) return problems; // the rest names the ref
   // the name goes into a regular expression: escape every character that means something there
   // (backslash and `$` included; `$` is legal in an identifier)
-  const ref = declared.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
+  const ref = escapeRegExp(declared);
   if (!new RegExp(`\\b${ref}\\.current\\b`).test(body))
     problems.push('the effect does not use the declared ref');
   if (!new RegExp(`if \\(${ref}\\.current === openNode\\) return;`).test(body))

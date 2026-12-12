@@ -12,6 +12,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { escapeRegExp } from '../escape-regexp.ts';
 
 /**
  * Reads the word list. A set but unusable file (unreadable, or without a single word) fails the run
@@ -122,7 +123,7 @@ describe('src coupling', () => {
       ? 'contains no app words'
       : 'no word list set: the app word check is skipped';
   wordCheck(wordCheckName, () => {
-    const escaped = forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const escaped = forbiddenWords.map(escapeRegExp);
     const forbidden = new RegExp(escaped.join('|'), 'i');
     for (const { path, text } of sources) {
       // only the file name is reported, never the matching word
@@ -135,7 +136,7 @@ describe('src coupling', () => {
       ? 'the docs, manual tests, tests and e2e contain no app words'
       : 'no word list set: the app word check of the docs and tests is skipped',
     () => {
-      const escaped = forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const escaped = forbiddenWords.map(escapeRegExp);
       const forbidden = new RegExp(escaped.join('|'), 'i');
       const others = surroundings();
       expect(others.length).toBeGreaterThan(20); // the walk really found them

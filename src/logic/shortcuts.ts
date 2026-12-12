@@ -143,8 +143,8 @@ export function saveShortcuts(
 
 /**
  * A name made to fit a hub of `width` px: the font shrinks down to `minSize`, then the text is cut
- * with an ellipsis. The width is estimated by `textWidthEm` (CJK and emoji 1 em, wide capitals more,
- * the average letter 0.58 em); the cut falls on a character (grapheme) boundary, so a flag, a
+ * with an ellipsis. The width is estimated by `textWidthEm` (CJK 1.02 em, emoji 1.25, the ellipsis 1.02,
+ * wide capitals 0.78 and more, the average letter 0.58 em); the cut falls on a character (grapheme) boundary, so a flag, a
  * joined emoji or a letter with its marks is never cut in half and no joiner stands before the ellipsis.
  */
 export function fitLabel(

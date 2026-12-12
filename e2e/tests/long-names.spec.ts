@@ -1,5 +1,6 @@
 import { expect, test, touchDrag } from './fixtures.ts';
 import { EMOJI_NAMES, WIDE_NAMES } from '../harness/tree.ts';
+import { escapeRegExp } from '../../tests/escape-regexp.ts';
 
 // A page name that is one long unbreakable word (`longname=1`: page a1, "Apple" otherwise). It must
 // neither run out of its card or off the screen, nor turn the placeholder into a box that scrolls
@@ -83,7 +84,7 @@ test.describe('long page names', () => {
 
   test('a neighbour button with a long name stays on the screen', async ({ nav, page }) => {
     await nav.goto('noreal=1&longname=1&start=a/a2');
-    const button = page.getByRole('button', { name: new RegExp(LONG) });
+    const button = page.getByRole('button', { name: new RegExp(escapeRegExp(LONG)) });
     await expect(button).toBeVisible();
     const r = (await button.boundingBox())!;
     expect(r.x).toBeGreaterThanOrEqual(0);
@@ -100,7 +101,9 @@ test.describe('long page names', () => {
     }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await nav.goto(`noreal=1&${query}&start=a/a2`);
-      const button = page.getByRole('button', { name: new RegExp(`${side} page: ${LONG}`, 'i') });
+      const button = page.getByRole('button', {
+        name: new RegExp(`${side} page: ${escapeRegExp(LONG)}`, 'i'),
+      });
       await expect(button).toBeVisible();
       const m = await button.evaluate((el, which) => {
         const [first, last] = [el.firstElementChild!, el.lastElementChild!];
