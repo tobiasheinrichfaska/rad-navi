@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -19,16 +28,40 @@ function sourceFiles(dir: string): string[] {
     .filter((p) => !p.includes('node_modules') && !p.includes(`${join(root, 'e2e')}/.output`));
 }
 
+const OTHER_FILE = /\.(?:md|mjs|ya?ml|json|html|css)$/;
+/** Not walked without git: dependencies, build and test output (git would not list them either). */
+const NOT_WALKED = new Set(['node_modules', 'dist', '.git', 'test-results', 'playwright-report']);
+
+/** The same files a checkout without `.git` (an unpacked archive) has: a walk of the directory tree. */
+function walkOtherFiles(dir: string, from = dir): string[] {
+  return readdirSync(from, { withFileTypes: true }).flatMap((e) => {
+    const path = join(from, e.name);
+    const rel = relative(dir, path).split('\\').join('/');
+    if (e.isDirectory())
+      return NOT_WALKED.has(e.name) || rel === 'e2e/.output' ? [] : walkOtherFiles(dir, path);
+    return e.isFile() && OTHER_FILE.test(e.name) && rel !== 'package-lock.json' ? [path] : [];
+  });
+}
+
 /**
- * The tracked documentation, config and script files (git ls-files, without the lock file, which is
- * generated). There is no exception list: an emoji example that needs a joiner is written as `U+...`
- * code points, never as the raw sequence.
+ * The documentation, config and script files (without the lock file, which is generated): the files
+ * git tracks; without a `.git` directory, or when `git ls-files` fails (not installed, a repository
+ * owned by someone else), a walk of the tree instead, so an unpacked archive is guarded as well.
+ * There is no exception list: an emoji example that needs a joiner is written as `U+...` code points,
+ * never as the raw sequence.
  */
-function otherTrackedFiles(): string[] {
-  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-    .split('\0')
-    .filter((f) => /\.(?:md|mjs|ya?ml|json|html|css)$/.test(f) && f !== 'package-lock.json')
-    .map((f) => join(root, f));
+function otherFiles(dir: string = root): string[] {
+  if (existsSync(join(dir, '.git'))) {
+    try {
+      return execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
+        .split('\0')
+        .filter((f) => OTHER_FILE.test(f) && f !== 'package-lock.json')
+        .map((f) => join(dir, f));
+    } catch {
+      // fall through to the walk
+    }
+  }
+  return walkOtherFiles(dir);
 }
 
 /** Where `pattern` matches in `text`, as `file:line U+XXXX` (the character itself is never printed). */
@@ -58,12 +91,49 @@ describe('the source holds no invisible characters', () => {
     expect(all.flatMap((path) => findings(path, INVISIBLE))).toEqual([]);
   });
 
-  it('the tracked .md, .mjs, .yml, .json and .html files hold none either (no raw zero-width joiner in the notes)', () => {
-    const all = otherTrackedFiles();
+  it('the .md, .mjs, .yml, .json and .html files hold none either (no raw zero-width joiner in the notes)', () => {
+    const all = otherFiles();
     expect(all.length).toBeGreaterThan(15);
     expect(all.some((p) => p.endsWith('CLAUDE.md'))).toBe(true);
     expect(all.some((p) => p.endsWith('index.html'))).toBe(true);
     expect(all.flatMap((path) => findings(path, INVISIBLE))).toEqual([]);
+  });
+
+  it('without git (an unpacked archive) the same guard walks the tree and still catches a raw zero-width space', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rad-navi-chars-'));
+    try {
+      mkdirSync(join(dir, 'docs'));
+      mkdirSync(join(dir, 'node_modules/x'), { recursive: true });
+      mkdirSync(join(dir, 'e2e/.output'), { recursive: true });
+      writeFileSync(join(dir, 'README.md'), 'clean\n');
+      writeFileSync(join(dir, 'package-lock.json'), `{"a":"${String.fromCodePoint(0x200b)}"}`);
+      writeFileSync(join(dir, 'node_modules/x/bad.json'), `"${String.fromCodePoint(0x200b)}"`);
+      writeFileSync(join(dir, 'e2e/.output/bad.md'), String.fromCodePoint(0x200b));
+      expect(existsSync(join(dir, '.git'))).toBe(false);
+      expect(otherFiles(dir).map((p) => relative(dir, p))).toEqual(['README.md']);
+      expect(otherFiles(dir).flatMap((path) => findings(path, INVISIBLE))).toEqual([]);
+      // the character in a doc: red, with the file and line, never the character itself
+      writeFileSync(join(dir, 'docs/notes.md'), `fine\nbad ${String.fromCodePoint(0x200b)} here\n`);
+      const found = otherFiles(dir).flatMap((path) => findings(path, INVISIBLE));
+      expect(found).toHaveLength(1); // paths are shown relative to the repo root, here outside it
+      expect(found[0]?.split('\\').join('/')).toMatch(/\/docs\/notes\.md:2 U\+200B$/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a directory with a .git that is not a repository falls back to the walk too; the walk finds what git tracks', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rad-navi-chars-'));
+    try {
+      mkdirSync(join(dir, '.git')); // looks like a checkout, but `git ls-files` fails
+      writeFileSync(join(dir, 'a.md'), 'x\n');
+      expect(otherFiles(dir).map((p) => relative(dir, p))).toEqual(['a.md']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    // in this checkout the walk lists at least every file git tracks
+    const walked = new Set(walkOtherFiles(root));
+    for (const tracked of otherFiles()) expect(walked.has(tracked), tracked).toBe(true);
   });
 
   it('src/logic/text.ts also has no raw combining marks: every range boundary is an escape', () => {

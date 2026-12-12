@@ -15,7 +15,7 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
+Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) only for Git dependencies, so a tarball URL or a local `.tgz` of the repository has no `dist/`. npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
 
 ### Requirements
 
@@ -63,7 +63,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   goes through `canLeave` like any other request unless it has `force`. A page that has been open all
   along no longer fades in again at every show of the `<Activity>` (the fade-in plays once, when the
   page appears).
-- The page piece at the contact point is marked `aria-current="true"` for screen readers (nothing else
+- The page piece at the contact point (where the two wheels meet) is marked `aria-current="true"` for screen readers (nothing else
   changes in look or behaviour).
 - Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
   the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
@@ -242,7 +242,7 @@ export default App; // the Vite react-ts template imports `import App from './Ap
 ```
 
 `WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
-mount it as the app's top-level view, not inside a box of a given size. `pageFor` returns the real
+mount it as the app's top-level view, not inside a box of a given size. An ancestor with `transform`, `will-change: transform`, `contain: layout` or `paint`, `filter` or `perspective` becomes the containing block of a `position: fixed` element, so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
 page's name shows.
 
@@ -261,24 +261,29 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
 - `onOpenChange`, `pageFor` (also the page component it returns, while it renders) and `jumpTarget` run
   while React renders or in an effect: a throw removes the whole `WheelNav` tree. An error boundary of
   your app above `WheelNav` catches it. No history entry is left behind.
-- `onStep` and `onPage` run in the event handler of the gesture: the navigation goes on and the page
-  opens, but a throw in `onStep` skips the `onPage` that follows it in the same step, and the error
-  goes to the console / `window.onerror`.
+- `onStep` and `onPage` run where the step happens. In the event handler of a gesture (a swipe, Back,
+  the neighbour buttons, a tap with reduced motion) and in the animation frame that ends the opening
+  animation of a tap or of a `navigateTo` to a page of the ring shown, the navigation goes on and the
+  page opens, but a throw in `onStep` skips the `onPage` that follows it in the same step, and the
+  error goes to the console / `window.onerror`. From a `navigateTo` that replaces the open page or
+  changes the ring (in an effect) and from the start request on the first render (a mount
+  effect) they run in an effect: a throw removes the whole `WheelNav` tree, like one from `onOpenChange`.
 - `onShortcutsChange` runs after the shortcut is set and stored: the storage is written and the hub
   works, only the error reaches the console.
 - `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
   unhandled rejection is raised.
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
-with no shortcut and no jump target/extra action takes the page at the contact as its shortcut on the
-first tap. Drag it onto the other hub gear to point it to the page at the contact, onto the small idler gear to remove it. Pass
+with no shortcut and no old action (below) takes the page at the contact (the page piece where the
+two wheels meet) as its shortcut on the first tap. Drag it onto the other hub gear to point it to
+the page at the contact, onto the small idler gear (the gear of the train between the two hub gears,
+which is no hub) to remove it. Pass
 `shortcutsStorageKey="my-app-shortcuts"` and the package keeps them in localStorage (or take
-`shortcuts` / `onShortcutsChange` and store them yourself). A hub that has a jump target or extra
-action keeps doing that on a tap (assign by drag or Shift+Enter). A shortcut only resolves on the
+`shortcuts` / `onShortcutsChange` and store them yourself). A hub that has an old action keeps doing that on a tap (assign by drag or Shift+Enter). The lower hub has one when `extraAction` is given or the `jumpTarget` is a page of the level shown; the upper hub only when `jumpTarget` and `extraAction` are both given. A `jumpTarget` that is not on the level shown does not protect the hub (it assigns). A shortcut only resolves on the
 ring level that is shown: on another level (e.g. the inner ring of a container) a hub whose shortcut
 is not found assigns the page at the contact there on a tap and so silently replaces the stored shortcut
 of the other level (one stored page per hub, not per level; a drag onto a hub does the same). Known and
-kept as is; an app with nested trees can give the hub a `jumpTarget` or `extraAction`, so that a tap
+kept as is; an app with nested trees can give the lower hub an `extraAction` (or the upper hub a `jumpTarget` and an `extraAction`), so that a tap
 runs that instead of assigning.
 
 **Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, one
