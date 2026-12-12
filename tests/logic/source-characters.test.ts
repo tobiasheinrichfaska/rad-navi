@@ -64,6 +64,13 @@ describe('the source holds no invisible characters', () => {
       expect(`a${String.fromCodePoint(code)}b`.match(INVISIBLE), code.toString(16)).not.toBeNull();
     }
     expect('a\tb\r\n'.match(INVISIBLE)).toBeNull();
+  });
+
+  it('also finds unassigned, private-use, line and paragraph separator code points', () => {
+    // U+0378 and U+0530 are unassigned (Cn), U+E000 private use (Co), U+2028 Zl, U+2029 Zp
+    for (const code of [0x0378, 0x0530, 0xe000, 0x2028, 0x2029]) {
+      expect(`a${String.fromCodePoint(code)}b`.match(INVISIBLE), code.toString(16)).not.toBeNull();
+    }
     expect('é'.match(MARKS)).not.toBeNull();
   });
 });

@@ -134,8 +134,8 @@ describe('textWidthEm', () => {
     expect(textWidthEm('Apple')).toBe(2.82); // A 0.78, p p 0.58, l 0.30, e 0.58
   });
 
-  it('counts digits 0.68 and the digit one 0.57; other decimal digits as an average letter', () => {
-    // wave 58: Inter 0.674 to 0.676 (the digit one 0.431), Liberation Sans Bold 0.556 for all ten
+  it('counts digits 0.68 and the digit one 0.57; non-ASCII decimal digits (Arabic-Indic) as an average letter', () => {
+    // wave 58: Inter 0.58 to 0.68 (up to 0.676; 0 and 4 set the width; the digit one 0.431), Liberation Sans Bold 0.556 for all ten
     for (const ch of '023456789') expect(characterUnits(ch), ch).toBe(68);
     expect(characterUnits('1')).toBe(57);
     expect(textWidthEm('100')).toBeCloseTo(0.57 + 0.68 + 0.68, 10);
@@ -431,7 +431,7 @@ describe('wave 58: dashes, punctuation and digits', () => {
   it('counts the em dash and the horizontal bar 1.02 em, not the average letter', () => {
     expect(characterUnits('\u2014')).toBe(102);
     expect(characterUnits('\u2015')).toBe(102);
-    // the audit's name without spaces around the dashes: 5 dashes and 16 letters (I 0.30, r 0.41, w 0.85 ...)
+    // the audit's name without spaces around the dashes: 5 dashes and 15 letters (I 0.30, r 0.41, w 0.85 ...)
     expect(textWidthEm('Ich\u2014du\u2014er\u2014sie\u2014es\u2014wir')).toBe(12.89);
     // the dash is wider than a letter next to it: a name made of dashes and letters is longer than before
     expect(textWidthEm('a\u2014b\u2014c\u2014d\u2014e\u2014f\u2014g\u2014h')).toBe(11.6); // f is 0.40

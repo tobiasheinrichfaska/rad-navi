@@ -125,7 +125,7 @@ const LATIN_NARROW_CAPITAL = /^[EFJL]$/;
 /** Digraph letters Ǆ ǅ ǆ Ǉ ǈ ǉ Ǌ ǋ ǌ and Ǳ ǲ ǳ: Ǳ measured 1.37. */
 const DIGRAPH = /^[\u01C4-\u01CC\u01F1-\u01F3]$/;
 const DIGRAPH_UNITS = 140;
-/** ASCII digits: measured 0.67 (Inter 0.674 to 0.676, Liberation Sans Bold 0.556); wave 58: 68. */
+/** ASCII digits: Inter 0.58 to 0.68 (0 and 4 are the widest, 0.674 and 0.676, and set the width), Liberation Sans Bold 0.556; wave 58: 68. */
 const DIGIT_UNITS = 68;
 /** The `1`: Inter 0.431, Liberation Sans Bold 0.556 (wave 58: the estimate was 0.45, which ran 3.5 px per side over). */
 const DIGIT_ONE_UNITS = 57;
@@ -134,7 +134,7 @@ const DIGIT_ONE_UNITS = 57;
  * Measured per character in Chromium with Inter Bold and Liberation Sans Bold (wave 58; the larger of
  * the two plus a small reserve): `getComputedTextLength` at 100 px. Covers the whole of General
  * Punctuation (U+2010 to U+2027, U+2030 to U+205E), the Latin-1 punctuation and the ASCII operators;
- * what is not listed is at or below 0.58 in both fonts (`¡ § ¢ ¥ – ‐ ‑ " ' ‘ ’ “ ” „ ‹ › • ·` ...).
+ * what is not listed is at or below 0.58 in both fonts (`¡ ¥ – ‐ ‑ " ' ‘ ’ “ ” „ ‹ › • ·` ...).
  */
 const SYMBOL_GROUPS: ReadonlyArray<readonly [string, number]> = [
   ['\u2014\u2015', 102], // em dash, horizontal bar: 1.00 in both fonts (the average gave 0.58)
@@ -160,7 +160,7 @@ const SYMBOL_GROUPS: ReadonlyArray<readonly [string, number]> = [
   ['\u00AB\u00BB', 67], // guillemets: Inter 0.660
   ['\u2012', 66], // figure dash
   ['#$', 66], // Inter 0.649 and 0.655
-  ['\u2020\u2021\u00A2\u00A7^\u2056', 60], // dagger, double dagger, cent, section sign, caret, tricolon: 0.58 to 0.59
+  ['\u2020\u2021\u00A2\u00A7^\u2056', 60], // dagger, double dagger, cent, section sign, caret, three dot punctuation (U+2056): 0.58 to 0.59
   ['&', 73], // Liberation 0.722
   ['\u00A3', 65], // pound sign: Inter 0.639
   ['\u00A8\u00B5', 63], // diaeresis, micro sign
@@ -277,9 +277,9 @@ export const ELLIPSIS_UNITS = 102;
 /**
  * Estimated width of a text in em, deterministic and without a DOM: fullwidth and CJK 1.02; emoji,
  * flags, joined emoji and keycaps 1.25; `W` 1.05, `M` and `m` 0.9 and a few more wide letters; `i l j`
- * 0.3, `. , : ; ! | ' \`` 0.36, `I`, a space, `t f r ( ) [ ]` 0.3 to 0.41; Latin capitals 0.78; digits
- * 0.68 (`1` 0.57); `% @`, the em dash, the ellipsis and the trade mark sign about 1; the other wide punctuation and
- * operators (`+ = < > ~ & # $` and the euro sign, the guillemets ...) 0.62 to 0.9; Cyrillic, Greek, Armenian, Georgian,
+ * 0.3, `. , : ; ! | ' \`` 0.38, `I`, a space, `t f r ( ) [ ]` 0.3 to 0.41; Latin capitals 0.78 (not `E F J L` on their own); digits
+ * 0.68 (`1` 0.57); `% @`, the em dash, the ellipsis and the trade mark sign about 1; the other wide punctuation, operators
+ * and symbols (`+ = < > ~ & # $` and the euro sign, the guillemets ... up to per mille 1.4, numero sign 1.12, double question mark 1.13 and per ten thousand 1.8; the table `SYMBOL_GROUPS`) 0.60 to 1.8; Cyrillic, Greek, Armenian, Georgian,
  * Hebrew, Thai, the Indic scripts, Khmer and Mongolian by their own entries; zero-width characters 0;
  * everything else (Latin small letters) 0.58. A flag, a joined emoji, a keycap or a letter with marks
  * counts once. A table calibrated on two fonts (Inter and Liberation Sans Bold): see the Known
