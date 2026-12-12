@@ -155,7 +155,9 @@ export interface ExtraAction {
 
 /**
  * A request from the app to show a node (`WheelNavProps.navigateTo`). The same node again needs a
- * new `nonce`; the same `nonce` is never acted on twice.
+ * new `nonce`. A request acts when its `nonce` differs from the last one taken, so the same `nonce`
+ * twice in a row is acted on once; a `nonce` that comes back after others is a new request and runs
+ * like any other (also with `canLeave`).
  */
 export interface NavigateTo {
   /** Node id of a page (opens it), of an area (the wheel turns to it) or of a container (its ring opens). */

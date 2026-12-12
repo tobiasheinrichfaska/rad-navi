@@ -284,8 +284,8 @@ the UI: `loadLastNode` / `saveLastNode`.
 
 **Navigate from your code (optional, unreleased):** pass `navigateTo={{ node, nonce }}` to show a node from outside (a link, a
 notification, a search hit). `node` is a node id: a page opens, an area turns the wheel to it, a
-container opens its ring. A request acts once per `nonce`, so use a new one each time (a counter, or
-`Date.now()`), also for the same node again. An unknown or empty id is ignored. During an open/close
+container opens its ring. A request acts when its `nonce` differs from the last one taken, so use a new one each time (a counter, or
+`Date.now()`), also for the same node again; the same `nonce` twice in a row acts once, a `nonce` that comes back after others (A, B, A) is a new request and runs like any other (also through `canLeave`). An unknown or empty id is ignored. During an open/close
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
 one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself (told by its `nonce`, so a later request with another nonce is a new one, also when the first effects only run at the first show of a hidden `<Activity>`): it wins over `startNode` and
 the remembered page, and no other page is open or stored for a moment first. For a request on the first
