@@ -84,3 +84,27 @@ test.describe('nested container ring', () => {
     await expect(nav.piece('Apple')).toBeAttached();
   });
 });
+
+// Audit wave 58 (mutants of `areaNode = path[ringIndex + 1]?.node ?? here.node` in `WheelNav.tsx`, `+ 1`
+// as `- 1` or `+ 2`): the small wheel on an open page marks the field of the level the page came from
+// (the area, or the container) that holds the page, not the first one.
+test.describe('the small wheel on a page marks the field the page belongs to', () => {
+  const cases: ReadonlyArray<readonly [string, string, number, number]> = [
+    ['b/b3', 'Back to Test', 3, 1], // second of three areas
+    ['c/c2', 'Back to Test', 3, 2], // third of three areas
+    ['a/a2', 'Back to Test', 3, 0], // the first
+    ['box/x2', 'Back to Box', 3, 1], // inside the container's inner ring: the second of its three pages
+  ];
+  for (const [start, label, count, marked] of cases) {
+    test(`start=${start}: field ${marked + 1} of ${count} is marked`, async ({ nav, page }) => {
+      await nav.goto(`start=${start}`);
+      await nav.expectOpen(true);
+      const strokes = await page
+        .getByRole('button', { name: label })
+        .locator('path')
+        .evaluateAll((paths) => paths.map((p) => Number(p.getAttribute('stroke-width'))));
+      expect(strokes).toHaveLength(count);
+      expect(strokes.map((w, i) => (w === 6 ? i : -1)).filter((i) => i >= 0)).toEqual([marked]);
+    });
+  }
+});

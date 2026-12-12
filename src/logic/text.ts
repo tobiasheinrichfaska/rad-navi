@@ -65,7 +65,7 @@ const WIDE =
   /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7AF\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6]|[\u{20000}-\u{3FFFF}]/u;
 /**
  * Colour emoji, flags, ZWJ families, keycaps: 1.25 em (measured in Chromium with Noto Color Emoji: one
- * emoji, a flag, a family and a keycap are each 1.25 em, `1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣` is 7.5 em).
+ * emoji, a flag, a family and a keycap are each 1.25 em, six keycaps (a digit, U+FE0F, U+20E3 each) are 7.5 em).
  */
 const EMOJI_UNITS = 125;
 /** Marks that make a character an emoji picture: emoji presentation, a flag letter, VS16, keycap, a skin tone. */
@@ -74,27 +74,27 @@ const EMOJI_MARK =
 /** A symbol that is a text character unless it carries U+FE0F: its own width, measured (Chromium, bold sans). */
 const TEXT_SYMBOL: Readonly<Record<string, number>> = {
   '\u00A9': 92, // © measured 0.914
-  '\u00AE': 70, // ® 0.667
-  '\u2122': 70, // ™ 0.640
+  '\u00AE': 74, // ® Inter 0.665, Liberation Sans Bold 0.737 (wave 58; was 70)
+  '\u2122': 102, // ™ Inter 0.640, Liberation Sans Bold 1.000 (wave 58; was 70)
 };
 /** Characters that take no room: zero-width space/joiners, direction marks and controls, word joiner, BOM, tags. */
 const ZERO_WIDTH =
   /^[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]$/u;
 /** Narrow letters: `i j l` stay at 0.30. */
 const NARROW_LETTER = /^[ijl]$/;
-/** Narrow punctuation `. , : ; ! | ' \``: measured 0.32 to 0.36 (wave 57; the estimate used to be 0.30). */
+/** Narrow punctuation `. , : ; ! | ' \``: measured 0.32 to 0.37 (wave 57; the estimate used to be 0.30). */
 const NARROW_PUNCT = /^[.,:;!|'`]$/;
-const NARROW_PUNCT_UNITS = 36;
+const NARROW_PUNCT_UNITS = 38; // wave 58: Inter measures `|` 0.372 and the backquote 0.365 (was 36)
 /** Widths (hundredths of an em) of the wide Latin letters: M and W are far wider than the average. */
 const WIDE_LATIN: Readonly<Record<string, number>> = {
   W: 105,
   M: 90,
   m: 90,
   w: 85,
-  Æ: 105, // measured 1.01 (wave 57; was 90)
-  æ: 95, // measured 0.91
-  Œ: 105, // not measured, as Æ
-  œ: 95, // not measured, as æ
+  '\u00C6': 105, // measured 1.01 (wave 57; was 90)
+  '\u00E6': 95, // measured 0.91
+  '\u0152': 105, // not measured, as Æ
+  '\u0153': 95, // not measured, as æ
 };
 /**
  * Widths of the narrow characters that stay at or near the 0.30 of the narrow group, in hundredths of
@@ -123,34 +123,66 @@ const LATIN_CAPITAL_UNITS = 78;
 /** E F J L stay at the average when they stand alone (a capital with marks is as wide as the others). */
 const LATIN_NARROW_CAPITAL = /^[EFJL]$/;
 /** Digraph letters Ǆ ǅ ǆ Ǉ ǈ ǉ Ǌ ǋ ǌ and Ǳ ǲ ǳ: Ǳ measured 1.37. */
-const DIGRAPH = /^[Ǆ-ǌǱ-ǳ]$/;
+const DIGRAPH = /^[\u01C4-\u01CC\u01F1-\u01F3]$/;
 const DIGRAPH_UNITS = 140;
-/** ASCII digits: 0.62 to 0.67; the `1` is narrower (0.42). */
-const DIGIT_UNITS = 67;
-const DIGIT_ONE_UNITS = 45;
-/** Symbols that are wider than a letter (measured, rounded up). */
-const SYMBOLS: Readonly<Record<string, number>> = {
-  '%': 100,
-  '@': 100,
-  '‰': 140, // ‰
-  '№': 112, // №
-  '¼': 92, // ¼
-  '½': 92, // ½
-  '¾': 92, // ¾
-  '…': 95, // … (measured about 0.95)
-};
+/** ASCII digits: measured 0.67 (Inter 0.674 to 0.676, Liberation Sans Bold 0.556); wave 58: 68. */
+const DIGIT_UNITS = 68;
+/** The `1`: Inter 0.431, Liberation Sans Bold 0.556 (wave 58: the estimate was 0.45, which ran 3.5 px per side over). */
+const DIGIT_ONE_UNITS = 57;
+/**
+ * Symbols and punctuation that are wider than the average letter, by width (hundredths of an em).
+ * Measured per character in Chromium with Inter Bold and Liberation Sans Bold (wave 58; the larger of
+ * the two plus a small reserve): `getComputedTextLength` at 100 px. Covers the whole of General
+ * Punctuation (U+2010 to U+2027, U+2030 to U+205E), the Latin-1 punctuation and the ASCII operators;
+ * what is not listed is at or below 0.58 in both fonts (`¡ § ¢ ¥ – ‐ ‑ " ' ‘ ’ “ ” „ ‹ › • ·` ...).
+ */
+const SYMBOL_GROUPS: ReadonlyArray<readonly [string, number]> = [
+  ['\u2014\u2015', 102], // em dash, horizontal bar: 1.00 in both fonts (the average gave 0.58)
+  ['%@', 102], // Inter 1.016
+  ['\u2026', 102], // horizontal ellipsis: 1.002 (wave 57: 0.95)
+  ['\u2030', 140], // per mille
+  ['\u2031', 180], // per ten thousand: Inter 1.764
+  ['\u2116', 112], // numero sign
+  ['\u00BC\u00BD\u00BE', 92], // vulgar fractions
+  ['\u00A4', 77], // currency sign: Inter 0.762
+  ['\u2047', 113], // double question mark: Inter 1.119
+  ['\u2048', 91], // question exclamation mark
+  ['\u2057', 110], // quadruple prime
+  ['\u2058\u2059\u205C', 85], // four dot punctuation, five dot punctuation, dotted cross
+  ['\u203F\u2040\u2050\u2054', 86], // undertie, character tie, close up, inverted undertie
+  ['\u205B', 81], // four dot mark
+  ['\u2034\u2037', 83], // triple prime, reversed triple prime
+  ['\u2052', 83], // commercial minus sign
+  ['\u203B', 82], // reference mark
+  ['\u2042\u2053', 77], // asterism, swung dash
+  ['\u2055', 72], // flower punctuation mark
+  ['\u2025', 68], // two dot leader
+  ['\u00AB\u00BB', 67], // guillemets: Inter 0.660
+  ['\u2012', 66], // figure dash
+  ['#$', 66], // Inter 0.649 and 0.655
+  ['\u2020\u2021\u00A2\u00A7^\u2056', 60], // dagger, double dagger, cent, section sign, caret, tricolon: 0.58 to 0.59
+  ['&', 73], // Liberation 0.722
+  ['\u00A3', 65], // pound sign: Inter 0.639
+  ['\u00A8\u00B5', 63], // diaeresis, micro sign
+  ['?\u00BF\u00B6\u204B\u204C\u204D', 62], // question marks, pilcrow, reversed pilcrow, black leftwards/rightwards bullet
+  ['+<=>~\u00AC\u00B1\u00D7\u00F7\u2212', 69], // operators: Inter 0.679
+  ['\u20AC', 70], // euro sign: Inter 0.685
+];
+const SYMBOLS: Readonly<Record<string, number>> = Object.fromEntries(
+  SYMBOL_GROUPS.flatMap(([chars, units]) => [...chars].map((ch) => [ch, units] as const)),
+);
 const UPPER = /^\p{Lu}$/u;
 const LATIN = /^\p{Script=Latin}$/u;
 /** Not a capital (small letters, modifier letters ...): the small width of Cyrillic and Greek. */
 const NOT_UPPER = /^\P{Lu}$/u;
 const CYRILLIC = /^\p{Script=Cyrillic}$/u;
 /** Cyrillic capitals with a wide shape (Ж 1.03, Ш 0.98, Щ 1.00, Ю 1.03, Љ and Њ 1.12). */
-const CYRILLIC_WIDE_CAPITAL = /^[ЖШЩЮЉЊ]$/;
+const CYRILLIC_WIDE_CAPITAL = /^[\u0416\u0428\u0429\u042E\u0409\u040A]$/;
 const CYRILLIC_WIDE_CAPITAL_UNITS = 105;
 /** Ы measured 0.91 (the audit's table did not list it). */
 const CYRILLIC_YERU_UNITS = 95;
 /** Cyrillic small letters with a wide shape: ж ш щ ю ы м 0.80 to 0.87; ф, љ and њ are set with them. */
-const CYRILLIC_WIDE_SMALL = /^[жшщюымфљњ]$/;
+const CYRILLIC_WIDE_SMALL = /^[\u0436\u0448\u0449\u044E\u044B\u043C\u0444\u0459\u045A]$/;
 const CYRILLIC_WIDE_SMALL_UNITS = 88;
 const CYRILLIC_CAPITAL_UNITS = 76;
 const CYRILLIC_SMALL_UNITS = 66;
@@ -168,28 +200,28 @@ const GREEK_SMALL_UNITS = 65;
  * all (set as Telugu and Thai).
  */
 const SCRIPT_BLOCKS: ReadonlyArray<readonly [RegExp, number]> = [
-  [/^[԰-֏]$/, 77], // Armenian
-  [/^[Ⴀ-ჿᲐ-Ჿⴀ-⴯]$/, 77], // Georgian
-  [/^[ሀ-᎟ⶀ-⷟]$/, 72], // Ethiopic
-  [/^[฀-๿]$/, 64], // Thai
-  [/^[຀-໿]$/, 64], // Lao (not measured)
-  [/^[ऀ-ॿ]$/, 85], // Devanagari
-  [/^[ঀ-৿]$/, 88], // Bengali
-  [/^[਀-੿]$/, 92], // Gurmukhi
-  [/^[઀-૿]$/, 82], // Gujarati
-  [/^[଀-୿]$/, 85], // Oriya
-  [/^[஀-௿]$/, 112], // Tamil
-  [/^[ఀ-౿]$/, 105], // Telugu
-  [/^[ಀ-೿]$/, 105], // Kannada (not measured)
-  [/^[ഀ-ൿ]$/, 100], // Malayalam
-  [/^[඀-෿]$/, 85], // Sinhala
-  [/^[ក-៿᧠-᧿]$/, 160], // Khmer
-  [/^[က-႟]$/, 72], // Myanmar
-  [/^[᠀-᢯]$/, 105], // Mongolian
-  [/^[←-⇿]$/, 95], // arrows
-  [/^[■-◿]$/, 92], // geometric shapes
-  [/^[☀-⛿]$/, 105], // miscellaneous symbols
-  [/^[✀-➿]$/, 92], // dingbats
+  [/^[\u0530-\u058F]$/, 77], // Armenian
+  [/^[\u10A0-\u10FF\u1C90-\u1CBF\u2D00-\u2D2F]$/, 77], // Georgian
+  [/^[\u1200-\u139F\u2D80-\u2DDF]$/, 72], // Ethiopic
+  [/^[\u0E00-\u0E7F]$/, 64], // Thai
+  [/^[\u0E80-\u0EFF]$/, 64], // Lao (not measured)
+  [/^[\u0900-\u097F]$/, 85], // Devanagari
+  [/^[\u0980-\u09FF]$/, 88], // Bengali
+  [/^[\u0A00-\u0A7F]$/, 92], // Gurmukhi
+  [/^[\u0A80-\u0AFF]$/, 82], // Gujarati
+  [/^[\u0B00-\u0B7F]$/, 85], // Oriya
+  [/^[\u0B80-\u0BFF]$/, 112], // Tamil
+  [/^[\u0C00-\u0C7F]$/, 105], // Telugu
+  [/^[\u0C80-\u0CFF]$/, 105], // Kannada (not measured)
+  [/^[\u0D00-\u0D7F]$/, 100], // Malayalam
+  [/^[\u0D80-\u0DFF]$/, 85], // Sinhala
+  [/^[\u1780-\u17FF\u19E0-\u19FF]$/, 160], // Khmer
+  [/^[\u1000-\u109F]$/, 72], // Myanmar
+  [/^[\u1800-\u18AF]$/, 105], // Mongolian
+  [/^[\u2190-\u21FF]$/, 95], // arrows
+  [/^[\u25A0-\u25FF]$/, 92], // geometric shapes
+  [/^[\u2600-\u26FF]$/, 105], // miscellaneous symbols
+  [/^[\u2700-\u27BF]$/, 92], // dingbats
 ];
 /** The Hebrew block: measured 0.57 to 0.60 em per letter (a little above the average letter). */
 const HEBREW = /^[\u0590-\u05FF]$/;
@@ -239,17 +271,19 @@ export function characterUnits(character: string): number {
   return NORMAL;
 }
 
-/** Width of the ellipsis `…` (hundredths of an em): measured about 0.95, the same as the character in the table. */
-export const ELLIPSIS_UNITS = 95;
+/** Width of the ellipsis `…` (hundredths of an em): measured 1.00 in both fonts, the same as the character in the table (wave 58; was 95). */
+export const ELLIPSIS_UNITS = 102;
 
 /**
  * Estimated width of a text in em, deterministic and without a DOM: fullwidth and CJK 1.02; emoji,
  * flags, joined emoji and keycaps 1.25; `W` 1.05, `M` and `m` 0.9 and a few more wide letters; `i l j`
  * 0.3, `. , : ; ! | ' \`` 0.36, `I`, a space, `t f r ( ) [ ]` 0.3 to 0.41; Latin capitals 0.78; digits
- * 0.67 (`1` 0.45); `% @` 1; Cyrillic, Greek, Armenian, Georgian, Hebrew, Thai, the Indic scripts, Khmer
- * and Mongolian by their own entries; zero-width characters 0; everything else (Latin small letters)
- * 0.58. A flag, a joined emoji, a keycap or a letter with marks counts once. A table calibrated on one
- * font: see the Known Limitations in CLAUDE.md (wave 57).
+ * 0.68 (`1` 0.57); `% @`, the em dash, the ellipsis and the trade mark sign about 1; the other wide punctuation and
+ * operators (`+ = < > ~ & # $` and the euro sign, the guillemets ...) 0.62 to 0.9; Cyrillic, Greek, Armenian, Georgian,
+ * Hebrew, Thai, the Indic scripts, Khmer and Mongolian by their own entries; zero-width characters 0;
+ * everything else (Latin small letters) 0.58. A flag, a joined emoji, a keycap or a letter with marks
+ * counts once. A table calibrated on two fonts (Inter and Liberation Sans Bold): see the Known
+ * Limitations in CLAUDE.md (waves 57 and 58).
  */
 export function textWidthEm(text: string): number {
   let units = 0;

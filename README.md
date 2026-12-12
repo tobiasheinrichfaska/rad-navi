@@ -166,10 +166,13 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
 - The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
   set back or jumps no longer makes an old key look recent.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
-  count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter,
-  `i`, `l`, `t`, `f`, `r` and punctuation less, zero-width characters nothing
-  (before, every character was 0.58 em wide, so such names ran out of their piece). `fitLabel` cuts a
-  hub label between characters, never inside a flag, a joined emoji or a letter with its marks.
+  count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter, Latin
+  capitals 0.78, digits 0.68 (`1` 0.57), `%` and `@` about 1, the dashes (em dash and horizontal bar 1.02)
+  and the ellipsis 1.02, wide symbols and operators (`+ = & # $` ...) 0.6 to 0.9, Cyrillic, Greek, Indic
+  scripts, Khmer and Mongolian by their own widths, `i`, `l`, `t`, `f`, `r` and narrow punctuation
+  less, zero-width characters nothing (before, every character was 0.58 em wide, so such names ran
+  out of their piece). `fitLabel` cuts a hub label between characters, never inside a flag, a joined
+  emoji or a letter with its marks.
 - `areaColor(index, count?)` takes the number of areas as an optional second argument: with 10, 19,
   28 ... areas the last one no longer has the colour of the first, which it touches where the ring
   closes: it takes a green that is clearly apart from both neighbours (`colorOf` passes it; every
@@ -459,6 +462,13 @@ export function Navigation() {
   the show, e.g. a router that normalises the url of the entry it landed on with `replaceState`, or an
   app that pushes after the Back and goes back again (the page's entry is cut off): the entry is not
   put back and the next Back or Esc can leave the app.
+- **Name width is an estimate, calibrated on two fonts.** The table behind the font size of a name and
+  of a hub label was measured with Inter Bold and Liberation Sans Bold (Arial metrics); in both the
+  names stay inside their piece. DejaVu Sans Bold, which is what `system-ui` resolves to on some Linux
+  systems (the GitHub Ubuntu runner among them), is wider: there a name can run over its piece by up
+  to about 9 px per side. Measuring the text in the browser is the robust fix and a candidate for a
+  later version. Scripts that were only measured with a fallback font (Indic scripts, Khmer,
+  Mongolian) have generous values.
 - **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the page's
   history entry (one state, one `popstate` handling each): not supported.
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring

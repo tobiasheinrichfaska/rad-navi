@@ -432,7 +432,7 @@ describe('friction wheels', () => {
   });
 
   it('a name written along a ray fits into the ring for many ring sizes and name lengths', () => {
-    // Glyph widths come from the shared estimate (`textWidthEm`: CJK and emoji 1 em, M and W wide,
+    // Glyph widths come from the shared estimate (`textWidthEm`: CJK 1.02 em, emoji 1.25, M 0.9, W 1.05,
     // the average letter 0.58 em); the size itself always comes from fontSizeForRay.
     const margin = 12; // the ray keeps this much free
     for (const length of [24, 40, 60, 96, 138, 150, 220, 400]) {

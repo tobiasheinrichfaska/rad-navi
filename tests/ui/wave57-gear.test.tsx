@@ -8,6 +8,7 @@ import { fitLabel } from '../../src/logic/shortcuts.ts';
 import { textWidthEm } from '../../src/logic/text.ts';
 import { gearPath } from '../../src/logic/wheel.ts';
 import { GearsBehind, HubCopy, HubGears } from '../../src/ui/GearTrain.tsx';
+import { escapeRegExp } from '../escape-regexp.ts';
 
 const colors = { light: '#111111', middle: '#222222', dark: '#333333', mist: '#444444' };
 const train = gearTrain({ x: 200, y: 600 }, { x: 200, y: 200 });
@@ -40,7 +41,9 @@ describe('wave 57: the gear train drawing', () => {
     train.gears.forEach((gear, i) => {
       if (gear.name !== 'bottom' && gear.name !== 'top') return;
       const degrees = ((angles[i] ?? 0) * 180) / Math.PI;
-      const m = new RegExp(`data-gear="${gear.name}"[^]*?rotate\\(([-\\d.e]+)\\)`).exec(html);
+      const m = new RegExp(
+        `data-gear="${escapeRegExp(gear.name)}"[^]*?rotate\\(([-\\d.e]+)\\)`,
+      ).exec(html);
       expect(Number(m?.[1]), gear.name).toBeCloseTo(degrees, 6);
     });
     // the lower hub gear turns with the wheel: 0.7 rad

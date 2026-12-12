@@ -9,6 +9,7 @@ import { FADED, GearsBehind, HubGears } from '../../src/ui/GearTrain.tsx';
 import { gearTrain } from '../../src/logic/gears.ts';
 import { areaNode } from '../../src/logic/tree.ts';
 import { smallTree } from '../logic/fixtures.ts';
+import { escapeRegExp } from '../escape-regexp.ts';
 
 const render = (props: Partial<Parameters<typeof WheelNav>[0]>) =>
   renderToString(
@@ -86,7 +87,7 @@ describe('wave 54: the gears', () => {
   const hubs = (faded?: 'top' | 'bottom') =>
     renderToString(createElement(HubGears, { train, bottom: 0, colors, opacity: 1, faded }));
   const gearTag = (html: string, name: string) =>
-    new RegExp(`<g data-gear="${name}"[^>]*>`).exec(html)?.[0] ?? '';
+    new RegExp(`<g data-gear="${escapeRegExp(name)}"[^>]*>`).exec(html)?.[0] ?? '';
 
   // mutants: `gear.name === faded ? FADED : 1` with `===` as `!==`, or FADED for both
   it('only the carried hub gear is see-through', () => {

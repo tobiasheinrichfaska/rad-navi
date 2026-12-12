@@ -101,14 +101,14 @@ describe('rayTextRotation: the turn-round threshold and the wrap at 180 degrees'
 });
 
 describe('fitLabel: the cut', () => {
-  it('cuts to the letters that fit before the ellipsis (0.95 em), at the smallest size', () => {
-    // budget = 24 / 8 * 100 = 300: the ellipsis 95 and three letters of 58 make 269, a fourth 327
+  it('cuts to the letters that fit before the ellipsis (1.02 em), at the smallest size', () => {
+    // budget = 24 / 8 * 100 = 300: the ellipsis 102 and three letters of 58 make 276, a fourth 334
     expect(fitLabel('abcdeghnop', 24, 14)).toEqual({ text: 'abc…', size: 8 });
-    // budget 250: 95 + 2 * 58 = 211 fits, a third letter (269) does not
+    // budget 250: 102 + 2 * 58 = 218 fits, a third letter (276) does not
     expect(fitLabel('abcdeghnop', 20, 14)).toEqual({ text: 'ab…', size: 8 });
-    // the exact edge: 211 units at size 8 are 16.88 px
-    expect(fitLabel('abcdeghnop', 16.88, 14)).toEqual({ text: 'ab…', size: 8 });
-    expect(fitLabel('abcdeghnop', 16.87, 14)).toEqual({ text: 'a…', size: 8 });
+    // the exact edge: 218 units at size 8 are 17.44 px
+    expect(fitLabel('abcdeghnop', 17.44, 14)).toEqual({ text: 'ab…', size: 8 });
+    expect(fitLabel('abcdeghnop', 17.43, 14)).toEqual({ text: 'a…', size: 8 });
   });
 
   it('keeps one letter however little room there is', () => {

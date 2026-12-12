@@ -351,3 +351,61 @@ test.describe('keyboardArrows: where a key comes from', () => {
     await nav.expectCurrent('Avocado');
   });
 });
+
+// Audit wave 58 (mutants of `performKey` in `WheelNav.tsx`, `false` as `true`): a key that did nothing
+// is not cancelled. A swallowed key would stop the browser's own use of it (page scroll on an arrow).
+test.describe('a key that does nothing is not cancelled (defaultPrevented)', () => {
+  /** Sends the key to the body and says whether the package cancelled it. */
+  async function cancelled(page: import('@playwright/test').Page, key: string): Promise<boolean> {
+    return page.evaluate((k) => {
+      const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, key);
+  }
+
+  test('Esc on the top wheel (no level above) is left to the browser', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await nav.settled();
+    expect(await cancelled(page, 'Escape')).toBe(false);
+  });
+
+  test('on an open page only Left and Right are ours, and only toward an existing neighbour', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=a/a1'); // the first page of the first area
+    await nav.expectOpen(true);
+    expect(await cancelled(page, 'ArrowUp')).toBe(false);
+    expect(await cancelled(page, 'ArrowDown')).toBe(false);
+    expect(await cancelled(page, 'ArrowLeft')).toBe(false); // no page before it
+    expect(await cancelled(page, 'ArrowRight')).toBe(true); // the page after it
+  });
+
+  test('one page alone: no arrow is cancelled', async ({ nav, page }) => {
+    await nav.goto('keys=1&tiny=one');
+    await nav.settled();
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])
+      expect(await cancelled(page, key), key).toBe(false);
+  });
+
+  test('two pages in one area: Left and Right are ours, Up and Down (no other area) are not', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&tiny=pages');
+    await nav.settled();
+    expect(await cancelled(page, 'ArrowDown')).toBe(false);
+    expect(await cancelled(page, 'ArrowUp')).toBe(false);
+    expect(await cancelled(page, 'ArrowRight')).toBe(true);
+  });
+
+  test('two areas with one page each: Down goes to the other area and is cancelled', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&tiny=areas');
+    await nav.settled();
+    expect(await cancelled(page, 'ArrowDown')).toBe(true);
+  });
+});

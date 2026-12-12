@@ -19,7 +19,10 @@ const note = (line: string) => {
 // names run over: see "Known Limitations" in CLAUDE.md. Tamil, Devanagari, Khmer and Mongolian are
 // drawn with whatever fallback font the machine has; when the machine has none (tofu boxes) the
 // measurement is meaningless, and the test still holds because the estimate is the generous one.
-const TOLERANCE = 2; // px per side
+// Measured with Inter and with Liberation Sans Bold the overshoot is 0 px everywhere (the walk goes in
+// steps of 0.25 px); 0.5 px per side is the room for the rounding of the browser's text layout. Before
+// wave 58 the same method measured 3.5 to 9.25 px for the names this table was too tight for.
+const TOLERANCE = 0.5; // px per side
 
 const GROUPS: ReadonlyArray<readonly string[]> = [
   [
@@ -34,6 +37,26 @@ const GROUPS: ReadonlyArray<readonly string[]> = [
   // longer runs, so that the font has to shrink at both sizes
   ['QUOKKAQUOKKAQUOKKA', 'ÄÖÜÄÖÜÄÖÜÄÖÜÄÖÜ', 'ЖЮШЖЮШЖЮШЖЮШЖЮШЖЮШ', '@@@@@@@@@@@@@@@@'],
   ['★☆★☆★☆★☆★☆★☆', 'ǱǱǱǱǱǱǱǱǱǱ', '4444 5555 6666 7777 8888', 'Ünïcödé Ñamé Ĉrazy Ćity'],
+  // wave 58: dashes without spaces around them (the em dash is 1.00 em in both fonts), the digit one
+  // (0.43 in Inter, 0.56 in Liberation Sans Bold), the ellipsis
+  [
+    'Ich\u2014du\u2014er\u2014sie\u2014es\u2014wir',
+    'a\u2014b\u2014c\u2014d\u2014e\u2014f\u2014g\u2014h',
+    'a\u2015b\u2015c\u2015d\u2015e\u2015f\u2015g',
+    '1111 1111 1111 1111 1111',
+  ],
+  [
+    '\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026\u2026',
+    '\u2122\u2122\u2122\u2122\u2122\u2122\u2122\u2122\u2122\u2122',
+    '\u00AB\u00BB\u00AB\u00BB\u00AB\u00BB\u00AB\u00BB\u00AB\u00BB',
+    '+=<>~+=<>~+=<>~+=<>',
+  ],
+  [
+    '&&&&&&&&&&&&&&',
+    '\u20AC\u20AC\u20AC\u20AC\u20AC\u20AC\u20AC\u20AC\u20AC',
+    '#$#$#$#$#$#$#$#$',
+    '\u2031\u2031\u2031\u2031\u2031\u2031',
+  ],
 ];
 
 interface Over {
@@ -137,6 +160,7 @@ for (const font of FONTS)
     const group = HUB_NAMES.slice(from, from + 4);
     group.forEach((name, i) => {
       test(`the lower hub fits the shortcut name ${name} in ${font}`, async ({ nav, page }) => {
+        test.skip(!(await hasFont(page, font)), `${font} is not installed on this machine`);
         await nav.goto(`font=${font}&names=${encodeURIComponent(group.join('|'))}`);
         const w = await nav.geometry();
         await page.mouse.move(w.midX - 100, w.contactY - 100);
@@ -170,3 +194,15 @@ for (const font of FONTS)
       });
     });
   }
+
+// A machine that has neither font would skip every width test and report green. At least one of the
+// fonts must be there, so that the tests above measure something.
+test('at least one of the calibrated fonts is installed, so the width tests measure something', async ({
+  page,
+}) => {
+  const present: string[] = [];
+  for (const font of FONTS) if (await hasFont(page, font)) present.push(font);
+  expect(present, `none of ${FONTS.join(', ')} is installed: no width was measured`).not.toEqual(
+    [],
+  );
+});
