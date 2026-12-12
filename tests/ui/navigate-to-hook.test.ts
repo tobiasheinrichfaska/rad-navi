@@ -84,13 +84,32 @@ describe('useNavigateTo', () => {
     expect(t.run.mock.calls).toEqual([['a', true, false]]);
   });
 
-  it('an unknown id uses up its nonce: the same nonce with a known node is not a request', () => {
+  // Wave 66: the nonce is taken before the isKnown check, so A (1), B unknown (2), A (1) is a new request
+  it('an unknown id uses up its nonce: A, B unknown, A again is a new request', () => {
     const t = setup((id) => id !== 'zzz');
-    t.set({ node: 'zzz', nonce: 1 });
     t.set({ node: 'a', nonce: 1 });
-    expect(t.run).not.toHaveBeenCalled();
-    t.set({ node: 'a', nonce: 2 });
+    t.set({ node: 'zzz', nonce: 2 });
+    t.set({ node: 'a', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([
+      ['a', true, false],
+      ['a', false, false],
+    ]);
+  });
+
+  it('A on the first render waiting, B unknown, A again: the last A is a new request, not initial', () => {
+    const t = setup((id) => id !== 'zzz');
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'zzz', nonce: 2 }, true);
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'a', nonce: 1 }, false);
     expect(t.run.mock.calls).toEqual([['a', false, false]]);
+  });
+
+  it('an unknown id with the nonce of the last request is no request either', () => {
+    const t = setup((id) => id !== 'zzz');
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'zzz', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
   });
 
   it('without a request nothing runs', () => {

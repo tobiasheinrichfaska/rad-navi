@@ -45,7 +45,7 @@ export const EMOJI_NAMES: Readonly<Record<string, string>> = {
 };
 /**
  * `?names=A|B|C|D`: the four pages of area a get exactly these names (split at `|`; fewer names leave
- * the rest as they are). For the width measurements in `long-names.spec.ts` (wave 57).
+ * the rest as they are). For the width measurements in `name-width.spec.ts` (wave 57).
  */
 const ownNames = params?.get('names')?.split('|') ?? [];
 const wideValue = params?.get('widenames');
