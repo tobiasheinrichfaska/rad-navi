@@ -377,7 +377,9 @@ describe('createLeaveGate', () => {
     expect(gate.pending).toBe(false);
   });
 
-  it('a parked "yes" is applied once even if the answer is repeated while hidden', async () => {
+  // Wave 63: the title said "parked", but this thenable answers inside `request`, while the gate is
+  // still connected: the first yes is applied at once and only the repeat comes while hidden
+  it('a repeated answer while hidden is ignored (the first one was applied at once)', async () => {
     const gate = createLeaveGate();
     const disconnect = gate.connect();
     const go = vi.fn();
@@ -389,10 +391,37 @@ describe('createLeaveGate', () => {
       },
     };
     gate.request((() => twice) as unknown as CanLeave, change, go);
+    expect(go).toHaveBeenCalledTimes(1);
     disconnect();
     again(true);
     gate.connect();
     expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  // mutant (leave.ts, `if (settled) return;` removed): the second yes of a thenable replaces nothing
+  // and the parked one would run twice
+  it('a "yes" parked while hidden is applied once even if the answer is repeated', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const go = vi.fn();
+    let answer: (v: unknown) => void = () => undefined;
+    const late = {
+      then(onYes: (v: unknown) => void) {
+        answer = onYes; // answers later, not inside `request`
+      },
+    };
+    gate.request((() => late) as unknown as CanLeave, change, go);
+    disconnect(); // hidden
+    answer(true); // the first yes: parked, nothing runs while hidden
+    answer(true); // the repeat: ignored
+    expect(go).not.toHaveBeenCalled();
+    gate.connect(); // shown: the parked yes is applied
+    expect(go).toHaveBeenCalledTimes(1);
+    answer(true); // a repeat after the show: ignored too
+    disconnect();
+    gate.connect();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(gate.pending).toBe(false);
   });
 
   // Wave 62: replaces the wave-60 test "an old answer after unmount and remount does not release a
@@ -412,9 +441,8 @@ describe('createLeaveGate', () => {
     expect(gate.request(() => fresh.promise, { from: 'c', to: null }, goFresh)).toBe('waiting');
     old.resolve(true); // the old answer, a "yes", frees and starts nothing
     await flush();
-    expect(gate.pending).toBe(true);
-    expect(goOld).not.toHaveBeenCalled();
     expect(gate.pending).toBe(true); // the newer request is still awaited
+    expect(goOld).not.toHaveBeenCalled();
     expect(gate.request(() => true, change, vi.fn())).toBe('dropped');
     fresh.resolve(true);
     await flush();

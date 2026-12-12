@@ -23,6 +23,8 @@
 //   tiny=pages|areas|one  the smallest trees: one area with two pages, two areas with one page each, one page
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
+//   hidden0=1         with activity=1: the Activity is hidden from the first render (wave 63: WheelNav is mounted hidden,
+//                     its effects run at the first show)
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 //   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
 //                     it returns without a render, undefined = no target); extra=1 an extraAction
@@ -215,6 +217,8 @@ declare global {
     __leaveCalls: string[];
     /** The label the asked `canLeave` function closed over, per question (wave 62: which render's function was called). */
     __leaveLabels: string[];
+    /** The `leaveLabel` of the last commit of App (wave 63: a test waits until WheelNav has the new canLeave). */
+    __leaveRendered: string;
     /** Unmounts the app (the root is gone, the page stays). */
     __unmount: () => void;
     /** `activity=1`: how often the effects of a probe inside the Activity were cleaned up (hides, StrictMode). */
@@ -227,6 +231,7 @@ declare global {
 }
 window.__leaveCalls = [];
 window.__leaveLabels = [];
+window.__leaveRendered = '';
 window.__storeWrites = 0;
 window.__leaveAnswers = 0;
 window.__activityCleanups = 0;
@@ -249,8 +254,12 @@ function App() {
   const [badges, setBadges] = useState<Record<string, string>>(
     q.get('badge') ? { 'a/a2': '7', 'a/a4': '12345', b: '3' } : {},
   );
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(!!q.get('hidden0'));
   const [leaveLabel, setLeaveLabel] = useState('first');
+  // an effect of App runs after the effects of WheelNav (a child) in the same commit: by then it has the new canLeave
+  useEffect(() => {
+    window.__leaveRendered = leaveLabel;
+  }, [leaveLabel]);
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)

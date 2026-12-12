@@ -145,7 +145,12 @@ export function Frame({
 export function FadeIn({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  // Once per appearance: `<Activity>` sets every effect up again at a show (StrictMode does too), and
+  // the page that was open all along must not fade in again. Like `toldOpen` and `announced` in WheelNav.
+  const played = useRef(false);
   useEffect(() => {
+    if (played.current) return;
+    played.current = true;
     if (reducedMotion) return;
     // `animate` is missing in some environments (test DOMs such as jsdom/happy-dom): then the page just appears
     ref.current?.animate?.(

@@ -1,7 +1,7 @@
 // WheelNav inside `<Activity mode="hidden">` (React 19.2): hiding cleans every effect up, showing sets
 // them up again, the state stays. A transition or a glide that was running at the hide must not stay
 // open for good (the wheel would be locked); the history entry side is in back-gesture.spec.ts.
-import { expect, test, type Nav } from './fixtures.ts';
+import { expect, ORIGIN, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 /** `OPEN_MS` of `WheelNav.tsx`; `MARGIN`: how much earlier than its end the hide must land. */
@@ -190,5 +190,126 @@ test.describe('<Activity> hide and show: onOpenChange', () => {
     await setHidden(page, false);
     await nav.settled();
     expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual(['open:null']);
+  });
+});
+
+/** Loads the harness with the wheel hidden: `nav.goto` waits for the (not visible) frame, so not that one. */
+async function gotoHidden(page: Page, query: string): Promise<void> {
+  await page.goto(`${ORIGIN}/?${query}`);
+  await page.waitForFunction(() => typeof window.__app !== 'undefined');
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(0)))); // the mount is committed
+}
+
+// Wave 63: WheelNav mounted inside an <Activity> that is hidden from the first render. Its effects run at
+// the first show only; the request of the first render was applied as the start, a later one is a new request.
+for (const strict of ['', '&strict=1']) {
+  test.describe(`<Activity> hidden from the first render${strict ? ' (StrictMode)' : ''}`, () => {
+    test('a later navigateTo (new nonce) is carried out at the show, not dropped as the first request', async ({
+      nav,
+      page,
+    }) => {
+      await gotoHidden(page, `activity=1&hidden0=1&nav=a/a4${strict}`);
+      await nav.quiet(5);
+      await page.evaluate(() => window.__app.navigate('a/a3')); // nonce 2, still hidden
+      await nav.quiet(5);
+      await setHidden(page, false);
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Avocado');
+      // the request of the first render is not carried out twice (applied as the start), a3 is the end result
+      expect((await nav.log).filter((l) => l.startsWith('open:'))).not.toContain('open:null');
+      expect(await nav.log).toContain('open:a/a3');
+      await nav.quiet(10);
+      await expect(nav.sheet).toContainText('Page Avocado');
+      // each page was told once: the first render's request is not applied again at the show
+      const log = await nav.log;
+      expect(log.filter((l) => l === 'page:a4')).toHaveLength(1);
+      expect(log.filter((l) => l === 'page:a3')).toHaveLength(1);
+    });
+
+    test('a later navigateTo at the show asks canLeave about the page the first request opened', async ({
+      nav,
+      page,
+    }) => {
+      await gotoHidden(page, `activity=1&hidden0=1&leave=1&nav=a/a4${strict}`);
+      await nav.app('setLeave', 'no');
+      await page.evaluate(() => window.__app.navigate('a/a3'));
+      await setHidden(page, false);
+      await expect.poll(() => nav.leaveCalls).toEqual(['a/a4>a/a3']);
+      await nav.quiet(10);
+      await expect(nav.sheet).toContainText('Page Almond'); // the app said no
+    });
+
+    test('control: only the request of the first render, then show: that page, once', async ({
+      nav,
+      page,
+    }) => {
+      await gotoHidden(page, `activity=1&hidden0=1&nav=a/a4${strict}`);
+      await setHidden(page, false);
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Almond');
+      await nav.quiet(5);
+      expect((await nav.log).filter((l) => l === 'page:a4')).toHaveLength(1);
+    });
+
+    test('control: no request on the first render, a later one at the show is carried out', async ({
+      nav,
+      page,
+    }) => {
+      await gotoHidden(page, `activity=1&hidden0=1&start=a/a2${strict}`);
+      await page.evaluate(() => window.__app.navigate('a/a3'));
+      await setHidden(page, false);
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Avocado');
+    });
+  });
+}
+
+// Wave 63: `FadeIn` (the page's fade-in) ran again at every show of the <Activity>: React sets all effects up
+// again, so the page that had been open all along faded in once more.
+test.describe('<Activity> hide and show: the page does not fade in again', () => {
+  /** Counts the calls of `Element.prototype.animate` in `window.__animateCalls`. */
+  const spyOnAnimate = (page: Page) =>
+    page.addInitScript(() => {
+      const w = window as unknown as { __animateCalls: number };
+      w.__animateCalls = 0;
+      const original = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<typeof original>) {
+        w.__animateCalls++;
+        return original.apply(this, args);
+      };
+    });
+  const animateCalls = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __animateCalls: number }).__animateCalls);
+
+  test('an open page fades in once, not again after a hide and show', async ({ nav, page }) => {
+    await spyOnAnimate(page);
+    await nav.goto('activity=1&start=a/a2');
+    await nav.expectOpen(true);
+    const before = await animateCalls(page);
+    expect(before, 'the page faded in when it appeared').toBeGreaterThanOrEqual(1);
+    await setHidden(page, true);
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await nav.quiet(5);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    expect(await animateCalls(page)).toBe(before);
+  });
+
+  test('a page that opens after a show still fades in', async ({ nav, page }) => {
+    await spyOnAnimate(page);
+    await nav.goto('activity=1&keys=1&start=a/a2');
+    await nav.expectOpen(true);
+    await setHidden(page, true);
+    await nav.quiet(5);
+    await setHidden(page, false);
+    await nav.quiet(5);
+    await nav.entryReady(); // the back-gesture hook and the keys listen again before Esc
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    const before = await animateCalls(page);
+    await nav.settled();
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    expect(await animateCalls(page)).toBeGreaterThan(before);
   });
 });
