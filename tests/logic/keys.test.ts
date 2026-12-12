@@ -467,6 +467,18 @@ describe('popoverOpenFor: shadow-root chain and composed path', () => {
     }
   });
 
+  it('a target without getRootNode, or whose getRootNode gives no object, ends the walk without throwing', () => {
+    // (wave 69) `typeof root !== 'object' || root === null` mutated to `&&` threw on `undefined.host`
+    expect(
+      keyboardAction(
+        { key: 'Escape', defaultPrevented: false, target: { closest: () => null } },
+        { escape: true, arrows: false, inScope: true, view: 'page' },
+      ),
+    ).toBe('back');
+    for (const root of [undefined, null, 5, 'x'])
+      expect(escape({ closest: () => null, getRootNode: () => root })).toBe('back');
+  });
+
   it('only objects with nodeType 11 on the composed path count as shadow roots', () => {
     const open = { querySelector: (s: string) => (s === OPEN_ESC_POPOVER ? {} : null) };
     const target = { closest: () => null };

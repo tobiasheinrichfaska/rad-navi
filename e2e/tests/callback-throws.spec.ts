@@ -1,7 +1,7 @@
 // What a throwing app callback does to the wheel (wave 68; the README says it in the paragraph on
 // callbacks). The harness callbacks throw from the moment the test sets `window.__throw`.
 import type { Page } from '@playwright/test';
-import { expect, test, type Nav } from './fixtures.ts';
+import { expect, ORIGIN, test, type Nav } from './fixtures.ts';
 
 /** The page error of a callback that threw on purpose (and, in the development build, React's own warning). */
 function thrown(nav: Nav, what: string, reactWarning: boolean) {
@@ -102,6 +102,51 @@ test.describe('throwing app callbacks', () => {
     expect(log).toContain('open:a/a3');
     await page.goBack();
     await nav.expectOpen(false);
+  });
+
+  // Wave 69: where `onStep`/`onPage` run depends on what asks for the step. In the event handler of a
+  // gesture (above) the navigation goes on; from `navigateTo` that changes the ring (an effect) or from
+  // the start request (a mount effect) a throw removes the whole tree like one from `onOpenChange`;
+  // at the end of an open animation (the frame loop) the navigation goes on.
+  for (const callback of ['onStep', 'onPage'] as const) {
+    test(`${callback} from a navigateTo that replaces the open page (it runs in an effect): the whole tree is gone`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('throw=1&start=a/a2');
+      await throwFrom(page, callback);
+      await page.evaluate(() => window.__app.navigate('b/b1'));
+      await expect(nav.frame).toHaveCount(0);
+      expect(told(await nav.log, callback)).toBe(true);
+      thrown(nav, callback, true);
+    });
+
+    test(`${callback} from the start request (a mount effect): the whole tree is gone`, async ({
+      nav,
+      page,
+    }) => {
+      await page.addInitScript((name) => {
+        window.__throw = { [name]: true };
+      }, callback);
+      await page.goto(`${ORIGIN}/?throw=1&nav=a/a4`);
+      await expect(nav.frame).toHaveCount(0);
+      expect(told(await nav.log, callback)).toBe(true);
+      thrown(nav, callback, true);
+    });
+  }
+
+  test('onStep at the end of an open animation (a navigateTo to a page of the ring shown): the navigation goes on', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('throw=1');
+    await throwFrom(page, 'onStep');
+    await page.evaluate(() => window.__app.navigate('a/a3'));
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(told(await nav.log, 'onStep')).toBe(true);
+    thrown(nav, 'onStep', false);
+    expect(await nav.log).toContain('open:a/a3');
   });
 
   test('onShortcutsChange: the storage is written and the hub works', async ({ nav, page }) => {

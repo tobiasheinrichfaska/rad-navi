@@ -193,11 +193,18 @@ test.describe('<Activity> hide and show: onOpenChange', () => {
   });
 });
 
-/** Loads the harness with the wheel hidden: `nav.goto` waits for the (not visible) frame, so not that one. */
+/**
+ * Loads the harness with the wheel hidden: `nav.goto` waits for the (not visible) frame, so not that one.
+ * The content of an Activity that starts hidden renders at a low priority, after `window.__app` exists and
+ * after an animation frame, and on a slow CPU much later. A `navigateTo` made before that is the first
+ * render's own request (the start), not a later one. So this waits until the frame's DOM is committed
+ * (attached, not visible), which is the first render having happened.
+ */
 async function gotoHidden(page: Page, query: string): Promise<void> {
   await page.goto(`${ORIGIN}/?${query}`);
   await page.waitForFunction(() => typeof window.__app !== 'undefined');
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(0)))); // the mount is committed
+  await page.locator('[role="region"][aria-label="Navigation"]').waitFor({ state: 'attached' });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(0))));
 }
 
 // Wave 63: WheelNav mounted inside an <Activity> that is hidden from the first render. Its effects run at

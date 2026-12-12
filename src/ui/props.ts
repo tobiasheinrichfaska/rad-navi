@@ -50,7 +50,7 @@ export interface WheelTexts {
    * `'upper'`) and the default names it.
    */
   readonly shortcutEmpty: string | ((hub?: 'lower' | 'upper') => string);
-  /** Shown on the idler gear while a hub gear is carried over it: drop to remove the shortcut. */
+  /** Shown on the idler gear (the small gear of the train between the two hub gears, which is no hub) while a hub gear is carried over it: drop to remove the shortcut. */
   readonly shortcutDelete: string;
   /**
    * Label of a ring piece that has a badge (`WheelNavProps.badge`), with the cleaned badge (`cleanBadge`: at most
@@ -211,7 +211,7 @@ export interface WheelNavProps {
    * Node id of the page the lower hub jumps to now; none = no jump. A hub's own shortcut that still
    * resolves wins over the jump target (a tap opens the shortcut); only without one the hub jumps. With
    * no target (or one that is not on the level shown) the hub falls back to `extraAction`, or assigns
-   * the page at the contact on a tap. Read at every render: the hub's label and a tap use the same value.
+   * the page at the contact (the page piece where the two wheels meet) on a tap. Read at every render: the hub's label and a tap use the same value.
    */
   readonly jumpTarget?: (() => string | undefined) | undefined;
   /**

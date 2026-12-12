@@ -67,9 +67,9 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
 5. **Löschen.** Eine Nabe auf das kleine linke Zahnrad ziehen (das Zwischenrad unter dem oberen Zahnrad):
    es zeigt ein rotes ×. Loslassen: Der Kurzbefehl ist weg, die Nabe tut wieder das Gewohnte.
 6. **Daneben loslassen.** Eine Nabe irgendwo anders loslassen: nichts ändert sich.
-7. **Untermenü.** Steht am Kontakt eine Seite mit eigenen Unterseiten, ist der Kurzbefehl diese Seite selbst: Antippen der Nabe öffnet deren Ring (nicht eine Unterseite). Im Ring dieser Seite löst der Kurzbefehl nicht auf (er gehört zur Ebene, auf der er gesetzt wurde): die Nabe tut dort wieder das Gewohnte.
+7. **Untermenü.** Steht am Kontakt eine Seite mit eigenen Unterseiten, ist der Kurzbefehl diese Seite selbst: Antippen der Nabe öffnet deren Ring (nicht eine Unterseite). Im Ring dieser Seite löst der Kurzbefehl nicht auf (er gehört zur Ebene, auf der er gesetzt wurde): die Nabe tut dort wieder das Gewohnte. Hat sie keine alte Aktion (Zusatzaktion, Sprungziel auf dieser Ebene), weist ein Antippen dort die Seite am Kontakt des inneren Rings zu und ersetzt den gespeicherten Kurzbefehl der äußeren Ebene (es gibt nur einen pro Nabe, nicht pro Ebene; bekannt, nicht geändert).
 8. **Neustart.** App ganz schließen und neu starten (bei Safari/iOS auch den Tab neu laden): Die
-   Kurzbefehle sind noch da. Zusätzlich: Seite in privatem Fenster öffnen, die Navigation geht auch ohne
+   Kurzbefehle sind noch da (nach dem Zuweisen im Untermenü aus Schritt 7: der Kurzbefehl, der dort zuletzt gesetzt wurde, nicht der der äußeren Ebene). Zusätzlich: Seite in privatem Fenster öffnen, die Navigation geht auch ohne
    Speicher (Kurzbefehle bleiben dann nur bis zum Neuladen).
 9. **Tastatur / Maus.**
    1. Tab springt auf beide Naben (auch leere, Vorlesetext „Set shortcut to … (lower hub)“ bzw.
