@@ -24,7 +24,26 @@ export interface Geometry {
 }
 
 export class Nav {
+  /** Console errors, warnings and page errors seen so far (the fixture fails a test that has any left over). */
+  readonly problems: string[] = [];
   constructor(readonly page: Page) {}
+
+  /**
+   * Takes the problems that match out of the list (a test that makes the app throw on purpose says
+   * so here, with a pattern per message; what it does not name still fails the test). Returns them.
+   */
+  expectProblems(...patterns: RegExp[]): string[] {
+    const taken: string[] = [];
+    for (const pattern of patterns) {
+      const at = this.problems.findIndex((p) => pattern.test(p));
+      if (at < 0)
+        throw new Error(
+          `expected a problem matching ${String(pattern)}, saw ${JSON.stringify(this.problems)}`,
+        );
+      taken.push(...this.problems.splice(at, 1));
+    }
+    return taken;
+  }
 
   async goto(query = ''): Promise<void> {
     await this.page.goto(`${ORIGIN}/${query ? `?${query}` : ''}`);
@@ -318,13 +337,14 @@ export const test = base.extend<{ nav: Nav }>({
         });
       }
     });
-    const problems: string[] = [];
+    const nav = new Nav(page);
+    const problems = nav.problems;
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() === 'error' || m.type() === 'warning')
         problems.push(`console ${m.type()}: ${m.text()}`);
     });
-    await use(new Nav(page));
+    await use(nav);
     expect(problems, 'no console errors, warnings or page errors').toEqual([]);
   },
 });

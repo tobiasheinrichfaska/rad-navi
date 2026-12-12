@@ -15,6 +15,8 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
+npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
+
 ### Requirements
 
 - **Browser:** ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
@@ -253,16 +255,31 @@ node id is what `onOpenChange`, `startNode`, `navigateTo` and the entries of `sh
 `jumpTarget` returns; `startArea` takes the id of an area. `rememberKey` is not a node id but the key
 in the storage, under which the package keeps only the node id of the open page.
 
-`onOpenChange` runs in a React effect: a throw in it removes the whole tree (an error boundary of your
-app above `WheelNav` catches it; none inside the package does), so your callback must still not throw
-(callbacks of the app are the app's responsibility).
+Callbacks of the app are the app's responsibility and must not throw; what happens when one does
+(checked in Chromium, e2e `callback-throws`; there is no error boundary inside the package):
+
+- `onOpenChange`, `pageFor` (also the page component it returns, while it renders) and `jumpTarget` run
+  while React renders or in an effect: a throw removes the whole `WheelNav` tree. An error boundary of
+  your app above `WheelNav` catches it. No history entry is left behind.
+- `onStep` and `onPage` run in the event handler of the gesture: the navigation goes on and the page
+  opens, but a throw in `onStep` skips the `onPage` that follows it in the same step, and the error
+  goes to the console / `window.onerror`.
+- `onShortcutsChange` runs after the shortcut is set and stored: the storage is written and the hub
+  works, only the error reaches the console.
+- `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
+  unhandled rejection is raised.
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no jump target/extra action takes the page at the contact as its shortcut on the
 first tap. Drag it onto the other hub gear to point it to the page at the contact, onto the small idler gear to remove it. Pass
 `shortcutsStorageKey="my-app-shortcuts"` and the package keeps them in localStorage (or take
 `shortcuts` / `onShortcutsChange` and store them yourself). A hub that has a jump target or extra
-action keeps doing that on a tap (assign by drag or Shift+Enter).
+action keeps doing that on a tap (assign by drag or Shift+Enter). A shortcut only resolves on the
+ring level that is shown: on another level (e.g. the inner ring of a container) a hub whose shortcut
+is not found assigns the page at the contact there on a tap and so silently replaces the stored shortcut
+of the other level (one stored page per hub, not per level; a drag onto a hub does the same). Known and
+kept as is; an app with nested trees can give the hub a `jumpTarget` or `extraAction`, so that a tap
+runs that instead of assigning.
 
 **Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, one
 notch one page (also an event in page mode, `deltaMode` 2, is one page at most); the pointer's side of

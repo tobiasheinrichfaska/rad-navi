@@ -31,9 +31,12 @@
 //                     (label "Extra", logs `extra`)
 //                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
 //                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
+//   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
+//   onOpenChange, onStep, onPage, pageFor (the function), pageComponent (the page component while rendering), jumpTarget,
+//   onShortcutsChange, canLeave (a throw), canLeaveReject (a rejected promise); unhandled rejections are logged `rejection: ...`
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
-import { Activity, StrictMode, useEffect, useRef, useState } from 'react';
+import { Activity, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
@@ -41,6 +44,8 @@ import { PAGES, buildTree } from './tree.ts';
 declare global {
   interface Window {
     __log: string[];
+    /** Callbacks that throw from now on (see the header; set by the test, read at every call). */
+    __throw?: Record<string, boolean>;
   }
 }
 const q = new URLSearchParams(location.search);
@@ -60,6 +65,17 @@ if (q.get('tall')) document.body.style.minHeight = '3000px';
 window.__log = [];
 const log = (s: string) => window.__log.push(s);
 window.addEventListener('error', (e) => log(`error: ${e.message}`));
+window.addEventListener('unhandledrejection', (e) => log(`rejection: ${String(e.reason)}`));
+/** Throws when the test switched this callback to throwing (`window.__throw`). */
+const boom = (what: string) => {
+  if (window.__throw?.[what]) throw new Error(`boom ${what}`);
+};
+
+/** A page component that can throw while it renders. */
+function PageBody({ children }: { children: ReactNode }) {
+  boom('pageComponent');
+  return <>{children}</>;
+}
 
 function Detail() {
   const [open, setOpen] = useState(false);
@@ -177,6 +193,8 @@ function ShadowField() {
 }
 
 function pageFor(page: string) {
+  boom('pageFor');
+  if (q.get('throw')) return <PageBody>Page {PAGES[page]?.name}</PageBody>;
   if (q.get('noreal')) return undefined; // the app has no content for any page: the placeholder
   if (page === 'b3') return <Detail />;
   if (page === 'b2') return <Anchors />;
@@ -278,6 +296,8 @@ function App() {
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
+    boom('canLeave');
+    if (window.__throw?.canLeaveReject) return Promise.reject(new Error('boom canLeaveReject'));
     window.__leaveLabels.push(leaveLabel);
     const m = leave.current;
     if (m === 'yes') return true;
@@ -302,9 +322,26 @@ function App() {
       tree={buildTree()}
       pages={PAGES}
       pageFor={pageFor}
-      onOpenChange={(n) => log(`open:${n}`)}
-      onStep={() => log('step')}
-      onPage={(p) => log(`page:${p}`)}
+      onOpenChange={(n) => {
+        log(`open:${n}`);
+        boom('onOpenChange');
+      }}
+      onStep={() => {
+        log('step');
+        boom('onStep');
+      }}
+      onPage={(p) => {
+        log(`page:${p}`);
+        boom('onPage');
+      }}
+      {...(q.get('throw')
+        ? {
+            onShortcutsChange: () => {
+              log('shortcuts');
+              boom('onShortcutsChange');
+            },
+          }
+        : {})}
       {...(q.get('start') ? { startNode: q.get('start') as string } : {})}
       {...(q.get('remember') ? { rememberKey: 'e2e-last' } : {})}
       {...(q.get('remember') === 'inline'
@@ -324,7 +361,14 @@ function App() {
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
-      {...(q.get('jump') ? { jumpTarget: () => jump.current } : {})}
+      {...(q.get('jump')
+        ? {
+            jumpTarget: () => {
+              boom('jumpTarget');
+              return jump.current;
+            },
+          }
+        : {})}
       {...(q.get('extra')
         ? { extraAction: { label: 'Extra', onActivate: () => log('extra') } }
         : {})}
