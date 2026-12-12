@@ -329,7 +329,13 @@ export interface WheelNavProps {
    * a new one); the open page stays shown and nothing is locked, and an answer that arrives after the
    * way changed (a `force` request, even one that came back to the same page) or after an unmount is
    * ignored; a `force` request that leaves the page also ends the wait for that answer, so a question
-   * about the new page (Esc, the small wheel, back) is asked at once and not dropped. There is no timeout: a promise that never settles blocks leaving, so the
+   * about the new page (Esc, the small wheel, back) is asked at once and not dropped. Inside
+   * `<Activity mode="hidden">` an open question stays open and its answer counts; a "yes" that comes
+   * while the wheel is hidden is kept and applied at the show if the same page is still open. A
+   * `navigateTo` request made while hidden runs at the show before that: with `force` the page changes
+   * and the kept "yes" is dropped; without `force` the app is asked again about the page that is still
+   * open (`from` is that page) and the kept "yes" is dropped, so the app sees a second question and must
+   * answer it. There is no timeout: a promise that never settles blocks leaving, so the
    * app's dialog must always end. After "yes" `onStep`, `onPage` and `onOpenChange` fire as for any
    * change. The system's back: the page's history entry is put back first, then the app is asked,
    * so a "no" leaves the history as it was. Closing the tab or reloading is not covered

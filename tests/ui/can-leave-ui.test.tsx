@@ -55,9 +55,24 @@ describe('canLeave', () => {
 
   it('is asked only for an open page: the opening path and the wheel are not wired to it', () => {
     const nav = src('ui/WheelNav.tsx');
-    expect(nav).toMatch(/if \(initial \|\| force \|\| openNode === null\) apply\(\)/);
+    expect(nav).toMatch(/if \(initial \|\| force \|\| openNode === null\) \{/);
     // openPage / open are called raw (opening from the wheel is never asked)
     expect(nav).not.toMatch(/requestLeave\([^)]*openPage/);
+  });
+
+  // Wave 62: on show (`<Activity>`) `connect` applies a "yes" that was parked while hidden. It must run
+  // after the effect of `useNavigateTo` (a request that came meanwhile), and a request that changes the
+  // way without a question invalidates the gate before it applies.
+  it('the gate connects after useNavigateTo; a request without a question invalidates first', () => {
+    const nav = src('ui/WheelNav.tsx');
+    const navigate = nav.indexOf('useNavigateTo(navigateTo,');
+    const connect = nav.indexOf('return gate.connect();');
+    expect(navigate).toBeGreaterThan(0);
+    expect(connect).toBeGreaterThan(navigate);
+    expect(nav.match(/gate\.connect\(\)/g)).toHaveLength(1);
+    expect(nav).toMatch(
+      /if \(initial \|\| force \|\| openNode === null\) \{\s*\/\/[^\n]*\n\s*gate\.invalidate\(\);\s*apply\(\);/,
+    );
   });
 
   it('is exported with its types and documented', () => {

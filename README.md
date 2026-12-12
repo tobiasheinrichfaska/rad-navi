@@ -158,7 +158,9 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   `popover="manual"` holds neither Esc nor the arrows back (as outside it).
 - `canLeave` and `<Activity mode="hidden">`: hiding and showing `WheelNav` no longer throws away an open
   question (before, its answer was ignored and a second Esc asked again, so the app could open a second
-  dialog); the answer is honoured, also one that comes while hidden (applied at the show).
+  dialog); the answer is honoured, also one that comes while hidden (applied at the show, before it a
+  `navigateTo` made while hidden runs: `force` drops that answer, without `force` the app is asked anew
+  about the page that is still open).
 - `canLeave`: a `force` request that leaves the page now also ends the wait for a still open question,
   so Esc, the small wheel or back on the new page are asked at once instead of being dropped.
 - `Frame` takes a `rootRef` prop (no markup of its own); the `role="status"` element is always in the
@@ -328,7 +330,10 @@ the page changed (a `force` request) or after the component unmounted is ignored
 `<Activity mode="hidden">` and showing it again does not end an open question (the way did not change):
 a second request is still dropped, and its answer counts. An answer that comes while it is hidden is kept
 and applied at the show (if the page is still the same one); a hidden wheel does not leave a page by
-itself. The wheels are
+itself. A `navigateTo` that is made while it is hidden runs at the show before that answer is applied:
+with `force` the page changes and the kept answer is dropped; without `force` you are asked again about
+the page that is still open (`from` is that page) and the kept answer is dropped, so you see a second
+question and must answer it. The wheels are
 never locked by the question, but there is **no timeout**: a promise that never settles blocks
 leaving, so your dialog must always end. For the system's back the page's history entry is put back
 first and then you are asked, so a "no" leaves the history as it was. Not covered: closing the tab

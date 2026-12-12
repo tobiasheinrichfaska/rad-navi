@@ -134,6 +134,25 @@ test.describe('canLeave', () => {
     await nav.expectOpen(false);
   });
 
+  // Wave 62 (mutant: `leaveCheck.current = canLeave` removed in WheelNav.tsx): the app passes a new
+  // `canLeave` function at a render; the next question must go to that one, not to the first render's.
+  test('a canLeave function that changes between renders: the newest one is asked', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&keys=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await page.evaluate(() => window.__app.setLeaveLabel('second'));
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    expect(await page.evaluate(() => window.__leaveLabels)).toEqual(['second']);
+    await page.evaluate(() => window.__app.setLeaveLabel('third'));
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>a/a3']);
+    expect(await page.evaluate(() => window.__leaveLabels)).toEqual(['second', 'third']);
+  });
+
   // Wave 60 (mutant of the cleanup `return gate.connect()` in WheelNav.tsx): an answer that comes after
   // the component is gone must not reach the app: no callback, no error.
   test('a "yes" that comes after an unmount calls nothing of the app', async ({ nav, page }) => {
@@ -177,6 +196,15 @@ test.describe('canLeave', () => {
       await nav.expectOpen(false);
     });
 
+    // Wave 62: the probe's cleanup count says when the hide's passive cleanups have run (no frame guess)
+    const cleanups = (page: import('@playwright/test').Page) =>
+      page.evaluate(() => window.__activityCleanups);
+    const hideAndWait = async (page: import('@playwright/test').Page) => {
+      const before = await cleanups(page);
+      await hide(page, true);
+      await expect.poll(() => cleanups(page)).toBeGreaterThan(before);
+    };
+
     test('a "yes" that comes while the wheel is hidden counts once it is shown again', async ({
       nav,
       page,
@@ -185,16 +213,72 @@ test.describe('canLeave', () => {
       await nav.app('setLeave', 'held-yes');
       await blurAndEsc(page);
       await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
-      await hide(page, true);
-      await nav.quiet(5); // the hide's cleanups (passive effects) have run
+      await hideAndWait(page);
       await nav.app('resolve');
       await nav.answered(1);
-      await nav.quiet(5);
+      // Frames only for the negative. Parked or applied at once cannot be told apart here: React defers
+      // a state update made inside a hidden `<Activity>` until the show anyway (a mutant without the
+      // parking passes this test); the parking itself is pinned by `tests/logic/leave.test.ts`, and the
+      // cases where the order matters by the two `navigateTo` tests below.
+      await nav.quiet(20);
+      expect(await nav.log).not.toContain('open:null');
       await hide(page, false);
-      await nav.quiet(20); // settled: nothing may still be about to change
       await nav.expectOpen(false);
+      expect(await nav.log).toContain('open:null');
       expect(await nav.leaveCalls).toEqual(['a/a2>null']);
     });
+
+    // Wave 62: a request from outside that comes while the wheel is hidden runs in the effect flush of
+    // the show. The parked "yes" must not be applied before it (that closed the page first).
+    for (const strict of ['', '&strict=1']) {
+      test(`a forced navigateTo made while hidden wins over a parked "yes"${strict}`, async ({
+        nav,
+        page,
+      }) => {
+        await nav.goto(`activity=1&keys=1&leave=1&start=a/a2${strict}`);
+        await nav.app('setLeave', 'held-yes');
+        await blurAndEsc(page);
+        await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+        await hideAndWait(page);
+        await nav.app('resolve'); // the "yes" is parked
+        await nav.answered(1);
+        const steps = (await nav.log).filter((l) => l === 'step').length;
+        await nav.app('navigate', 'a/a4', true);
+        await hide(page, false);
+        await expect(nav.sheet).toContainText('Page Almond');
+        await nav.quiet(30);
+        const log = await nav.log;
+        expect(log).not.toContain('open:null'); // the old "yes" did not close the page
+        expect(log.filter((l) => l === 'step')).toHaveLength(steps + 1); // one change of page, no overtaken close
+        expect(log.slice(-2)).toEqual(['page:a4', 'open:a/a4']);
+        expect(await nav.leaveCalls).toEqual(['a/a2>null']);
+      });
+
+      test(`a navigateTo made while hidden asks its own question and drops a parked "yes"${strict}`, async ({
+        nav,
+        page,
+      }) => {
+        await nav.goto(`activity=1&keys=1&leave=1&start=a/a2${strict}`);
+        await nav.app('setLeave', 'held-yes');
+        await blurAndEsc(page);
+        await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+        await hideAndWait(page);
+        await nav.app('resolve'); // the "yes" is parked
+        await nav.answered(1);
+        await nav.app('navigate', 'a/a4');
+        await hide(page, false);
+        // the page is still open, so its question is asked once, with the right `from`
+        await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>a/a4']);
+        await nav.quiet(30);
+        expect(await nav.log).not.toContain('open:null');
+        await expect(nav.sheet).toContainText('Page Apricot');
+        await nav.app('resolve'); // the answer to the new question
+        await nav.answered(2);
+        await expect(nav.sheet).toContainText('Page Almond');
+        expect(await nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>a/a4']);
+        expect(await nav.log).not.toContain('open:null');
+      });
+    }
 
     test('the way really changing after a hide and show still ignores the old question', async ({
       nav,

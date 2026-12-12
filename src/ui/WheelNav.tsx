@@ -394,9 +394,6 @@ export function WheelNav({
   // "May I leave?" (`canLeave`): every way off an open page goes through `requestLeave`. The gate is
   // one per component; an answer that comes after an unmount or after the page changed is ignored.
   const [gate] = useState(createLeaveGate);
-  useEffect(() => {
-    return gate.connect();
-  }, [gate]);
   const leaveCheck = useRef(canLeave);
   // `way` counts every change of the way: a "yes" that comes after the way changed (a forced request
   // left the page and another one came back to the same page) belongs to a page that is gone.
@@ -580,9 +577,19 @@ export function WheelNav({
       if (plan.type === 'open') openPage(plan.k);
       else if (plan.type === 'set') goTo(plan);
     };
-    if (initial || force || openNode === null) apply();
-    else requestLeave(id, apply);
+    if (initial || force || openNode === null) {
+      // the way changes without a question: one that is open (or a "yes" parked while hidden) is stale
+      gate.invalidate();
+      apply();
+    } else requestLeave(id, apply);
   });
+  // The gate is connected AFTER `useNavigateTo` on purpose: effects of one component run in the order
+  // they are written, and on show (`<Activity>`) `connect` applies a "yes" that was parked while
+  // hidden. A request from outside that came meanwhile has to run first: a forced one invalidates the
+  // parked "yes", an asking one drops it (`request`) and asks its own question.
+  useEffect(() => {
+    return gate.connect();
+  }, [gate]);
   // A gesture that ends changes no state of its own (a lifted finger on a turn zone): this render
   // lets a request that waited for it run.
   const [, gestureEnded] = useReducer((n: number) => n + 1, 0);

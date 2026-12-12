@@ -338,4 +338,107 @@ describe('createLeaveGate', () => {
     expect(gate.request(() => true, change, go)).toBe('passed');
     expect(go).toHaveBeenCalledTimes(1);
   });
+
+  // Wave 62: only the boolean `true` counts for a promise too (a mutant `done(!!v)` let 1 and 'yes' leave)
+  it('an asynchronous answer that is truthy but not true stays, like the synchronous one', async () => {
+    for (const v of [1, 'yes', {}, [], -1]) {
+      const gate = createLeaveGate();
+      const go = vi.fn();
+      expect(gate.request((() => Promise.resolve(v)) as unknown as CanLeave, change, go)).toBe(
+        'waiting',
+      );
+      await flush();
+      expect(go).not.toHaveBeenCalled();
+      expect(gate.pending).toBe(false);
+    }
+  });
+
+  it('a thenable that answers more than once counts the first answer only', () => {
+    const gate = createLeaveGate();
+    const go = vi.fn();
+    const twice = {
+      then(onYes: (v: unknown) => void) {
+        onYes(true);
+        onYes(true);
+      },
+    };
+    expect(gate.request((() => twice) as unknown as CanLeave, change, go)).toBe('waiting');
+    expect(go).toHaveBeenCalledTimes(1);
+    // a first "no" is not overturned by a later "yes" either
+    const noThenYes = {
+      then(onYes: (v: unknown) => void) {
+        onYes(false);
+        onYes(true);
+      },
+    };
+    const go2 = vi.fn();
+    expect(gate.request((() => noThenYes) as unknown as CanLeave, change, go2)).toBe('waiting');
+    expect(go2).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(false);
+  });
+
+  it('a parked "yes" is applied once even if the answer is repeated while hidden', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const go = vi.fn();
+    let again: (v: unknown) => void = () => undefined;
+    const twice = {
+      then(onYes: (v: unknown) => void) {
+        again = onYes;
+        onYes(true);
+      },
+    };
+    gate.request((() => twice) as unknown as CanLeave, change, go);
+    disconnect();
+    again(true);
+    gate.connect();
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  // Wave 62: replaces the wave-60 test "an old answer after unmount and remount does not release a
+  // newer request" for the semantics of wave 61 (a hide keeps the question, a show re-connects)
+  it('an old answer after a hide, a show and a changed way does not release a newer request', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const old = deferred();
+    const goOld = vi.fn();
+    gate.request(() => old.promise, change, goOld);
+    disconnect(); // hidden
+    gate.connect(); // shown again: the question is still open
+    expect(gate.pending).toBe(true);
+    gate.invalidate(); // the way changed
+    const fresh = deferred();
+    const goFresh = vi.fn();
+    expect(gate.request(() => fresh.promise, { from: 'c', to: null }, goFresh)).toBe('waiting');
+    old.resolve(true); // the old answer, a "yes", frees and starts nothing
+    await flush();
+    expect(gate.pending).toBe(true);
+    expect(goOld).not.toHaveBeenCalled();
+    expect(gate.pending).toBe(true); // the newer request is still awaited
+    expect(gate.request(() => true, change, vi.fn())).toBe('dropped');
+    fresh.resolve(true);
+    await flush();
+    expect(goFresh).toHaveBeenCalledTimes(1);
+    expect(gate.pending).toBe(false);
+  });
+
+  it('a parked "yes" of a request that was replaced while hidden never runs, also not at a later show', async () => {
+    const gate = createLeaveGate();
+    const disconnect = gate.connect();
+    const old = deferred();
+    const goOld = vi.fn();
+    gate.request(() => old.promise, change, goOld);
+    disconnect();
+    old.resolve(true);
+    await flush(); // parked
+    const next = deferred();
+    const goNext = vi.fn();
+    expect(gate.request(() => next.promise, change, goNext)).toBe('waiting'); // asks anew, drops the parked one
+    gate.connect();
+    gate.connect();
+    expect(goOld).not.toHaveBeenCalled();
+    next.resolve(true);
+    await flush();
+    expect(goNext).toHaveBeenCalledTimes(1);
+  });
 });
