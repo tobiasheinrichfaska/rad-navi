@@ -1,5 +1,6 @@
 // Behaviour of useNavigateTo (nonce rule, queue while busy, last one wins) with React's hooks
-// replaced by a tiny runner; the browser behaviour is in CLAUDE.md (Chromium checks) and MT-10.
+// replaced by a tiny runner; the browser behaviour is in CLAUDE.md (Chromium checks), MT-10 and the
+// e2e specs e2e/tests/navigate-to.spec.ts and e2e/tests/activity.spec.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Ref = { current: unknown };
@@ -36,7 +37,7 @@ vi.mock('react', () => ({
 import { useNavigateTo } from '../../src/ui/useNavigateTo.ts';
 import type { NavigateTo } from '../../src/ui/props.ts';
 
-function setup() {
+function setup(isKnown?: (node: string) => boolean) {
   const run = vi.fn();
   let request: NavigateTo | undefined;
   let busy = false;
@@ -44,7 +45,7 @@ function setup() {
     runner.ri = 0;
     runner.ei = 0;
     runner.pending = [];
-    useNavigateTo(request, busy, run);
+    useNavigateTo(request, busy, run, isKnown);
     runner.pending.forEach((f) => f());
   };
   return {
@@ -56,7 +57,7 @@ function setup() {
       runner.ri = 0;
       runner.ei = 0;
       runner.pending = [];
-      useNavigateTo(request, busy, run);
+      useNavigateTo(request, busy, run, isKnown);
       runner.pending = [];
     },
     set(r: NavigateTo | undefined, b = busy) {
@@ -73,6 +74,25 @@ beforeEach(() => {
 });
 
 describe('useNavigateTo', () => {
+  // Wave 65: an unknown or empty id is no request, it must not push out a valid one that waits
+  it('an unknown id does not replace a valid request that waits for the end of a transition', () => {
+    const t = setup((id) => id !== 'zzz' && id !== '');
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'zzz', nonce: 2 }, true);
+    t.set({ node: '', nonce: 3 }, true);
+    t.set({ node: '', nonce: 3 }, false);
+    expect(t.run.mock.calls).toEqual([['a', true, false]]);
+  });
+
+  it('an unknown id uses up its nonce: the same nonce with a known node is not a request', () => {
+    const t = setup((id) => id !== 'zzz');
+    t.set({ node: 'zzz', nonce: 1 });
+    t.set({ node: 'a', nonce: 1 });
+    expect(t.run).not.toHaveBeenCalled();
+    t.set({ node: 'a', nonce: 2 });
+    expect(t.run.mock.calls).toEqual([['a', false, false]]);
+  });
+
   it('without a request nothing runs', () => {
     const t = setup();
     t.set(undefined);

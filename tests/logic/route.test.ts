@@ -174,6 +174,57 @@ describe('planGoTo', () => {
   });
 });
 
+// Wave 65 (mutation gaps; the code was right)
+describe('planGoTo: wave 65 gaps', () => {
+  /** root > x (p1, c), w (w1, d); c and d are containers of the same depth (areas c1/c2 and d1/d2). */
+  function twoContainers(): NavNode {
+    const c = distributor('c', 'C', [
+      distributor('ca', 'CA', [leaf('c1'), leaf('c2')]),
+      distributor('cb', 'CB', [leaf('c3')]),
+    ]);
+    const d = distributor('d', 'D', [
+      distributor('da', 'DA', [leaf('d1'), leaf('d2')]),
+      distributor('db', 'DB', [leaf('d3')]),
+    ]);
+    return distributor('root', 'Root', [
+      distributor('x', 'X', [leaf('p1'), c]),
+      distributor('w', 'W', [leaf('w1'), d]),
+    ]);
+  }
+
+  it('wheel shown on one container ring, page of a sibling container ring of the same depth: set, not a tap', () => {
+    const tree = twoContainers();
+    const shown = routeTo(tree, 'c')!;
+    const target = routeTo(tree, 'd1')!;
+    expect(target.ringIndex).toBe(shown.ringIndex); // same depth, other ring
+    const plan = planGoTo(target, shown.path, 0);
+    expect(plan.type).toBe('set');
+    // control: the same ring still opens by a tap
+    expect(planGoTo(routeTo(tree, 'c2')!, shown.path, 0).type).toBe('open');
+  });
+
+  it('page to page on the ring of the open page: set at once, no opening animation, no glide', () => {
+    const tree = nested();
+    const open = routeTo(tree, 'w1')!.path; // a page of the top ring is open
+    const plan = planGoTo(routeTo(tree, 'w2')!, open, 0);
+    expect(plan).toMatchObject({ type: 'set', glide: false, step: true, page: 'w2' });
+    expect(planGoTo(routeTo(tree, 'w2')!, open, 0).type).not.toBe('open');
+  });
+
+  it('an area of the shown ring, wheel turned several times: glides to the nearest place, no rewind', () => {
+    const tree = nested();
+    const n = layoutOf(tree).pages.length; // 4
+    const rootRing: RouteStep[] = [{ node: tree, type: 'ring' }];
+    for (const now of [3 * n + 0.5, -3 * n + 0.5, 5 * n + 2.2]) {
+      const plan = planGoTo(routeTo(tree, 'w')!, rootRing, now);
+      if (plan.type !== 'set') throw new Error('set expected');
+      expect(plan.glide).toBe(true);
+      expect(Math.abs(plan.t! - now)).toBeLessThanOrEqual(n / 2 + 0.5);
+      expect(((plan.t! % n) + n) % n).toBe(3); // the middle of w (2.5) settles on page 3
+    }
+  });
+});
+
 describe('isNewRequest', () => {
   it('acts on a changed nonce, once', () => {
     expect(isNewRequest(undefined, 0)).toBe(true);

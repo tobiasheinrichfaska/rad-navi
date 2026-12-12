@@ -562,12 +562,12 @@ export function WheelNav({
     },
   });
 
-  // A request from outside (`navigateTo`): once per nonce, kept while a transition runs or a finger
-  // (or the mouse) holds a wheel or a hub, the last one wins. A request that comes during a gesture
-  // waits for its end: the gesture's own handlers and the wheel it holds belong to this view. The
+  // A request from outside (`navigateTo`): taken when the nonce differs from the last one taken, kept
+  // while a transition runs or a finger (or the mouse) holds a wheel or a hub, the last one wins. A
+  // request that comes during a gesture waits for its end: the gesture's own handlers and the wheel it holds belong to this view. The
   // route is built on the first tree. Leaving an open page for it is asked (`canLeave`) unless the
   // request says `force`; one that is there on the first render was applied as the start already.
-  useNavigateTo(navigateTo, !!transition || grip.busy() || hubs.held(), (id, initial, force) => {
+  const showRequested = (id: string, initial: boolean, force: boolean) => {
     if (initial && initialFromRequest) return;
     const route = routeTo(tree, id);
     if (!route) return;
@@ -582,7 +582,10 @@ export function WheelNav({
       gate.invalidate();
       apply();
     } else requestLeave(id, apply);
-  });
+  };
+  // an unknown or empty id is no request: it must not push a valid waiting one out
+  const isKnown = (id: string) => routeTo(tree, id) !== undefined;
+  useNavigateTo(navigateTo, !!transition || grip.busy() || hubs.held(), showRequested, isKnown);
   // The gate is connected AFTER `useNavigateTo` on purpose: effects of one component run in the order
   // they are written, and on show (`<Activity>`) `connect` applies a "yes" that was parked while
   // hidden. A request from outside that came meanwhile has to run first: a forced one invalidates the
