@@ -204,4 +204,61 @@ describe('useNavigateTo', () => {
     t.set({ node: 'a', nonce: 1 }, false);
     expect(t.run.mock.calls).toEqual([['a', true, false]]);
   });
+
+  // Wave 64 (mutant: `initial` told by the nonce alone): a nonce that comes back after other ones is a
+  // new request (isNewRequest only compares with the last one) and runs like any other, never initial
+  it('A, B, A: the returning nonce is a new request and not initial', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'b', nonce: 2 });
+    t.set({ node: 'c', nonce: 1 });
+    expect(t.run.mock.calls).toEqual([
+      ['a', true, false],
+      ['b', false, false],
+      ['c', false, false],
+    ]);
+  });
+
+  it('A, B, A, B, A: only the very first is initial', () => {
+    const t = setup();
+    for (const [node, nonce] of [
+      ['a', 1],
+      ['b', 2],
+      ['c', 1],
+      ['d', 2],
+      ['e', 1],
+    ] as const)
+      t.set({ node, nonce });
+    expect(t.run.mock.calls.map((c) => c[1])).toEqual([true, false, false, false, false]);
+    expect(t.run).toHaveBeenCalledTimes(5);
+  });
+
+  it('undefined, A, B, A: none is initial (nothing was there on the first render)', () => {
+    const t = setup();
+    t.set(undefined);
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'b', nonce: 2 });
+    t.set({ node: 'c', nonce: 1 });
+    expect(t.run.mock.calls.map((c) => c[1])).toEqual([false, false, false]);
+  });
+
+  it('the same nonce twice in a row is never acted on twice (also after a round)', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'a', nonce: 1 });
+    t.set({ node: 'b', nonce: 2 });
+    t.set({ node: 'c', nonce: 2 });
+    t.set({ node: 'd', nonce: 1 });
+    t.set({ node: 'e', nonce: 1 });
+    expect(t.run.mock.calls.map((c) => c[0])).toEqual(['a', 'b', 'd']);
+  });
+
+  it('A, B, A with the second one waiting behind a busy wheel: the last wins and is not initial', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1 }, true);
+    t.set({ node: 'b', nonce: 2 }, true);
+    t.set({ node: 'c', nonce: 1 }, true);
+    t.set({ node: 'c', nonce: 1 }, false);
+    expect(t.run.mock.calls).toEqual([['c', false, false]]);
+  });
 });

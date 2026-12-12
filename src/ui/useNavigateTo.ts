@@ -10,11 +10,12 @@ import type { NavigateTo } from './props.ts';
  * holds a wheel, a gear or a hub (WheelNav passes `transition || grip.busy() || hubs.held()`).
  * `run(node, initial, force)` shows the node; it is called in an effect after a render in which
  * `busy` is false, with that render's state. `initial` is true when the request is the one of the
- * first render, told by its nonce (no animation then: React's StrictMode runs the mount effects
+ * first render, told by its nonce and by nothing having been taken before (no animation then: React's StrictMode runs the mount effects
  * twice and the second pass would cancel a started animation); `force` is the request's own flag
  * (skips the `canLeave` check). The nonce, not "the first effect run", decides: a component mounted
  * inside a hidden `<Activity>` runs its first effects only at the first show, and a request that came
- * meanwhile (another nonce) is a new one, not the first render's request again. A request that comes while a gesture runs waits for its end, also when the gesture itself
+ * meanwhile (another nonce) is a new one, not the first render's request again; the same goes for
+ * that nonce coming back after others (A, B, A: the third is a new request like any other). A request that comes while a gesture runs waits for its end, also when the gesture itself
  * opens a page (a tap on a piece): the request is carried out afterwards, the last one wins.
  */
 export function useNavigateTo(
@@ -28,12 +29,10 @@ export function useNavigateTo(
   const nonce = request?.nonce;
   useEffect(() => {
     if (request === undefined || !isNewRequest(lastNonce.current, request.nonce)) return;
+    // initial only while nothing was taken yet: the same nonce coming back after others is a new request
+    const first = lastNonce.current === undefined && request.nonce === firstNonce.current;
     lastNonce.current = request.nonce;
-    queued.current = {
-      node: request.node,
-      force: request.force === true,
-      initial: request.nonce === firstNonce.current,
-    };
+    queued.current = { node: request.node, force: request.force === true, initial: first };
     // only a new nonce takes a request: the same nonce with another node is not one
   }, [nonce]);
   useEffect(() => {

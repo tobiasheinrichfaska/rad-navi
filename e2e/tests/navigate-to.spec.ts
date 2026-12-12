@@ -199,4 +199,29 @@ test.describe('first request under StrictMode', () => {
     expect(count(strict, 'step')).toBe(count(plain, 'step'));
     expect(count(strict, 'open:a/a3')).toBe(1);
   });
+
+  // Wave 64: a nonce that comes back after other ones is a new request, not the first render's again
+  test('the first render nonce coming back later is a new request, not dropped', async ({
+    nav,
+  }) => {
+    await nav.goto('nav=c/c3'); // nonce 1 on the first render: a route, opens at once
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await nav.app('request', 'a/a2', 2);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('request', 'b/b3', 1); // nonce 1 again: new, not initial
+    await expect(nav.sheet).toContainText('Details page');
+  });
+
+  test('the first render nonce coming back later still asks canLeave', async ({ nav }) => {
+    await nav.goto('nav=nope&leave=1&start=a/a2'); // nonce 1, no such node: nothing taken
+    await nav.expectOpen(true);
+    await nav.app('setLeave', 'no');
+    await nav.app('request', 'b/b3', 2);
+    await expect.poll(() => nav.leaveCalls).toHaveLength(1);
+    await nav.app('request', 'c/c3', 1); // nonce 1 again: asked like any other
+    await expect.poll(() => nav.leaveCalls).toHaveLength(2);
+    await nav.quiet(10);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
 });
