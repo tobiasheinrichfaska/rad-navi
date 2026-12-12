@@ -8,6 +8,7 @@
 
 import type { NavNode } from './tree.ts';
 import { angleDiff, type Wedge } from './wheel.ts';
+import { textWidthEm } from './text.ts';
 
 export interface Group {
   readonly node: NavNode;
@@ -174,9 +175,12 @@ export function rayTextRotation(angle: number): number {
   return normal;
 }
 
-/** Font size for a name written along a ray of this length (px). */
+/**
+ * Font size for a name written along a ray of this length (px). The width of the name is
+ * estimated by `textWidthEm` (CJK, emoji and wide capitals such as M and W count more than 0.58 em).
+ */
 export function fontSizeForRay(name: string, length: number, base = 16): number {
-  return Math.min(base, (length - 12) / (0.58 * Math.max(1, name.length)));
+  return Math.min(base, (length - 12) / Math.max(0.58, textWidthEm(name)));
 }
 
 /**

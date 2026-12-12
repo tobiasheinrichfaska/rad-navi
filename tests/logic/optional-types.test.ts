@@ -7,9 +7,13 @@ import type { HubShortcuts } from '../../src/logic/shortcuts.ts';
 import type { NavNode, PageInfo } from '../../src/logic/tree.ts';
 import { mergeTexts, DEFAULT_TEXTS, type WheelNavProps } from '../../src/ui/props.ts';
 
+// A value the compiler cannot narrow to `false` (an assertion), so both branches of the conditionals
+// below are type-checked; deterministic, unlike the random number it replaces.
+const no = false as boolean;
+
 describe('optional fields of the public types', () => {
   it('accept an explicit undefined (compile-time; the values only keep the file from being empty)', () => {
-    const planned = Math.random() > 2;
+    const planned = no;
     const node: NavNode = {
       id: 'a',
       name: 'A',
@@ -29,7 +33,7 @@ describe('optional fields of the public types', () => {
   });
 
   it('accept an explicit undefined in `texts` and `mergeTexts` (compile-time; runtime keeps the default)', () => {
-    const cond = Math.random() > 2;
+    const cond = no;
     const neighbour = cond ? (name: string) => name : undefined;
     // Mutation: change `texts` in `WheelNavProps` back to `Partial<WheelTexts>` and `tsc --noEmit` fails (TS2375).
     const props: Pick<WheelNavProps, 'texts'> = { texts: { neighbour } };

@@ -1,7 +1,7 @@
 # Critical User Paths — rad-navi
 
 **Purpose:** Core workflows that must not break. Audit validates these end-to-end.
-Status 2026-12-11: logic + React components built (see CLAUDE.md). `[x]` = covered by automated tests (`tests/` with vitest, and the Chromium browser suite in `e2e/`, `npm run e2e`); `[ ]` = hand-test on a device only (see manual_tests/). A line can be `[x]` and still name what stays a device test. Not yet consumed by an app.
+Status 2026-12-12: logic + React components built (see CLAUDE.md). `[x]` = covered by automated tests (`tests/` with vitest, and the Chromium browser suite in `e2e/`, `npm run e2e`); `[ ]` = hand-test on a device only (see manual_tests/). A line can be `[x]` and still name what stays a device test. Not yet consumed by an app.
 
 - [x] **Every page is reachable** — a tap on an area brings it to the contact, a tap on a page opens it
 - [x] **Swipe to the neighbouring page** — the swipe rule is covered by logic tests, the real touch swipe in Chromium (e2e `turn-swipe`); "not when the finger starts on a sideways-scrolling box, a `canvas`, a field or `ownGestureSelector`" with a real scrolling box, canvas and selector (e2e `own-gesture`); the feel on a real device stays a hand-test (`manual_tests/`)

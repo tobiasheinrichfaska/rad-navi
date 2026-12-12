@@ -20,8 +20,17 @@ const render = (props: Partial<Parameters<typeof WheelNav>[0]>) =>
     }),
   );
 
+/**
+ * The style attribute of the element that carries `marker`, whatever the order of its attributes
+ * (React writes them in the order of the props, which a refactor may change).
+ */
+const styleOf = (html: string, marker: string) => {
+  const tag = html.split('<').find((t) => t.includes(marker));
+  return /\sstyle="([^"]*)"/.exec(tag?.split('>')[0] ?? '')?.[1] ?? '';
+};
+
 /** The sheet of an open page: its style attribute (the element that carries `data-sheet`). */
-const sheetStyle = (html: string) => /data-sheet="light"[^>]*style="([^"]*)"/.exec(html)?.[1] ?? '';
+const sheetStyle = (html: string) => styleOf(html, 'data-sheet="light"');
 
 describe('wave 54: texts that no other test read', () => {
   it('the default wording of three texts', () => {
@@ -53,8 +62,7 @@ describe('wave 54: fullHeight', () => {
 
   // mutant: `overflowY: whole ? 'hidden' : 'auto'` with the two swapped
   it('the scroller around the page scrolls only for a page that does not fill the height itself', () => {
-    const scroller = (html: string) =>
-      /data-page-scroll=""[^>]*style="([^"]*)"/.exec(html)?.[1] ?? '';
+    const scroller = (html: string) => styleOf(html, 'data-page-scroll=""');
     expect(scroller(render({ fullHeight: () => true }))).toContain('overflow-y:hidden');
     expect(scroller(render({ fullHeight: () => false }))).toContain('overflow-y:auto');
     expect(scroller(render({}))).toContain('overflow-y:auto');

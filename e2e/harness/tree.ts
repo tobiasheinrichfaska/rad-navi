@@ -25,10 +25,29 @@ const long = params?.has('longname') ?? false;
 /** `?longnext=1`: page a3 gets the long name too (the "next" neighbour of a2). */
 const longNext = params?.has('longnext') ?? false;
 
+/**
+ * `?widenames=1`: the four pages of area a get names whose letters are wider than the 0.58 em
+ * average: wide capitals, CJK, wide capitals again, a flag row (see `long-names.spec.ts`).
+ */
+export const WIDE_NAMES: Readonly<Record<string, string>> = {
+  a1: 'MMMMMMMM',
+  a2: '日本語のとても長いページ名前です',
+  a3: 'WWWWWWWWWWWW',
+  a4: '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪',
+};
+const wide = params?.has('widenames') ?? false;
+
 export const PAGES: PageTable = Object.fromEntries(
   Object.entries(names).map(([id, name]) => [
     id,
-    { name: (long && id === 'a1') || (longNext && id === 'a3') ? LONG_NAME : name },
+    {
+      name:
+        wide && WIDE_NAMES[id] !== undefined
+          ? WIDE_NAMES[id]
+          : (long && id === 'a1') || (longNext && id === 'a3')
+            ? LONG_NAME
+            : name,
+    },
   ]),
 );
 

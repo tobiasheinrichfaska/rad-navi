@@ -1,6 +1,6 @@
 // useGrip: the hold of a wheel (second finger, safety nets) with React's hooks replaced by a tiny
 // runner and a fake window; the browser behaviour is in e2e/ (turn-swipe) and the manual tests.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Ref = { current: unknown };
 const runner = {
@@ -71,6 +71,12 @@ function setup() {
     }) as never;
   return { grip: render(), position, idle, event };
 }
+
+afterEach(() => {
+  // the effect cleanups still need the fake `window`, so they run before it goes
+  runner.cleanups.splice(0).forEach((c) => c());
+  vi.unstubAllGlobals(); // and it must not leak into other tests of this worker
+});
 
 beforeEach(() => {
   runner.refs = [];

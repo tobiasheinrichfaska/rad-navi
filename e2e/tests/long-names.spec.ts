@@ -153,4 +153,37 @@ test.describe('long page names', () => {
       expect(m.right).toBeLessThanOrEqual(320);
     });
   }
+
+  // Names with letters wider than the 0.58 em average (`widenames=1`): the name written along the ray
+  // must end inside its piece, measured in the browser (start and end of the real glyph run).
+  test('wide letters (M, W, CJK, flags) stay inside their piece on the wheel', async ({ nav }) => {
+    await nav.goto('widenames=1');
+    const names = ['MMMMMMMM', '日本語のとても長いページ名前です', 'WWWWWWWWWWWW'];
+    for (const name of names) {
+      const m = await nav.wheel.evaluate((svg, wanted) => {
+        const text = [...svg.querySelectorAll('text')].find((t) => t.textContent === wanted);
+        if (!text) return undefined;
+        const path = text.parentElement!.querySelector('path')!;
+        const n = text.getNumberOfChars();
+        // start of the first and end of the last glyph, moved to the middle of the line (the
+        // baseline is lower than the centre by about a third of the font size)
+        const size = Number(text.getAttribute('font-size'));
+        const matrix = DOMMatrix.fromMatrix(text.transform.baseVal.consolidate()!.matrix);
+        const toPiece = (p: DOMPoint) =>
+          matrix.transformPoint(new DOMPoint(p.x, p.y - size * 0.35));
+        const start = toPiece(text.getStartPositionOfChar(0));
+        const end = toPiece(text.getEndPositionOfChar(n - 1));
+        return {
+          size,
+          length: text.getComputedTextLength(),
+          startIn: path.isPointInFill(start),
+          endIn: path.isPointInFill(end),
+        };
+      }, name);
+      expect(m, `${name} is on the wheel`).toBeDefined();
+      expect(m!.size).toBeGreaterThan(0);
+      expect(m!.startIn, `${name}: start of the name inside its piece`).toBe(true);
+      expect(m!.endIn, `${name}: end of the name inside its piece`).toBe(true);
+    }
+  });
 });
