@@ -182,3 +182,21 @@ test.describe('navigateTo', () => {
     await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
   });
 });
+
+// `onStep` and `onPage` tell what the first request counts as once, not twice when StrictMode sets the
+// effect up again (the development bundle does; the production bundle does not, so the test also holds there).
+test.describe('first request under StrictMode', () => {
+  test('onStep and onPage are told once, as without StrictMode', async ({ nav }) => {
+    await nav.goto('nav=a/a3');
+    await nav.expectOpen(true);
+    const plain = await nav.log;
+    await nav.goto('nav=a/a3&strict=1');
+    await nav.expectOpen(true);
+    const strict = await nav.log;
+    const count = (log: string[], prefix: string) => log.filter((l) => l.startsWith(prefix)).length;
+    expect(count(plain, 'page:'), 'the page is told in the plain run').toBe(1);
+    expect(count(strict, 'page:')).toBe(count(plain, 'page:'));
+    expect(count(strict, 'step')).toBe(count(plain, 'step'));
+    expect(count(strict, 'open:a/a3')).toBe(1);
+  });
+});

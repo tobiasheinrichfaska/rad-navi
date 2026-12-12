@@ -1,4 +1,5 @@
 import { expect, test, touchDrag } from './fixtures.ts';
+import { EMOJI_NAMES, WIDE_NAMES } from '../harness/tree.ts';
 
 // A page name that is one long unbreakable word (`longname=1`: page a1, "Apple" otherwise). It must
 // neither run out of its card or off the screen, nor turn the placeholder into a box that scrolls
@@ -158,7 +159,12 @@ test.describe('long page names', () => {
   // must end inside its piece, measured in the browser (start and end of the real glyph run).
   test('wide letters (M, W, CJK, flags) stay inside their piece on the wheel', async ({ nav }) => {
     await nav.goto('widenames=1');
-    const names = ['MMMMMMMM', '日本語のとても長いページ名前です', 'WWWWWWWWWWWW'];
+    const names = [
+      'MMMMMMMM',
+      '日本語のとても長いページ名前です',
+      'WWWWWWWWWWWW',
+      '🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪🇩🇪', // six flags: 7.5 em in Noto Color Emoji
+    ];
     for (const name of names) {
       const m = await nav.wheel.evaluate((svg, wanted) => {
         const text = [...svg.querySelectorAll('text')].find((t) => t.textContent === wanted);
@@ -186,4 +192,74 @@ test.describe('long page names', () => {
       expect(m!.endIn, `${name}: end of the name inside its piece`).toBe(true);
     }
   });
+
+  // The same, for names of emoji only (`widenames=emoji`: six keycaps, eight faces, four families, six
+  // flags, each 1.25 em per emoji in Chromium with Noto Color Emoji).
+  test('emoji names stay inside their piece on the wheel', async ({ nav }) => {
+    await nav.goto('widenames=emoji');
+    for (const name of Object.values(EMOJI_NAMES)) {
+      const m = await nav.wheel.evaluate((svg, wanted) => {
+        const text = [...svg.querySelectorAll('text')].find((t) => t.textContent === wanted);
+        if (!text) return undefined;
+        const path = text.parentElement!.querySelector('path')!;
+        const n = text.getNumberOfChars();
+        const size = Number(text.getAttribute('font-size'));
+        const matrix = DOMMatrix.fromMatrix(text.transform.baseVal.consolidate()!.matrix);
+        const toPiece = (p: DOMPoint) =>
+          matrix.transformPoint(new DOMPoint(p.x, p.y - size * 0.35));
+        return {
+          startIn: path.isPointInFill(toPiece(text.getStartPositionOfChar(0))),
+          endIn: path.isPointInFill(toPiece(text.getEndPositionOfChar(n - 1))),
+        };
+      }, name);
+      expect(m, `${name} is on the wheel`).toBeDefined();
+      expect(m!.startIn, `${name}: start inside its piece`).toBe(true);
+      expect(m!.endIn, `${name}: end inside its piece`).toBe(true);
+    }
+  });
+
+  // A hub shows the name of its shortcut, fitted to the gear by `fitLabel`: the drawn text must not be
+  // wider than the gear's disc, for names the old estimate (1.02 em for an emoji, 0.58 for a keycap)
+  // let run over.
+  const HUB_CASES: Array<[string, string, number]> = [
+    ['widenames=emoji', EMOJI_NAMES['a1']!, -2], // keycaps
+    ['widenames=emoji', EMOJI_NAMES['a2']!, -1], // faces
+    ['widenames=emoji', EMOJI_NAMES['a3']!, 0], // joined families
+    ['widenames=emoji', EMOJI_NAMES['a4']!, 1], // flags
+    ['widenames=1', WIDE_NAMES['a3']!, 0], // wide capitals
+  ];
+  for (const [query, name, steps] of HUB_CASES) {
+    test(`the lower hub fits the shortcut name ${name} (${query})`, async ({ nav, page }) => {
+      await nav.goto(query);
+      const w = await nav.geometry();
+      await page.mouse.move(w.midX - 100, w.contactY - 100);
+      for (let i = 0; i < Math.abs(steps); i += 1) {
+        await page.mouse.wheel(0, Math.sign(steps) * 100);
+        await nav.quiet(25);
+      }
+      await nav.settled();
+      await nav.expectCurrent(name);
+      const g = await nav.gearCentre('bottom');
+      await page.mouse.click(g.x, g.y); // assigns the page at the contact to the hub
+      const hub = nav.hub('bottom');
+      await expect(hub).toContainText(name.slice(0, 2));
+      const m = await hub.evaluate((el) => {
+        const disc = [...el.querySelectorAll('circle')].find(
+          (c) => !c.classList.contains('rn-focus'),
+        )!;
+        const text = el.querySelector('text')!;
+        return {
+          discWidth: 2 * Number(disc.getAttribute('r')),
+          length: text.getComputedTextLength(),
+          size: Number(text.getAttribute('font-size')),
+          shown: text.textContent,
+        };
+      });
+      expect(m.size, 'a readable size').toBeGreaterThanOrEqual(8 - 1e-9);
+      expect(
+        m.length,
+        `${m.shown} is ${m.length} px wide in a disc of ${m.discWidth} px`,
+      ).toBeLessThanOrEqual(m.discWidth);
+    });
+  }
 });

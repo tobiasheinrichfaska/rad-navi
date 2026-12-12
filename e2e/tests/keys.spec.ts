@@ -268,3 +268,86 @@ test.describe('keys on the wheels and the wall clock', () => {
     await nav.expectCurrent('Almond');
   });
 });
+
+// The smallest sizes: exactly two pages (the arrows turn, the area keys have nothing to go to) and
+// exactly two areas (the area keys go to the other area), and one page alone (nothing moves).
+test.describe('keyboardArrows on the smallest wheels', () => {
+  test('exactly two pages: Right and Left turn between them, Up and Down do nothing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&tiny=pages');
+    await nav.settled();
+    const first = await nav.current();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => nav.current()).not.toBe(first);
+    await nav.settled();
+    const second = await nav.current();
+    expect(new Set(['Apple', 'Apricot'])).toEqual(new Set([first, second]));
+    await page.keyboard.press('ArrowLeft');
+    await nav.expectCurrent(first);
+    await nav.settled();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await nav.quiet(25);
+    await nav.expectCurrent(first); // one area: no other area to go to
+  });
+
+  test('exactly two areas: Down goes to the other area and Up comes back', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&tiny=areas');
+    await nav.settled();
+    const first = await nav.current();
+    expect(['Apple', 'Beet']).toContain(first);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => nav.current()).not.toBe(first);
+    await nav.settled();
+    const other = await nav.current();
+    expect(new Set(['Apple', 'Beet'])).toEqual(new Set([first, other]));
+    await page.keyboard.press('ArrowUp');
+    await nav.expectCurrent(first);
+  });
+
+  test('one page alone: no arrow moves anything', async ({ nav, page }) => {
+    await nav.goto('keys=1&tiny=one');
+    await nav.settled();
+    const first = await nav.current();
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])
+      await page.keyboard.press(key);
+    await nav.quiet(25);
+    await nav.expectCurrent(first);
+    await nav.expectOpen(false);
+  });
+});
+
+test.describe('keyboardArrows: where a key comes from', () => {
+  test('a key whose target is the document element is ours (as one on the body)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.evaluate(() =>
+      document.documentElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      ),
+    );
+    await nav.expectCurrent('Almond');
+  });
+
+  test('a key in another part of the page is not ours', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await page.evaluate(() => {
+      const other = document.createElement('div');
+      other.id = 'outside';
+      document.body.appendChild(other);
+      other.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      );
+    });
+    await nav.quiet(25);
+    await nav.expectCurrent('Avocado');
+  });
+});

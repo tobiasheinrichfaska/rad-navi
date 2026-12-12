@@ -201,9 +201,12 @@ export function badgeFor(
 function textWidth(text: string, size: number): number {
   let width = 0;
   for (const c of badgeCharacters(text))
-    width += /[\u2E80-\uFFFF]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(c)
-      ? 1.15 * size
-      : 0.62 * size;
+    width +=
+      /[\u1100-\u11FF\u2E80-\uFFFF\u{20000}-\u{3FFFF}]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(
+        c,
+      )
+        ? 1.15 * size
+        : 0.62 * size;
   return width;
 }
 

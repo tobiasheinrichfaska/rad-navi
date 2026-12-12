@@ -48,6 +48,63 @@ test.describe('hub shortcuts', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
+  test('the shortcut name on a hub is shrunk to fit the gear (Avocado at the lower hub)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y); // assign Avocado
+    const m = await nav.hub('bottom').evaluate((el) => {
+      const disc = [...el.querySelectorAll('circle')].find(
+        (c) => !c.classList.contains('rn-focus'),
+      )!;
+      const text = el.querySelector('text')!;
+      return {
+        discWidth: 2 * Number(disc.getAttribute('r')),
+        length: text.getComputedTextLength(),
+        size: Number(text.getAttribute('font-size')),
+        shown: text.textContent,
+      };
+    });
+    expect(m.shown).toBe('Avocado'); // short enough to stay whole
+    // the base size of the lower hub is larger (about 12 px) than what fits: fitted down, measured 8.1
+    expect(m.size).toBeGreaterThan(8);
+    expect(m.size).toBeLessThan(9);
+    expect(m.length).toBeLessThanOrEqual(m.discWidth);
+  });
+
+  test('Enter on a focused empty hub during a close transition assigns nothing and flashes nothing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=a/a2');
+    await nav.expectOpen(true);
+    await page.evaluate(() => {
+      const seen: boolean[] = [];
+      (window as unknown as { __lit: boolean[] }).__lit = seen;
+      const check = () => {
+        if (document.querySelector('g[data-lit]')) seen.push(true);
+      };
+      new MutationObserver(check).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
+    await page.keyboard.press('Escape'); // the page closes: a transition runs while the hubs are there
+    const hub = nav.hub('bottom');
+    await hub.focus();
+    const t = await nav.now();
+    await page.keyboard.press('Enter');
+    await nav.untilElapsed(t, 700); // longer than the flash (500 ms) and the transition together
+    await nav.settled();
+    expect(await page.evaluate(() => (window as unknown as { __lit: boolean[] }).__lit)).toEqual(
+      [],
+    );
+    await expect(hub).toHaveAttribute('aria-label', /^Set shortcut to /);
+  });
+
   test('a container at the contact becomes the shortcut: a tap opens its ring; inside it the hub falls back', async ({
     nav,
     page,
