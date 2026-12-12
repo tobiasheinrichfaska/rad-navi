@@ -123,7 +123,7 @@ describe('fitLabel: the cut', () => {
   it('a name that just fits at the smallest size is kept whole', () => {
     // 4 letters: 0.58 * 8 * 4 = 18.56 px
     expect(fitLabel('abcd', 18.56, 14)).toEqual({ text: 'abcd', size: 8 });
-    // a hair less: shrunk to the minimum and cut (room 3)
+    // a hair less (18.5 px = 231.25 units at size 8): shrunk to the minimum and cut; `abcd` is 232, `ab…` 218 (58 + 58 + 102) fits, `abc…` 276 does not
     expect(fitLabel('abcd', 18.5, 14)).toEqual({ text: 'ab…', size: 8 });
   });
 });
