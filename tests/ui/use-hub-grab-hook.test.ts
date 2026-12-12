@@ -197,4 +197,34 @@ describe('useHubGrab', () => {
     expect(onIdle).not.toHaveBeenCalled();
     expect(hub.held()).toBe(true);
   });
+
+  // Wave 60: the mutant that left out `removeEventListener('pointercancel', ...)` survived (the test
+  // above only fires blur). Both window listeners must be added and removed with the same function.
+  it('the pointercancel listener is removed on unmount too, and both are removed as added', () => {
+    const adds: Array<[string, unknown]> = [];
+    const removes: Array<[string, unknown]> = [];
+    const add = fakeWindow.addEventListener.bind(fakeWindow);
+    const remove = fakeWindow.removeEventListener.bind(fakeWindow);
+    vi.spyOn(fakeWindow, 'addEventListener').mockImplementation((type, fn, o) => {
+      adds.push([type, fn]);
+      add(type, fn, o);
+    });
+    vi.spyOn(fakeWindow, 'removeEventListener').mockImplementation((type, fn, o) => {
+      removes.push([type, fn]);
+      remove(type, fn, o);
+    });
+    try {
+      const { hub, onIdle, event } = setup();
+      hub.onPointerDown(event(1, 40, 30));
+      runner.cleanups.splice(0).forEach((c) => c());
+      expect(adds.map(([t]) => t).sort()).toEqual(['blur', 'pointercancel']);
+      expect(removes).toEqual(expect.arrayContaining(adds));
+      expect(removes).toHaveLength(adds.length);
+      fakeWindow.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 }));
+      expect(onIdle).not.toHaveBeenCalled();
+      expect(hub.held()).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
 });

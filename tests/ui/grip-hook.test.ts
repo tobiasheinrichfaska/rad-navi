@@ -56,7 +56,15 @@ function setup() {
     runner.ei = 0;
     return useGrip(layout, position as never, () => wheel, false, idle);
   };
-  const event = (pointerId: number, x = 100, y = 40, timeStamp = 0) =>
+  const captured: number[] = [];
+  const event = (
+    pointerId: number,
+    x = 100,
+    y = 40,
+    timeStamp = 0,
+    /** Where the svg sits in the window (the client coordinates are relative to it). */
+    at: { left: number; top: number } = { left: 0, top: 0 },
+  ) =>
     ({
       pointerId,
       pointerType: 'touch',
@@ -65,11 +73,11 @@ function setup() {
       clientY: y,
       timeStamp,
       currentTarget: {
-        getBoundingClientRect: () => ({ left: 0, top: 0 }),
-        setPointerCapture: () => undefined,
+        getBoundingClientRect: () => at,
+        setPointerCapture: (id: number) => void captured.push(id),
       },
     }) as never;
-  return { grip: render(), position, idle, event };
+  return { grip: render(), position, idle, event, wheel, captured };
 }
 
 afterEach(() => {
@@ -135,5 +143,96 @@ describe('useGrip: safety nets', () => {
     t.grip.onPointerDown(t.event(1));
     fakeWindow.dispatchEvent(new Event('blur'));
     expect(t.grip.busy()).toBe(true); // no listener left to end it
+  });
+
+  // Wave 60: the mutant that left out `removeEventListener('pointercancel', ...)` survived.
+  it('the pointercancel listener is removed on unmount too, and both are removed as added', () => {
+    const adds: Array<[string, unknown]> = [];
+    const removes: Array<[string, unknown]> = [];
+    const add = fakeWindow.addEventListener.bind(fakeWindow);
+    const remove = fakeWindow.removeEventListener.bind(fakeWindow);
+    vi.spyOn(fakeWindow, 'addEventListener').mockImplementation((type, fn, o) => {
+      adds.push([type, fn]);
+      add(type, fn, o);
+    });
+    vi.spyOn(fakeWindow, 'removeEventListener').mockImplementation((type, fn, o) => {
+      removes.push([type, fn]);
+      remove(type, fn, o);
+    });
+    try {
+      const t = setup();
+      runner.cleanups.splice(0).forEach((c) => c());
+      t.grip.onPointerDown(t.event(1));
+      expect(adds.map(([type]) => type).sort()).toEqual(['blur', 'pointercancel']);
+      expect(removes).toEqual(expect.arrayContaining(adds));
+      expect(removes).toHaveLength(adds.length);
+      fakeWindow.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 }));
+      expect(t.grip.busy()).toBe(true); // no listener left to end it
+      expect(t.idle).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+// Wave 60: mutants of the pointer capture, of the position inside the svg and of the two handlers that
+// end a hold (`onPointerCancel`, `onLostPointerCapture`).
+describe('useGrip: capture, position and the end of a hold', () => {
+  it('captures the pointer of the press', () => {
+    const t = setup();
+    t.grip.onPointerDown(t.event(7));
+    expect(t.captured).toEqual([7]);
+  });
+
+  it('a press that cannot be captured (the pointer is gone) still holds', () => {
+    const t = setup();
+    const e = t.event(1) as unknown as { currentTarget: { setPointerCapture: () => void } };
+    e.currentTarget.setPointerCapture = () => {
+      throw new Error('InvalidPointerId');
+    };
+    t.grip.onPointerDown(e as never);
+    expect(t.grip.busy()).toBe(true);
+  });
+
+  it('measures the point from the svg, not from the window: a tap reports the angle and distance around the centre', () => {
+    const t = setup();
+    // the svg sits at (30, 20) in the window; the press is at (100, 40) inside it: straight above the
+    // centre (100, 100), 60 away
+    const at = { left: 30, top: 20 };
+    t.grip.onPointerDown(t.event(1, 130, 60, 0, at));
+    t.grip.onPointerUp(t.event(1, 130, 60, 50, at));
+    expect(t.wheel.tap).toHaveBeenCalledTimes(1);
+    const [angle, distance] = vi.mocked(t.wheel.tap).mock.calls[0]!;
+    expect(distance).toBeCloseTo(60, 8);
+    // the same press without an offset gives the same angle
+    const u = setup();
+    u.grip.onPointerDown(u.event(1, 100, 40, 0));
+    u.grip.onPointerUp(u.event(1, 100, 40, 50));
+    expect(angle).toBeCloseTo(vi.mocked(u.wheel.tap).mock.calls[0]![0], 8);
+  });
+
+  it('the cancel of the holding pointer settles the wheel and ends the hold; another finger changes nothing', () => {
+    const t = setup();
+    t.grip.onPointerDown(t.event(1));
+    t.grip.onPointerCancel(t.event(2));
+    expect(t.grip.busy()).toBe(true);
+    expect(t.position.glide).not.toHaveBeenCalled();
+    t.grip.onPointerCancel(t.event(1));
+    expect(t.grip.busy()).toBe(false);
+    expect(t.position.glide).toHaveBeenCalledWith(3, 160);
+    t.grip.onPointerCancel(t.event(1)); // nothing held any more: nothing happens
+    expect(t.position.glide).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lost pointer capture of the holding pointer settles the wheel and ends the hold; another finger changes nothing', () => {
+    const t = setup();
+    t.grip.onPointerDown(t.event(1));
+    t.grip.onLostPointerCapture(t.event(2));
+    expect(t.grip.busy()).toBe(true);
+    t.grip.onLostPointerCapture(t.event(1));
+    expect(t.grip.busy()).toBe(false);
+    expect(t.position.glide).toHaveBeenCalledWith(3, 160);
+    t.grip.onLostPointerCapture(t.event(1));
+    expect(t.position.glide).toHaveBeenCalledTimes(1);
   });
 });

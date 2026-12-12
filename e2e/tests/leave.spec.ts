@@ -133,4 +133,20 @@ test.describe('canLeave', () => {
     await nav.answered(2);
     await nav.expectOpen(false);
   });
+
+  // Wave 60 (mutant of the cleanup `return gate.connect()` in WheelNav.tsx): an answer that comes after
+  // the component is gone must not reach the app: no callback, no error.
+  test('a "yes" that comes after an unmount calls nothing of the app', async ({ nav, page }) => {
+    await nav.goto('leave=1&start=a/a2');
+    expect(await nav.log).toEqual(['open:a/a2']);
+    await nav.app('setLeave', 'held-yes');
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click(); // asks, the answer is held back
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await page.evaluate(() => window.__unmount());
+    await expect(nav.wheel).toHaveCount(0);
+    await nav.app('resolve'); // the "yes" comes to a component that is gone
+    await nav.answered(1);
+    await nav.quiet(30);
+    expect(await nav.log).toEqual(['open:a/a2']);
+  });
 });

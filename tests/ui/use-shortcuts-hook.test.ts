@@ -86,6 +86,7 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
   const inst = fresh();
   const changes: HubShortcuts[] = [];
   let key: string | undefined;
+  let onChange: (s: HubShortcuts) => void = (s) => void changes.push(s);
   let result!: ReturnType<typeof useShortcuts>;
   const render = () => {
     do {
@@ -93,7 +94,7 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
       world.cur = inst;
       inst.si = inst.ri = inst.ei = inst.mi = 0;
       inst.pending = [];
-      result = useShortcuts(initial, key, (s) => changes.push(s), storage);
+      result = useShortcuts(initial, key, onChange, storage);
       inst.pending.forEach((f) => f());
     } while (inst.dirty);
   };
@@ -110,6 +111,11 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
     /** `<Activity>` hide then show (or StrictMode's simulated cleanup and setup): every effect runs again. */
     remount() {
       inst.effects = [];
+      render();
+    },
+    /** The app passes another `onShortcutsChange` function on a later render. */
+    setOnChange(fn: (s: HubShortcuts) => void) {
+      onChange = fn;
       render();
     },
     setKey(k: string | undefined) {
@@ -379,5 +385,82 @@ describe('useShortcuts: effects run again with an unchanged key (<Activity> hide
     a.set({ top: 'q' });
     a.setKey('one');
     expect(a.shortcuts).toEqual({ top: 'x' });
+  });
+});
+
+// Wave 60: mutants of the callback ref, of the write without a key and of the key change that survived.
+describe('useShortcuts: wave 60', () => {
+  it('a later onShortcutsChange function is the one that is called', () => {
+    const storage = fakeStorage();
+    const a = tab(storage);
+    const later: HubShortcuts[] = [];
+    a.setKey('k');
+    a.set({ top: 'x' });
+    expect(a.changes).toEqual([{ top: 'x' }]);
+    a.setOnChange((s) => void later.push(s));
+    a.set({ top: 'x', bottom: 'y' });
+    expect(later).toEqual([{ top: 'x', bottom: 'y' }]);
+    expect(a.changes).toHaveLength(1); // the first function is not called any more
+    a.set({ bottom: 'y' });
+    expect(later).toHaveLength(2);
+  });
+
+  it('without a key nothing is written to the storage, not even under the key "undefined"', () => {
+    const storage = fakeStorage();
+    const writes: string[] = [];
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (k, v) => {
+      writes.push(k);
+      setItem(k, v);
+    };
+    const a = tab(storage);
+    a.setKey(undefined);
+    a.set({ top: 'x' });
+    a.set({ top: 'x', bottom: 'y' });
+    expect(a.shortcuts).toEqual({ top: 'x', bottom: 'y' });
+    expect(writes).toEqual([]);
+    expect(storage.data.size).toBe(0);
+    expect(storage.data.has('undefined')).toBe(false);
+    // and a key that goes away stops the writes again
+    a.setKey('k');
+    a.set({ top: 'z' });
+    expect(writes).toEqual(['k']);
+    a.setKey(undefined);
+    a.set({ top: 'w' });
+    expect(writes).toEqual(['k']);
+  });
+
+  it('loading the shortcuts of a new key is no change for the app (onShortcutsChange stays silent)', () => {
+    const storage = fakeStorage();
+    storage.data.set('two', JSON.stringify({ v: 1, bottom: 'z' }));
+    const a = tab(storage);
+    a.setKey('one');
+    a.setKey('two');
+    expect(a.shortcuts).toEqual({ bottom: 'z' });
+    expect(a.changes).toEqual([]);
+  });
+
+  it('a set after a key change is written under the new key only, merged into what that key holds', () => {
+    const storage = fakeStorage();
+    storage.data.set('two', JSON.stringify({ v: 1, bottom: 'z' }));
+    const a = tab(storage);
+    a.setKey('one');
+    a.set({ top: 'x' });
+    a.setKey('two');
+    a.set({ top: 'q', bottom: 'z' });
+    expect(storage.data.get('two')).toContain('"top":"q"');
+    expect(storage.data.get('two')).toContain('"bottom":"z"');
+    expect(storage.data.get('one')).toContain('"top":"x"');
+    expect(storage.data.get('one')).not.toContain('"q"');
+  });
+
+  it('an app start value stays the reset target when a key changes, and a key never loads over it', () => {
+    const storage = fakeStorage();
+    storage.data.set('two', JSON.stringify({ v: 1, bottom: 'stored' }));
+    const a = tab(storage, { top: 'app' });
+    a.setKey('one');
+    a.set({ top: 'later' });
+    a.setKey('two');
+    expect(a.shortcuts).toEqual({ top: 'app' });
   });
 });

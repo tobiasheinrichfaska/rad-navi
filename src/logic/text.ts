@@ -77,7 +77,11 @@ const TEXT_SYMBOL: Readonly<Record<string, number>> = {
   '\u00AE': 74, // ® Inter 0.665, Liberation Sans Bold 0.737 (wave 58; was 70)
   '\u2122': 102, // ™ Inter 0.640, Liberation Sans Bold 1.000 (wave 58; was 70)
 };
-/** Characters that take no room: zero-width space/joiners, direction marks and controls, word joiner, BOM, tags. */
+/**
+ * Characters that take no room: soft hyphen (U+00AD), Arabic letter mark (U+061C), zero-width space,
+ * joiners and direction marks (U+200B to U+200F), embedding and override controls (U+202A to U+202E),
+ * word joiner (U+2060), isolates (U+2066 to U+2069), BOM (U+FEFF) and tag characters (U+E0000 to U+E007F).
+ */
 const ZERO_WIDTH =
   /^[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]$/u;
 /** Narrow letters: `i j l` stay at 0.30. */
@@ -231,7 +235,7 @@ const HEBREW_UNITS = 60;
  * Width of one character (grapheme) in hundredths of an em (whole numbers, so sums do not drift:
  * six letters are exactly 348, not 347.99999999999994). A character built of several code points (a
  * flag, a ZWJ family, a letter with marks) counts once, by its first code point that takes room;
- * zero-width characters (U+200B, direction marks, BOM, tags) count 0, an emoji picture 1.25 em.
+ * zero-width characters (soft hyphen, U+200B, direction marks, word joiner, BOM, tags) count 0, an emoji picture 1.25 em.
  */
 export function characterUnits(character: string): number {
   let first: string | undefined;

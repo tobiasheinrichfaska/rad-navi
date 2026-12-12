@@ -599,3 +599,48 @@ test.describe('hub shortcuts with a finger', () => {
     );
   });
 });
+
+// Wave 60: mutants of the hub look in `WheelNav.tsx` that survived: the upper hub with a jump target but
+// no extra action, the faded hub while it is carried, and the disc behind a label.
+test.describe('hub look', () => {
+  test('an upper hub with a jump target but no extra action is a plain assign hub', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('jump=a/a1');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
+    const top = await nav.gearCentre('top');
+    await page.mouse.click(top.x, top.y);
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    await nav.expectOpen(false);
+  });
+
+  test('the carried hub is faded to 0.3, the other one is not; a hub that shows a label has a disc of 0.9', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const hubOpacity = (which: 'top' | 'bottom') =>
+      nav.hub(which).evaluate((el) => el.getAttribute('opacity'));
+    expect(await hubOpacity('bottom')).toBe('1');
+    expect(await hubOpacity('top')).toBe('1');
+    const from = await nav.gearCentre('bottom');
+    const g = await nav.geometry();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 120, g.contactY + 40, { steps: 8 });
+    await expect.poll(() => hubOpacity('bottom')).toBe('0.3');
+    expect(await hubOpacity('top')).toBe('1');
+    // the disc behind the label of the lower hub (it always has one)
+    await expect(nav.hub('bottom').locator('> circle[opacity="0.9"]')).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(() => hubOpacity('bottom')).toBe('1');
+  });
+});

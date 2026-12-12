@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, relative } from 'node:path';
@@ -16,6 +17,18 @@ function sourceFiles(dir: string): string[] {
     .filter((e) => e.isFile() && /\.(?:ts|tsx|mts)$/.test(e.name))
     .map((e) => join(e.parentPath, e.name))
     .filter((p) => !p.includes('node_modules') && !p.includes(`${join(root, 'e2e')}/.output`));
+}
+
+/**
+ * The tracked documentation, config and script files (git ls-files, without the lock file, which is
+ * generated). There is no exception list: an emoji example that needs a joiner is written as `U+...`
+ * code points, never as the raw sequence.
+ */
+function otherTrackedFiles(): string[] {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter((f) => /\.(?:md|mjs|ya?ml|json|html|css)$/.test(f) && f !== 'package-lock.json')
+    .map((f) => join(root, f));
 }
 
 /** Where `pattern` matches in `text`, as `file:line U+XXXX` (the character itself is never printed). */
@@ -39,9 +52,17 @@ const INVISIBLE = /(?![\t\n\r])[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Zl}\p{Zp}]/gu;
 const MARKS = /[\p{Mn}\p{Mc}\p{Me}]/gu;
 
 describe('the source holds no invisible characters', () => {
-  it('src, tests and e2e write zero-width, direction and control characters as escapes', () => {
+  it('src, tests and e2e write zero-width, direction, control, unassigned, private-use and line/paragraph separator characters as escapes', () => {
     const all = ['src', 'tests', 'e2e'].flatMap(sourceFiles);
     expect(all.length).toBeGreaterThan(50);
+    expect(all.flatMap((path) => findings(path, INVISIBLE))).toEqual([]);
+  });
+
+  it('the tracked .md, .mjs, .yml, .json and .html files hold none either (no raw zero-width joiner in the notes)', () => {
+    const all = otherTrackedFiles();
+    expect(all.length).toBeGreaterThan(15);
+    expect(all.some((p) => p.endsWith('CLAUDE.md'))).toBe(true);
+    expect(all.some((p) => p.endsWith('index.html'))).toBe(true);
     expect(all.flatMap((path) => findings(path, INVISIBLE))).toEqual([]);
   });
 
@@ -66,7 +87,7 @@ describe('the source holds no invisible characters', () => {
     expect('a\tb\r\n'.match(INVISIBLE)).toBeNull();
   });
 
-  it('also finds unassigned, private-use, line and paragraph separator code points', () => {
+  it('also finds unassigned, private-use, line and paragraph separator code points, and combining marks', () => {
     // U+0378 and U+0530 are unassigned (Cn), U+E000 private use (Co), U+2028 Zl, U+2029 Zp
     for (const code of [0x0378, 0x0530, 0xe000, 0x2028, 0x2029]) {
       expect(`a${String.fromCodePoint(code)}b`.match(INVISIBLE), code.toString(16)).not.toBeNull();

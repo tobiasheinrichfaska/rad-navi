@@ -167,7 +167,7 @@ tag (Tobias sets the tags; until then it is not installable by tag, only as
   set back or jumps no longer makes an old key look recent.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
   count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter, Latin
-  capitals 0.78, digits 0.68 (`1` 0.57), `%` and `@` about 1, the dashes (em dash and horizontal bar 1.02)
+  capitals 0.78 (`E F J L` on their own stay at the average 0.58), digits 0.68 (`1` 0.57), `%` and `@` about 1, the dashes (em dash and horizontal bar 1.02)
   and the ellipsis 1.02, wide symbols and operators (`+ = & # $` ...) 0.6 to 1.8 (per mille 1.4, per ten thousand 1.8), Cyrillic, Greek, Indic
   scripts, Khmer and Mongolian by their own widths, `i`, `l`, `t`, `f`, `r` and narrow punctuation
   less, zero-width characters nothing (before, every character was 0.58 em wide, so such names ran

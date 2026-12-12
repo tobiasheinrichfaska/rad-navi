@@ -142,21 +142,28 @@ class FakeBrowser {
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-function setup(withNavigation: boolean, guard?: (go: () => void) => void) {
+function setup(
+  withNavigation: boolean,
+  guard?: (go: () => void) => void,
+  /** More entries of the same document below the page (urls that differ by the hash only). */
+  below: string[] = [],
+) {
   const b = new FakeBrowser(withNavigation);
   b.push('https://app.example/?r=app');
+  for (const href of below) b.push(href);
   const api = b.api();
   vi.stubGlobal('history', api.history);
   vi.stubGlobal('location', api.location);
   vi.stubGlobal('window', api.window);
   vi.stubGlobal('navigation', api.navigation);
   const back = vi.fn();
+  let backFn: () => void = back;
   let open: string | null = null;
   const render = () => {
     runner.ri = 0;
     runner.ei = 0;
     runner.pending = [];
-    useBackGesture(open, back, guard);
+    useBackGesture(open, backFn, guard);
     runner.pending.forEach((f) => f());
   };
   const setOpen = (o: string | null) => {
@@ -166,13 +173,21 @@ function setup(withNavigation: boolean, guard?: (go: () => void) => void) {
   render();
   // `<Activity mode="hidden">`: React cleans every effect up (the state and refs stay) and runs them
   // all again on show
+  const setBack = (fn: () => void) => {
+    backFn = fn;
+    render();
+  };
+  const setGuard = (g: ((go: () => void) => void) | undefined) => {
+    guard = g;
+    render();
+  };
   const hide = () => {
     for (const e of runner.effects) if (typeof e?.cleanup === 'function') e.cleanup();
   };
   const show = () => {
     for (const e of runner.effects) if (e?.fn) e.cleanup = e.fn();
   };
-  return { b, back, setOpen, hide, show };
+  return { b, back, setOpen, hide, show, setGuard, setBack };
 }
 
 beforeEach(() => {
@@ -670,4 +685,116 @@ describe('useBackGesture without a guard', () => {
     expect(text).toMatch(/if \(ask\) \{/);
     expect(text).toMatch(/entry\.current = false;\s+current\.current\(\);/);
   });
+});
+
+// Wave 60: the page's entry key is read again after every push of the hook (mutants of the
+// `entryKey.current = ...` lines survived). A stale key makes the Navigation API forget where the page's
+// entry is, so a jump back onto an earlier entry that differs from the page's url by the hash only
+// (F2: `history.go(-2)`) would be taken for a fragment step and the page would not close.
+describe('useBackGesture: the entry key follows every push of the hook (Navigation API)', () => {
+  const BELOW = ['https://app.example/?r=app#a', 'https://app.example/?r=app#b'];
+
+  it('after an inner level closed and its entry was pushed again', async () => {
+    const { b, back, setOpen } = setup(true, undefined, BELOW);
+    setOpen('a');
+    const off = registerLevel(() => undefined);
+    b.api().history.back();
+    await tick();
+    expect(back).not.toHaveBeenCalled(); // the inner level closed, the page stays
+    off();
+    expect(b.cur.state).toEqual(ENTRY);
+    b.api().history.go(-2); // onto the entry '#a' below the page's entry
+    await tick();
+    expect(b.cur.href).toBe('https://app.example/?r=app#a');
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('after the guard said no and the entry was pushed again', async () => {
+    const guard = vi.fn();
+    const { b, back, setOpen } = setup(true, guard, BELOW);
+    setOpen('a');
+    b.api().history.back();
+    await tick();
+    expect(guard).toHaveBeenCalledTimes(1); // asked, no answer: the page stays
+    b.api().history.go(-2);
+    await tick();
+    expect(guard).toHaveBeenCalledTimes(2); // a real step back again: asked again, not a fragment step
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('after a page opened before our own back arrived and got its entry then', async () => {
+    const { b, back, setOpen } = setup(true, undefined, BELOW);
+    setOpen('a');
+    setOpen(null);
+    setOpen('b');
+    await tick();
+    expect(b.cur.state).toEqual(ENTRY);
+    b.api().history.go(-2);
+    await tick();
+    expect(b.cur.href).toBe('https://app.example/?r=app#a');
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('after the entry was pushed again when <Activity> showed the page again', async () => {
+    const { b, back, setOpen, hide, show } = setup(true, undefined, BELOW);
+    setOpen('a');
+    hide();
+    b.api().history.back(); // while the listener is gone: the page's entry goes
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    show(); // the entry is pushed again, and its key is read again
+    expect(b.cur.state).toEqual(ENTRY);
+    b.api().history.go(-2);
+    await tick();
+    expect(b.cur.href).toBe('https://app.example/?r=app#a');
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useBackGesture: later renders replace the guard and the back function', () => {
+  it.each([true, false])(
+    'a guard that appears after the first render is asked (Navigation API: %s)',
+    async (nav) => {
+      const { b, back, setOpen, setGuard } = setup(nav);
+      setOpen('a');
+      const asked = vi.fn();
+      setGuard(asked);
+      b.api().history.back();
+      await tick();
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled(); // the guard decides, nobody called `go`
+      // and a guard that goes away again: the page closes at once
+      setGuard(undefined);
+      b.api().history.back();
+      await tick();
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(back).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('a second guard replaces the first (the latest render counts)', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { b, setOpen, setGuard } = setup(true, first);
+    setOpen('a');
+    setGuard(second);
+    b.api().history.back();
+    await tick();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([true, false])(
+    'a back function of a later render is the one that closes (Navigation API: %s)',
+    async (nav) => {
+      const { b, back, setOpen, setBack } = setup(nav);
+      setOpen('a');
+      const later = vi.fn();
+      setBack(later);
+      b.api().history.back();
+      await tick();
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
 });
