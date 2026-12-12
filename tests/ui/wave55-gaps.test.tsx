@@ -63,6 +63,18 @@ describe('wave 55: a piece with opacity 0 stays at 0', () => {
   });
 });
 
+/** The text nodes of a markup string, read with a small tokenizer (a `<` opens a tag up to the next `>`). */
+function textOf(markup: string): string {
+  let out = '';
+  let inTag = false;
+  for (const c of markup) {
+    if (c === '<') inTag = true;
+    else if (c === '>' && inTag) inTag = false;
+    else if (!inTag) out += c;
+  }
+  return out;
+}
+
 describe('wave 55: the path bar', () => {
   // mutant: `i > 0 &&` as `i > 1 &&` (no separator between the first two entries)
   it('a separator stands right after the first entry and between all the others', () => {
@@ -73,10 +85,7 @@ describe('wave 55: the path bar', () => {
       createElement(Frame, { path: nodes, onJump: () => undefined, children: 'x' }),
     );
     // the text of the bar: tags removed, the separators stay
-    const text = html
-      .split('role="status"')[0]!
-      .replace(/<[^>]*>/g, '')
-      .replace(/\s+/g, '');
+    const text = textOf(html.split('role="status"')[0]!).replace(/\s+/g, '');
     expect(text).toContain('Root›Wide›Page30');
     expect(text.startsWith('›')).toBe(false);
   });

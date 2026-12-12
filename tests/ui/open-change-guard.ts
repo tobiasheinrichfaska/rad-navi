@@ -31,7 +31,7 @@ export function openChangeEffectProblems(source: string): string[] {
   const problems: string[] = [];
   const init = /const (\w+) = useRef<string \| null \| undefined>\(undefined\)/.exec(text);
   if (!init) problems.push('no ref typed string | null | undefined and initialised to undefined');
-  if (new RegExp(`useEffect\\(\\(\\) => ${CALL.replace(/[.?()]/g, '\\$&')}`).test(text))
+  if (text.includes(`useEffect(() => ${CALL}`))
     problems.push(
       'an effect with an expression body hands the callback result to React as cleanup',
     );
