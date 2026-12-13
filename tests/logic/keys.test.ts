@@ -254,6 +254,10 @@ describe('ownsKeys and KEY_OWNERS', () => {
     expect(act('ArrowRight', {}, { target: open(true) })).toBe('next');
     // the document-wide question skips `popover="manual"`: Esc does not close those
     expect(OPEN_ESC_POPOVER).toContain(':not([popover="manual" i])');
+    // wave 78: and only an OPEN one (a closed popover in the document holds nothing back): the selector
+    // ends in `:popover-open`, and `OPEN_POPOVER` too
+    expect(OPEN_ESC_POPOVER).toMatch(/:popover-open$/);
+    expect(OPEN_POPOVER).toMatch(/:popover-open$/);
     const throwing = {
       closest: () => null,
       ownerDocument: {

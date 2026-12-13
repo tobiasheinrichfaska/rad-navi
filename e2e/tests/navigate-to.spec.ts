@@ -52,6 +52,40 @@ test.describe('navigateTo', () => {
     await nav.expectCurrent('Apricot');
   });
 
+  // Wave 78: `position.stop()` at the start of `goTo` (`position.ts`). A request that arrives while a glide
+  // of the wheel runs (here ArrowLeft, 48 ms into its 140 ms, on the test's own clock) is a `set` plan
+  // that puts the inner ring where it says (`setT`, no animation of its own): without the stop the old
+  // glide goes on and drags the inner ring to its own target (Xylo instead of Xigua).
+  test('a request while the wheel still glides puts the ring where the plan says, the glide does not drag it away', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('keys=1');
+    await page.clock.pauseAt(1000);
+    await page.keyboard.press('ArrowLeft');
+    await page.clock.runFor(48);
+    await nav.app('navigate', 'c/box');
+    await page.clock.runFor(2000);
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.expectCurrent('Xigua');
+  });
+
+  // Wave 78: `planPosition(plan.t, tStack.current, plan.path.length - 1, ringIndex)` in `goTo`: from the
+  // inner ring back to the root, the root ring stands where the container was (Box); with the target
+  // `path.length + 1`, `- 2` or `- 0` the stack is not asked (or the wrong entry), the wheel stays at its start
+  test('from an inner ring back to the root, the root ring stands on the container', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    await nav.expectCurrent('Avocado'); // not Box: the root ring has to move
+    await nav.app('navigate', 'c/box');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.app('navigate', 'root');
+    await expect(nav.piece('Xylo')).toHaveCount(0);
+    await nav.expectCurrent('Box');
+  });
+
   // Wave 73: the container is the first page of the first group, so the place remembered for the root ring
   // is 0; a falsy 0 must not be taken for "nothing remembered" (the middle of the group is another page)
   test('the root ring comes back to a container on page index 0', async ({ nav }) => {

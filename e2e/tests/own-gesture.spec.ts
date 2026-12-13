@@ -249,6 +249,22 @@ test.describe('open popover', () => {
     await nav.expectOpen(false);
   });
 
+  // wave 78: the selector `OPEN_ESC_POPOVER` must end in `:popover-open`; without it the closed
+  // `popover="auto"` element of the harness (`#pop`) would count as open and hold Esc back
+  test('a closed popover="auto" in the document does not hold Esc back: Esc closes the page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('own=1&keys=1&start=a/a2');
+    await expect(page.locator('#pop')).toBeHidden();
+    expect(
+      await page.evaluate(() => document.querySelectorAll('[popover]:popover-open').length),
+    ).toBe(0);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+  });
+
   test('an open popover="manual" does not hold Esc back: Esc closes the page, the toast stays', async ({
     nav,
     page,
