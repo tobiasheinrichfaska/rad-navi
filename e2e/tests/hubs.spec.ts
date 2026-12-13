@@ -89,6 +89,25 @@ test.describe('hub shortcuts', () => {
       };
     });
 
+  // Wave 78: `ANNOUNCE_MS` (4000) and the guard of the timer's effect in `WheelNav.tsx`. The clock is the
+  // test's own (`page.clock`, paused): the timer fires at exactly 4000 ms, 3999 are not enough. The
+  // effect's `if (!announcement) return;` as `if (announcement) return;` never sets the timer: red.
+  test('the announcement of an assigned shortcut stays 4000 ms in the status region, not 3999 and not 4001', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt(1000);
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(3999);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(1);
+    await expect(page.getByRole('status')).toHaveText('');
+  });
+
   test('the shortcut name on a hub is shrunk to fit the gear (Apricot at the lower hub)', async ({
     nav,
     page,

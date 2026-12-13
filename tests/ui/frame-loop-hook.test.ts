@@ -225,3 +225,79 @@ describe('usePosition hidden and shown again', () => {
     expect(frames.size).toBe(0);
   });
 });
+
+// Wave 78: the bookkeeping of the loop itself. Each test names the mutant of `src/ui/position.ts` that
+// it turns red: the `stop()` / `loop.stop()` at the start of `glide`, `coast` and `useProgress`'s
+// `start` (a second animation would run beside the first), the `loop.end()` of an ended glide and of an
+// ended transition (the ended step would be asked for again by the next show).
+describe('one loop at a time', () => {
+  it('a glide started while another runs replaces it: one frame pending, the second target wins', () => {
+    const p = render(() => usePosition(false));
+    p.glide(1, 200);
+    tick(2);
+    p.glide(2, 200);
+    expect(frames.size).toBe(1);
+    tick(20);
+    expect(p.now.current).toBe(2);
+    expect(frames.size).toBe(0);
+  });
+
+  it('a flick started while a glide runs replaces it: one frame pending', () => {
+    const p = render(() => usePosition(false));
+    p.glide(5, 200);
+    tick(2);
+    p.coast(0.01, 0.015, Math.round);
+    expect(frames.size).toBe(1);
+  });
+
+  it('a glide started while a flick runs replaces it: one frame pending, it ends on its target', () => {
+    const p = render(() => usePosition(false));
+    p.coast(0.01, 0.015, Math.round);
+    tick(3);
+    p.glide(7, 200);
+    expect(frames.size).toBe(1);
+    tick(30);
+    expect(p.now.current).toBe(7);
+    expect(frames.size).toBe(0);
+  });
+
+  it('a transition started while another runs replaces it: one frame, the first `after` never runs', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const h = render(() => useProgress<string>(false));
+    h.start('open', 300, first);
+    tick(2);
+    h.start('close', 100, second);
+    expect(frames.size).toBe(1);
+    tick(30);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(frames.size).toBe(0);
+  });
+});
+
+describe('an ended loop is not resumed by a hide and show', () => {
+  it('a glide that has reached its target asks for no frame after the show', () => {
+    const p = render(() => usePosition(false));
+    p.glide(3, 200);
+    tick(20);
+    expect(p.now.current).toBe(3);
+    expect(frames.size).toBe(0);
+    hide();
+    show();
+    expect(frames.size).toBe(0);
+  });
+
+  it('a transition that has ended does not run its `after` a second time after the show', () => {
+    const after = vi.fn();
+    const h = render(() => useProgress<string>(false));
+    h.start('open', 160, after);
+    tick(20);
+    expect(after).toHaveBeenCalledTimes(1);
+    hide();
+    show();
+    expect(frames.size).toBe(0);
+    tick(5);
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+});

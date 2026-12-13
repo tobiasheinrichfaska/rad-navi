@@ -639,6 +639,11 @@ export function WheelNav({
     const moved =
       base + (wheel.dt ? wheel.dt(angle) : positionForTurn(layout, angle, wheel.placement));
     let target = wheel.snap(moved);
+    // Defensive, not reachable today (wave 78, checked): `steps` are whole, so a wheel without `dt` moves
+    // whole pages and a compound gear two (ratio 0.5), and `snap` is `Math.round`, so `target` is never
+    // the page `base` rounds to. Only a gear that turns by less than a page per notch could land here: the
+    // idler (ratio 1.29, 0.78 page), and it lies under the upper wheel's disc at every size (measured at
+    // ten viewports from 200 x 900 to 1920 x 1080), so it is no `behind` zone. Kept for a changed train.
     if (target === wheel.snap(base)) target = wheel.snap(base) + Math.sign(moved - base);
     w.target = target;
     w.at = e.timeStamp;

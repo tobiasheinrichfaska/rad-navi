@@ -95,6 +95,36 @@ test.describe('keyboard', () => {
     );
   });
 
+  // Wave 78: `hasKeyboardFocus` in `WheelNav.tsx`: a browser that does not know `:focus-visible` (its
+  // `matches` throws) counts every focus on a hub as keyboard focus, so Delete still clears; the
+  // `catch` returning nothing (a mouse tap's focus is then no keyboard focus) leaves the key without effect
+  test('a browser without :focus-visible (matches throws): Delete after a mouse tap on a hub still clears', async ({
+    nav,
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const matches = Element.prototype.matches;
+      Element.prototype.matches = function (this: Element, selector: string): boolean {
+        if (selector === ':focus-visible') throw new SyntaxError('not a valid selector');
+        return matches.call(this, selector);
+      } as typeof Element.prototype.matches;
+    });
+    await nav.goto();
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // the tap assigns the page at the contact
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await expect(nav.hub('bottom')).toBeFocused();
+    await page.keyboard.press('Delete');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+  });
+
   test('click on a hub, then only keys: Shift+Enter assigns again and Backspace deletes (keyboard use takes over)', async ({
     nav,
     page,
