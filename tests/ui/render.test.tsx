@@ -26,6 +26,22 @@ describe('WheelNav server render', () => {
     expect(soloHtml).not.toMatch(/aria-label="[^"]* · "/);
   });
 
+  it('an area and a page with the same name but other node ids: the piece says the name once (wave 74)', () => {
+    // `pageLabel` leaves out the area when it is the same node (same id) OR has the same name: a
+    // page called "Settings" in the area "Settings" is no "Settings · Settings" (mutant: `&&`)
+    const pages = { settings: { name: 'Settings' }, other: { name: 'Other' } };
+    const tree = distributor('root', 'Root', [
+      areaNode(pages, 'area-settings', 'Settings', ['settings']),
+      areaNode(pages, 'area-misc', 'Misc', ['other']),
+    ]);
+    const html = render({ tree, pages });
+    expect(html).not.toContain('Settings · Settings');
+    // the area piece and the page piece, both just "Settings"
+    expect(html.match(/aria-label="Settings"/g)).toHaveLength(2);
+    // a page with another name than its area still names both
+    expect(html).toContain('aria-label="Other · Misc"');
+  });
+
   it('renders the wheels with the area names without throwing', () => {
     const html = render();
     for (const name of ['One', 'Two', 'Three', 'Four']) expect(html).toContain(`>${name}<`);

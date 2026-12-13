@@ -4,6 +4,9 @@
 // without a neighbour or without an open page, the place 0 remembered for a ring (a falsy 0 must count),
 // the first request's seeded places, and the glide to an area. Each mutant named in a test turns it
 // red; the browser behaviour is in e2e/tests/navigate-to.spec.ts and open-close.spec.ts.
+// Wave 74: `backTo` from a ring that is not a page returns `undefined` (not -1), and a container that is
+// not the first page of its ring (k = 2, its inner ring opens at 0) shows `change`'s own `setT(k)` and
+// the place `open` remembers for the way back.
 import { describe, expect, it, vi } from 'vitest';
 
 type Ref = { current: unknown };
@@ -40,9 +43,17 @@ const a3 = page('a3');
 const areaA = distributor('A', 'A', [box, a2, a3]);
 const areaB = distributor('B', 'B', [page('b1'), page('b2')]);
 const tree = distributor('root', 'Root', [areaA, areaB]);
+// wave 74: the container is the third page of its area (k = 2); its inner ring opens at 0
+const box2 = distributor('box2', 'Box2', [page('y1'), page('y2'), page('y3')]);
+const areaC = distributor('C', 'C', [page('c1'), page('c2'), box2]);
+const tree2 = distributor('root', 'Root', [areaC, areaB]);
 // the root ring's row: box 0, a2 1, a3 2, b1 3, b2 4; area A's middle is 1, area B's 3.5
 
-function setup(startPage?: number, initial?: Parameters<typeof useRingPath>[5]) {
+function setup(
+  startPage?: number,
+  initial?: Parameters<typeof useRingPath>[5],
+  ofTree: NavNode = tree,
+) {
   runner.states = [];
   runner.refs = [];
   const now = { current: 0 };
@@ -59,7 +70,7 @@ function setup(startPage?: number, initial?: Parameters<typeof useRingPath>[5]) 
   const render = () => {
     runner.si = 0;
     runner.ri = 0;
-    return useRingPath(tree, position as never, onStep, onPage, startPage, initial);
+    return useRingPath(ofTree, position as never, onStep, onPage, startPage, initial);
   };
   const path = (): readonly Step[] => render().path;
   return { render, path, position, onStep, onPage };
@@ -149,6 +160,15 @@ describe('useRingPath', () => {
       expect(t.position.setT).toHaveBeenCalledWith(1);
     });
 
+    it('from a ring that is not a page nothing is left behind: undefined, not -1 (wave 74)', () => {
+      const t = setup(1);
+      t.render().open(0); // the container: ring:root, group:A, ring:box
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'ring:box']);
+      // `return page >= 0 ? page : undefined` → `return page`: -1 would be taken for a page index
+      expect(t.render().backTo(1)).toBeUndefined();
+      expect(names(t.path())).toEqual(['ring:root']);
+    });
+
     it('a first request seeds the places of the rings it passes', () => {
       const t = setup(undefined, {
         type: 'set',
@@ -198,10 +218,27 @@ describe('useRingPath', () => {
     });
 
     it('a neighbour with children opens as a ring, the wheel standing on it first', () => {
-      const t = setup(1);
-      t.render().change(box);
-      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'ring:box']);
-      expect(t.position.setT.mock.calls[0]).toEqual([0]); // on the container first
+      // a3 is open (k = 1, the wheel stands on it); the container beside it is page 2 of the ring and
+      // its inner ring opens at 0, so the two calls of `setT` cannot be mistaken for each other
+      const t = setup(1, undefined, tree2);
+      t.position.now.current = 1;
+      t.render().change(box2);
+      expect(names(t.path())).toEqual(['ring:root', 'group:C', 'ring:box2']);
+      // `position.setT(target.k)` removed: the only call would be the inner ring's place (0)
+      expect(t.position.setT.mock.calls).toEqual([[2], [0]]);
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+    });
+
+    it('the way back from that container finds it at the contact where it stood, not at 0 (wave 74)', () => {
+      const t = setup(1, undefined, tree2);
+      t.position.now.current = 1;
+      t.render().change(box2); // the wheel turned to the container (2), then onto its inner ring (0)
+      t.position.setT.mockClear();
+      t.render().backTo(0);
+      // `tStack.current[ringIndex] = snapToPage(position.now.current)` → `= 0` gives 0 here, and
+      // without the wheel standing on the container first (`setT(target.k)` removed) it would be 1 (where the wheel stood before)
+      expect(t.position.setT.mock.calls).toEqual([[2]]);
+      expect(names(t.path())).toEqual(['ring:root']);
     });
   });
 });
