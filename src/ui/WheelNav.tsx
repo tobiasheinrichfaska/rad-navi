@@ -214,8 +214,9 @@ export function WheelNav({
   // The hubs: the lower one jumps to the jump target when it is a page of the level shown, else it
   // runs the extra action itself; the upper one runs the extra action only when a jump target is
   // given too (`withJump`, wherever the target lies). A hub with no such action (the lower one without
-  // an `extraAction` and without a jump target on the level shown; the upper one without both) assigns
-  // the page at the contact as its shortcut (`hubTapAction` gives 'assign').
+  // an `extraAction` and without a jump target on the level shown; the upper one without a jump target
+  // or without an `extraAction`) assigns the page at the contact as its shortcut (`hubTapAction` gives
+  // 'assign').
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
   // The target is read at every render and a tap acts on that same value (`targetId`, not a fresh

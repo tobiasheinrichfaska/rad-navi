@@ -75,7 +75,9 @@ export const PAGES: PageTable = Object.fromEntries(
  * `?tiny=pages`: one area with exactly two pages (a1, a2). `?tiny=areas`: exactly two areas with one
  * page each (a1, b1). `?tiny=one`: one area with one page. For the key tests at the smallest sizes.
  * `?tiny=flat`: no area at all, three pages (node ids `a1`, `a2`, `a3`) directly in the root ring: an
- * open page has a way of two steps (ring, page) (wave 70).
+ * open page has a way of two steps (ring, page) (wave 70). `?tiny=boxfirst`: the container `c/box` is the
+ * first page of the first group (area `c`, then area `a`), so the wheel stands on it at t = 0 (wave 73:
+ * the remembered place 0 must count, not fall back to the middle of the group).
  */
 const tiny = params?.get('tiny') ?? undefined;
 
@@ -93,6 +95,14 @@ export function buildTree(): NavNode {
       'Test',
       ['a1', 'a2', 'a3'].map((id) => ({ id, name: PAGES[id]?.name ?? id, page: id })),
     );
+  if (tiny === 'boxfirst') {
+    const c = areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2', 'c3']).children ?? [];
+    const box = { ...areaNode(PAGES, 'box', 'Box', ['x1', 'x2', 'x3']), id: 'c/box' };
+    return distributor('root', 'Test', [
+      distributor('c', 'Gamma', [box, ...c]),
+      areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2', 'a3', 'a4']),
+    ]);
+  }
   if (tiny === 'one') return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1'])]);
   const c = areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2', 'c3']).children ?? [];
   const box = { ...areaNode(PAGES, 'box', 'Box', ['x1', 'x2', 'x3']), id: 'c/box' };

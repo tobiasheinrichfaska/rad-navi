@@ -103,7 +103,7 @@ test.describe('keyboardArrows', () => {
     nav,
     page,
   }) => {
-    // wave 72: `keyTurn.current = { target, at }` in `performKey`. Two arrow keys dispatched in one go
+    // wave 72 (pause part: wave 73): `keyTurn.current = { target, at }` in `performKey`. Two arrow keys dispatched in one go
     // (within the 250 ms window, the glide of the first has not moved the wheel yet) turn two pages:
     // the second adds to the first one's target. Without the memory both would count from the page
     // the wheel stands on and only one page would turn.
@@ -119,11 +119,19 @@ test.describe('keyboardArrows', () => {
     await press(2);
     await nav.expectCurrent('Beet'); // Avocado, Almond, Beet
     await nav.settled();
+    // Wave 73: the wheel is moved on by another way (one mouse-wheel notch, left half, down = forward), so
+    // the place of the last key's target (Beet) is no longer where the wheel stands (Anchors). A key after
+    // the pause must count from where it stands; a memory that never expired would count from Beet.
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Anchors');
+    await nav.settled();
     await nav.untilElapsed(await nav.now(), 300); // longer than the 250 ms window
     await press(1);
-    await nav.expectCurrent('Anchors'); // from where the wheel stands: one page
+    await nav.expectCurrent('Details'); // from where the wheel stands: one page
     await nav.settled();
-    await nav.expectCurrent('Anchors');
+    await nav.expectCurrent('Details');
   });
 
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {

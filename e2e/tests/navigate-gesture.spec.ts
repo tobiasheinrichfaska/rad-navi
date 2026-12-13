@@ -138,6 +138,8 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
       page,
     }) => {
       await nav.goto('keys=1');
+      // the window listens for `pointercancel` too: stop it at the document, so only the svg's own
+      // handlers (React's) can end the hold
       await page.evaluate(() =>
         document.addEventListener('pointercancel', (e) => e.stopPropagation()),
       );
@@ -174,6 +176,8 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
       page,
     }) => {
       await nav.goto('keys=1');
+      // the window listens for `pointercancel` too: stop it at the document, so only the svg's own
+      // handlers (React's) can end the hold
       await page.evaluate(() =>
         document.addEventListener('pointercancel', (e) => e.stopPropagation()),
       );
@@ -210,6 +214,8 @@ test.describe('a gesture that ends without any change of state', () => {
       page,
     }) => {
       await nav.goto('keys=1');
+      // the window listens for `pointercancel` too: stop it at the document, so only the svg's own
+      // handlers (React's) can end the hold
       await page.evaluate(() =>
         document.addEventListener('pointercancel', (e) => e.stopPropagation()),
       );

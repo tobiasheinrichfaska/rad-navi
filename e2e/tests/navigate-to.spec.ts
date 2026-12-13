@@ -52,6 +52,17 @@ test.describe('navigateTo', () => {
     await nav.expectCurrent('Apricot');
   });
 
+  // Wave 73: the container is the first page of the first group, so the place remembered for the root ring
+  // is 0; a falsy 0 must not be taken for "nothing remembered" (the middle of the group is another page)
+  test('the root ring comes back to a container on page index 0', async ({ nav }) => {
+    await nav.goto('tiny=boxfirst');
+    await nav.app('navigate', 'c/box');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.frame.getByRole('button', { name: 'Test' }).click();
+    await nav.quiet();
+    await nav.expectCurrent('Box');
+  });
+
   test('control: the path bar back to an area keeps the open page as the wheel position', async ({
     nav,
   }) => {
@@ -197,6 +208,24 @@ test.describe('navigateTo', () => {
     await page.goBack();
     await nav.expectOpen(false);
     await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
+  });
+
+  // Wave 73: the first request seeds the places of the rings it passes (`tStack`), so the way back to the
+  // root ring finds the container under the contact (without the seed it is the middle of the first group)
+  test('a first request inside an inner ring: Back, then the root ring stands on the container', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('nav=box/x2');
+    await expect(nav.sheet).toContainText('Page Xylo');
+    await nav.entryReady();
+    await page.goBack();
+    await nav.expectOpen(false);
+    await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
+    await nav.quiet(); // the close transition is over (a tap during it is ignored)
+    await nav.frame.getByRole('button', { name: 'Test' }).click(); // the path bar: up to the root ring
+    await nav.quiet();
+    await nav.expectCurrent('Box');
   });
 
   test('a startNode deeper in the tree (a ring in a ring) opens there; only the page is told, nothing stored', async ({

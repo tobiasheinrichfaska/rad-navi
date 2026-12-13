@@ -78,7 +78,7 @@ test.describe('the gears behind the wheels turn by hand', () => {
       await nav.settled();
     });
 
-    test(`dragging ${name} the other way turns it back by the angle of the finger`, async ({
+    test(`dragging ${name} counter-clockwise turns it back by the angle of the finger`, async ({
       nav,
       page,
     }) => {
