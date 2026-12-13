@@ -1,6 +1,6 @@
 // A navigateTo request that comes while a pointer gesture is running waits for its end (like for a
 // transition), and a gesture that loses its view cannot leave a hold behind that kills the keys.
-import { expect, test } from './fixtures.ts';
+import { expect, finger, test } from './fixtures.ts';
 
 test.describe('navigateTo during a pointer gesture', () => {
   test('a mouse held on a piece: the request waits, then wins over the tap; Esc still works', async ({
@@ -54,6 +54,41 @@ test.describe('navigateTo during a pointer gesture', () => {
     await expect(nav.sheet).toContainText('Page Cashew');
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
+  });
+
+  // Wave 72: `gestureEnded()` in `onPointerUp` of the wheel's svg. A tap that changes no state at all
+  // (a hub whose tap only calls the app's `extraAction`, a touch on a turn zone with the page already
+  // snapped) renders nothing by itself: the pointer-up renders on purpose, so that the request that
+  // waited for the gesture runs. Without it the request would wait for the next unrelated render.
+  test('a tap on a hub that only calls the extra action: the waiting request runs after it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&extra=1');
+    const from = await nav.gearCentre('bottom');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await nav.app('navigate', 'c/c3'); // waits: the hub is held
+    await page.mouse.up(); // at once, so that it is a tap: the extra action runs, nothing else changes
+    await expect(nav.sheet).toContainText('Page Cashew');
+    expect((await nav.log).filter((l) => l === 'extra')).toHaveLength(1);
+  });
+
+  test('a touch on a turn zone that turns nothing: the waiting request runs after the lift', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.settled();
+    const g = await nav.geometry();
+    const f = await finger(page);
+    await f.down({ x: g.midX, y: g.contactY - 100 }); // on the upper wheel, not on a hub or a piece
+    await nav.app('navigate', 'c/c3'); // waits: the wheel is held
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await f.up(); // no move: the wheel stands on its page as before
+    await expect(nav.sheet).toContainText('Page Cashew');
+    await f.done();
   });
 
   test('a hold whose wheel is gone (the view changed under the mouse) does not kill Esc', async ({
@@ -159,6 +194,39 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
       await page.mouse.up();
       await page.keyboard.press('Escape');
       await nav.expectOpen(false);
+    });
+  }
+});
+
+// Wave 72: `gestureEnded()` in each of the svg's three end handlers. A real mouse-up fires `pointerup`
+// and then `lostpointercapture`, so either call alone is covered by the other; here each event comes
+// alone (synthetic, on the svg) and ends a hold that moved nothing (a press on a turn zone with the page
+// snapped: the wheel does not move, so no animation frame renders either). The request that waited must
+// run on that one event.
+test.describe('a gesture that ends without any change of state', () => {
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    test(`press on a turn zone, ${type} on the svg: the waiting request runs`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1');
+      await page.evaluate(() =>
+        document.addEventListener('pointercancel', (e) => e.stopPropagation()),
+      );
+      await nav.settled();
+      const g = await nav.geometry();
+      await page.mouse.move(g.midX, g.contactY - 100);
+      await page.mouse.down();
+      await nav.app('navigate', 'c/c3'); // waits: the wheel is held
+      await nav.quiet();
+      await nav.expectOpen(false);
+      await nav.wheel.evaluate((svg, t) => {
+        svg.dispatchEvent(
+          new PointerEvent(t, { pointerId: 1, pointerType: 'mouse', bubbles: true }),
+        );
+      }, type);
+      await expect(nav.sheet).toContainText('Page Cashew');
+      await page.mouse.up();
     });
   }
 });

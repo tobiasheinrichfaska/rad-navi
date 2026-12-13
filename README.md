@@ -477,6 +477,8 @@ export function Navigation() {
 
 ### Known limits
 
+- **Names must not be empty.** A page with an empty name gives buttons and labels without a name
+  (" · Alpha", "Shortcut to (upper hub)"); that is an input error of the app, not a crash.
 - **Neighbours need an area.** The page beside an open page (neighbour buttons, swipe, Left/Right
   with `keyboardArrows`) is the next or previous page of the same area. A page without an area of its
   own, i.e. a flat tree made only of leaves, or a page in a ring whose children are all leaves, has no

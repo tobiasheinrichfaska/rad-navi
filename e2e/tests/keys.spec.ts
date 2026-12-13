@@ -99,6 +99,33 @@ test.describe('keyboardArrows', () => {
     expect(caret).toBe(2); // the caret moved: the field got the key
   });
 
+  test('on the wheels keys in quick succession add up, a key after a pause counts from where the wheel stands', async ({
+    nav,
+    page,
+  }) => {
+    // wave 72: `keyTurn.current = { target, at }` in `performKey`. Two arrow keys dispatched in one go
+    // (within the 250 ms window, the glide of the first has not moved the wheel yet) turn two pages:
+    // the second adds to the first one's target. Without the memory both would count from the page
+    // the wheel stands on and only one page would turn.
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    const press = (n: number) =>
+      page.evaluate((count) => {
+        for (let i = 0; i < count; i++)
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+          );
+      }, n);
+    await press(2);
+    await nav.expectCurrent('Beet'); // Avocado, Almond, Beet
+    await nav.settled();
+    await nav.untilElapsed(await nav.now(), 300); // longer than the 250 ms window
+    await press(1);
+    await nav.expectCurrent('Anchors'); // from where the wheel stands: one page
+    await nav.settled();
+    await nav.expectCurrent('Anchors');
+  });
+
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');

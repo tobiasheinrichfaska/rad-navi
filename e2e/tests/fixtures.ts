@@ -198,7 +198,9 @@ export class Nav {
   }
 
   /** Centre of a gear in client coordinates (the gear train from hub to hub). */
-  async gearCentre(name: 'top' | 'bottom' | 'idler'): Promise<{ x: number; y: number }> {
+  async gearCentre(
+    name: 'top' | 'bottom' | 'idler' | 'compoundLarge' | 'compoundSmall',
+  ): Promise<{ x: number; y: number }> {
     return this.wheel.evaluate((svg, which) => {
       const r = svg.getBoundingClientRect();
       const g = svg.querySelector(`g[data-gear="${which}"]`);
