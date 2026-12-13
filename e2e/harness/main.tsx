@@ -23,6 +23,7 @@
 //   tiny=pages|areas|one|flat|boxfirst  the smallest trees: one area with two pages, two areas with one page each, one page,
 //                     flat: three pages directly in the root ring, no area (wave 70); boxfirst: the container c/box is the
 //                     first page of the first group, the wheel stands on it at t = 0 (wave 73)
+//   big=1             a tree of 6 areas with 40 pages each (BIG_PAGES in tree.ts: node ids g1/p000 to g6/p239, names P000 to P239; wave 74)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   hidden0=1         with activity=1: the Activity is hidden from the first render (wave 63: WheelNav is mounted hidden,

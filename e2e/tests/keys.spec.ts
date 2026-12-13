@@ -127,11 +127,48 @@ test.describe('keyboardArrows', () => {
     await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Anchors');
     await nav.settled();
-    await nav.untilElapsed(await nav.now(), 300); // longer than the 250 ms window
+    // Wave 74: the real gap since the first keys is more than a second here (two glides and their settling
+    // come first), so this test only rules out a memory that never expires or lasts for seconds; the 250 ms
+    // window itself is pinned by the reduced-motion test below.
+    await nav.untilElapsed(await nav.now(), 300);
     await press(1);
     await nav.expectCurrent('Details'); // from where the wheel stands: one page
     await nav.settled();
     await nav.expectCurrent('Details');
+  });
+
+  test('a key 300 ms after the last keys is no follow-up: the window is well under 400 ms (reduced motion)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 74: with reduced motion every move is instant, so the gap between the first keys and the late
+    // key is the test's own: 300 ms from the first keys (`untilElapsed` waits at least that long, so the
+    // original 250 ms window has run out in any case and the test cannot fail on a slow machine). The wheel is
+    // turned on by a mouse-wheel notch in between (the key memory knows nothing of it), so the old target
+    // (Beet) is not where the wheel stands (Anchors). A window of 400, 600 or 1000 ms in `performKey`
+    // (`at - keyTurn.current.at < 250`) would count the late key from Beet and land on Anchors, not Details.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    const firstKeys = await nav.now();
+    await page.evaluate(() => {
+      for (let i = 0; i < 2; i++)
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        );
+    });
+    await nav.expectCurrent('Beet'); // Avocado, Almond, Beet
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Anchors');
+    await nav.untilElapsed(firstKeys, 300);
+    await page.evaluate(() =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      ),
+    );
+    await nav.expectCurrent('Details'); // from where the wheel stands: one page
   });
 
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {

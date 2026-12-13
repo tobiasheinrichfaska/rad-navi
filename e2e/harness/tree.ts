@@ -56,7 +56,24 @@ const wideNames = wideValue === 'emoji' ? EMOJI_NAMES : WIDE_NAMES;
 const ownName = (id: string): string | undefined =>
   id.startsWith('a') ? ownNames[Number(id.slice(1)) - 1] : undefined;
 
-export const PAGES: PageTable = Object.fromEntries(
+/**
+ * `?big=1` (wave 74): six areas (`g1` to `g6`, "Area 1" to "Area 6") of 40 pages each, 240 pages in all: the
+ * page ids are `p000` to `p239` (node ids `g1/p000` and so on), the names `P000` to `P239`, so a name
+ * identifies exactly one piece. For the path of the glide when a page opens (`open-glide.spec.ts`): with
+ * 14 pages half a turn is 7 pages and a wrong way round is hard to tell from the right one.
+ */
+const big = params?.has('big') ?? false;
+const BIG_AREAS = 6;
+const BIG_PER_AREA = 40;
+const bigId = (i: number) => `p${String(i).padStart(3, '0')}`;
+const BIG_PAGES: PageTable = Object.fromEntries(
+  Array.from({ length: BIG_AREAS * BIG_PER_AREA }, (_, i) => [
+    bigId(i),
+    { name: `P${String(i).padStart(3, '0')}` },
+  ]),
+);
+
+const FIXED_PAGES: PageTable = Object.fromEntries(
   Object.entries(names).map(([id, name]) => [
     id,
     {
@@ -71,6 +88,8 @@ export const PAGES: PageTable = Object.fromEntries(
   ]),
 );
 
+export const PAGES: PageTable = big ? BIG_PAGES : FIXED_PAGES;
+
 /**
  * `?tiny=pages`: one area with exactly two pages (a1, a2). `?tiny=areas`: exactly two areas with one
  * page each (a1, b1). `?tiny=one`: one area with one page. For the key tests at the smallest sizes.
@@ -82,6 +101,19 @@ export const PAGES: PageTable = Object.fromEntries(
 const tiny = params?.get('tiny') ?? undefined;
 
 export function buildTree(): NavNode {
+  if (big)
+    return distributor(
+      'root',
+      'Test',
+      Array.from({ length: BIG_AREAS }, (_, g) =>
+        areaNode(
+          PAGES,
+          `g${g + 1}`,
+          `Area ${g + 1}`,
+          Array.from({ length: BIG_PER_AREA }, (_, j) => bigId(g * BIG_PER_AREA + j)),
+        ),
+      ),
+    );
   if (tiny === 'pages')
     return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2'])]);
   if (tiny === 'areas')

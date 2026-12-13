@@ -149,10 +149,36 @@ test.describe('mouse wheel', () => {
     await page.keyboard.press('ArrowRight');
     await nav.expectCurrent('Beet');
     await nav.settled();
+    // Wave 74: the real gap since the first notch is more than a second here (the glides settle first), so
+    // this test only rules out a memory that never expires or lasts for seconds; the 250 ms limit itself is
+    // pinned by the reduced-motion test below.
     await nav.untilElapsed(await nav.now(), 300);
     await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Anchors');
     await nav.settled();
+    await nav.expectCurrent('Anchors');
+  });
+
+  test('a notch 300 ms after the first one is no follow-up: the limit is well under 400 ms (reduced motion)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 74: with reduced motion every move is instant, so the gap is the test's own: 300 ms from the
+    // first notch (`untilElapsed` waits at least that long, so the original 250 ms limit has run out in any
+    // case). An arrow key turns the wheel on in between (the notch memory knows nothing of it), so the
+    // place the first notch aimed at (Almond) is not where the wheel stands (Beet). A limit of 400, 600 or
+    // 1000 ms in `followsQuickly` would count the second notch from Almond and land on Beet, not Anchors.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    const firstNotch = await nav.now();
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Almond');
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Beet');
+    await nav.untilElapsed(firstNotch, 300);
+    await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Anchors');
   });
 
