@@ -15,7 +15,7 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
+Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). `dist/` is also built when the app installs with `--omit=dev` or `--ignore-scripts` (checked with npm: a Git dependency is built whatever the flags). Developer note: in a checkout of this repository itself `npm ci` needs the dev dependencies, `npm ci --omit=dev` fails because `prepare` runs `tsc`. npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
 
 ### Requirements
 
@@ -480,7 +480,7 @@ export function Navigation() {
 - **Names must not be empty.** A page with an empty name gives buttons and labels without a name
   (`" · Alpha"`, `"Shortcut to  (upper hub)"` with two spaces); that is an input error of the app, not a crash.
 - **The tree must be a tree.** No node may be its own descendant (a cycle sends the recursive lookups
-  into `RangeError: Maximum call stack size exceeded` and `WheelNav` crashes), and node ids must be
+  into `RangeError: Maximum call stack size exceeded` and `WheelNav` can crash, namely when a lookup reaches the cycle), and node ids must be
   unique. Both are input errors of the app, not handled.
 - **Neighbours need an area.** The page beside an open page (neighbour buttons, swipe, Left/Right
   with `keyboardArrows`) is the next or previous page of the same area. A page without an area of its
@@ -491,6 +491,13 @@ export function Navigation() {
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
 - **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
+- **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
+  `history.forward()` onto the page's entry after the page was closed in the app): the entry
+  `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
+  then goes to the entry before it and shows the same view (nothing visible); the second leaves the app. A
+  page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
+  changed (the entry cannot be removed safely); hand-test steps in MT-02 (the two additional steps on
+  reloading and on forward).
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is

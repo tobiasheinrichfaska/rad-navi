@@ -70,6 +70,70 @@ test.describe('own gesture: swipe', () => {
     });
   }
 
+  test('a swipe that starts on a video stays its own', async ({ nav, page }) => {
+    // wave 75: `video` is named twice, in the selector of `ownGesture` (`WheelNav.tsx`) and in `KEY_OWNERS`
+    // (`keys.ts`, asked by `isKeyOwner`): either one alone keeps the swipe, so removing just one of them
+    // survives (equivalent). Both removed: the swipe changes the page and this test is red.
+    await nav.goto('own=more&start=a/a2');
+    const box = await page.getByTestId('video').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
+  test('a swipe that starts on a box with overflow-x: scroll that really overflows stays its own', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `x === 'auto' || x === 'scroll'` in `ownGesture` (`WheelNav.tsx`); the `scroll` half
+    await nav.goto('own=more&start=a/a2');
+    const box = page.getByTestId('scroller-always');
+    expect(
+      await box.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX),
+    ).toBe('scroll');
+    const at = await box.boundingBox();
+    await touchDrag(page, { x: at!.x + 250, y: at!.y + 20 }, { x: at!.x + 30, y: at!.y + 20 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
+  test('a swipe on page content that is wider than the page still goes to the neighbour (the page scroll box is not a sideways scroller)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `if (el.hasAttribute('data-page-scroll')) continue;` in `ownGesture`. The page's own scroll
+    // box has `overflow-y: auto`, so its computed `overflow-x` is `auto` too, and a block that is wider
+    // than the page makes it overflow sideways: without the skip every swipe on such a page was
+    // taken for a sideways scroll of the box and was lost.
+    await nav.goto('wide=1&start=a/a2');
+    expect(
+      await page
+        .locator('[data-page-scroll]')
+        .evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX),
+    ).toBe('auto');
+    const box = await page.getByTestId('wide').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('a swipe that takes longer than 800 ms is no page swipe, a quick one with the same path is', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `e.timeStamp - s.t` in `SwipeArea` (`WheelNav.tsx`). `swipe` refuses a touch over 800 ms;
+    // with a time of 0 every slow drag would change the page. The finger rests 1000 ms before it lifts (a
+    // loaded machine only makes it longer).
+    await nav.goto('own=1&start=a/a2');
+    const box = await page.getByTestId('plain').boundingBox();
+    const from = { x: box!.x + 280, y: box!.y + 20 };
+    const to = { x: box!.x + 60, y: box!.y + 20 };
+    await touchDrag(page, from, to, { restMs: 1000 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await touchDrag(page, from, to);
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   for (const [name, id] of [
     ['a contenteditable element', 'editable'],
     ['a role=slider element', 'slider'],

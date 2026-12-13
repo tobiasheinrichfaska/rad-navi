@@ -7,7 +7,10 @@
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
 //   own=1             ownGestureSelector=".own-gesture"; the pages get a sideways scrolling box, a canvas,
 //                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
-//                     popover (button "Show popover")
+//                     popover (button "Show popover"); own=more (wave 75): only a box with
+//                     `overflow-x: scroll` (scroller-always) and a `<video>` (video), plus ownGestureSelector as above
+//   wide=1            the pages get a block 1200 px wide with no scroll box of its own around it, so the page's scroll box
+//                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
@@ -169,6 +172,22 @@ function OwnThings() {
   );
 }
 
+/** More things with their own touch (`own=more`, wave 75): kept apart so that `own=1` keeps its layout on a phone screen. */
+function OwnMore() {
+  return (
+    <div>
+      <div
+        data-testid="scroller-always"
+        tabIndex={0}
+        style={{ overflowX: 'scroll', width: 300, height: 60, border: '1px solid gray' }}
+      >
+        <div style={{ width: 900, height: 30 }}>wide content, scrollbar always</div>
+      </div>
+      <video data-testid="video" tabIndex={0} width={300} height={60} />
+    </div>
+  );
+}
+
 /** A host element whose shadow root holds an input: the window sees the host as the key's target. */
 function ShadowField() {
   const done = useRef<ShadowRoot | null>(null);
@@ -206,7 +225,12 @@ function pageFor(page: string) {
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
       {q.get('tall') && <div style={{ height: 2000 }} data-tall-content="" />}
-      {q.get('own') && <OwnThings />}
+      {q.get('own') === 'more' ? <OwnMore /> : q.get('own') && <OwnThings />}
+      {q.get('wide') && (
+        <div data-testid="wide" style={{ width: 1200, height: 60 }}>
+          content wider than the page (no box of its own around it)
+        </div>
+      )}
       {q.get('shadow') && <ShadowField />}
     </div>
   );
