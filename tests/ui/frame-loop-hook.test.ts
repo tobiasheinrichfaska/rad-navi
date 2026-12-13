@@ -137,6 +137,20 @@ describe('useProgress hidden and shown again', () => {
     expect(frames.size).toBe(0);
   });
 
+  // wave 77: `setState({ move, p: 0 })` as `p: 1` (the transition would begin at its end)
+  it('the first state after `start` is the move at p = 0, then it grows to 1 and ends', () => {
+    let h = render(() => useProgress<string>(false));
+    h.start('open', 160);
+    h = render(() => useProgress<string>(false));
+    expect(h.state).toEqual({ move: 'open', p: 0 });
+    tick(1); // the first frame is the beginning: p 0 again
+    h = render(() => useProgress<string>(false));
+    expect(h.state).toEqual({ move: 'open', p: 0 });
+    tick(4); // 64 ms of 160
+    h = render(() => useProgress<string>(false));
+    expect(h.state?.p).toBeCloseTo(64 / 160, 9);
+  });
+
   it('a new start after the show replaces the resumed loop (no second `after` of the old one)', () => {
     const first = vi.fn();
     const second = vi.fn();

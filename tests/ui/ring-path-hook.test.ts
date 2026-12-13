@@ -169,6 +169,18 @@ describe('useRingPath', () => {
       expect(names(t.path())).toEqual(['ring:root']);
     });
 
+    // wave 77: `return page >= 0 ? page : undefined` as `page >= 1` or `page > 0`: the page at index 0 of the
+    // ring is a page too (the close transition shrinks it into its piece)
+    it('from the open page at index 0 of the ring: its index 0, not undefined (wave 77)', () => {
+      const first = distributor('F', 'F', [page('f1'), page('f2')]);
+      const firstTree = distributor('root', 'Root', [first, areaB]);
+      const t = setup(0, undefined, firstTree); // f1, the first page of the root ring
+      expect(names(t.path())).toEqual(['ring:root', 'group:F', 'page:f1']);
+      expect(t.render().backTo(1)).toBe(0);
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+      expect(names(t.path())).toEqual(['ring:root']);
+    });
+
     it('a first request seeds the places of the rings it passes', () => {
       const t = setup(undefined, {
         type: 'set',

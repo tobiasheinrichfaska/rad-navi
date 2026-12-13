@@ -24,7 +24,7 @@ describe('canLeave', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it('every way off an open page goes through requestLeave', () => {
+  it('source check (regex on WheelNav.tsx): every way off an open page is wired through requestLeave; the behaviour is in e2e/tests/leave.spec.ts', () => {
     const nav = src('ui/WheelNav.tsx');
     // path bar and small wheel, neighbour buttons and swipe, system back, navigateTo
     expect(nav).toMatch(/const goBack = \(i: number\) => requestLeave\(null, \(\) => back\(i\)\)/);
