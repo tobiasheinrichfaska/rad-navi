@@ -68,6 +68,11 @@ test.describe('mouse wheel', () => {
   test('small touchpad deltas add up to a page', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.geometry();
+    // Wave 72: let the page get older than the 400 ms pause first. `restAfter` compares an event's
+    // `timeStamp` (time since the page started) with the time of the previous wheel event, which
+    // starts at 0: within 400 ms of the load a missing `w.seen = e.timeStamp` goes unnoticed, since
+    // the "pause" has not yet passed; later it drops the leftover at every event and nothing adds up.
+    await nav.untilElapsed(0, 500);
     // The four events are dispatched in one go inside the page: their timestamps lie microseconds
     // apart, so the 400 ms pause that drops the leftover (WHEEL_PAUSE_MS) cannot come in between,
     // however loaded the machine is. Nothing is waited for to "not happen": the answer to each event
@@ -93,6 +98,56 @@ test.describe('mouse wheel', () => {
     // scroll along); the fourth makes 120 px: one page
     expect(taken).toEqual([true, true, true, true]);
     await nav.expectCurrent('Almond');
+  });
+
+  test('notches in quick succession add up to the place already on their way', async ({
+    nav,
+    page,
+  }) => {
+    // wave 72: `w.at = e.timeStamp` in `onMouseWheel`. Two notches dispatched in one go (their time
+    // stamps lie microseconds apart, well within the 250 ms of `followsQuickly`): the second starts
+    // from the first one's target, so two pages turn. Without `w.at` the second starts from the
+    // place the wheel stands on (the glide has not moved it yet) and only one page turns.
+    await nav.goto();
+    const g = await nav.geometry();
+    await page.evaluate(
+      ({ x, y }) => {
+        const target = document.querySelector('svg.rn-wheel') as Element;
+        for (let i = 0; i < 2; i++)
+          target.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: 100,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      },
+      { x: g.midX - 100, y: g.contactY - 100 },
+    );
+    await nav.expectCurrent('Beet'); // left half, down = forward: Avocado, Almond, Beet
+    await nav.settled();
+    await nav.expectCurrent('Beet');
+  });
+
+  test('a notch after the wheel has settled counts from the place it stands on', async ({
+    nav,
+    page,
+  }) => {
+    // wave 72: the other side of `w.at`: a notch that comes later than 250 ms after the previous one
+    // is no follow-up and counts from where the wheel stands (settled on Almond), not from an old target
+    await nav.goto();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Almond');
+    await nav.settled();
+    await nav.untilElapsed(await nav.now(), 300);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Beet');
+    await nav.settled();
+    await nav.expectCurrent('Beet');
   });
 
   test('touchpad deltas in the dead zone add nothing to the leftover that counts when leaving it', async ({
@@ -161,6 +216,7 @@ test.describe('mouse wheel', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX + 100, g.contactY - 100);
     await recordPrevented(nav);
+    await nav.untilElapsed(0, 500); // wave 72: older than the 400 ms pause, see the test above
     // 6 × 30 px in a row (no pause: a pause of 400 ms would start a fresh count): the first three
     // only add up, the fourth makes a page; the document behind must not scroll with any of them
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 30);

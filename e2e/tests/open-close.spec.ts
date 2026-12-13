@@ -75,6 +75,37 @@ test.describe('nested container ring', () => {
     await expect(nav.piece('Xylo')).toHaveCount(2); // ... and stays on the inner ring
   });
 
+  test('a container opened while the wheel still glides: the inner ring stands where it was put, the glide does not run on', async ({
+    nav,
+    page,
+  }) => {
+    // wave 72: `position.stop()` in `openPage`. `open` puts the inner ring at its own place at once
+    // (`setT`), but a glide that is still running would go on and drag that place to the end of the
+    // outer ring's turn. An arrow key starts a glide of 140 ms; the Enter that follows opens the
+    // container with the glide still running. Both keys are dispatched in one go inside the page, so
+    // no timing of the test machine can let the glide end first. ArrowLeft, not ArrowRight: the glide
+    // ends on a whole page of the outer ring, and with ArrowRight that is three pages (the size of the
+    // inner ring) away from where the inner ring was put, so a glide that ran on would go unseen.
+    await nav.goto('keys=1');
+    await nav.piece('Box').focus();
+    await page.keyboard.press('Enter'); // the plain open: where the inner ring stands then
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.settled();
+    const plain = await nav.current();
+    await nav.frame.getByRole('button', { name: 'Test' }).click(); // back to the outer ring
+    await expect(nav.piece('Apple')).toBeAttached();
+    await nav.settled();
+    await nav.piece('Box').focus();
+    await page.evaluate(() => {
+      const el = document.activeElement as Element;
+      for (const key of ['ArrowLeft', 'Enter'])
+        el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.settled(); // the inner ring has stood still for 4 frames: the glide is over
+    expect(await nav.current()).toBe(plain);
+  });
+
   test('the path bar goes back up to the outer ring', async ({ nav, page }) => {
     await nav.goto();
     await nav.piece('Box').focus();
