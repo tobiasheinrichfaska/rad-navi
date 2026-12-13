@@ -140,4 +140,6 @@
 
 **Erwartet:**
 
-- Die Nabe fällt auf ihr altes Verhalten zurück (Kurzbefehl, sonst `extraAction`, sonst Zuweisen); sie springt nicht zu einer nicht sichtbaren Seite und tut nicht nichts.
+- Die untere Nabe fällt auf `extraAction` zurück (ohne `extraAction`: Zuweisen der Seite am Kontakt); ein Kurzbefehl, der auf der gezeigten Ebene liegt, geht beiden Naben vor. Sie springt nicht zu einer nicht sichtbaren Seite und tut nicht nichts.
+- Die obere Nabe führt `extraAction` nur aus, wenn `jumpTarget` übergeben ist (auch wenn es außerhalb der Ebene liegt); ohne `extraAction` weist sie zu. Das Sprungziel außerhalb der Ebene schützt die untere Nabe also nicht.
+- Automatisiert ist nur der Rückfall der unteren Nabe auf `extraAction` (`e2e/tests/hubs.spec.ts`); der Rest ist Handtest.

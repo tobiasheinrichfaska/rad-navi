@@ -15,7 +15,7 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) only for Git dependencies, so a tarball URL or a local `.tgz` of the repository has no `dist/`. npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
+Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
 
 ### Requirements
 
@@ -242,7 +242,7 @@ export default App; // the Vite react-ts template imports `import App from './Ap
 ```
 
 `WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
-mount it as the app's top-level view, not inside a box of a given size. An ancestor with `transform`, `will-change: transform`, `contain: layout` or `paint`, `filter` or `perspective` becomes the containing block of a `position: fixed` element, so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
+mount it as the app's top-level view, not inside a box of a given size. An ancestor with e.g. `transform` (also the individual `translate`, `scale` and `rotate`), `will-change: transform`, `contain: layout`, `paint`, `strict` or `content`, `container-type`, `filter`, `backdrop-filter` or `perspective` becomes the containing block of a `position: fixed` element (the list is not complete), so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
 page's name shows.
 
@@ -279,7 +279,7 @@ two wheels meet) as its shortcut on the first tap. Drag it onto the other hub ge
 the page at the contact, onto the small idler gear (the gear of the train between the two hub gears,
 which is no hub) to remove it. Pass
 `shortcutsStorageKey="my-app-shortcuts"` and the package keeps them in localStorage (or take
-`shortcuts` / `onShortcutsChange` and store them yourself). A hub that has an old action keeps doing that on a tap (assign by drag or Shift+Enter). The lower hub has one when `extraAction` is given or the `jumpTarget` is a page of the level shown; the upper hub only when `jumpTarget` and `extraAction` are both given. A `jumpTarget` that is not on the level shown does not protect the hub (it assigns). A shortcut only resolves on the
+`shortcuts` / `onShortcutsChange` and store them yourself). A hub that has an old action keeps doing that on a tap (assign by drag or Shift+Enter). The lower hub has one when `extraAction` is given or the `jumpTarget` is a page of the level shown; the upper hub only when `jumpTarget` and `extraAction` are both given. A `jumpTarget` that is not on the level shown does not protect the lower hub: it falls back to `extraAction`, and without one it assigns. A shortcut only resolves on the
 ring level that is shown: on another level (e.g. the inner ring of a container) a hub whose shortcut
 is not found assigns the page at the contact there on a tap and so silently replaces the stored shortcut
 of the other level (one stored page per hub, not per level; a drag onto a hub does the same). Known and

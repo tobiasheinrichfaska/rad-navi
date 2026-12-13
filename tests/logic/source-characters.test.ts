@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Guard against invisible and direction-changing characters in the source (the "Trojan Source"
@@ -53,7 +53,15 @@ function walkOtherFiles(dir: string, from = dir): string[] {
 function otherFiles(dir: string = root): string[] {
   if (existsSync(join(dir, '.git'))) {
     try {
-      return execFileSync('git', ['ls-files', '-z'], { cwd: dir, encoding: 'utf8', stdio: 'pipe' })
+      // The ceiling keeps git from walking up out of `dir`: a directory with an empty `.git` inside
+      // a temporary directory that lies in some other repository (`TMPDIR` set to a path in a checkout)
+      // would otherwise list that repository's files instead of failing (wave 70).
+      return execFileSync('git', ['ls-files', '-z'], {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(dir) },
+      })
         .split('\0')
         .filter((f) => OTHER_FILE.test(f) && f !== 'package-lock.json')
         .map((f) => join(dir, f));
@@ -105,6 +113,16 @@ describe('the source holds no invisible characters', () => {
       mkdirSync(join(dir, 'docs'));
       mkdirSync(join(dir, 'node_modules/x'), { recursive: true });
       mkdirSync(join(dir, 'e2e/.output'), { recursive: true });
+      // every directory name the walk leaves out (at any depth), each with a raw zero-width space in a
+      // file it would read; `.git` only nested, a top-level one would make this a checkout
+      for (const skipped of NOT_WALKED) {
+        mkdirSync(join(dir, 'pkg', skipped), { recursive: true });
+        writeFileSync(join(dir, 'pkg', skipped, 'bad.md'), String.fromCodePoint(0x200b));
+        if (skipped !== '.git') {
+          mkdirSync(join(dir, skipped), { recursive: true });
+          writeFileSync(join(dir, skipped, 'bad.md'), String.fromCodePoint(0x200b));
+        }
+      }
       writeFileSync(join(dir, 'README.md'), 'clean\n');
       writeFileSync(join(dir, 'package-lock.json'), `{"a":"${String.fromCodePoint(0x200b)}"}`);
       writeFileSync(join(dir, 'node_modules/x/bad.json'), `"${String.fromCodePoint(0x200b)}"`);

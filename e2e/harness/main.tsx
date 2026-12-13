@@ -20,7 +20,8 @@
 //                     (wave 57: the width table does not depend on what system-ui resolves to)
 //   tall=1           the document behind the wheels is 3000 px tall (page scroll chaining tests)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
-//   tiny=pages|areas|one  the smallest trees: one area with two pages, two areas with one page each, one page
+//   tiny=pages|areas|one|flat  the smallest trees: one area with two pages, two areas with one page each, one page,
+//                     flat: three pages directly in the root ring, no area (wave 70)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   hidden0=1         with activity=1: the Activity is hidden from the first render (wave 63: WheelNav is mounted hidden,
@@ -184,7 +185,7 @@ function ShadowField() {
             '<button type="button" popovertarget="sp">Shadow popover button</button>' +
             '<div id="sp" popover="auto">Shadow popover text</div>' +
             '<div id="sce" contenteditable="true" style="height:36px">shadow editable</div>' +
-            '<canvas id="sc" width="300" height="40" style="display:block;background:#ddd"></canvas>';
+            '<canvas id="sc" tabindex="0" width="300" height="40" style="display:block;background:#ddd"></canvas>';
           done.current.appendChild(tpl.content);
         }
       }}
