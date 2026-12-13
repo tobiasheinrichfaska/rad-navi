@@ -84,7 +84,8 @@ describe('wave 55: the path bar', () => {
     const html = renderToString(
       createElement(Frame, { path: nodes, onJump: () => undefined, children: 'x' }),
     );
-    // the text of the bar: tags removed, the separators stay
+    // the text of the bar: tags removed, the separators stay. They are plain text, not `aria-hidden`, so a
+    // screen reader reads them too (Known Limitations, wave 76: a DOM change after v0.2.0 is the owner's call)
     const text = textOf(html.split('role="status"')[0]!).replace(/\s+/g, '');
     expect(text).toContain('Root›Wide›Page30');
     expect(text.startsWith('›')).toBe(false);

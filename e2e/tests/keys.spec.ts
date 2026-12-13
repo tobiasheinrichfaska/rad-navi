@@ -189,15 +189,16 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Box');
   });
 
-  test('keys 12, 120 and 240 ms apart still add up (the 250 ms window is pinned from below as well)', async ({
+  test('keys 12, 120 and 249 ms apart still add up (the 250 ms window is pinned from below)', async ({
     nav,
     page,
   }) => {
     // wave 75: `at - keyTurn.current.at < 250` in `performKey`. The test owns the clock the key reads
     // (`performance.now`, replaced for the four synchronous key events and restored), so the gaps are exact and
-    // no load can change them. Four ArrowRight at 0, 12, 132 and 372 ms: each gap is under 250, so they
-    // add up (Avocado + 4 = Details). A window of 1, 10, 100 or 200 ms would count one of the later keys from
-    // the page the wheel has not left yet (the glides have not moved it in this synchronous run).
+    // no load can change them. Four ArrowRight at 0, 12, 132 and 381 ms: each gap is under 250, so they
+    // add up (Avocado + 4 = Details). A window of 1, 10, 100, 200 or 249 ms would count one of the later keys
+    // from the page the wheel has not left yet (the glides have not moved it in this synchronous run). The
+    // upper edge (a gap of exactly 250 ms does not add up) is the next test.
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');
     await page.evaluate(() => {
@@ -205,7 +206,7 @@ test.describe('keyboardArrows', () => {
       let fake = real();
       performance.now = () => fake;
       try {
-        for (const gap of [0, 12, 120, 240]) {
+        for (const gap of [0, 12, 120, 249]) {
           fake += gap;
           document.body.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
@@ -218,6 +219,35 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Details');
     await nav.settled();
     await nav.expectCurrent('Details');
+  });
+
+  test('two keys exactly 250 ms apart do not add up (the 250 ms window is pinned from above)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 76: the same fake clock as above. `at - keyTurn.current.at < 250` is false at a gap of 250, so the
+    // second key is counted from the page the wheel stands on (the glide of the first has not moved it in this
+    // synchronous run): one page on, not two. Windows of 251 ms and more (or `<=`) would give two pages.
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.evaluate(() => {
+      const real = performance.now.bind(performance);
+      let fake = real();
+      performance.now = () => fake;
+      try {
+        for (const gap of [0, 250]) {
+          fake += gap;
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+          );
+        }
+      } finally {
+        performance.now = real;
+      }
+    });
+    await nav.expectCurrent('Almond');
+    await nav.settled();
+    await nav.expectCurrent('Almond');
   });
 
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {

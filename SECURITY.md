@@ -19,5 +19,5 @@ get fixes: move to the latest tag. Fixes land on `main` first and reach the next
 
 The GitHub repository has CodeQL code scanning (default setup, check `Analyze (javascript-typescript)`),
 secret scanning with push protection, and two rulesets: release tags (`v*`) cannot be deleted, moved or
-rewritten, and `main` takes changes by pull request only, with the checks `Tests (Node 22)` and
+rewritten (except by repository administrators, who can bypass the ruleset), and `main` takes changes by pull request only, with the checks `Tests (Node 22)` and
 `Tests (Node 24)` passing and a linear history (no force push, no deletion).

@@ -2,8 +2,8 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEXTS, WheelNav } from '../../src/index.ts';
-import { smallTree } from '../logic/fixtures.ts';
+import { areaNode, DEFAULT_TEXTS, distributor, WheelNav } from '../../src/index.ts';
+import { SMALL_PAGES, smallTree } from '../logic/fixtures.ts';
 
 const render = (props: Partial<Parameters<typeof WheelNav>[0]>) =>
   renderToString(
@@ -68,5 +68,37 @@ describe('neighbour buttons', () => {
       expect(m[1], m[2]).toContain('flex-shrink:0');
       expect(m[1], m[2]).not.toContain('overflow');
     }
+  });
+});
+
+describe('neighbour buttons at the ends of an area (wave 76)', () => {
+  // mutant: `if (!previous && !next) return null;` as `if (previous && !next) return null;` (the last page of an
+  // area lost its "Previous" button, a one-page area drew two empty disabled buttons)
+  const buttons = (html: string) => [...html.matchAll(/<button[^>]*class="rn-neighbour"/g)];
+
+  it('the last page of an area has only the Previous button', () => {
+    const html = render({ startNode: 'two/epsilon' });
+    expect(html).toContain('aria-label="Previous page: Delta"');
+    expect(html).not.toContain('aria-label="Next page');
+    expect(buttons(html)).toHaveLength(2); // the empty side stays as a hidden, disabled spacer
+    expect(html).toContain('disabled=""');
+  });
+
+  it('the first page of an area has only the Next button', () => {
+    const html = render({ startNode: 'two/beta' });
+    expect(html).toContain('aria-label="Next page: Gamma"');
+    expect(html).not.toContain('aria-label="Previous page');
+    expect(buttons(html)).toHaveLength(2);
+  });
+
+  it('a page alone in its area has no neighbour buttons at all', () => {
+    const tree = distributor('root', 'Root', [
+      areaNode(SMALL_PAGES, 'solo', 'Solo', ['alpha']),
+      areaNode(SMALL_PAGES, 'two', 'Two', ['beta', 'gamma']),
+    ]);
+    const html = render({ tree, startNode: 'solo/alpha' });
+    expect(html).not.toContain('rn-neighbour"');
+    expect(html).not.toContain('aria-label="Previous page');
+    expect(html).not.toContain('aria-label="Next page');
   });
 });
