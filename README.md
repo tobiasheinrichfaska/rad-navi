@@ -15,7 +15,7 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). `dist/` is also built when the app installs with `--omit=dev` or `--ignore-scripts` (checked with npm: a Git dependency is built whatever the flags). Developer note: in a checkout of this repository itself `npm ci` needs the dev dependencies, `npm ci --omit=dev` fails because `prepare` runs `tsc`. npm and yarn classic need nothing more. **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
+Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). `dist/` is also built when the app installs with `--omit=dev` or `--ignore-scripts` (checked with npm: a Git dependency is built whatever the flags). Developer note: in a checkout of this repository itself `npm ci` needs the dev dependencies, `npm ci --omit=dev` fails because `prepare` runs `tsc`. npm needs nothing more. **yarn classic** (1.22.22) builds the package only with the long Git URL form, `yarn add git+https://github.com/tobiasheinrichfaska/rad-navi.git#v0.2.0`: the short form `yarn add github:tobiasheinrichfaska/rad-navi#v0.2.0` downloads the codeload tarball, `prepare` does not run, there is no `dist/` and `import` fails. **bun** (1.4.4) is not supported: it cannot install the package from Git (`prepare` fails without the dev dependencies, and without `trustedDependencies` bun blocks it). **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing `rad-navi` under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again.
 
 ### Requirements
 
@@ -548,6 +548,16 @@ export function Navigation() {
   (touch, mouse or keyboard); only areas are reachable then; nothing crashes. In landscape on a small
   phone (a 667×375 viewport, 667×335 with the browser bars showing) a long name on the lower ring
   overhangs the edge of the gutter slightly (cosmetic; the same at both heights).
+- **400 % browser zoom.** At a zoom of about 400 % (a viewport of 320×200 CSS px or less, 256×160 at
+  500 %) the contact point lies above the wheel area (about 190 px above its bottom): the side ring is
+  cut off, no tap opens a page and Enter on the keyboard opens one blind. WCAG 1.4.10 Reflow at 320×256
+  works (a tap on a page piece in the visible strip opens it), at 320×200 it does not. Fixing it changes
+  the wheel geometry (proposal: limit `frictionSizes` so that the contact point lies at least one page
+  field below the top edge of the area), which is the owner's decision; open.
+- **Printing.** There is no `@media print` rule; the frame is `position: fixed`, so printing a tall
+  document repeats it on every sheet. Hide the component in your own print style.
+- **Text size.** All texts are fixed in px (path bar 16, neighbour buttons 14, status 12): they follow
+  the browser zoom, not the browser's default font size (`html { font-size }`).
 - **CSS `scale` and `zoom`.** The pointer maths assume an unscaled layout: inside an ancestor with
   `transform: scale(s)` or with CSS `zoom` other than 1 on `html` the touch and click zones are wrong
   (a wrong page or nothing opens). Browser zoom (Ctrl +/-) is not affected.

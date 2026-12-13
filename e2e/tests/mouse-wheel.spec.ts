@@ -364,4 +364,46 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Apricot');
     expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false, true]);
   });
+
+  // Wave 79: the cleanup of the listener effect in `WheelNav.tsx` (`return () => el.removeEventListener(...)`
+  // as `return;`). When the mouse goes away while the app runs (the last pointing device unplugged, here
+  // touch emulation, which makes `(any-hover: hover) and (any-pointer: fine)` false), the effect runs again
+  // with `hasMouse` false and must take the old listener off: without it the wheel keeps turning.
+  test('when the mouse goes away while running the wheel stops turning', async ({ nav, page }) => {
+    await nav.goto();
+    await nav.expectCurrent('Avocado');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100); // with a mouse it turns (so the listener is there)
+    await nav.expectCurrent('Apricot');
+    const size = page.viewportSize()!;
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: size.width,
+        height: size.height,
+        deviceScaleFactor: 1,
+        mobile: true,
+      });
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await expect
+        .poll(() =>
+          page.evaluate(() => matchMedia('(any-hover: hover) and (any-pointer: fine)').matches),
+        )
+        .toBe(false);
+      await nav.settled();
+      await recordPrevented(nav);
+      await page.mouse.move(g.midX + 100, g.contactY - 100);
+      await page.mouse.wheel(0, 100);
+      await nav.quiet(25);
+      await nav.expectCurrent('Apricot'); // not Apple
+      expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([false]);
+    } finally {
+      await cdp
+        .send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        .catch(() => undefined);
+      await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
+      await cdp.detach().catch(() => undefined);
+    }
+  });
 });

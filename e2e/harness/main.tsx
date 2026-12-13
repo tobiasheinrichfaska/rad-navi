@@ -9,6 +9,8 @@
 //                     an `.own-gesture` box (each focusable, data-testid scroller / canvas / own) and a
 //                     popover (button "Show popover"); own=more (wave 75): only a box with
 //                     `overflow-x: scroll` (scroller-always) and a `<video>` (video), plus ownGestureSelector as above
+//   portal=1          the pages get an input (aria-label "Portal field") rendered with createPortal into document.body: a touch on it
+//                     reaches the page swipe through React's tree, but its composed path never passes the swipe area (wave 79)
 //   wide=1            the pages get a block 1200 px wide with no scroll box of its own around it, so the page's scroll box
 //                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
@@ -43,6 +45,7 @@
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { Activity, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
@@ -232,6 +235,15 @@ function pageFor(page: string) {
         </div>
       )}
       {q.get('shadow') && <ShadowField />}
+      {q.get('portal') &&
+        createPortal(
+          <input
+            aria-label="Portal field"
+            data-testid="portal-field"
+            style={{ position: 'fixed', left: 20, top: 200, width: 300, height: 40, zIndex: 5000 }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

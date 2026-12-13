@@ -52,6 +52,28 @@ test.describe('navigateTo', () => {
     await nav.expectCurrent('Apricot');
   });
 
+  // Wave 79: `seeded.current = true;` in `useRingPath` (`position.ts`). The stack of places a first-render
+  // request brings is copied once; without the flag it is copied at every render and overwrites the place
+  // `open` stored for the root ring, so Back from the container goes to Box, not to where the wheel stood.
+  test('a first-render request seeds the places once: the root ring comes back where it stood when a container was opened by hand', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('nav=c/box&keys=1');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.frame.getByRole('button', { name: 'Test' }).click(); // the seeded place: the wheel stands on Box
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await page.keyboard.press('ArrowLeft');
+    await nav.settled();
+    await nav.expectCurrent('Cocoa');
+    await nav.clickPiece('Box'); // opens Box from a place that is not its own
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    await nav.frame.getByRole('button', { name: 'Test' }).click();
+    await nav.settled();
+    await nav.expectCurrent('Cocoa'); // where it stood, not where the first request said
+  });
+
   // Wave 78: `position.stop()` at the start of `goTo` (`position.ts`). A request that arrives while a glide
   // of the wheel runs (here ArrowLeft, 48 ms into its 140 ms, on the test's own clock) is a `set` plan
   // that puts the inner ring where it says (`setT`, no animation of its own): without the stop the old
