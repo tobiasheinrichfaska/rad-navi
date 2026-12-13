@@ -492,12 +492,17 @@ export function Navigation() {
   component (a file that starts with `'use client'`).
 - **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
-  `history.forward()` onto the page's entry after the page was closed in the app): the entry
+  `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
+  when the open page was in an inner ring, because only pages of the top ring are remembered, or when
+  `startNode` is not a page): the entry
   `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app. A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
   changed (the entry cannot be removed safely); hand-test steps in MT-02 (the two additional steps on
   reloading and on forward).
+- **Path bar separators are read out.** The `›` between the entries of the path bar is plain text, not
+  hidden from screen readers, so a screen reader may read it ("Root › Area › Page"). Not changed on
+  purpose: a DOM change after `v0.2.0` is the owner's decision.
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is

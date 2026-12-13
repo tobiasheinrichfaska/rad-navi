@@ -2,9 +2,10 @@
 // arrow key in `WheelNav.tsx`. The end state is the same whatever the duration, so only the frames in
 // between show a duration of 1400 ms instead of 140 ms. The glide is a function of the animation frames'
 // own timestamps (`(time - begin) / ms`), not of a timer, so the test reads the position on every frame and
-// asks a question that load cannot change: a frame taken 300 ms or more after the first moving frame must
-// already stand on the final place (140 ms glide: yes, whatever the machine does; 1400 ms glide: it is about
-// half way). The sampling goes on until a frame 400 ms after the first moving frame has been seen, so
+// asks a question that load cannot change: a frame taken 200 ms or more after the first moving frame must
+// already stand on the final place (140 ms glide: yes, whatever the machine does, as the glide began no later
+// than that frame; a glide of 290 ms or more is still on its way at some frame in the window, 1400 ms is about
+// half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red. The sampling goes on until a frame 400 ms after the first moving frame has been seen, so
 // there is always a frame to judge, however few the loaded machine draws.
 import { expect, test } from './fixtures.ts';
 
@@ -14,7 +15,7 @@ interface Frame {
   y: number;
 }
 
-test.describe('a short glide is over within 300 ms of its first moving frame', () => {
+test.describe('a short glide is over within 200 ms of its first moving frame', () => {
   for (const how of ['a mouse-wheel notch', 'an arrow key'] as const) {
     test(how, async ({ nav, page }) => {
       await nav.goto('keys=1');
@@ -61,7 +62,7 @@ test.describe('a short glide is over within 300 ms of its first moving frame', (
         return { frames: w.__frames, first: w.__first };
       });
       const last = frames[frames.length - 1] as Frame;
-      const late = frames.filter((f) => f.t >= first + 300);
+      const late = frames.filter((f) => f.t >= first + 200);
       expect(late.length).toBeGreaterThan(0);
       for (const f of late) {
         expect(Math.hypot(f.x - last.x, f.y - last.y)).toBeLessThan(0.5);

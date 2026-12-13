@@ -164,3 +164,23 @@ describe('a planned piece is dimmed', () => {
     expect(out).toContain('aria-label="D"');
   });
 });
+
+describe('a name faded out to 0 takes its badge with it (wave 76)', () => {
+  // mutant: `(s.labelOpacity ?? 1)` as `(s.labelOpacity || 1)` in the pill's opacity (0 counted as "not set",
+  // the pill stayed fully visible next to a name that is gone)
+  const out = html([
+    piece('a', 0, { badge: '7', labelOpacity: 0 }),
+    piece('b', 2.5, { badge: '7', labelOpacity: 0.5 }),
+    piece('c', 5, { badge: '7' }),
+  ]);
+
+  it('draws the pill at opacity 0, as the name is not drawn at all', () => {
+    expect(Number(attrs(badgeGroup(out, 'a'), 'g')['opacity'])).toBe(0);
+    expect(out).not.toMatch(/<text[^>]*>A<\/text>/);
+  });
+
+  it('keeps the in-between value and the default of the other pills', () => {
+    expect(Number(attrs(badgeGroup(out, 'b'), 'g')['opacity'])).toBe(0.5);
+    expect(Number(attrs(badgeGroup(out, 'c'), 'g')['opacity'])).toBe(1);
+  });
+});
