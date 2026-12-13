@@ -30,3 +30,29 @@ test.describe('rememberStorage', () => {
     await expect(nav.sheet).toContainText('Page Apple');
   });
 });
+
+test.describe('blocked storage', () => {
+  test('an accessor of window.localStorage that throws (SecurityError) does not stop the wheel', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `browserStorage()` in `useShortcuts.ts` reads `window.localStorage` inside a `try`: in a
+    // browser that blocks site data the accessor itself throws, before any `getItem`. Without the `try`
+    // the first render of `WheelNav` (it asks for the storage with `rememberKey` and with
+    // `shortcutsStorageKey`) crashed. The fixture also fails a test with a page error left over.
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get() {
+          throw new DOMException('The operation is insecure.', 'SecurityError');
+        },
+      });
+    });
+    await nav.goto('remember=1&shortcuts=1');
+    await expect(nav.piece('Avocado')).toBeAttached();
+    // it still works: a page opens and closes, the memory just does not survive
+    await nav.piece('Avocado').click();
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});

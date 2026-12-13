@@ -73,17 +73,30 @@ test.describe('the glide while a page opens takes the short way', () => {
 
   for (const c of cases) {
     test(`${c.title}: ${c.start} to ${c.tap}`, async ({ nav, page }) => {
-      await nav.goto(`big=1&start=${c.start}`);
-      await nav.expectOpen(true);
-      await page.goBack(); // the wheel view again, standing on the page that was open
-      await nav.expectOpen(false);
-      await nav.expectCurrent(`P${c.start.slice(-3)}`);
-      await nav.settled();
-      const stop = await startSampling(nav, c.tap);
-      await nav.piece(c.tap).focus();
-      await page.keyboard.press('Enter');
-      await nav.expectOpen(true);
-      const samples = await stop();
+      // Wave 75: on a machine with almost no CPU left (one core, busy loops) the browser may draw no frame, or only
+      // one at the start, in the 260 ms of the opening, and there is nothing to measure. A run counts
+      // when the frames show a movement and the last of them is at least 130 ms after the first
+      // moving one (the ease-out has then covered 87 % of the way); otherwise the same steps are
+      // repeated, up to three times. The third run is judged whatever it shows: a wrong glide is never
+      // let through by repeating (a wrong glide is wrong in every run), and nothing is skipped.
+      let samples: Sample[] = [];
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        await nav.goto(`big=1&start=${c.start}`);
+        await nav.expectOpen(true);
+        await page.goBack(); // the wheel view again, standing on the page that was open
+        await nav.expectOpen(false);
+        await nav.expectCurrent(`P${c.start.slice(-3)}`);
+        await nav.settled();
+        const stop = await startSampling(nav, c.tap);
+        await nav.piece(c.tap).focus();
+        await page.keyboard.press('Enter');
+        await nav.expectOpen(true);
+        samples = await stop();
+        const first = samples[0];
+        const moving = first ? samples.find((s) => s.x !== first.x || s.y !== first.y) : undefined;
+        const last = samples[samples.length - 1];
+        if (moving && last && last.t - moving.t >= 130) break;
+      }
       expect(samples.length).toBeGreaterThanOrEqual(3);
       const { total, net, steps } = travelled(samples, 240);
       // never more than the distance (the last frame before the page opens is a little short of it)

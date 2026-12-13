@@ -171,6 +171,55 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Details'); // from where the wheel stands: one page
   });
 
+  test('on the wheels two quick area keys go two areas on, not one', async ({ nav, page }) => {
+    // wave 75: `standing` in `performKey` is the area of the place already on its way (`base`), not of the
+    // page the wheel has reached so far (`snapToPage(t)`). Two ArrowDown in one go (the glide of the first has
+    // not moved the wheel yet): Avocado (area a) -> area b -> area c, whose nearest page is Box.
+    // Counting the second key from the wheel's own place would turn to area b twice.
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.evaluate(() => {
+      for (let i = 0; i < 2; i++)
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+        );
+    });
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await nav.expectCurrent('Box');
+  });
+
+  test('keys 12, 120 and 240 ms apart still add up (the 250 ms window is pinned from below as well)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `at - keyTurn.current.at < 250` in `performKey`. The test owns the clock the key reads
+    // (`performance.now`, replaced for the four synchronous key events and restored), so the gaps are exact and
+    // no load can change them. Four ArrowRight at 0, 12, 132 and 372 ms: each gap is under 250, so they
+    // add up (Avocado + 4 = Details). A window of 1, 10, 100 or 200 ms would count one of the later keys from
+    // the page the wheel has not left yet (the glides have not moved it in this synchronous run).
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.evaluate(() => {
+      const real = performance.now.bind(performance);
+      let fake = real();
+      performance.now = () => fake;
+      try {
+        for (const gap of [0, 12, 120, 240]) {
+          fake += gap;
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+          );
+        }
+      } finally {
+        performance.now = real;
+      }
+    });
+    await nav.expectCurrent('Details');
+    await nav.settled();
+    await nav.expectCurrent('Details');
+  });
+
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');
@@ -504,6 +553,27 @@ test.describe('a key that does nothing is not cancelled (defaultPrevented)', () 
     expect(await cancelled(page, 'ArrowDown')).toBe(false);
     expect(await cancelled(page, 'ArrowUp')).toBe(false);
     expect(await cancelled(page, 'ArrowRight')).toBe(true);
+  });
+
+  test('two pages in one area: Down is not cancelled after the wheel has turned off the first page either', async ({
+    nav,
+    page,
+  }) => {
+    // wave 75: `groups < 2` in `performKey`. With one area the area keys have nothing to do. At the start the
+    // wheel stands on the area's first page, so the target of "this same area" equals the place and the
+    // key does nothing anyway; after a page key the wheel stands on the second page, and only the
+    // `groups < 2` test keeps Down from turning back to the area's start and cancelling the key.
+    await nav.goto('keys=1&tiny=pages');
+    await nav.settled();
+    const first = await nav.current();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => nav.current()).not.toBe(first);
+    await nav.settled();
+    const second = await nav.current();
+    expect(await cancelled(page, 'ArrowDown')).toBe(false);
+    expect(await cancelled(page, 'ArrowUp')).toBe(false);
+    await nav.quiet(13);
+    expect(await nav.current()).toBe(second);
   });
 
   test('two areas with one page each: Down goes to the other area and is cancelled', async ({

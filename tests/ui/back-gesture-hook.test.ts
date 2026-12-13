@@ -798,3 +798,25 @@ describe('useBackGesture: later renders replace the guard and the back function'
     },
   );
 });
+
+describe('useBackGesture: the entry a page gets after our own back arrived (wave 75)', () => {
+  // mutant (`useBackGesture.ts`, `onBack`, branch `pushWhenBack`): removing `entryHref.current = location.href`
+  // leaves the url of the page that was open before. Without the Navigation API only that url tells a
+  // hash step in the page from a real Back. The landing entry gets another url than the earlier page entry
+  // had (modelled here by setting the fake entry's href: the app moved the wheel's own entry to another
+  // url, e.g. a router rewriting the query, before the pending Back was processed), so the stale url would
+  // call the hash step a Back and close the page. A marginal case in a real browser, but it is observable.
+  it('a hash step in the page is no Back (no Navigation API)', async () => {
+    const { b, back, setOpen } = setup(false);
+    const landing = b.idx; // the wheel's entry: where the pending Back lands
+    setOpen('a');
+    setOpen(null); // history.back() is on its way
+    setOpen('b'); // a page opens before its popstate: its entry is pushed when that arrives
+    b.entries[landing]!.href = 'https://app.example/?r=moved';
+    await tick();
+    expect(b.cur.state).toEqual(ENTRY);
+    expect(b.cur.href).toBe('https://app.example/?r=moved');
+    b.hash('x'); // `<a href="#x">` inside the open page
+    expect(back).not.toHaveBeenCalled();
+  });
+});

@@ -290,13 +290,18 @@ export async function finger(page: Page) {
 /**
  * A straight finger drag in equal steps. `restFrames`: animation frames the finger rests before it
  * lifts (the wheel is then not thrown, so where it settles does not depend on the speed of the drag,
- * which depends on the load of the machine).
+ * which depends on the load of the machine). `restMs`: the same in milliseconds of real time (a swipe
+ * that is too slow, wave 75; it only ever makes the touch longer, so load cannot turn it into a quick one).
  */
 export async function touchDrag(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  { steps = 8, restFrames = 0 }: { steps?: number; restFrames?: number } = {},
+  {
+    steps = 8,
+    restFrames = 0,
+    restMs = 0,
+  }: { steps?: number; restFrames?: number; restMs?: number } = {},
 ): Promise<void> {
   const f = await finger(page);
   await f.down(from);
@@ -317,6 +322,8 @@ export async function touchDrag(
       restFrames,
     );
   }
+  if (restMs > 0)
+    await page.evaluate((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)), restMs);
   await f.up();
   await f.done();
 }

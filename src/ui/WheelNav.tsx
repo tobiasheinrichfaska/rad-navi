@@ -1250,6 +1250,7 @@ function ownGesture(
   extra: string | undefined,
   path: readonly EventTarget[] = [],
 ): boolean {
+  // `video` is named here and in `KEY_OWNERS` (asked by `isKeyOwner` below): either alone keeps its swipe (wave 75)
   const selector = extra
     ? `input, textarea, select, canvas, video, ${extra}`
     : 'input, textarea, select, canvas, video';
