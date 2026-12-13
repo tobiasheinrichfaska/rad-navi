@@ -1,0 +1,207 @@
+// useRingPath (public export): `open`, `backTo`, `change` and `goTo` with React's hooks replaced by a
+// tiny runner and a fake position, so the contracts run without a DOM. Wave 73: mutants in `position.ts`
+// survived every other test: `backTo` of the last step or of an index that is not on the way, `change`
+// without a neighbour or without an open page, the place 0 remembered for a ring (a falsy 0 must count),
+// the first request's seeded places, and the glide to an area. Each mutant named in a test turns it
+// red; the browser behaviour is in e2e/tests/navigate-to.spec.ts and open-close.spec.ts.
+import { describe, expect, it, vi } from 'vitest';
+
+type Ref = { current: unknown };
+const runner = {
+  states: [] as unknown[],
+  refs: [] as Ref[],
+  si: 0,
+  ri: 0,
+};
+
+vi.mock('react', () => ({
+  useState: <T>(init: T | (() => T)) => {
+    const i = runner.si++;
+    if (!(i in runner.states))
+      runner.states[i] = typeof init === 'function' ? (init as () => T)() : init;
+    return [runner.states[i], (v: unknown) => (runner.states[i] = v)];
+  },
+  useRef: (initial: unknown) => {
+    const i = runner.ri++;
+    return (runner.refs[i] ??= { current: initial });
+  },
+  useMemo: (fn: () => unknown) => fn(),
+  useCallback: (fn: unknown) => fn,
+  useEffect: () => undefined,
+}));
+
+import { useRingPath, type Step } from '../../src/ui/position.ts';
+import { distributor, type NavNode } from '../../src/logic/tree.ts';
+
+const page = (id: string): NavNode => ({ id, name: id, page: id });
+const box = distributor('box', 'Box', [page('x1'), page('x2')]);
+const a2 = page('a2');
+const a3 = page('a3');
+const areaA = distributor('A', 'A', [box, a2, a3]);
+const areaB = distributor('B', 'B', [page('b1'), page('b2')]);
+const tree = distributor('root', 'Root', [areaA, areaB]);
+// the root ring's row: box 0, a2 1, a3 2, b1 3, b2 4; area A's middle is 1, area B's 3.5
+
+function setup(startPage?: number, initial?: Parameters<typeof useRingPath>[5]) {
+  runner.states = [];
+  runner.refs = [];
+  const now = { current: 0 };
+  const position = {
+    now,
+    setT: vi.fn((t: number) => {
+      now.current = t;
+    }),
+    glide: vi.fn(),
+    stop: vi.fn(),
+  };
+  const onStep = vi.fn();
+  const onPage = vi.fn();
+  const render = () => {
+    runner.si = 0;
+    runner.ri = 0;
+    return useRingPath(tree, position as never, onStep, onPage, startPage, initial);
+  };
+  const path = (): readonly Step[] => render().path;
+  return { render, path, position, onStep, onPage };
+}
+
+const names = (steps: readonly Step[]) => steps.map((s) => `${s.type}:${s.node.id}`);
+
+describe('useRingPath', () => {
+  describe('backTo', () => {
+    it('the last step, an index below 0 and one beyond the way do nothing', () => {
+      const t = setup(1); // a2 open: ring, area A, page a2
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'page:a2']);
+      // `>=` → `>`: the last step would set the same way again and count a step
+      expect(t.render().backTo(2)).toBeUndefined();
+      // `||` → `&&`: no step at -1 or 9 would read `.type` of undefined
+      expect(t.render().backTo(-1)).toBeUndefined();
+      expect(t.render().backTo(9)).toBeUndefined();
+      expect(t.onStep).not.toHaveBeenCalled();
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'page:a2']);
+    });
+
+    it('from the open page to its area: the page left behind, one step, the wheel stays where it stands', () => {
+      const t = setup(1);
+      t.position.now.current = 1; // a2 at the contact
+      expect(t.render().backTo(1)).toBe(1); // the page's index in the ring: it shrinks into its piece
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+      expect(names(t.path())).toEqual(['ring:root']);
+      expect(t.position.setT).not.toHaveBeenCalled(); // the same ring
+      expect(t.position.glide).not.toHaveBeenCalled(); // the wheel already stands on area A
+    });
+
+    it('to an area the wheel does not stand on, it glides to the area (also area 0)', () => {
+      // not reachable in the UI (the wheel keeps standing on the open page's area), the contract of the hook
+      const t = setup(1);
+      t.position.now.current = 3; // b1 at the contact: area B
+      t.render().backTo(1);
+      // `gi >= 0` → `gi > 0`: area 0 would not glide
+      expect(t.position.glide).toHaveBeenCalledTimes(1);
+      expect(t.position.glide).toHaveBeenCalledWith(1); // the middle of area A, 0.4 of a turn away
+    });
+
+    it('an area that is not on the ring it returns to does not glide', () => {
+      const t = setup(1);
+      const stranger = distributor('Z', 'Z', [page('z1')]);
+      t.render().goTo({
+        type: 'set',
+        path: [
+          { node: tree, type: 'ring' },
+          { node: stranger, type: 'group' },
+          { node: a2, type: 'page' },
+        ],
+        stack: [],
+        glide: false,
+        step: false,
+      });
+      t.position.now.current = 3;
+      t.render().backTo(1);
+      expect(t.position.glide).not.toHaveBeenCalled();
+    });
+
+    it('back to the root ring: it stands where it stood when the container opened, also at 0', () => {
+      const t = setup(1);
+      t.position.now.current = 0; // the container is the first page of the ring
+      t.render().open(0);
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'ring:box']);
+      t.position.setT.mockClear();
+      t.render().backTo(0);
+      // `??` → `||`: the remembered 0 would be taken for "nothing" and the middle of area A (1) used
+      expect(t.position.setT).toHaveBeenCalledTimes(1);
+      expect(t.position.setT).toHaveBeenCalledWith(0);
+      expect(names(t.path())).toEqual(['ring:root']);
+    });
+
+    it('back to the root ring with nothing remembered: the middle of the first area', () => {
+      const t = setup(undefined, {
+        type: 'set',
+        path: [
+          { node: tree, type: 'ring' },
+          { node: areaA, type: 'group' },
+          { node: box, type: 'ring' },
+        ],
+        stack: [],
+        glide: false,
+        step: false,
+      });
+      t.render().backTo(0);
+      expect(t.position.setT).toHaveBeenCalledWith(1);
+    });
+
+    it('a first request seeds the places of the rings it passes', () => {
+      const t = setup(undefined, {
+        type: 'set',
+        path: [
+          { node: tree, type: 'ring' },
+          { node: areaA, type: 'group' },
+          { node: box, type: 'ring' },
+        ],
+        stack: [{ index: 0, t: 0 }],
+        glide: false,
+        step: false,
+      });
+      // `useRef(false)` → `true` (or the test of it inverted): the seed is never read, the middle (1) is used
+      t.render().backTo(0);
+      expect(t.position.setT).toHaveBeenCalledWith(0);
+    });
+  });
+
+  describe('change', () => {
+    it('another page of the same area takes the place of the open page and the wheel turns along', () => {
+      const t = setup(1);
+      t.render().change(a3);
+      expect(t.position.setT).toHaveBeenCalledWith(2);
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'page:a3']);
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+      expect(t.onPage).toHaveBeenCalledWith('a3');
+    });
+
+    it('a node that is not on this level changes nothing', () => {
+      const t = setup(1);
+      // `!target ||` → `&&`: the missing move would be read
+      t.render().change(page('nowhere'));
+      expect(t.onStep).not.toHaveBeenCalled();
+      expect(t.position.setT).not.toHaveBeenCalled();
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'page:a2']);
+    });
+
+    it('without an open page nothing changes', () => {
+      const t = setup(); // the root ring only
+      expect(names(t.path())).toEqual(['ring:root']);
+      // `here.type !== 'page'` → `===`: a ring would become a page (and with `&&` too)
+      t.render().change(a3);
+      expect(t.onStep).not.toHaveBeenCalled();
+      expect(t.onPage).not.toHaveBeenCalled();
+      expect(t.position.setT).not.toHaveBeenCalled();
+      expect(names(t.path())).toEqual(['ring:root']);
+    });
+
+    it('a neighbour with children opens as a ring, the wheel standing on it first', () => {
+      const t = setup(1);
+      t.render().change(box);
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'ring:box']);
+      expect(t.position.setT.mock.calls[0]).toEqual([0]); // on the container first
+    });
+  });
+});

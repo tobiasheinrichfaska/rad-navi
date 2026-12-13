@@ -114,6 +114,9 @@ export function useRingPath(
     if (target.type === 'group') {
       const gi = layoutNew.groups.findIndex((g) => g.node === target.node);
       const stands = layoutNew.pages[pageAtPointer(layoutNew, position.now.current)]?.group === gi;
+      // In the UI the wheel keeps standing on the area of the open page, so `stands` is true and this glide is
+      // not reached by a gesture; it keeps the hook right for a caller that moved the wheel on its own
+      // (covered by `tests/ui/ring-path-hook.test.ts` with a fake position).
       if (gi >= 0 && !stands)
         position.glide(snapToPage(toGroup(layoutNew, gi, position.now.current)));
     }

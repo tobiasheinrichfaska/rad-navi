@@ -136,18 +136,24 @@ test.describe('mouse wheel', () => {
     page,
   }) => {
     // wave 72: the other side of `w.at`: a notch that comes later than 250 ms after the previous one
-    // is no follow-up and counts from where the wheel stands (settled on Almond), not from an old target
-    await nav.goto();
+    // is no follow-up and counts from where the wheel stands, not from an old target.
+    // Wave 73: between the two notches the wheel is turned on by another way (an arrow key), so the
+    // place the first notch aimed at (Almond) is not where the wheel stands (Beet): without the
+    // 250 ms limit the second notch would count from Almond and land on Beet instead of Anchors.
+    await nav.goto('keys=1');
     const g = await nav.geometry();
     await page.mouse.move(g.midX - 100, g.contactY - 100);
     await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Almond');
     await nav.settled();
-    await nav.untilElapsed(await nav.now(), 300);
-    await page.mouse.wheel(0, 100);
+    await page.keyboard.press('ArrowRight');
     await nav.expectCurrent('Beet');
     await nav.settled();
-    await nav.expectCurrent('Beet');
+    await nav.untilElapsed(await nav.now(), 300);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Anchors');
+    await nav.settled();
+    await nav.expectCurrent('Anchors');
   });
 
   test('touchpad deltas in the dead zone add nothing to the leftover that counts when leaving it', async ({
