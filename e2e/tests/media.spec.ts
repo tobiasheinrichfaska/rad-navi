@@ -125,12 +125,30 @@ test.describe('reduced motion', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await nav.goto();
     const g = await nav.gearCentre('bottom');
+    await page.evaluate(() => {
+      const seen: boolean[] = [];
+      (window as unknown as { __lit: boolean[] }).__lit = seen;
+      const check = () => {
+        const lit = !!document.querySelector('g[data-drop="bottom"][data-lit]');
+        if (seen[seen.length - 1] !== lit) seen.push(lit);
+      };
+      check();
+      new MutationObserver(check).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
     await page.mouse.click(g.x, g.y);
     await expect(nav.hub('bottom')).toHaveAttribute(
       'aria-label',
       'Shortcut to Avocado (lower hub)',
     );
-    await expect(page.locator('g[data-drop]')).toHaveCount(0);
+    // the lit state is recorded from the first mutation on (a `toHaveCount(0)` would pass at once and
+    // miss a flash of 500 ms): with reduced motion it is never lit
+    expect(await page.evaluate(() => (window as unknown as { __lit: boolean[] }).__lit)).toEqual([
+      false,
+    ]);
   });
 });
 

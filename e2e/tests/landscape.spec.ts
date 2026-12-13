@@ -76,3 +76,71 @@ test.describe('landscape phone 667×335', () => {
     await nav.expectOpen(false);
   });
 });
+
+// KNOWN LIMITATION (wave 79, CLAUDE.md "Contact point above the wheel area at 400 % zoom"): at a browser
+// zoom of about 400 % the viewport is 320 x 256 CSS px or less (WCAG 1.4.10 Reflow names 320 x 256). The
+// contact point lies `190 px` above the bottom of the wheel area (`frictionSizes`), so below a viewport
+// height of about 230 px it lies above the area, the page ring is cut off and no tap opens a page. These
+// tests state the CURRENT behaviour (like the landscape ones above): when the owner decides on a fix
+// they fail on purpose, then flip them. The two heights are far from the edge (about 230 px), so no pixel
+// is pinned; the edge itself is not asserted.
+/** The labels of the page pieces (`Name · Area`) that a point of the visible wheel area hits, with all the points that hit them. */
+async function pagePiecesInReach(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const svg = document.querySelector('svg[data-contact]')!;
+    const b = svg.getBoundingClientRect();
+    const found: Record<string, { x: number; y: number }[]> = {};
+    for (let y = b.top + 2; y < b.bottom; y += 4)
+      for (let x = 2; x < innerWidth; x += 4) {
+        const label = document
+          .elementFromPoint(x, y)
+          ?.closest('[role=button]')
+          ?.getAttribute('aria-label');
+        if (label?.includes(' · ')) (found[label] ??= []).push({ x, y });
+      }
+    return found;
+  });
+}
+
+test.describe('browser zoom 400 %: viewport 320 x 256 (WCAG 1.4.10 Reflow)', () => {
+  test.use({ viewport: { width: 320, height: 256 } });
+
+  test('the contact point is in the wheel area and a tap on a page piece opens the page', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const area = await nav.geometry();
+    expect(area.contactY).toBeGreaterThan(area.top + 10);
+    const reach = await pagePiecesInReach(page);
+    // the page at the contact (Avocado) is reachable; tap the middle one of its points (the edges of a sliver
+    // can belong to the turn zone, which is not what this test is about)
+    const own = reach['Avocado · Alpha'] ?? [];
+    expect(own.length).toBeGreaterThan(2);
+    const at = own[Math.floor(own.length / 2)]!;
+    await page.mouse.click(at.x, at.y);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});
+
+test.describe('browser zoom 400 %: viewport 320 x 200 (known limitation)', () => {
+  test.use({ viewport: { width: 320, height: 200 } });
+
+  test('known limitation: the contact point lies above the wheel area, no point of it hits a page piece', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const area = await nav.geometry();
+    expect(area.contactY).toBeLessThan(area.top - 10); // above the area (and so under the path bar)
+    expect(await pagePiecesInReach(page)).toEqual({});
+    // taps over the whole visible area open nothing
+    for (const y of [60, 100, 140, 180])
+      for (const x of [40, 160, 280]) await page.mouse.click(x, y);
+    await nav.quiet(20);
+    await nav.expectOpen(false);
+  });
+});

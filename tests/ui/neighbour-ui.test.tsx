@@ -84,6 +84,22 @@ describe('neighbour buttons at the ends of an area (wave 76)', () => {
     expect(html).toContain('disabled=""');
   });
 
+  // wave 79, mutant (`WheelNav.tsx`, `aria-hidden={node ? undefined : true}` removed: a screen reader found an
+  // unnamed button): the empty side is hidden from it and disabled, the full one is neither
+  it('the empty spacer is aria-hidden and disabled, the button beside it is neither', () => {
+    const html = render({ startNode: 'two/epsilon' });
+    const [full, empty] = buttons(html).map((m) => {
+      const start = m.index!;
+      return html.slice(start, html.indexOf('>', start) + 1);
+    });
+    expect(full).toContain('aria-label="Previous page: Delta"');
+    expect(full).not.toContain('aria-hidden');
+    expect(full).not.toContain('disabled');
+    expect(empty).toContain('aria-hidden="true"');
+    expect(empty).toContain('disabled=""');
+    expect(empty).not.toContain('aria-label');
+  });
+
   it('the first page of an area has only the Next button', () => {
     const html = render({ startNode: 'two/beta' });
     expect(html).toContain('aria-label="Next page: Gamma"');

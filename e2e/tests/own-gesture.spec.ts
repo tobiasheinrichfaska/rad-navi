@@ -70,6 +70,33 @@ test.describe('own gesture: swipe', () => {
     });
   }
 
+  test('a swipe that starts on a field outside the swipe area (a portal into the body) stays its own', async ({
+    nav,
+    page,
+  }) => {
+    // wave 79: the composed path of such a touch never passes the swipe area, so `ownGesture` falls back
+    // to walking up with `parents`. Mutants (`WheelNav.tsx`): `el !== until` as `el === until`, `yield el;`
+    // deleted (the chain is empty, the field counts as page content) and `path[0]` as `path[1]` (the
+    // target is the body, not the field): each one turns the page.
+    await nav.goto('portal=1&start=a/a2');
+    const box = await page.getByTestId('portal-field').boundingBox();
+    expect(
+      await page.evaluate(
+        () =>
+          !document
+            .querySelector('[data-sheet]')!
+            .contains(document.querySelector('input[aria-label="Portal field"]')),
+      ),
+    ).toBe(true); // it really is outside the page's DOM
+    await touchDrag(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // the control: the same swipe on the page's own heading shows the next page
+    const h = await page.getByRole('heading', { name: 'Page Apricot' }).boundingBox();
+    await touchDrag(page, { x: h!.x + 280, y: h!.y + 10 }, { x: h!.x + 60, y: h!.y + 10 });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   test('a swipe that starts on a video stays its own', async ({ nav, page }) => {
     // wave 75: `video` is named twice, in the selector of `ownGesture` (`WheelNav.tsx`) and in `KEY_OWNERS`
     // (`keys.ts`, asked by `isKeyOwner`): either one alone keeps the swipe, so removing just one of them

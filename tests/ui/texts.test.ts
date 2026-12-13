@@ -113,3 +113,32 @@ describe('the lower hub that jumps', () => {
     );
   });
 });
+
+// wave 79: the default planned suffix was only ever read back from `DEFAULT_TEXTS` by the other tests,
+// so a changed word or a stray space (`' (qlanned)'`, `' (planned) '`) passed everywhere
+describe('the planned suffix', () => {
+  it('is the literal " (planned)" by default', () => {
+    expect(DEFAULT_TEXTS.planned).toBe(' (planned)');
+  });
+
+  it('reaches the label of a planned piece as a literal, and an own word replaces it', () => {
+    const html = renderToString(
+      createElement(Nav, {
+        tree: smallTree(),
+        pageFor: (p: string) => createElement('p', null, p),
+        badge: (n: { id: string }) => (n.id === 'four/delta' ? '2' : undefined),
+      }),
+    );
+    expect(html).toContain('aria-label="Delta · Four (planned), 2"');
+    expect(html).not.toContain('(planned) ,');
+    const own = renderToString(
+      createElement(Nav, {
+        tree: smallTree(),
+        pageFor: (p: string) => createElement('p', null, p),
+        texts: { planned: ' [geplant]' },
+      }),
+    );
+    expect(own).toContain('aria-label="Delta · Four [geplant]"');
+    expect(own).not.toContain('(planned)');
+  });
+});

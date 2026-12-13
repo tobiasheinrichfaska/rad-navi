@@ -414,7 +414,7 @@ test.describe('hub shortcuts', () => {
 
   for (const reduced of [false, true]) {
     for (const { delay, opens } of CASES) {
-      test(`a second tap ${delay} ms after the assigning tap ${opens ? 'opens the page' : 'is ignored'}${reduced ? ' (reduced motion: no flash, same window)' : ''}`, async ({
+      test(`a second tap ${delay} ms after the assigning tap ${opens ? 'opens the page' : 'is ignored'}${reduced ? ' (reduced motion: the same 500 ms window; the flash itself is checked in `media.spec.ts`)' : ''}`, async ({
         nav,
         page,
       }) => {
@@ -671,6 +671,23 @@ test.describe('hub jump target and extra action', () => {
       'aria-label',
       'Jump to the suggested page: Almond',
     );
+  });
+
+  test('a tap on the lower hub opens the target of the last render, the one its label names, not the one the app answers now', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('jump=a/a1');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await page.evaluate(() => window.__app.setJump('a/a4')); // changes the answer, renders nothing
+    await nav.quiet(10);
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apple'); // what the label said, not Almond
   });
 });
 
