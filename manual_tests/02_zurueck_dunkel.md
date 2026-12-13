@@ -132,14 +132,14 @@
 
 ## MT-08: Nabe, wenn das Sprungziel nicht auf der gezeigten Ebene liegt
 
-**Vorbedingungen:** App mit `jumpTarget`, dessen Seite in einer anderen Ringebene liegt als der gezeigten.
+**Vorbedingungen:** App mit `jumpTarget`, dessen Seite in einer anderen Ringebene liegt als der gezeigten. Zweimal prüfen: einmal mit, einmal ohne `extraAction` (die Erwartungen unterscheiden sich danach).
 
 **Schritte:**
 
-1. Auf die untere und die obere Nabe tippen.
+1. Auf die untere und die obere Nabe tippen (in beiden Durchgängen).
 
 **Erwartet:**
 
-- Die untere Nabe fällt auf `extraAction` zurück (ohne `extraAction`: Zuweisen der Seite am Kontakt); ein Kurzbefehl, der auf der gezeigten Ebene liegt, geht beiden Naben vor. Sie springt nicht zu einer nicht sichtbaren Seite und tut nicht nichts.
+- Die untere Nabe fällt auf `extraAction` zurück (ohne `extraAction`: Zuweisen der Seite am Kontakt); ein Kurzbefehl, der auf der gezeigten Ebene liegt, geht beiden Naben vor. Die untere Nabe springt nicht zu einer nicht sichtbaren Seite und tut nicht nichts.
 - Die obere Nabe führt `extraAction` nur aus, wenn `jumpTarget` übergeben ist (auch wenn es außerhalb der Ebene liegt); ohne `extraAction` weist sie zu. Das Sprungziel außerhalb der Ebene schützt die untere Nabe also nicht.
 - Automatisiert ist nur der Rückfall der unteren Nabe auf `extraAction` (`e2e/tests/hubs.spec.ts`); der Rest ist Handtest.

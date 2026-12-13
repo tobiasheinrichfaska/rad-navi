@@ -211,8 +211,9 @@ export function WheelNav({
       return snapToPage(groupMiddle(start, Math.max(0, i)));
     })(),
   );
-  // The hubs: the lower one jumps to the jump target; the upper one runs the extra action. Without
-  // a jump target the lower one runs the extra action itself.
+  // The hubs: the lower one jumps to the jump target when it is a page of the level shown, else it
+  // runs the extra action itself; the upper one runs the extra action only when a jump target is
+  // given too (`withJump`, wherever the target lies).
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
   // The target is read at every render and a tap acts on that same value (`targetId`, not a fresh
