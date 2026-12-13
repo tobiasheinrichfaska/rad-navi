@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, test, touchDrag } from './fixtures.ts';
 
 test.describe('canLeave', () => {
   test('system back with a veto stays, history as it was; with consent it closes', async ({
@@ -57,6 +57,53 @@ test.describe('canLeave', () => {
     await nav.app('setLeave', 'async-yes');
     await page.getByRole('button', { name: 'Back to Test' }).click();
     await nav.expectOpen(false);
+  });
+
+  // wave 77: `onJump={goBack}` of the page view's path bar as `onJump={back}` (no question: the page would
+  // close under a veto) survived every test
+  test('the path bar is asked too: a veto keeps the page, a "yes" closes it', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await nav.frame
+      .getByRole('navigation', { name: 'Path' })
+      .getByRole('button', { name: 'Test', exact: true })
+      .click();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await nav.quiet(20); // a close transition would have shown by now
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('setLeave', 'yes');
+    await nav.frame
+      .getByRole('navigation', { name: 'Path' })
+      .getByRole('button', { name: 'Test', exact: true })
+      .click();
+    await nav.expectOpen(false);
+    expect(await nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>null']);
+    await expect(page.locator('svg.rn-wheel')).toBeVisible();
+  });
+
+  // wave 77: `if (target) changeTo(target)` of the swipe as `change(target)` (no question) survived
+  test('a swipe to the neighbour page is asked with the target page: a veto stays, a "yes" goes', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }); // left: the next page
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await nav.quiet(20);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 }); // right: the previous page
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3', 'a/a2>a/a1']);
+    await nav.quiet(20);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('setLeave', 'yes');
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 });
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(await nav.leaveCalls).toEqual(['a/a2>a/a3', 'a/a2>a/a1', 'a/a2>a/a3']);
   });
 
   test('navigateTo is asked unless it is forced', async ({ nav }) => {

@@ -44,6 +44,41 @@ test.describe('open and close a page', () => {
     expect(await nav.entryIndex).toBe(before + 1);
   });
 
+  // wave 77: `return page >= 0 ? page : undefined` of `backTo` (`position.ts`) as `page >= 1` or `page > 0`: the
+  // first page of a ring (index 0) was no page to shrink into, so closing it started no transition (the
+  // page vanished at once, and the lock that a transition holds was never taken). While a close
+  // transition runs the cross at the contact is hidden (opacity 0 instead of 0.5), so the values of that
+  // attribute, recorded on every change (no sampling, no timer), are 0 and then 0.5 with a transition and 0.5
+  // alone without one.
+  test('closing the first page of the first area (index 0) runs the close transition', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a1'); // Apple: the first page of the root ring
+    await nav.expectOpen(true);
+    await page.evaluate(() => {
+      const w = window as unknown as { __cross: string[] };
+      w.__cross = [];
+      const read = () => {
+        const cross = document.querySelector('svg.rn-wheel path[d*="h20M"]');
+        const value = cross?.getAttribute('opacity');
+        if (value != null && w.__cross[w.__cross.length - 1] !== value) w.__cross.push(value);
+      };
+      new MutationObserver(read).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['opacity'],
+      });
+      read();
+    });
+    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await nav.expectOpen(false);
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __cross: string[] }).__cross))
+      .toEqual(['0', '0.5']);
+  });
+
   test('a page opens by keyboard (Enter on a focused piece)', async ({ nav, page }) => {
     await nav.goto();
     await nav.piece('Apricot').focus();

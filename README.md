@@ -32,8 +32,10 @@ everything marked **(unreleased)** below, and the list under "Changes on main", 
 tag (Tobias sets the tags; until then it is not installable by tag, only as
 `github:tobiasheinrichfaska/rad-navi` for the branch head).
 
-**Known problem of `v0.2.0`:** the build on install (`prepare`) fails under a path with spaces or umlauts
-(`ENOENT` with `%20` in the path); fixed on `main` and with the next tag.
+**Known problem of `v0.2.0`:** the build on install (`prepare`) fails when the directory it runs in has
+spaces or umlauts in its path (`ENOENT` with `%20` in the path). That is the place where npm clones or caches
+the Git dependency (for example below a Windows profile name with a space), or a checkout of this repository;
+the path of your app itself does not matter (measured). Fixed on `main` and with the next tag.
 
 ### Changes on main since v0.2.0 (unreleased)
 
@@ -493,13 +495,15 @@ export function Navigation() {
 - **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
-  when the open page was in an inner ring, because only pages of the top ring are remembered, or when
-  `startNode` is not a page): the entry
+  when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
+  are remembered (with one stored, the reload opens that earlier page instead and its entry is used), or
+  when a `startNode` that is a container, or a first-render `navigateTo` request that shows the wheel, wins
+  over the stored page): the entry
   `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app. A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
-  changed (the entry cannot be removed safely); hand-test steps in MT-02 (the two additional steps on
-  reloading and on forward).
+  changed (the entry cannot be removed safely); hand-test steps in MT-02 (the additional steps on
+  reloading, with and without `rememberKey`, and on forward).
 - **Path bar separators are read out.** The `›` between the entries of the path bar is plain text, not
   hidden from screen readers, so a screen reader may read it ("Root › Area › Page"). Not changed on
   purpose: a DOM change after `v0.2.0` is the owner's decision.
