@@ -40,8 +40,8 @@ export interface WheelTexts {
    */
   readonly shortcutFor: (name: string, hub?: 'lower' | 'upper') => string;
   /**
-   * Label of a hub with nothing to do yet: a tap makes the page at the contact its shortcut. The
-   * second argument says which hub it is, as for `shortcutFor`.
+   * Label of a hub with nothing to do yet: a tap makes the page at the contact (the page piece where
+   * the two wheels meet) its shortcut. The second argument says which hub it is, as for `shortcutFor`.
    */
   readonly shortcutAssign: (name: string, hub?: 'lower' | 'upper') => string;
   /**
@@ -146,7 +146,10 @@ export function mergeTexts(overrides: WheelNavProps['texts']): Required<WheelTex
   return merged as unknown as Required<WheelTexts>;
 }
 
-/** An extra round button in the upper hub (and, without a jump target, the lower one). */
+/**
+ * An extra round button: the old action of the upper hub (only when `jumpTarget` is given too) and
+ * of the lower hub (when `jumpTarget` names no page of the level shown).
+ */
 export interface ExtraAction {
   /** Its visible text and screen reader label. */
   readonly label: string;
@@ -231,7 +234,10 @@ export interface WheelNavProps {
   readonly onPage?: ((page: string) => void) | undefined;
   /** A short line in the top bar (for example a sync in the background). */
   readonly status?: string | undefined;
-  /** An extra hub button (the upper hub; the lower one too while there is no jump target). */
+  /**
+   * An extra hub button: the upper hub runs it only when `jumpTarget` is given too; the lower hub
+   * runs it when `jumpTarget` names no page of the level shown (none, or one off the level).
+   */
   readonly extraAction?: ExtraAction | undefined;
   /**
    * CSS selector of fields on a page that handle touch themselves: no page swipe starts on them (and
@@ -246,8 +252,9 @@ export interface WheelNavProps {
   /**
    * Shortcuts on the two hub gears (node ids), the start value. Drag a hub gear onto the other one to
    * point it to the page at the contact, onto the idler gear to remove it; a tap opens the page.
-   * Without one a hub does what it always did (jump target, extra action); a hub with neither
-   * takes the page at the contact as its shortcut on a tap. A node id longer than 300 characters is
+   * Without one a hub does what it always did (lower hub: a `jumpTarget` on the level shown, else
+   * `extraAction`; upper hub: `extraAction`, only when `jumpTarget` is given too); a hub with no such
+   * action takes the page at the contact (the page piece where the two wheels meet) as its shortcut on a tap. A node id longer than 300 characters is
    * never assigned as a shortcut (silently: the hub is cleared instead) and is dropped from stored or
    * given shortcuts.
    */

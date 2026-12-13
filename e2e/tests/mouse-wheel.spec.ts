@@ -55,6 +55,16 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Beet'); // the next area's first page
   });
 
+  test('one event of 300 px turns three pages, not one', async ({ nav, page }) => {
+    // wave 70: `target === wheel.snap(base)` in `onMouseWheel` (a mutant that adds a page whenever the
+    // target differs from the page the wheel stands on would land on Almond)
+    await nav.goto();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 300);
+    await nav.expectCurrent('Anchors'); // Avocado, Almond, Beet, Anchors
+  });
+
   test('small touchpad deltas add up to a page', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.geometry();

@@ -200,6 +200,26 @@ test.describe('keys in a shadow root', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
+  test('a focused canvas inside a shadow root keeps the arrows (its own gesture, found through the composed path)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 70: `ownGesture` of `useKeyboardNav` in `WheelNav.tsx`: `contains(target)` cannot see across the
+    // shadow boundary, `path.includes(root)` does; with `&&` the canvas would not be asked at all
+    await nav.goto('keys=1&shadow=1&start=a/a2');
+    await page.locator('canvas#sc').focus(); // Playwright pierces open shadow roots
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe(
+      'shadow-host',
+    );
+    await page.keyboard.press('ArrowRight');
+    await nav.quiet(13);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // outside the canvas the same key works
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   test('Esc with the opening button in a shadow root closes the popover, not the page', async ({
     nav,
     page,
@@ -308,6 +328,20 @@ test.describe('keyboardArrows on the smallest wheels', () => {
     expect(new Set(['Apple', 'Beet'])).toEqual(new Set([first, other]));
     await page.keyboard.press('ArrowUp');
     await nav.expectCurrent(first);
+  });
+
+  test('a flat tree of pages only (way of two steps): Esc closes the open page', async ({
+    nav,
+    page,
+  }) => {
+    // wave 70: `path.length < 2` in `performKey` (`<= 2` would keep the page open: ring + page is a way of 2)
+    await nav.goto('keys=1&tiny=flat&start=a2');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.expectCurrent('Apricot');
   });
 
   test('one page alone: no arrow moves anything', async ({ nav, page }) => {

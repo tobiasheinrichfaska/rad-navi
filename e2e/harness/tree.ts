@@ -74,6 +74,8 @@ export const PAGES: PageTable = Object.fromEntries(
 /**
  * `?tiny=pages`: one area with exactly two pages (a1, a2). `?tiny=areas`: exactly two areas with one
  * page each (a1, b1). `?tiny=one`: one area with one page. For the key tests at the smallest sizes.
+ * `?tiny=flat`: no area at all, three pages (node ids `a1`, `a2`, `a3`) directly in the root ring: an
+ * open page has a way of two steps (ring, page) (wave 70).
  */
 const tiny = params?.get('tiny') ?? undefined;
 
@@ -85,6 +87,12 @@ export function buildTree(): NavNode {
       areaNode(PAGES, 'a', 'Alpha', ['a1']),
       areaNode(PAGES, 'b', 'Beta', ['b1']),
     ]);
+  if (tiny === 'flat')
+    return distributor(
+      'root',
+      'Test',
+      ['a1', 'a2', 'a3'].map((id) => ({ id, name: PAGES[id]?.name ?? id, page: id })),
+    );
   if (tiny === 'one') return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1'])]);
   const c = areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2', 'c3']).children ?? [];
   const box = { ...areaNode(PAGES, 'box', 'Box', ['x1', 'x2', 'x3']), id: 'c/box' };

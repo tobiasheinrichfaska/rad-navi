@@ -3,6 +3,33 @@ import { expect, finger, test, type Nav } from './fixtures.ts';
 
 const STORE = 'e2e-shortcuts';
 
+/**
+ * Escape closes the open page and, in the same task, the hub gets focus and Enter. The close
+ * transition (`CLOSE_MS`, 280 ms) must still run when Enter arrives: two Playwright calls are two
+ * round trips, which under CPU load take longer than the transition (wave 70). The awaits only let
+ * React commit the close (microtasks); no timer and no frame lies between the two keys. Returns the
+ * time of the Enter.
+ */
+async function escapeThenEnterOnHub(page: Page, which: 'top' | 'bottom'): Promise<number> {
+  return page.evaluate(async (hubName) => {
+    const press = (el: Element, key: string) =>
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true }),
+      );
+    press(document.body, 'Escape');
+    let hub: SVGElement | null = null;
+    for (let i = 0; i < 50 && !hub; i++) {
+      await Promise.resolve();
+      hub = document.querySelector<SVGElement>(`g[data-hub="${hubName}"]`);
+    }
+    if (!hub) throw new Error('the wheel with its hubs did not show after Escape');
+    hub.focus();
+    const at = performance.now();
+    press(hub, 'Enter');
+    return at;
+  }, which);
+}
+
 test.describe('hub shortcuts', () => {
   test('a tap on an empty hub assigns the page at the contact, the next tap opens it', async ({
     nav,
@@ -114,17 +141,45 @@ test.describe('hub shortcuts', () => {
         attributes: true,
       });
     });
-    await page.keyboard.press('Escape'); // the page closes: a transition runs while the hubs are there
+    // the page closes: a transition runs while the hubs are there; Enter comes in the same task
+    const t = await escapeThenEnterOnHub(page, 'bottom');
     const hub = nav.hub('bottom');
-    await hub.focus();
-    const t = await nav.now();
-    await page.keyboard.press('Enter');
     await nav.untilElapsed(t, 700); // longer than the flash (500 ms) and the transition together
     await nav.settled();
     expect(await page.evaluate(() => (window as unknown as { __lit: boolean[] }).__lit)).toEqual(
       [],
     );
     await expect(hub).toHaveAttribute('aria-label', /^Set shortcut to /);
+  });
+
+  test('Enter on a hub with a shortcut during a close transition opens nothing', async ({
+    nav,
+    page,
+  }) => {
+    // wave 70: `if (transition || !page) return` in `openPage` (`&&` would open the shortcut page in
+    // the middle of the close transition)
+    await nav.goto('keys=1&start=a/a2');
+    await nav.expectOpen(true);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Shift+Enter'); // the lower hub takes Apricot, no assign window is started
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Apricot (lower hub)',
+    );
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    const t = await escapeThenEnterOnHub(page, 'bottom');
+    await nav.untilElapsed(t, 700); // an opening would be done 260 ms (`OPEN_MS`) after the Enter
+    await nav.expectOpen(false);
+    await nav.settled(); // the wheel is back
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Apricot (lower hub)',
+    );
   });
 
   test('a container at the contact becomes the shortcut: a tap opens its ring; inside it the hub falls back', async ({
@@ -532,6 +587,23 @@ test.describe('hub jump target and extra action', () => {
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Apple');
     expect((await nav.log).filter((l) => l === 'extra')).toHaveLength(1); // the lower hub did not run it
+  });
+
+  test('the lower hub opens a jump target on the first page of the level without an extra action', async ({
+    nav,
+    page,
+  }) => {
+    // wave 70: `jumpIndex() >= 0` in `tapHub` (`> 0` would take index 0 for "no old action" and assign
+    // the page at the contact instead). The extra action is absent: it would hide the difference.
+    await nav.goto('jump=a/a1');
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apple');
   });
 
   test('without a jump target the lower hub runs the extra action itself', async ({

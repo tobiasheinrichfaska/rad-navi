@@ -59,7 +59,8 @@ export type HubTapAction = 'shortcut' | 'old' | 'assign';
 
 /**
  * The fallback chain of a hub tap: a resolvable shortcut opens its page; else the hub's old action
- * (jump target or extra action) runs; a hub with neither assigns the page at the contact.
+ * (lower hub: a jump target on the level shown, else the extra action; upper hub: the extra action,
+ * only when a jump target is given too) runs; a hub with none assigns the page at the contact.
  */
 export function hubTapAction(hasShortcut: boolean, hasOldAction: boolean): HubTapAction {
   if (hasShortcut) return 'shortcut';
