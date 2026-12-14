@@ -37,9 +37,9 @@ test.describe('navigateTo', () => {
   });
 
   // Wave 84 (`goTo` in `position.ts`): `if (plan.page) onPage(plan.page)` as `if (true)` told the app about a page
-  // `undefined` for an area or a container; `if (plan.step) onStep()` as `if (true)` reported a step for a request
-  // that only moves the wheel on the level that is shown.
-  test('an area or a container names no page to the app and, on the level shown, reports no step', async ({
+  // `undefined` for an area (the test navigates to areas only, not to a container); `if (plan.step) onStep()` as `if (true)` reported
+  // a step for a request that only moves the wheel on the level that is shown.
+  test('an area names no page to the app and, on the level shown, reports no step', async ({
     nav,
   }) => {
     await nav.goto('keys=1');

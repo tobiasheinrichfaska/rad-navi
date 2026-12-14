@@ -295,6 +295,21 @@ describe('friction wheels', () => {
     expect(groupMiddle(layout, 8)).toBe(25);
   });
 
+  it('snapToPage settles on the nearest page, in both directions (not always up or down)', () => {
+    // wave 85: `Math.round` → `Math.ceil` (or `floor`) in `snapToPage` (`ring.ts`). `+ 0` turns -0 into 0.
+    const snap = (t: number) => snapToPage(t) + 0;
+    expect(snap(0.4)).toBe(0);
+    expect(snap(0.6)).toBe(1);
+    expect(snap(-0.4)).toBe(0);
+    expect(snap(-0.6)).toBe(-1);
+    expect(snap(1.4)).toBe(1);
+    expect(snap(2)).toBe(2);
+    expect(snap(-2)).toBe(-2);
+    // the middle between two pages: Math.round rounds half up (towards +Infinity)
+    expect(snap(1.5)).toBe(2);
+    expect(snap(-1.5)).toBe(-1);
+  });
+
   it('the area wheel stands whole on the screen, touching the page wheel', () => {
     for (const [b, h] of [
       [390, 792],

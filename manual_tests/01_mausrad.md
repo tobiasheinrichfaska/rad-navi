@@ -27,7 +27,7 @@
 - Schritt 2: das Rad dreht sich um eine Seite **gegen den Uhrzeigersinn** (als läge das Mausrad von oben an dem Rad an) und rastet ein; das gekoppelte Rad dreht mit.
 - Schritt 3: auf der linken Hälfte dreht es **im Uhrzeigersinn**.
 - Schritt 4: nichts dreht sich (die Mittellinie ist ein toter Streifen von wenigen Pixeln).
-- Schritt 5: wie Schritt 2 (eine Raste: eine Seite); Rasten nach oben kehren die Richtung um, und mehrere schnelle Rasten hintereinander springen entsprechend viele Seiten weiter (das ist Schritt 14, hier genügt die einzelne Raste).
+- Schritt 5: wie Schritt 2, also eine Raste nach unten auf der rechten Hälfte des unteren Rads: das Rad dreht sich um einen Bereich **gegen den Uhrzeigersinn**. Zusätzlich (nicht Teil der Schritte): eine Raste nach oben auf derselben Hälfte kehrt die Richtung um (im Uhrzeigersinn). Mehrere schnelle Rasten hintereinander springen entsprechend viele Bereiche weiter (das ist Schritt 14, hier genügt die einzelne Raste).
 - Schritt 6: das Zahnrad dreht sich mit seinem Übersetzungsverhältnis, die Räder laufen mit und rasten auf einer Seite ein; es kann sein, dass eine einzelne Raste an einem kleinen Zahnrad erst die nächste Seite erreicht.
 - Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.

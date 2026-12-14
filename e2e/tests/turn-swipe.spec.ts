@@ -99,21 +99,37 @@ test.describe('turning with the mouse', () => {
     nav,
     page,
   }) => {
+    // Nothing between down and up but the wobble itself: a tap lasts less than `TAP_MS` (500 ms), and a
+    // measurement or a wait in between would count against it on a loaded machine (wave 85).
     await nav.goto();
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);
     await page.mouse.down();
-    const before = await rings(page);
     await page.mouse.move(g.midX + 3, g.contactY - 14, { steps: 3 });
-    await nav.quiet(5);
-    // wave 84: the wheel has not turned while the finger is below the slop (`if (g.far)` as `if (true)`)
-    expect(await rings(page)).toBe(before);
     await page.mouse.up();
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
-  test('a move of 1 px on the turning zone does not turn the wheel (below the 2 px slop)', async ({
+  test('a wobble of 3 px on a piece does not turn the wheel while the finger is down (below the tap slop)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 85 (from the wave 84 test): `if (g.far)` as `if (true)`. No tap is expected here, so the
+    // measurement between down and up costs nothing; the press is simply let go afterwards.
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    const before = await rings(page);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 3, g.contactY - 14, { steps: 3 });
+    await nav.quiet(5);
+    expect(await rings(page)).toBe(before);
+    await page.mouse.up();
+  });
+
+  test('a move of 1 px on a piece does not turn the wheel (below the 8 px tap slop)', async ({
     nav,
     page,
   }) => {
@@ -127,8 +143,33 @@ test.describe('turning with the mouse', () => {
     await page.mouse.move(g.midX + 60, y + 1);
     await nav.quiet(5);
     expect(await rings(page)).toBe(before);
-    // and from 2 px on it does (the control: the comparison above can tell a turn)
+    // and from 8 px on it does (the control: the comparison above can tell a turn)
     await page.mouse.move(g.midX + 60, y + 30, { steps: 4 });
+    await nav.quiet(5);
+    expect(await rings(page)).not.toBe(before);
+    await page.mouse.up();
+  });
+
+  test('a move of 1 px on a turn zone does not turn the wheel, 2 px does (`TURN_SLOP`)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 85: only the unit tests of `gesture` held the 2 px (TURN_SLOP 2 → 0.5, 1 or 3 survived). The
+    // point is between the hub and the ring of the pieces of the upper wheel, as in `glide-duration.spec.ts`;
+    // whole pixels, so that the distance from pointer-down is exactly 1 and 2 px.
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const rTop = await nav.wheel.evaluate((svg) => Number(svg.getAttribute('data-top-r')));
+    const x = Math.round(g.midX);
+    const y = Math.round(g.top_.y + (g.top_.hubR + rTop * 0.42) / 2);
+    await page.mouse.move(x, y);
+    const before = await rings(page);
+    await page.mouse.down();
+    await page.mouse.move(x + 1, y);
+    await nav.quiet(5);
+    expect(await rings(page)).toBe(before);
+    await page.mouse.move(x + 2, y); // exactly 2 px from pointer-down: the wheel follows
     await nav.quiet(5);
     expect(await rings(page)).not.toBe(before);
     await page.mouse.up();
