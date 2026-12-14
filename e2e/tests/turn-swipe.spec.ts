@@ -1,4 +1,4 @@
-import { expect, test, touchDrag } from './fixtures.ts';
+import { expect, finger, test, touchDrag } from './fixtures.ts';
 
 declare global {
   interface Window {
@@ -255,5 +255,56 @@ test.describe('touch', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
     await page.getByRole('button', { name: 'Previous page: Apricot' }).click();
     await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
+  // wave 82: `key={here.node.id}` on the `SwipeArea` in `WheelNav.tsx`: every page gets a fresh swipe area
+  // (a fresh `FadeIn`, a fresh touch start). Without the key (a) the page no longer fades in and (b) a touch
+  // that began on the page before still counts at the next one.
+  test('a page change by a neighbour button fades the new page in (one `animate` call)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1');
+    await nav.expectOpen(true);
+    await page.evaluate(() => {
+      const w = window as unknown as { __animateCalls: number };
+      w.__animateCalls = 0;
+      const original = Element.prototype.animate;
+      Element.prototype.animate = function (this: Element, ...args: Parameters<typeof original>) {
+        w.__animateCalls++;
+        return original.apply(this, args);
+      };
+    });
+    const calls = () =>
+      page.evaluate(() => (window as unknown as { __animateCalls: number }).__animateCalls);
+    expect(await calls()).toBe(0);
+    await page.getByRole('button', { name: /^Next page: / }).click();
+    await expect(nav.sheet).toContainText('Anchors page');
+    await expect.poll(calls).toBe(1);
+  });
+
+  test('a touch that began on one page does not carry over to the next page that a key opens', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=b/b1&keys=1');
+    await nav.expectOpen(true);
+    const finger1 = await finger(page);
+    await finger1.down({ x: 320, y: 300 });
+    await finger1.move({ x: 295, y: 300 });
+    await finger1.move({ x: 270, y: 300 }); // 50 px of a swipe that needs 60
+    await page.keyboard.press('ArrowRight'); // Beet to Anchors, the finger is still down
+    await expect(nav.sheet).toContainText('Anchors page');
+    await finger1.move({ x: 200, y: 300 });
+    await finger1.move({ x: 120, y: 300 }); // 200 px in all: far enough, quick enough
+    await finger1.up();
+    await finger1.done();
+    await nav.quiet(25);
+    // the swipe that began on Beet is not a swipe on Anchors: no second change (to Details)
+    expect((await nav.log).filter((l) => l.startsWith('open:'))).toEqual([
+      'open:b/b1',
+      'open:b/b2',
+    ]);
+    await expect(nav.sheet).toContainText('Anchors page');
   });
 });

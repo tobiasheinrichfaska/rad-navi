@@ -31,11 +31,11 @@ async function escapeThenEnterOnHub(page: Page, which: 'top' | 'bottom'): Promis
 }
 
 test.describe('hub shortcuts', () => {
-  test('a short shortcut name is drawn at the base size of its hub (12 px floor, 0.09 of the lower wheel, 0.6 of the upper hub disc)', async ({
+  test('a short shortcut name is drawn at the base size of its hub (0.09 of the lower wheel, 0.6 of the upper hub disc)', async ({
     nav,
     page,
   }) => {
-    // wave 81: `Math.max(12, rBottom * 0.09)` and `Math.max(12, topHubR * 0.6)` in `WheelNav.hubButton`; "Bear" fits
+    // wave 81: `rBottom * 0.09` and `topHubR * 0.6` of `Math.max(12, …)` in `WheelNav.hubButton` (the 12 px floor of the lower hub is the next test); "Bear" fits
     // both discs at the base size, so `fitLabel` leaves it alone. Measured at 390 x 700: 12.47 px below, 30.14 px above.
     await nav.goto('names=Beet|Beer|Bear|Beat');
     await nav.expectCurrent('Bear');
@@ -57,6 +57,27 @@ test.describe('hub shortcuts', () => {
     expect(await size('top')).toBeCloseTo(topBase, 0);
     expect(Math.abs((await size('bottom')) - 12.47)).toBeLessThan(0.5);
     expect(Math.abs((await size('top')) - 30.14)).toBeLessThan(0.5);
+  });
+
+  test('on a small screen the lower hub label keeps the 12 px floor of its base size', async ({
+    nav,
+    page,
+  }) => {
+    // wave 82: the floor of `Math.max(12, rBottom * 0.09)` in `WheelNav.hubButton`: at 390 x 700 the 0.09 part wins
+    // (12.47 px), so only a small screen shows the floor. At 320 x 400 the lower wheel is 90 px (its minimum) and
+    // 0.09 of it is 8.1 px; a one-letter name fits the disc at the base size, so it is drawn at exactly 12 px.
+    // (The upper hub's `Math.max(12, topHubR * 0.6)` cannot show its floor: `rTop` is at least 150, so `topHubR` is at
+    // least 21 and 0.6 of it at least 12.6: that mutant is equivalent.)
+    await page.setViewportSize({ width: 320, height: 400 });
+    await nav.goto('names=A|B|C|D');
+    await nav.expectCurrent('C');
+    const lower = await nav.gearCentre('bottom');
+    await page.mouse.click(lower.x, lower.y); // assigns the page at the contact
+    await expect(nav.hub('bottom')).toContainText('C');
+    const size = await nav
+      .hub('bottom')
+      .evaluate((el) => Number(el.querySelector('text')!.getAttribute('font-size')));
+    expect(size).toBe(12);
   });
 
   test('the labels of the jump target and of the extra action are not fitted to the disc (known limitation, base size and wider than the disc)', async ({
@@ -166,6 +187,27 @@ test.describe('hub shortcuts', () => {
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await page.clock.runFor(1);
     await expect(page.getByRole('status')).toHaveText('');
+  });
+
+  // wave 82: the cleanup `return () => window.clearTimeout(id)` of the flash timer in `WheelNav.tsx` (FLASH_MS 500).
+  // Lower hub at 1000 ms, upper hub at 1300 ms: the second flash lasts until 1800. Without the cleanup the first
+  // timer (1500) switches the second flash off after 200 ms.
+  test('a second flash 300 ms after the first stays lit its own 500 ms', async ({ nav, page }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt(1000);
+    const lower = await nav.gearCentre('bottom');
+    await page.mouse.click(lower.x, lower.y);
+    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
+    await page.clock.runFor(300);
+    const upper = await nav.gearCentre('top');
+    await page.mouse.click(upper.x, upper.y);
+    await expect(nav.hub('top')).toContainText('Avocado');
+    await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
+    await page.clock.runFor(450); // 1750: the first timer (1500) is past, the second (1800) is not
+    await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
+    await page.clock.runFor(50); // 1800
+    await expect(page.locator('g[data-lit]')).toHaveCount(0);
   });
 
   test('the shortcut name on a hub is shrunk to fit the gear (Apricot at the lower hub)', async ({

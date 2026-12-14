@@ -44,6 +44,88 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Apple');
   });
 
+  test('with the wheel area shifted sideways the direction follows the pointer relative to the wheel', async ({
+    nav,
+    page,
+  }) => {
+    // wave 82: `e.clientX - box.left` in `onMouseWheel` (the zone and `dx`), as `+` for each: a navigation that is
+    // offset from the left edge of the window (a safe-area inset, an app margin) reads the pointer on the wrong
+    // side of the middle line. 100 px of padding on the region moves the wheel area to x 100.
+    await nav.goto();
+    await page.addStyleTag({
+      content: '[role="region"] { padding-left: 100px !important; }',
+    });
+    await expect.poll(async () => (await nav.geometry()).left).toBe(100);
+    await nav.settled();
+    await nav.expectCurrent('Avocado');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 60, g.contactY - 100); // right of the middle: down turns back one page
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Apricot');
+    await nav.settled();
+    await page.mouse.move(g.midX - 60, g.contactY - 100); // left of the middle: down turns on
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Avocado');
+  });
+
+  // wave 82: the guard `transition || hubs.held() || grip.busy()` of `onMouseWheel` in `WheelNav.tsx` (until now only a
+  // source regex): a notch while a wheel is held, a hub is carried or a page opens must not turn the wheel. Each of
+  // the three alone removed from the guard is red (Avocado turns to Apricot).
+  test('a notch while the mouse holds the wheel turns nothing', async ({ nav, page }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await page.mouse.move(g.midX + 100, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 104, y); // a turn of a few pixels, the hold goes on
+    await nav.quiet(5);
+    await page.mouse.wheel(0, 100);
+    await nav.quiet(40); // a glide takes about 10 frames
+    await nav.expectCurrent('Avocado');
+    await page.mouse.up();
+    await nav.expectCurrent('Avocado');
+    await nav.expectOpen(false);
+  });
+
+  test('a notch while a hub gear is carried turns nothing', async ({ nav, page }) => {
+    await nav.goto();
+    const g = await nav.geometry();
+    const from = await nav.gearCentre('bottom');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 100, g.contactY - 100, { steps: 10 });
+    await nav.quiet(5);
+    await page.mouse.wheel(0, 100);
+    await nav.quiet(40);
+    await nav.expectCurrent('Avocado');
+    await page.mouse.up(); // dropped on nothing: nothing happens
+    await nav.quiet(5);
+    await nav.expectCurrent('Avocado');
+    await nav.expectOpen(false);
+  });
+
+  test('a notch while a page is opening turns nothing: closed again, the wheel stands where it did', async ({
+    nav,
+    page,
+  }) => {
+    // the clock is the test's own (`page.clock`, paused): the opening transition is still running at the notch
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt(1000);
+    const g = await nav.geometry();
+    await page.mouse.click(g.midX, g.contactY - 14); // a tap on the page at the contact: it opens
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await page.clock.runFor(3000);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await nav.entryReady();
+    await page.goBack();
+    await page.clock.runFor(3000);
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Avocado');
+  });
+
   test('one notch is one page, whatever its size (100 or 120)', async ({ nav, page }) => {
     await nav.goto();
     const g = await nav.geometry();
