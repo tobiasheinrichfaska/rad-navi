@@ -31,6 +31,66 @@ async function escapeThenEnterOnHub(page: Page, which: 'top' | 'bottom'): Promis
 }
 
 test.describe('hub shortcuts', () => {
+  test('a short shortcut name is drawn at the base size of its hub (12 px floor, 0.09 of the lower wheel, 0.6 of the upper hub disc)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 81: `Math.max(12, rBottom * 0.09)` and `Math.max(12, topHubR * 0.6)` in `WheelNav.hubButton`; "Bear" fits
+    // both discs at the base size, so `fitLabel` leaves it alone. Measured at 390 x 700: 12.47 px below, 30.14 px above.
+    await nav.goto('names=Beet|Beer|Bear|Beat');
+    await nav.expectCurrent('Bear');
+    const w = await nav.geometry();
+    const size = (hub: 'top' | 'bottom') =>
+      nav.hub(hub).evaluate((el) => Number(el.querySelector('text')!.getAttribute('font-size')));
+    const lower = await nav.gearCentre('bottom');
+    await page.mouse.click(lower.x, lower.y); // assigns the page at the contact
+    await expect(nav.hub('bottom')).toContainText('Bear');
+    // the flash of the assigning tap ends before the other hub is tapped
+    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
+    await expect(page.locator('g[data-lit]')).toHaveCount(0);
+    const upper = await nav.gearCentre('top');
+    await page.mouse.click(upper.x, upper.y);
+    await expect(nav.hub('top')).toContainText('Bear');
+    const bottomBase = Math.max(12, (w.bottom.hubR / 0.14) * 0.09);
+    const topBase = Math.max(12, w.top_.hubR * 0.6);
+    expect(await size('bottom')).toBeCloseTo(bottomBase, 0);
+    expect(await size('top')).toBeCloseTo(topBase, 0);
+    expect(Math.abs((await size('bottom')) - 12.47)).toBeLessThan(0.5);
+    expect(Math.abs((await size('top')) - 30.14)).toBeLessThan(0.5);
+  });
+
+  test('the labels of the jump target and of the extra action are not fitted to the disc (known limitation, base size and wider than the disc)', async ({
+    nav,
+  }) => {
+    // wave 81: `look.fitted && look.label` in `WheelNav.hubButton`: only a shortcut name goes through `fitLabel`; the
+    // label of a jump target (lower hub) and of an extra action (upper hub) keeps the base size and may run over the
+    // disc (Known Limitations, "Smaller keyboard/label/storage gaps"). With the condition as `look.label` both
+    // would shrink to the disc.
+    await nav.goto('jump=a/a1&extra=long&names=Averyveryveryverylongpagename|B|C|D');
+    const w = await nav.geometry();
+    const measure = (hub: 'top' | 'bottom') =>
+      nav.hub(hub).evaluate((el) => {
+        const disc = [...el.querySelectorAll('circle')].find(
+          (c) => !c.classList.contains('rn-focus'),
+        )!;
+        const text = el.querySelector('text')!;
+        return {
+          shown: text.textContent,
+          size: Number(text.getAttribute('font-size')),
+          length: text.getComputedTextLength(),
+          discWidth: 2 * Number(disc.getAttribute('r')),
+        };
+      });
+    const lower = await measure('bottom');
+    const upper = await measure('top');
+    expect(lower.shown).toBe('Averyveryveryverylongpagename');
+    expect(upper.shown).toBe('Extra action with a very long label');
+    expect(lower.size).toBeCloseTo(Math.max(12, (w.bottom.hubR / 0.14) * 0.09), 1);
+    expect(upper.size).toBeCloseTo(Math.max(12, w.top_.hubR * 0.6), 1);
+    expect(lower.length).toBeGreaterThan(lower.discWidth);
+    expect(upper.length).toBeGreaterThan(upper.discWidth);
+  });
+
   test('a tap on an empty hub assigns the page at the contact, the next tap opens it', async ({
     nav,
     page,

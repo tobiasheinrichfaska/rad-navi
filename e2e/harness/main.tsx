@@ -1,6 +1,7 @@
 // Test harness: mounts WheelNav with the fixed tree. Options come from the query string:
 //   remember=1   rememberKey set (remember=inline: with a rememberStorage made anew on every render,
-//                its writes counted in window.__storeWrites)      shortcuts=1   shortcutsStorageKey set
+//                its writes counted in window.__storeWrites; remember=swap, wave 80: two stores in window.__stores,
+//                window.__app.setStore(i) hands the second over at run time)      shortcuts=1   shortcutsStorageKey set
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
@@ -19,6 +20,9 @@
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
+//   dyntexts=1        texts = { navigation: <label> }, the label changes at run time with window.__app.setNavLabel (wave 80)
+//   (dyntexts, silent and quietremove all set the one prop `texts`: combined, one object replaces the other, they are
+//    not merged; the spread that stands last in the JSX below wins: silent, then quietremove, then dyntexts)
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
 //   widenames=1       the pages of area a get wide names (WIDE_NAMES in tree.ts: MMMMMMMM, CJK, WWWWWWWWWWWW, flags);
 //                     widenames=emoji: names of emoji only (keycaps, faces, families, flags)
@@ -38,7 +42,7 @@
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 //   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
 //                     it returns without a render, undefined = no target); extra=1 an extraAction
-//                     (label "Extra", logs `extra`; extra=empty: the label is '', wave 80)
+//                     (label "Extra", logs `extra`; extra=empty: the label is '', wave 80; extra=long: a long label, wave 81)
 //                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
 //                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
 //   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
@@ -456,7 +460,12 @@ function App() {
       {...(q.get('extra')
         ? {
             extraAction: {
-              label: q.get('extra') === 'empty' ? '' : 'Extra',
+              label:
+                q.get('extra') === 'empty'
+                  ? ''
+                  : q.get('extra') === 'long'
+                    ? 'Extra action with a very long label'
+                    : 'Extra',
               onActivate: () => log('extra'),
             },
           }
