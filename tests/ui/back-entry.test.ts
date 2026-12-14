@@ -62,6 +62,18 @@ describe('locateEntry', () => {
     expect(currentEntryKey(undefined)).toBeUndefined();
     expect(currentEntryKey(nav(2))).toBe('k2');
   });
+  it('is undefined when the entry has no url (the browser may report null for it)', () => {
+    // wave 86: `entry.url === null` removed gave `{ url: null, steps: 0 }`
+    const nullUrl = {
+      currentEntry: { key: 'k1', index: 1 },
+      entries: () => [
+        { key: 'k0', index: 0, url: 'u0' },
+        { key: 'k1', index: 1, url: null },
+      ],
+    };
+    expect(locateEntry(nullUrl, 'k1')).toBeUndefined();
+    expect(locateEntry(nullUrl, 'k0')).toEqual({ url: 'u0', steps: 1 }); // control: an entry with a url
+  });
   it('is undefined when reading the API throws', () => {
     const throwing = {
       get currentEntry(): never {
