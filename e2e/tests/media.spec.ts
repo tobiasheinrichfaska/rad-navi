@@ -1,4 +1,4 @@
-import { expect, test, type Nav } from './fixtures.ts';
+import { expect, test, touchDrag, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 declare global {
@@ -80,7 +80,88 @@ async function switchReducedMotion(nav: Nav, value: 'reduce' | 'no-preference'):
   );
 }
 
+/**
+ * How many animation frames out of the next `frames` show a different position of the wheels (the
+ * `transform` attributes inside the svg) than the frame before. A wheel that runs on or glides changes in
+ * about every frame; one that is put at its place at once changes in one frame at most. It counts frames,
+ * not milliseconds, so a slow machine cannot change the verdict of the original.
+ */
+async function changedFrames(nav: Nav, frames = 40): Promise<number> {
+  return nav.page.evaluate(
+    (n) =>
+      new Promise<number>((resolve) => {
+        const look = () =>
+          [...document.querySelectorAll('svg [transform]')]
+            .map((el) => el.getAttribute('transform'))
+            .join('|');
+        let last = look();
+        let changed = 0;
+        let i = 0;
+        const step = () => {
+          const now = look();
+          if (now !== last) changed++;
+          last = now;
+          if (++i >= n) resolve(changed);
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    frames,
+  );
+}
+
 test.describe('reduced motion', () => {
+  // wave 84 (`position.ts`, `coast`): `if (reducedMotion)` as `if (false)` made a flick run on and glide with the
+  // preference set (39 of 40 frames moved); the documented behaviour is that everything is immediate.
+  // The control shows that the counter does see the wheel move when the preference is not set.
+  test('a flick with the mouse does not run on: the wheel stands at its page at once', async ({
+    nav,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await page.mouse.move(g.midX - 100, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 100, y, { steps: 8 });
+    await page.mouse.up();
+    expect(await changedFrames(nav)).toBeLessThanOrEqual(2);
+  });
+
+  test('the same flick without the preference moves the wheel (control)', async ({ nav, page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await page.mouse.move(g.midX - 100, y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 100, y, { steps: 8 });
+    await page.mouse.up();
+    // at least one frame: how many depends on the load (the run-on and the glide are counted in milliseconds),
+    // the test only shows that the counter can see a moving wheel
+    expect(await changedFrames(nav)).toBeGreaterThan(0);
+  });
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true });
+
+    test('a flick with the finger does not run on: the wheel stands at its page at once', async ({
+      nav,
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await nav.goto();
+      await nav.settled();
+      const g = await nav.geometry();
+      const y = g.contactY - 100;
+      await touchDrag(page, { x: g.midX - 100, y }, { x: g.midX + 100, y }, { steps: 6 });
+      expect(await changedFrames(nav)).toBeLessThanOrEqual(2);
+    });
+  });
+
   test('opening and closing a page happen without animation', async ({ nav, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await countAnimateCalls(nav);

@@ -422,6 +422,35 @@ describe('a drag through the centre of the wheel does not make the wheel jump (`
   });
 });
 
+describe('usePosition with reduced motion (wave 84)', () => {
+  // mutant `if (reducedMotion)` as `if (false)` in `coast`: the flick ran on and glided with the preference set
+  const reduced = () => {
+    runner.refs = [];
+    runner.states = [];
+    runner.effects = [];
+    runner.ri = 0;
+    runner.si = 0;
+    runner.ei = 0;
+    return usePosition(true, 0.3);
+  };
+
+  it('coast puts the wheel on snap at once and asks for no frame', () => {
+    const position = reduced();
+    position.coast(0.004, 0.015, snap);
+    expect(position.now.current).toBe(snap(0.3));
+    expect(frames.size).toBe(0);
+    tick(30);
+    expect(position.now.current).toBe(snap(0.3));
+  });
+
+  it('glide is immediate too, so that is the whole of coast (no run-on, no 160 ms settle)', () => {
+    const position = reduced();
+    position.glide(2);
+    expect(position.now.current).toBe(2);
+    expect(frames.size).toBe(0);
+  });
+});
+
 describe('usePosition: the start value', () => {
   // mutant `initial = 0` as `1`
   it('without a second argument t and now start at 0, with one at that value', () => {

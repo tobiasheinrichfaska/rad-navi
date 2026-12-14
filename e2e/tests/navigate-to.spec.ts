@@ -36,6 +36,35 @@ test.describe('navigateTo', () => {
     await expect(nav.piece('Cherry')).toBeAttached();
   });
 
+  // Wave 84 (`goTo` in `position.ts`): `if (plan.page) onPage(plan.page)` as `if (true)` told the app about a page
+  // `undefined` for an area or a container; `if (plan.step) onStep()` as `if (true)` reported a step for a request
+  // that only moves the wheel on the level that is shown.
+  test('an area or a container names no page to the app and, on the level shown, reports no step', async ({
+    nav,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.app('navigate', 'b');
+    await nav.settled();
+    await nav.app('navigate', 'a');
+    await nav.settled();
+    await nav.app('navigate', 'c');
+    await nav.settled();
+    const log = await nav.log;
+    expect(log.filter((l) => l.startsWith('page:'))).toEqual([]);
+    expect(log).not.toContain('step');
+  });
+
+  test('a container opens its ring without a page: no page, but the step is reported', async ({
+    nav,
+  }) => {
+    await nav.goto();
+    await nav.app('navigate', 'c/box');
+    await expect(nav.piece('Xylo')).toHaveCount(2);
+    const log = await nav.log;
+    expect(log.filter((l) => l.startsWith('page:'))).toEqual([]);
+    expect(log).toContain('step');
+  });
+
   test('the root keeps the open page as the wheel position, not a stale place of a container', async ({
     nav,
   }) => {

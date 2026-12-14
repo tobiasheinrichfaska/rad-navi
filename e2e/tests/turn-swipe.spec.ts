@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, finger, test, touchDrag } from './fixtures.ts';
 
 declare global {
@@ -5,6 +6,14 @@ declare global {
     __popstates: number[];
   }
 }
+
+/** Where the rings and gears stand: the `transform` attributes inside the svg, as one string. */
+const rings = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('svg [transform]')]
+      .map((el) => el.getAttribute('transform'))
+      .join('|'),
+  );
 
 test.describe('turning with the mouse', () => {
   // A drag that ends in a rest is decided by the place alone: the wheel settles on the nearest page.
@@ -94,10 +103,35 @@ test.describe('turning with the mouse', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);
     await page.mouse.down();
+    const before = await rings(page);
     await page.mouse.move(g.midX + 3, g.contactY - 14, { steps: 3 });
+    await nav.quiet(5);
+    // wave 84: the wheel has not turned while the finger is below the slop (`if (g.far)` as `if (true)`)
+    expect(await rings(page)).toBe(before);
     await page.mouse.up();
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('a move of 1 px on the turning zone does not turn the wheel (below the 2 px slop)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await page.mouse.move(g.midX + 60, y);
+    const before = await rings(page);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 60, y + 1);
+    await nav.quiet(5);
+    expect(await rings(page)).toBe(before);
+    // and from 2 px on it does (the control: the comparison above can tell a turn)
+    await page.mouse.move(g.midX + 60, y + 30, { steps: 4 });
+    await nav.quiet(5);
+    expect(await rings(page)).not.toBe(before);
+    await page.mouse.up();
   });
 
   test('tapping a piece of the lower wheel brings that area to the contact', async ({ nav }) => {
