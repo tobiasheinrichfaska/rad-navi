@@ -48,6 +48,8 @@
 //                     (label "Extra", logs `extra`; extra=empty: the label is '', wave 80; extra=long: a long label, wave 81)
 //                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
 //                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
+//   form=1            the whole app inside a <form> whose submit is logged as `submit` and cancelled (wave 88: a <button> of the
+//                     package without type="button" would submit it)
 //   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
 //   onOpenChange, onStep, onPage, pageFor (the function), pageComponent (the page component while rendering), jumpTarget,
 //   onShortcutsChange, canLeave (a throw), canLeaveReject (a rejected promise); unhandled rejections are logged `rejection: ...`
@@ -493,13 +495,25 @@ function App() {
       {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}
     />
   );
-  return q.get('activity') ? (
+  const shown = q.get('activity') ? (
     <Activity mode={hidden ? 'hidden' : 'visible'}>
       {wheel}
       <ActivityProbe />
     </Activity>
   ) : (
     wheel
+  );
+  return q.get('form') ? (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        log('submit');
+      }}
+    >
+      {shown}
+    </form>
+  ) : (
+    shown
   );
 }
 

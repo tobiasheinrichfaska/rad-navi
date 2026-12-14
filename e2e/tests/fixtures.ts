@@ -81,7 +81,7 @@ export class Nav {
     return this.page.locator('[data-sheet="light"]');
   }
   get frame(): Locator {
-    return this.page.getByRole('region', { name: 'Navigation' });
+    return this.page.getByRole('region', { name: 'Navigation', exact: true });
   }
   /** A piece of a ring by the start of its accessible name. */
   piece(name: string): Locator {

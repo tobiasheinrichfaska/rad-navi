@@ -26,6 +26,11 @@ test.describe('ring details', () => {
       await expect(contour, `focus on ${label}`).toHaveCount(2);
       await expect(page.locator('path.rn-focus-out.rn-focus-on')).toHaveCount(1);
       await expect(page.locator('path.rn-focus-in.rn-focus-on')).toHaveCount(1);
+      // wave 88: the contour is two lines only: without `fill="none"` the wedge would be a black area over the piece
+      const fills = await contour.evaluateAll((paths) =>
+        paths.map((p) => getComputedStyle(p).fill),
+      );
+      expect(fills, `fill of the contour of ${label}`).toEqual(['none', 'none']);
     }
     expect(seen.size, 'Tab reached several ring pieces').toBeGreaterThan(2);
   });
@@ -56,6 +61,70 @@ test.describe('ring details', () => {
       expect(b.rectWidth, 'the pill is wider than its number').toBeGreaterThan(b.text.w);
       expect(b.rect.h, 'the pill is taller than its number').toBeGreaterThan(b.text.h * 0.8);
       expect(Math.abs(b.rect.x), 'centred on the origin of its group').toBeLessThan(0.5);
+    }
+  });
+
+  test('the names of the pieces are white and readable on every piece colour', async ({
+    nav,
+    page,
+  }) => {
+    // wave 88: `fill="#fff"` of the name in `Ring.tsx`; a black name would still be a name
+    await nav.goto();
+    const names = await page.evaluate(() => {
+      const channels = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]) => {
+        const f = (v: number) => {
+          const c = v! / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!);
+      };
+      return [...document.querySelectorAll('svg g[role="button"]:not([data-hub])')].map((g) => {
+        const text = g.querySelector('text')!;
+        const fill = getComputedStyle(text).fill;
+        const piece = getComputedStyle(g.querySelector('path')!).fill;
+        const a = lum(channels(fill));
+        const b = lum(channels(piece));
+        return {
+          name: text.textContent,
+          fill,
+          contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+        };
+      });
+    });
+    expect(names.length, 'pieces of the shown rings').toBeGreaterThan(4);
+    for (const n of names) {
+      expect(n.fill, `fill of ${n.name}`).toBe('rgb(255, 255, 255)');
+      // large bold text on a colour field (WCAG 1.4.3 asks 3:1 for it)
+      expect(n.contrast, `contrast of ${n.name}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test('the name of a piece is centred on its point of the ray (not set off by its baseline)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 88: `dominantBaseline="central"` of the name: with the default (alphabetic) baseline the written
+    // name lies about half a line height off the point on the ray the ring puts it at, across the ray
+    await nav.goto();
+    const offsets = await page.evaluate(() =>
+      [...document.querySelectorAll('svg g[role="button"]:not([data-hub]) text')].map((t) => {
+        const at = new DOMPoint(
+          Number(t.getAttribute('x')),
+          Number(t.getAttribute('y')),
+        ).matrixTransform((t.parentNode as SVGGElement).getScreenCTM()!);
+        const box = t.getBoundingClientRect();
+        return {
+          name: t.textContent,
+          dx: box.x + box.width / 2 - at.x,
+          dy: box.y + box.height / 2 - at.y,
+        };
+      }),
+    );
+    expect(offsets.length).toBeGreaterThan(4);
+    for (const o of offsets) {
+      // measured offsets are below 0.3 px with Inter and with the fallback font; the mutant is 5 px off
+      expect(Math.hypot(o.dx, o.dy), `${o.name} (${JSON.stringify(o)})`).toBeLessThan(1.5);
     }
   });
 });
