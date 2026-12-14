@@ -1,4 +1,9 @@
 import { expect, test, type Nav } from './fixtures.ts';
+import { focusColors } from '../../src/ui/colors.ts';
+
+/** `#rrggbb` as the browser writes a computed colour. */
+const rgb = (hex: string): string =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 /** Presses Tab until the hub has focus (the pieces of both rings come first in the tab order). */
 async function tabToHub(nav: Nav, hub: 'top' | 'bottom'): Promise<number> {
@@ -766,4 +771,60 @@ test.describe('keyboard', () => {
     expect(seen.width).toBe('3px');
     expect(seen.shadow).not.toBe('none');
   });
+
+  // Wave 87: the two focus colours reach the wheel's pieces and the neighbour buttons only through the custom
+  // properties `--rn-focus-out` / `--rn-focus-in` that `WheelNav` sets on the svg and in the neighbour row.
+  // The CSS fallbacks (`#1d232a`, `#ffffff`) are the light colours, so only the dark scheme shows a missing
+  // property, and only the swapped pair shows in both; hence both schemes.
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the keyboard focus contour of a ring piece and of a neighbour button uses the ${scheme} focus colours`, async ({
+      nav,
+      page,
+    }) => {
+      const want = focusColors(scheme === 'dark');
+      await page.emulateMedia({ colorScheme: scheme });
+      await nav.goto();
+      await nav.settled();
+      await page.keyboard.press('Tab');
+      const piece = await page.evaluate(() => {
+        const active = document.activeElement;
+        const stroke = (cls: string) => {
+          // the contour is a sibling shape the ring draws for the focused piece only
+          const c = getComputedStyle(document.querySelector(`svg.rn-wheel path${cls}`)!);
+          return { stroke: c.stroke, opacity: c.strokeOpacity };
+        };
+        return {
+          onWheel: active?.getAttribute('role') === 'button' && !!active.closest('svg.rn-wheel'),
+          out: stroke('.rn-focus-out.rn-focus-on'),
+          inner: stroke('.rn-focus-in.rn-focus-on'),
+        };
+      });
+      expect(piece.onWheel, 'the first Tab stop is a piece of the wheel').toBe(true);
+      expect(piece.out).toEqual({ stroke: rgb(want.outer), opacity: '1' }); // the wide outer line
+      expect(piece.inner).toEqual({ stroke: rgb(want.inner), opacity: '1' }); // the narrow inner line
+
+      await nav.goto('start=a/a2');
+      const next = page.getByRole('button', { name: 'Next page: Avocado' });
+      let focused = false;
+      for (let n = 0; n < 12 && !focused; n++) {
+        await page.keyboard.press('Tab');
+        focused = await next.evaluate((el) => el === document.activeElement);
+      }
+      expect(focused, 'Tab reaches the neighbour button').toBe(true);
+      const outline = await next.evaluate((el) => {
+        const c = getComputedStyle(el);
+        return {
+          colour: c.outlineColor,
+          width: c.outlineWidth,
+          offset: c.outlineOffset,
+          shadow: c.boxShadow,
+        };
+      });
+      expect(outline.colour).toBe(rgb(want.outer));
+      expect(outline.width).toBe('3px');
+      // `outline-offset: -1px` draws the outline over the button's edge (a box-shadow ring of 2px lies inside it)
+      expect(outline.offset).toBe('-1px');
+      expect(outline.shadow).toBe(`${rgb(want.inner)} 0px 0px 0px 2px inset`);
+    });
+  }
 });
