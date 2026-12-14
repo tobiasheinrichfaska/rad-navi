@@ -114,6 +114,23 @@ describe('the lower hub that jumps', () => {
   });
 });
 
+// wave 89: `backTo` and `placeholder` were read back only by substring (e2e `Back to Test` as a
+// substring of the accessible name, `toContain` in the render test), so a stray `!` after the name
+// survived everything; the defaults are literal, exact texts
+describe('the default back and placeholder texts', () => {
+  it('backTo is exactly "Back to <name>"', () => {
+    expect(DEFAULT_TEXTS.backTo('Test')).toBe('Back to Test');
+    expect(mergeTexts(undefined).backTo('Box')).toBe('Back to Box');
+  });
+
+  it('placeholder is exactly the page name in curly quotes and "will go here."', () => {
+    expect(DEFAULT_TEXTS.placeholder('Beta')).toBe('The page \u201CBeta\u201D will go here.');
+    expect(mergeTexts(undefined).placeholder('Gamma')).toBe(
+      'The page \u201CGamma\u201D will go here.',
+    );
+  });
+});
+
 // wave 79: the default planned suffix was only ever read back from `DEFAULT_TEXTS` by the other tests,
 // so a changed word or a stray space (`' (qlanned)'`, `' (planned) '`) passed everywhere
 describe('the planned suffix', () => {

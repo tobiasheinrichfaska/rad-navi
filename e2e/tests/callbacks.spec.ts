@@ -70,7 +70,7 @@ test.describe('callbacks and wheel position', () => {
     await page.getByRole('button', { name: 'Next page: Avocado' }).click();
     await expect(nav.sheet).toContainText('Page Avocado');
     expect(await nav.log).toEqual(['open:a/a2', 'step', 'page:a3', 'open:a/a3']);
-    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await page.getByRole('button', { name: 'Back to Test', exact: true }).click();
     await nav.expectOpen(false);
     await nav.settled();
     await nav.expectCurrent('Avocado');

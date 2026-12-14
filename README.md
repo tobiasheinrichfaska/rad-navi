@@ -21,8 +21,8 @@ Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepa
 
 - **Browser:** ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
 - **Node:** `>=22 <25` (for the build on install by Git tag).
-- **React:** `^19.2.6` is a peer dependency (react-dom is not needed by the package itself). React must occur only once in the dependency tree of your app (in a monorepo or with hoisting make sure the package resolves the same `react` as your app), otherwise hooks fail with "Invalid hook call".
-- **TypeScript:** the shipped `.d.ts` files import from `react`, so install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway).
+- **React:** `^19.2.6` is a peer dependency (react-dom is not needed by the package itself; unreleased: `v0.2.0` listed `react-dom` as a second peer, `main` does not). React must occur only once in the dependency tree of your app (in a monorepo or with hoisting make sure the package resolves the same `react` as your app), otherwise hooks fail with "Invalid hook call".
+- **TypeScript:** the shipped `.d.ts` files import from `react`, so install `@types/react` (optional peer, `^19.2.0`; the optional peer is unreleased, `v0.2.0` did not list it) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway).
 - **ESM only:** the `exports` map has only the `import` condition (besides `types`), no `require` or `default`, so `require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`. Use `import`.
 - **Only the main export is public:** the `exports` map lists only `.`, so deep imports such as `rad-navi/dist/logic/tree.js` fail with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Import everything from `rad-navi`.
 
@@ -193,6 +193,28 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   28 ... areas the last one no longer has the colour of the first, which it touches where the ring
   closes: it takes a green that is clearly apart from both neighbours (`colorOf` passes it; every
   other colour is unchanged).
+- `areaNode` throws on a page id that is listed twice in one area (`Duplicate page "x" in area "a"`);
+  `v0.2.0` built two nodes with the same node id `<area>/<page>`. A page in several areas is still
+  fine (one node per area).
+- Hub shortcuts are checked per hub: `cleanShortcuts` and `parseShortcuts` leave out only the hub whose
+  id is invalid (not a string, empty, over 300 characters) and keep the other
+  (`cleanShortcuts({ top: 'a', bottom: 123 })` is `{ top: 'a' }`; `v0.2.0` gave `{}`); a wrong type, an
+  unknown field, another version or a text that is no JSON still give `{}`. `assign` with an id over
+  300 characters clears the hub (`v0.2.0` stored it; an empty id cleared it already).
+- Types of exported hooks and defaults: `useGrip().onPointerCancel` takes the `PointerEvent` (`v0.2.0`:
+  no argument) and only the holding pointer's cancel ends the grip; `useGrip()` also returns
+  `onLostPointerCapture` and `release`; `useRingPath` returns `goTo`; `DEFAULT_TEXTS.shortcutEmpty` is
+  now a function `(hub?) => string` (type `string | ((hub?) => string)`), so code that reads it as a string
+  no longer type-checks. Peer dependencies: `react-dom` is no longer a peer, `@types/react` is an
+  optional peer (`^19.2.0`).
+- Exported logic functions check their input: `swipe(dx, dy, ms)` gives 0 for a non-finite value or
+  `ms < 0` (`swipe(-100, 0, -5)` was 1); `momentum` gives the turn unchanged and speed 0 for a
+  non-finite speed, `ms` or `stop`, and a `friction` that is non-finite or `<= 1e-9` glides the straight
+  distance and stops (no `NaN`); `turnFor(i, n, turn)` with `n <= 0` gives 0 (was `NaN`); `neighbour`
+  finds the page by its `id`, not by object identity (a tree built again works).
+- `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount and then by a
+  `setInterval` every 60 s), and a 60 s tick still renders to pick up a target that changed without any
+  other render. Keep it cheap and pure.
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
@@ -289,8 +311,11 @@ of the other level (one stored page per hub, not per level; a drag onto a hub do
 kept as is; an app with nested trees can give the lower hub an `extraAction` (or the upper hub a `jumpTarget` and an `extraAction`), so that a tap
 runs that instead of assigning.
 
-**Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, one
-notch one page (also an event in page mode, `deltaMode` 2, is one page at most); the pointer's side of
+**Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer. One
+notch is one page: a single event of 100 px or more counts its whole pages and drops the leftover (a
+120 px notch is 1 page, 300 px are 3, at most 100 per event; a Firefox notch of 3 lines is 1 page),
+smaller touchpad deltas add up until they reach a page, and a pause of 400 ms starts a fresh count
+(`restAfter`); an event in page mode, `deltaMode` 2, is one page at most; the pointer's side of
 the middle line sets the direction. The event is cancelled (`preventDefault`) whenever the wheel under
 the pointer takes it: when it turns and also when it only adds to the leftover of a touchpad's small
 deltas (so the page behind does not scroll along with an event that turns nothing yet). It is left

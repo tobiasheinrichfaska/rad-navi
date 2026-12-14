@@ -123,8 +123,10 @@ test.describe('ring details', () => {
     );
     expect(offsets.length).toBeGreaterThan(4);
     for (const o of offsets) {
-      // measured offsets are below 0.3 px with Inter and with the fallback font; the mutant is 5 px off
-      expect(Math.hypot(o.dx, o.dy), `${o.name} (${JSON.stringify(o)})`).toBeLessThan(1.5);
+      // measured, largest of the 15 names: 0.29 px with Inter, 0.34 px with the fallback font (DejaVu Sans).
+      // Mutants: `"middle"` is 1.7 px off with Inter and 1.2 px without it, `"auto"` about 5 px; the limit sits
+      // between the largest original offset and the nearest mutant (wave 89: 1.5 px let `"middle"` pass without Inter)
+      expect(Math.hypot(o.dx, o.dy), `${o.name} (${JSON.stringify(o)})`).toBeLessThan(0.6);
     }
   });
 });
