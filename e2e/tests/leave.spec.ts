@@ -68,7 +68,7 @@ test.describe('canLeave', () => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
     await nav.frame
-      .getByRole('navigation', { name: 'Path' })
+      .getByRole('navigation', { name: 'Path', exact: true })
       .getByRole('button', { name: 'Test', exact: true })
       .click();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
@@ -77,7 +77,7 @@ test.describe('canLeave', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
     await nav.app('setLeave', 'yes');
     await nav.frame
-      .getByRole('navigation', { name: 'Path' })
+      .getByRole('navigation', { name: 'Path', exact: true })
       .getByRole('button', { name: 'Test', exact: true })
       .click();
     await nav.expectOpen(false);

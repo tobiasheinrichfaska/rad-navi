@@ -138,7 +138,7 @@ test.describe('layout', () => {
 
   test('the frame keeps clear of the safe area on all four sides', async ({ nav, page }) => {
     // `paddingTop/Right/Bottom/Left: env(safe-area-inset-...)` in `Frame`. Chromium emulates the insets
-    // (CDP `Emulation.setSafeAreaInsetsOverride`); what Safari/iOS does with them stays a device test (MT-04).
+    // (CDP `Emulation.setSafeAreaInsetsOverride`); what Safari/iOS does with them stays a device test (MT-05).
     const cdp = await page.context().newCDPSession(page);
     try {
       await cdp.send('Emulation.setSafeAreaInsetsOverride', {

@@ -59,6 +59,43 @@ test.describe('hub shortcuts', () => {
     expect(Math.abs((await size('top')) - 30.14)).toBeLessThan(0.5);
   });
 
+  test('the label of a hub is centred on its gear, and the focus circles of the hubs are not filled', async ({
+    nav,
+    page,
+  }) => {
+    // wave 88: `textAnchor="middle"` and `dominantBaseline="central"` of the hub label in `WheelNav.hubButton`
+    // (with `start` / the alphabetic baseline the name hangs 14 px right of / 4 px above the middle of the gear), and
+    // `fill="none"` of the two focus circles (a circle without it is a black disc over the gear; `.rn-focus` only
+    // takes the stroke away). Only the middle is compared, not the width of the text: no font dependence.
+    await nav.goto('names=Beet|Beer|Bear|Beat');
+    await nav.expectCurrent('Bear');
+    for (const hub of ['bottom', 'top'] as const) {
+      const at = await nav.gearCentre(hub);
+      await page.mouse.click(at.x, at.y); // assigns the page at the contact
+      await expect(nav.hub(hub)).toContainText('Bear');
+      await expect(page.locator('g[data-lit]')).toHaveCount(0); // the flash of the assigning tap is over
+    }
+    for (const hub of ['bottom', 'top'] as const) {
+      const look = await nav.hub(hub).evaluate((el) => {
+        const circles = [...el.querySelectorAll('circle')];
+        const disc = circles
+          .find((c) => !c.classList.contains('rn-focus'))!
+          .getBoundingClientRect();
+        const text = el.querySelector('text')!.getBoundingClientRect();
+        return {
+          dx: text.x + text.width / 2 - (disc.x + disc.width / 2),
+          dy: text.y + text.height / 2 - (disc.y + disc.height / 2),
+          focusFills: circles
+            .filter((c) => c.classList.contains('rn-focus'))
+            .map((c) => getComputedStyle(c).fill),
+        };
+      });
+      expect(Math.abs(look.dx), `${hub} hub: horizontal middle of the label`).toBeLessThan(1);
+      expect(Math.abs(look.dy), `${hub} hub: vertical middle of the label`).toBeLessThan(1);
+      expect(look.focusFills, `${hub} hub: fill of the focus circles`).toEqual(['none', 'none']);
+    }
+  });
+
   test('on a small screen the lower hub label keeps the 12 px floor of its base size', async ({
     nav,
     page,

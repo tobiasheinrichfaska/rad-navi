@@ -59,7 +59,7 @@ test.describe('long page names', () => {
     page,
   }) => {
     await nav.goto('noreal=1&longname=1&start=a/a1');
-    const last = page.getByRole('navigation', { name: 'Path' }).locator('strong');
+    const last = page.getByRole('navigation', { name: 'Path', exact: true }).locator('strong');
     await expect(last).toHaveText(LONG); // the full text is the accessible name
     const m = await last.evaluate((el) => {
       const r = el.getBoundingClientRect();
