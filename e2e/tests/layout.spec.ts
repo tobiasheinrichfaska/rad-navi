@@ -184,10 +184,15 @@ test.describe('layout', () => {
     await expect(first).toHaveText('Test');
     const m = await first.evaluate((el) => {
       const c = getComputedStyle(el);
+      // the height of the text line depends on the font (20 px in Inter, 19 px in DejaVu Sans on the CI
+      // runner, which has no Inter), so it is measured and the rest is derived from it
+      const range = document.createRange();
+      range.selectNodeContents(el);
       return {
         border: c.borderTopWidth,
         background: c.backgroundColor,
         fontSize: c.fontSize,
+        line: range.getBoundingClientRect().height,
         bar: document.querySelector('nav')!.getBoundingClientRect().height,
         height: el.getBoundingClientRect().height,
       };
@@ -195,8 +200,9 @@ test.describe('layout', () => {
     expect(m.border).toBe('0px'); // the browser default is 2px (the bar was 44 px high)
     expect(m.background).toBe('rgba(0, 0, 0, 0)'); // transparent, not the button grey rgb(239, 239, 239)
     expect(m.fontSize).toBe('16px'); // not the 13.33px of a button
-    expect(m.height).toBe(32); // 6 + 20 + 6
-    expect(m.bar).toBe(40); // + 4 + 4
+    expect(m.line).toBeGreaterThan(14);
+    expect(m.height).toBe(m.line + 6 + 6); // the text line and the 6 px padding above and below, no border
+    expect(m.bar).toBe(m.height + 4 + 4); // the bar adds its 4 px padding
   });
 
   test('the separators and the status line of the path bar sit on the middle of the entries', async ({
