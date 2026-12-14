@@ -440,8 +440,6 @@ test.describe('keys on the wheels and the wall clock', () => {
   });
 });
 
-// The smallest sizes: exactly two pages (the arrows turn, the area keys have nothing to go to) and
-// exactly two areas (the area keys go to the other area), and one page alone (nothing moves).
 // wave 82: the guard `transition || hubs.held() || grip.busy()` at the top of `performKey` in `WheelNav.tsx` (until now
 // only a source regex). A key while a hub gear is carried, a wheel is held or a page opens must not turn the wheel;
 // each of the three removed alone from the guard is red (Avocado turns to Almond).
@@ -481,7 +479,8 @@ test.describe('keyboardArrows while a gesture or a transition runs', () => {
   }) => {
     await page.clock.install({ time: 0 });
     await nav.goto('keys=1');
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const g = await nav.geometry();
     await page.mouse.click(g.midX, g.contactY - 14); // opens Avocado, the transition is still running
     await page.keyboard.press('ArrowRight');
@@ -495,6 +494,8 @@ test.describe('keyboardArrows while a gesture or a transition runs', () => {
   });
 });
 
+// The smallest sizes: exactly two pages (the arrows turn, the area keys have nothing to go to) and
+// exactly two areas (the area keys go to the other area), and one page alone (nothing moves).
 test.describe('keyboardArrows on the smallest wheels', () => {
   test('exactly two pages: Right and Left turn between them, Up and Down do nothing', async ({
     nav,

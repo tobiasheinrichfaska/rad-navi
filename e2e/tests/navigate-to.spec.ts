@@ -84,7 +84,8 @@ test.describe('navigateTo', () => {
   }) => {
     await page.clock.install({ time: 0 });
     await nav.goto('keys=1');
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     await page.keyboard.press('ArrowLeft');
     await page.clock.runFor(48);
     await nav.app('navigate', 'c/box');

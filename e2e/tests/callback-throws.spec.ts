@@ -189,3 +189,27 @@ test.describe('throwing app callbacks', () => {
     });
   }
 });
+
+// Wave 83 (mutant `return openChange.current?.(openNode);` in WheelNav.tsx): an `onOpenChange` that hands
+// back a Promise (every async function does) must not become the effect's cleanup. React's development
+// build warns about a returned non-function, and the fixtures fail a test on any console message.
+test.describe('onOpenChange that returns a Promise', () => {
+  test('no React warning or console error on open, close and unmount', async ({ nav, page }) => {
+    await nav.goto('openret=1&keys=1');
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    await page.evaluate(() => window.__unmount());
+    await expect(nav.wheel).toHaveCount(0);
+    await nav.quiet(5);
+    const told = (await nav.log).filter((l) => l.startsWith('open:'));
+    expect(told.length).toBeGreaterThanOrEqual(3); // null (mount), the page, null, the page
+    expect(nav.problems).toEqual([]);
+  });
+});
