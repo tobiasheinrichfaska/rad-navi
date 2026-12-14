@@ -131,4 +131,196 @@ test.describe('layout', () => {
     await nav.quiet();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
+
+  // Wave 87 (style sweep): the inline styles below each survived tsc, vitest and the earlier browser tests
+  // when one line was deleted. Every test says which line it guards; each was checked with that line
+  // removed (red) and with the original (green). Measured at 390 x 700.
+
+  test('the frame keeps clear of the safe area on all four sides', async ({ nav, page }) => {
+    // `paddingTop/Right/Bottom/Left: env(safe-area-inset-...)` in `Frame`. Chromium emulates the insets
+    // (CDP `Emulation.setSafeAreaInsetsOverride`); what Safari/iOS does with them stays a device test (MT-04).
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { top: 20, bottom: 30, left: 10, right: 12 },
+      });
+      await nav.goto('start=a/a2');
+      const m = await page.evaluate(() => {
+        const frame = document.querySelector('[role="region"]')!;
+        const c = getComputedStyle(frame);
+        const bar = document.querySelector('nav')!.getBoundingClientRect();
+        const back = [...document.querySelectorAll('button')].find((b) =>
+          b.getAttribute('aria-label')?.startsWith('Back to'),
+        )!;
+        const mini = back.getBoundingClientRect();
+        return {
+          padding: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft],
+          bar: { x: bar.x, y: bar.y, width: bar.width },
+          miniGapRight: window.innerWidth - mini.right,
+          miniGapBottom: window.innerHeight - mini.bottom,
+        };
+      });
+      expect(m.padding).toEqual(['20px', '12px', '30px', '10px']);
+      // the path bar starts below the top inset and between the side insets (390 - 10 - 12 = 368 wide)
+      expect(m.bar).toEqual({ x: 10, y: 20, width: 368 });
+      // the small wheel sits 14 px inside the padded frame: 12 + 14 from the right, 30 + 14 from the bottom
+      expect(m.miniGapRight).toBe(26);
+      expect(m.miniGapBottom).toBe(44);
+    } finally {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: { top: 0, bottom: 0, left: 0, right: 0 },
+      });
+      await cdp.detach();
+    }
+  });
+
+  test('a path bar button has no border, no background and the page font size', async ({
+    nav,
+    page,
+  }) => {
+    // `borderless` in `Frame` (`border`, `font`, `background`) and its spread onto the button
+    await nav.goto('start=a/a2');
+    const first = page.locator('nav button').first();
+    await expect(first).toHaveText('Test');
+    const m = await first.evaluate((el) => {
+      const c = getComputedStyle(el);
+      return {
+        border: c.borderTopWidth,
+        background: c.backgroundColor,
+        fontSize: c.fontSize,
+        bar: document.querySelector('nav')!.getBoundingClientRect().height,
+        height: el.getBoundingClientRect().height,
+      };
+    });
+    expect(m.border).toBe('0px'); // the browser default is 2px (the bar was 44 px high)
+    expect(m.background).toBe('rgba(0, 0, 0, 0)'); // transparent, not the button grey rgb(239, 239, 239)
+    expect(m.fontSize).toBe('16px'); // not the 13.33px of a button
+    expect(m.height).toBe(32); // 6 + 20 + 6
+    expect(m.bar).toBe(40); // + 4 + 4
+  });
+
+  test('the separators and the status line of the path bar sit on the middle of the entries', async ({
+    nav,
+    page,
+  }) => {
+    // `alignItems: 'center'` on the `nav` (the status line) and on each entry (the separator `›`)
+    await nav.goto('start=a/a2&status=Syncing');
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('nav')!;
+      const middleOfText = (el: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const r = range.getBoundingClientRect();
+        return { middle: r.top + r.height / 2, height: r.height };
+      };
+      return {
+        entry: middleOfText(bar.querySelector('button')!),
+        last: middleOfText(bar.querySelector('strong')!),
+        separators: [...bar.querySelectorAll('span')]
+          .filter((s) => s.textContent === '›')
+          .map(middleOfText),
+        status: middleOfText(bar.querySelector('[role="status"]')!),
+        statusBox: bar.querySelector('[role="status"]')!.getBoundingClientRect().height,
+      };
+    });
+    expect(m.separators).toHaveLength(2);
+    for (const sep of m.separators)
+      expect(Math.abs(sep.middle - m.entry.middle)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.last.middle - m.entry.middle)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.status.middle - m.entry.middle)).toBeLessThanOrEqual(1);
+    expect(m.statusBox).toBeLessThan(20); // one line, not stretched over the 32 px entry
+  });
+
+  test('the placeholder card stands above its text with a 12 px gap and the placeholder fills its box exactly', async ({
+    nav,
+    page,
+  }) => {
+    // `flexDirection: 'column'`, `display: 'flex'` (with `gap: 12`) and `boxSizing: 'border-box'` of `Placeholder`
+    await nav.goto('noreal=1&start=a/a2');
+    await nav.entryReady();
+    const m = await page.evaluate(() => {
+      const holder = document.querySelector('[data-placeholder]')!;
+      const card = holder.children[0]!.getBoundingClientRect();
+      const text = holder.children[1]!.getBoundingClientRect();
+      const around = holder.parentElement!;
+      return {
+        card: { x: card.x, width: card.width, bottom: card.bottom },
+        text: { x: text.x, top: text.top, width: text.width },
+        height: holder.getBoundingClientRect().height,
+        around: { height: around.clientHeight, scrollHeight: around.scrollHeight },
+      };
+    });
+    expect(m.text.top - m.card.bottom).toBe(12); // below the card (not beside it), 12 px apart
+    expect(m.text.x).toBe(m.card.x); // under it, at the same left edge
+    expect(m.text.width).toBe(m.card.width);
+    // `height: 100%` plus the 12 px bottom padding must be counted in (border-box), or the placeholder
+    // is 12 px taller than the box it fills and overflows it (measured: 788 px in a 776 px box)
+    expect(m.height).toBe(m.around.height);
+    expect(m.around.scrollHeight).toBe(m.around.height);
+  });
+
+  test('the two neighbour buttons each take half of the row, hold their content to the outer edge and centre it vertically', async ({
+    nav,
+    page,
+  }) => {
+    // `flex: 1`, `justifyContent` and `alignItems: 'center'` of the buttons in `Neighbours`
+    await nav.goto('start=a/a2');
+    const m = await page.evaluate(() => {
+      const [previous, next] = [
+        ...document.querySelectorAll('button.rn-neighbour'),
+      ] as HTMLElement[];
+      const parts = (button: HTMLElement) => {
+        const b = button.getBoundingClientRect();
+        const spans = [...button.children].map((s) => {
+          const range = document.createRange();
+          range.selectNodeContents(s);
+          const t = range.getBoundingClientRect();
+          return { left: t.left, right: t.right, middle: t.top + t.height / 2 };
+        });
+        return {
+          left: b.left,
+          right: b.right,
+          width: b.width,
+          middle: b.top + b.height / 2,
+          spans,
+        };
+      };
+      return { previous: parts(previous!), next: parts(next!) };
+    });
+    const { previous, next } = m;
+    // each takes half of the 390 px row (not the width of its content, 52 and 71 px)
+    expect(previous.width).toBe(195);
+    expect(next.width).toBe(195);
+    // "previous": arrow, then name, from the left edge (4 px padding); "next": name, then arrow, ending
+    // 4 px from the right edge (not at 199 px, the start of the right half)
+    expect(previous.spans).toHaveLength(2);
+    expect(previous.spans[0]!.left).toBe(previous.left + 4);
+    expect(next.spans).toHaveLength(2);
+    expect(next.spans[1]!.right).toBe(next.right - 4);
+    // arrow and name stand on the middle of the button
+    for (const s of [...previous.spans, ...next.spans])
+      expect(Math.abs(s.middle - previous.middle)).toBeLessThanOrEqual(1);
+    // With equal line heights `align-items` changes nothing (a mutant without it passed), so the name is made
+    // taller here (30 px type, set on the element after the render): the arrow, the shorter box, must stay on
+    // the middle of the name, not move to the top of the button.
+    const taller = await page.evaluate(() =>
+      [...document.querySelectorAll('button.rn-neighbour')].map((button) => {
+        const [first, second] = [...button.children] as HTMLElement[];
+        const [arrow, name] = first!.textContent === '‹' ? [first!, second!] : [second!, first!];
+        name.style.fontSize = '30px';
+        const a = arrow.getBoundingClientRect();
+        const n = name.getBoundingClientRect();
+        return {
+          arrow: a.top + a.height / 2,
+          name: n.top + n.height / 2,
+          arrowHeight: a.height,
+          nameHeight: n.height,
+        };
+      }),
+    );
+    for (const t of taller) {
+      expect(t.nameHeight).toBeGreaterThan(t.arrowHeight + 8);
+      expect(Math.abs(t.arrow - t.name)).toBeLessThanOrEqual(0.5);
+    }
+  });
 });

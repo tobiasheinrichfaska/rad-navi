@@ -97,6 +97,8 @@
 - Tippen und Wischen am Rand funktionieren, auch am unteren Bereich.
 - Bekannte Einschränkung: Im Querformat auf kurzem Bildschirm liegt die obere Nabe über dem sichtbaren Bereich und lässt sich per Touch nicht antippen, ziehen oder als Ziel nutzen (per Tastatur schon). Nur notieren, was passiert.
 
+**Hinweis (Welle 87):** Dass der Rahmen die vier Safe-Area-Abstände als Innenabstand übernimmt (Pfadleiste, Rad und kleines Rad halten Abstand), prüft `e2e/tests/layout.spec.ts` in Chromium mit emulierten Abständen. Dieser Handtest bleibt für das, was nur ein Gerät zeigt: ob Safari/iOS die Abstände wirklich liefert (Notch, Home-Indikator, Querformat, Web-App auf dem Home-Bildschirm).
+
 ## MT-06: Tastaturfokus
 
 **Vorbedingungen:** Gerät oder Browser mit Tastatur; einmal hell, einmal dunkel (und einmal mit reduzierter Bewegung).

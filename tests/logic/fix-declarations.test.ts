@@ -3,6 +3,7 @@ import {
   copyFileSync,
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, type TestContext } from 'vitest';
 
 // The build script must work from a checkout whose path has spaces and non-ASCII characters
 // (npm puts Git installs in such paths, e.g. Windows profile folders): a URL path would be
@@ -93,6 +94,38 @@ it('fix-declarations.mjs survives a symbolic link back into dist (no ELOOP crash
   });
   expect(out).toContain('declarations rewritten: 1 files');
   expect(readFileSync(decl, 'utf8')).toBe("export * from './x.js';\n");
+});
+
+it('fix-declarations.mjs does not follow a symbolic link to a declaration file outside dist either', (ctx: TestContext) => {
+  // wave 87: the guard `entry.isSymbolicLink()` is not dead. A link to a directory is never walked anyway
+  // (`lstatSync` does not call it a directory), but a link NAMED like a declaration file looks like a file
+  // and `readFileSync` / `writeFileSync` would follow it and change the file outside dist/.
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-filelink-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  mkdirSync(join(base, 'outside'));
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const inside = join(base, 'dist', 'a.d.ts');
+  const target = join(base, 'outside', 'foreign.d.ts');
+  const link = join(base, 'dist', 'x.d.ts');
+  const text = "export * from './x.ts';\n";
+  writeFileSync(inside, text);
+  writeFileSync(target, text);
+  try {
+    symlinkSync(target, link, 'file');
+  } catch (e) {
+    // Windows without the right to create symbolic links: only this case cannot be set up (the others use
+    // junctions, which need no right), so only this one is skipped, and only here
+    if ((e as NodeJS.ErrnoException).code === 'EPERM') return ctx.skip();
+    throw e;
+  }
+  const out = execFileSync(process.execPath, [join(base, 'scripts', 'fix-declarations.mjs')], {
+    encoding: 'utf8',
+  });
+  expect(out).toContain('declarations rewritten: 1 files');
+  expect(readFileSync(inside, 'utf8')).toBe("export * from './x.js';\n"); // the control
+  expect(readFileSync(target, 'utf8')).toBe(text); // the file behind the link is untouched
+  expect(lstatSync(link).isSymbolicLink()).toBe(true); // and the link is still a link
 });
 
 it('clean-dist.mjs removes dist (stale files of renamed sources included) and only dist, under a path with spaces and umlauts', () => {
