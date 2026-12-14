@@ -36,6 +36,23 @@ test.describe('rememberStorage', () => {
     expect(await stored(0)).not.toContain('a3');
   });
 
+  test('a rememberKey that changes at run time takes the open page into the new key', async ({
+    nav,
+    page,
+  }) => {
+    // wave 82: the dependency list `[openNode, rememberKey, isStartPage]` of the remember effect in `WheelNav.tsx`;
+    // as `[openNode]` the page that is open stays where it was written and the new key stays empty until the
+    // next page change
+    await nav.goto('remember=1&start=b/b2');
+    await nav.expectOpen(true);
+    const stored = (key: string) => page.evaluate((k) => localStorage.getItem(k), key);
+    await expect.poll(() => stored('e2e-last')).toBe('b/b2');
+    expect(await stored('other-key')).toBeNull();
+    await page.evaluate(() => window.__app.setRememberKey('other-key'));
+    await expect.poll(() => stored('other-key')).toBe('b/b2');
+    expect(await stored('e2e-last')).toBe('b/b2'); // the old key is left alone
+  });
+
   test('a startNode on the first page of the level wins over the remembered page', async ({
     nav,
   }) => {

@@ -1,7 +1,8 @@
 // Test harness: mounts WheelNav with the fixed tree. Options come from the query string:
 //   remember=1   rememberKey set (remember=inline: with a rememberStorage made anew on every render,
 //                its writes counted in window.__storeWrites; remember=swap, wave 80: two stores in window.__stores,
-//                window.__app.setStore(i) hands the second over at run time)      shortcuts=1   shortcutsStorageKey set
+//                window.__app.setStore(i) hands the second over at run time; wave 82: window.__app.setRememberKey(key)
+//                changes the `rememberKey` prop at run time, the key starts as 'e2e-last')      shortcuts=1   shortcutsStorageKey set
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
@@ -300,6 +301,8 @@ declare global {
       setStore: (i: number) => void;
       /** `dyntexts=1`: a new `texts` object with this label of the region (wave 80). */
       setNavLabel: (label: string) => void;
+      /** `remember=...`: from now on `rememberKey` is this key (wave 82). */
+      setRememberKey: (key: string) => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
@@ -355,6 +358,7 @@ function App() {
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   const [storeIndex, setStoreIndex] = useState(0);
   const [navLabel, setNavLabel] = useState('Navigation');
+  const [rememberKey, setRememberKey] = useState('e2e-last');
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
   const held = useRef<Array<() => void>>([]);
   const nonce = useRef(q.get('nav') ? 1 : 0);
@@ -370,6 +374,7 @@ function App() {
     setJump: (id) => (jump.current = id),
     setStore: setStoreIndex,
     setNavLabel,
+    setRememberKey,
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
@@ -420,7 +425,7 @@ function App() {
           }
         : {})}
       {...(q.get('start') ? { startNode: q.get('start') as string } : {})}
-      {...(q.get('remember') ? { rememberKey: 'e2e-last' } : {})}
+      {...(q.get('remember') ? { rememberKey } : {})}
       {...(q.get('remember') === 'inline'
         ? {
             rememberStorage: {

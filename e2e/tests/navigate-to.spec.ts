@@ -256,6 +256,19 @@ test.describe('navigateTo', () => {
     });
   }
 
+  // wave 82: `if (initialPlan.step) onStep?.()` in `WheelNav.tsx` (props.ts: "the root or an area fires neither
+  // onStep nor onPage"); as `if (true)` an area request would tell a step that no tap chain made
+  for (const area of ['a', 'b']) {
+    test(`a first request for the area ${area} tells neither a step nor a page`, async ({
+      nav,
+    }) => {
+      await nav.goto(`nav=${area}`);
+      await nav.expectOpen(false);
+      await nav.quiet(10);
+      expect(await nav.log).toEqual(['open:null']);
+    });
+  }
+
   test('a first request for an inner page starts inside the inner ring', async ({ nav, page }) => {
     await nav.goto('nav=box/x2&start=a/a3');
     await expect(nav.sheet).toContainText('Page Xylo');

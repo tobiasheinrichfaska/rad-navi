@@ -612,6 +612,32 @@ test.describe('keyboard', () => {
     await expect(status).toHaveText('Shortcut set to Avocado');
   });
 
+  // wave 82: the cleanup `return () => window.clearTimeout(id)` of the announcement's timer in `WheelNav.tsx`. The
+  // clock is the test's own (`page.clock`): announcement A at 1000 ms, announcement B 3000 ms later; B must stay its
+  // own 4000 ms (until 8000), A's timer (5000) must not clear it. Without the cleanup B is gone at 5000.
+  test('a second announcement keeps its own 4000 ms, the timer of the first does not clear it', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt(1000);
+    const status = page.getByRole('status');
+    await tabToHub(nav, 'top');
+    await page.keyboard.press('Shift+Enter'); // A
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(3000); // 4000 ms
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Shift+Enter'); // B, the same text again
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(1500); // 5500 ms: A's timer would have fired at 5000
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(2499); // 7999 ms: B's 4000 ms end at 8000
+    await expect(status).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(1);
+    await expect(status).toHaveText('');
+  });
+
   test('assigning the page a hub already points to announces nothing', async ({ nav, page }) => {
     await nav.goto('status=Saved');
     const status = page.getByRole('status');

@@ -75,7 +75,7 @@ test.describe('layout', () => {
     expect(last!.y + last!.height).toBeLessThanOrEqual(button!.y);
   });
 
-  test('the light sheet of an open page is 680 px wide, centred and counts its padding in', async ({
+  test('the light sheet and the neighbour row of an open page are 680 px wide, centred, and the sheet counts its padding in', async ({
     nav,
     page,
   }) => {
@@ -87,6 +87,14 @@ test.describe('layout', () => {
     expect(box).not.toBeNull();
     expect(box!.width).toBe(680); // not 6800 (viewport width), not 680 + 24 (content-box adds the padding)
     expect(box!.x).toBe(260); // (1200 - 680) / 2: centred, not at the left edge
+    // wave 82: the row of the two neighbour buttons has its own `maxWidth: 680` and `margin: '0 auto'` (`Neighbours`)
+    const row = await page
+      .getByRole('button', { name: /^Next page: / })
+      .locator('xpath=..')
+      .boundingBox();
+    expect(row).not.toBeNull();
+    expect(row!.width).toBe(680);
+    expect(row!.x).toBe(260);
   });
 
   test('scrolling on an open page does not scroll the app behind', async ({ nav, page }) => {

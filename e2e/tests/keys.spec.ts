@@ -442,6 +442,59 @@ test.describe('keys on the wheels and the wall clock', () => {
 
 // The smallest sizes: exactly two pages (the arrows turn, the area keys have nothing to go to) and
 // exactly two areas (the area keys go to the other area), and one page alone (nothing moves).
+// wave 82: the guard `transition || hubs.held() || grip.busy()` at the top of `performKey` in `WheelNav.tsx` (until now
+// only a source regex). A key while a hub gear is carried, a wheel is held or a page opens must not turn the wheel;
+// each of the three removed alone from the guard is red (Avocado turns to Almond).
+test.describe('keyboardArrows while a gesture or a transition runs', () => {
+  test('ArrowRight while a hub gear is carried turns nothing', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    const from = await nav.gearCentre('bottom');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 100, g.contactY - 100, { steps: 10 });
+    await page.keyboard.press('ArrowRight');
+    await nav.quiet(40);
+    await nav.expectCurrent('Avocado');
+    await page.mouse.up();
+    await nav.quiet(5);
+    await nav.expectCurrent('Avocado');
+  });
+
+  test('ArrowRight while the mouse holds a wheel turns nothing', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 104, g.contactY - 100);
+    await page.keyboard.press('ArrowRight');
+    await nav.quiet(40);
+    await nav.expectCurrent('Avocado');
+    await page.mouse.up();
+    await nav.quiet(5);
+    await nav.expectCurrent('Avocado');
+  });
+
+  test('ArrowRight while a page opens turns nothing: closed again, the wheel stands where it did', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('keys=1');
+    await page.clock.pauseAt(1000);
+    const g = await nav.geometry();
+    await page.mouse.click(g.midX, g.contactY - 14); // opens Avocado, the transition is still running
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(3000);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(3000);
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Avocado');
+  });
+});
+
 test.describe('keyboardArrows on the smallest wheels', () => {
   test('exactly two pages: Right and Left turn between them, Up and Down do nothing', async ({
     nav,
