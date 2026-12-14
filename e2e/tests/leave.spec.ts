@@ -51,11 +51,11 @@ test.describe('canLeave', () => {
   test('the small wheel (back to the wheel) is asked too', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
-    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await page.getByRole('button', { name: 'Back to Test', exact: true }).click();
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
     await nav.expectOpen(true);
     await nav.app('setLeave', 'async-yes');
-    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await page.getByRole('button', { name: 'Back to Test', exact: true }).click();
     await nav.expectOpen(false);
   });
 

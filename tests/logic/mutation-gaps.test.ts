@@ -120,6 +120,9 @@ describe('wheel.ts: gearPath guard (audit wave 46)', () => {
 });
 
 describe('wheel.ts: gearPath tooth shape', () => {
+  // wave 89: three digits (|difference| < 0.0005 rad) instead of two: a root width of `pitch * 0.275` or
+  // `0.265` (and a tip of 0.175 or 0.165) differs by 0.003 rad and passed at two digits; the path's own
+  // rounding (0.01 px at a radius of 30) is 0.0002 rad
   it('a tooth runs root -0.27, tip -0.17, tip +0.17, root +0.27 of a pitch around its middle', () => {
     const teeth = 10;
     const pitch = (2 * Math.PI) / teeth;
@@ -129,7 +132,7 @@ describe('wheel.ts: gearPath tooth shape', () => {
     ]) as [number, number][];
     const at = ([x, y]: [number, number]) => Math.atan2(x, -y);
     [-0.27, -0.17, 0.17, 0.27].forEach((k, i) => {
-      expect(at(pts[i] as [number, number])).toBeCloseTo(k * pitch, 2);
+      expect(at(pts[i] as [number, number])).toBeCloseTo(k * pitch, 3);
     });
     expect(Math.hypot(...(pts[0] as [number, number]))).toBeCloseTo(30, 2);
     expect(Math.hypot(...(pts[1] as [number, number]))).toBeCloseTo(38, 2);

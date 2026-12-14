@@ -34,7 +34,7 @@ test.describe('open and close a page', () => {
     await nav.expectOpen(true);
     await nav.entryReady();
     expect(await nav.entryIndex).toBe(before + 1);
-    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await page.getByRole('button', { name: 'Back to Test', exact: true }).click();
     await nav.expectOpen(false);
     await expect.poll(() => nav.entryIndex).toBe(before);
     // and the page can be opened again: one entry above the wheel, not two
@@ -72,7 +72,7 @@ test.describe('open and close a page', () => {
       });
       read();
     });
-    await page.getByRole('button', { name: 'Back to Test' }).click();
+    await page.getByRole('button', { name: 'Back to Test', exact: true }).click();
     await nav.expectOpen(false);
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __cross: string[] }).__cross))
@@ -166,7 +166,7 @@ test.describe('the small wheel on a page marks the field the page belongs to', (
       await nav.goto(`start=${start}`);
       await nav.expectOpen(true);
       const strokes = await page
-        .getByRole('button', { name: label })
+        .getByRole('button', { name: label, exact: true })
         .locator('path')
         .evaluateAll((paths) => paths.map((p) => Number(p.getAttribute('stroke-width'))));
       expect(strokes).toHaveLength(count);
