@@ -21,9 +21,10 @@ Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepa
 
 - **Browser:** ES2022 (`Object.hasOwn`, `.at()`) and CSS `color-mix()` for the field colours, i.e. current evergreen browsers (Safari 16.2 or newer). That also covers `matchMedia(...).addEventListener('change', …)` (Safari 14 and newer), which the colour scheme, reduced motion and mouse detection use.
 - **Node:** `>=22 <25` (for the build on install by Git tag).
-- **React:** `^19.2.6` is a peer dependency (react-dom is not needed by the package itself).
+- **React:** `^19.2.6` is a peer dependency (react-dom is not needed by the package itself). React must occur only once in the dependency tree of your app (in a monorepo or with hoisting make sure the package resolves the same `react` as your app), otherwise hooks fail with "Invalid hook call".
 - **TypeScript:** the shipped `.d.ts` files import from `react`, so install `@types/react` (optional peer, `^19.2.0`) or set `skipLibCheck: true`, even if you only use the logic helpers: `dist/index.d.ts` re-exports the UI types, which import from `react` (TS7016 otherwise). With `skipLibCheck`, `@types/react` can be omitted only if the app uses no JSX (an app with JSX needs `@types/react` anyway).
 - **ESM only:** the `exports` map has only the `import` condition (besides `types`), no `require` or `default`, so `require('rad-navi')` from CommonJS makes Node report `ERR_PACKAGE_PATH_NOT_EXPORTED`. Use `import`.
+- **Only the main export is public:** the `exports` map lists only `.`, so deep imports such as `rad-navi/dist/logic/tree.js` fail with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Import everything from `rad-navi`.
 
 ### Release state
 

@@ -82,6 +82,42 @@ test.describe('long page names', () => {
     );
   });
 
+  test('a long status line is cut with an ellipsis inside its 45 % of the bar and does not run off the screen', async ({
+    nav,
+    page,
+  }) => {
+    // 129 characters, with spaces: only `white-space: nowrap` keeps it on one line (wave 86)
+    const text =
+      'Saved to the shared folder, then synchronised with the other devices; the last change was made a few minutes ago by someone else.';
+    await nav.goto(`noreal=1&status=${encodeURIComponent(text)}`);
+    const status = page.getByRole('status');
+    await expect(status).toHaveText(text);
+    const m = await status.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return {
+        overflowX: s.overflowX,
+        ellipsis: s.textOverflow,
+        scrollW: el.scrollWidth,
+        clientW: el.clientWidth,
+        left: r.left,
+        right: r.right,
+        height: r.height,
+        lineHeight: parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5,
+      };
+    });
+    expect(m.overflowX).toBe('hidden');
+    expect(m.ellipsis).toBe('ellipsis');
+    expect(m.scrollW).toBeGreaterThan(m.clientW); // really cut
+    expect(m.right).toBeLessThanOrEqual(VIEWPORT);
+    expect(m.left).toBeGreaterThanOrEqual(0);
+    expect(m.clientW).toBeLessThanOrEqual(VIEWPORT * 0.45 + 12); // maxWidth 45 % plus its 2 x 6 px padding
+    expect(m.height).toBeLessThan(m.lineHeight * 2); // one line
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      VIEWPORT,
+    );
+  });
+
   test('a neighbour button with a long name stays on the screen', async ({ nav, page }) => {
     await nav.goto('noreal=1&longname=1&start=a/a2');
     const button = page.getByRole('button', { name: new RegExp(escapeRegExp(LONG)) });

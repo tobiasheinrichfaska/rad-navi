@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,6 +57,42 @@ it('fix-declarations.mjs rewrites double-quoted and dynamic import() specifiers 
   expect(readFileSync(decl, 'utf8')).toBe(
     'export * from "./x.js";\nexport type T = import("./y.js").Y;\nexport type U = typeof import(\'./z.js\');\n',
   );
+});
+
+it('fix-declarations.mjs does not follow a symbolic link out of dist', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-link-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist', 'sub'), { recursive: true });
+  mkdirSync(join(base, 'outside'));
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const inside = join(base, 'dist', 'sub', 'a.d.ts');
+  const outside = join(base, 'outside', 'foreign.d.ts');
+  const text = "export * from './x.ts';\n";
+  writeFileSync(inside, text);
+  writeFileSync(outside, text);
+  // a link to a directory outside dist (a 'junction' on Windows, the type is ignored elsewhere)
+  symlinkSync(join(base, 'outside'), join(base, 'dist', 'linked'), 'junction');
+  const out = execFileSync(process.execPath, [join(base, 'scripts', 'fix-declarations.mjs')], {
+    encoding: 'utf8',
+  });
+  expect(out).toContain('declarations rewritten: 1 files');
+  expect(readFileSync(inside, 'utf8')).toBe("export * from './x.js';\n"); // the control: a normal file is rewritten
+  expect(readFileSync(outside, 'utf8')).toBe(text); // the file behind the link is untouched
+});
+
+it('fix-declarations.mjs survives a symbolic link back into dist (no ELOOP crash)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-loop-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist', 'sub'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const decl = join(base, 'dist', 'sub', 'a.d.ts');
+  writeFileSync(decl, "export * from './x.tsx';\n");
+  symlinkSync(join(base, 'dist'), join(base, 'dist', 'sub', 'loop'), 'junction');
+  const out = execFileSync(process.execPath, [join(base, 'scripts', 'fix-declarations.mjs')], {
+    encoding: 'utf8',
+  });
+  expect(out).toContain('declarations rewritten: 1 files');
+  expect(readFileSync(decl, 'utf8')).toBe("export * from './x.js';\n");
 });
 
 it('clean-dist.mjs removes dist (stale files of renamed sources included) and only dist, under a path with spaces and umlauts', () => {

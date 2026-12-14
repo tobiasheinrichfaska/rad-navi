@@ -95,12 +95,14 @@ test.describe('turning with the mouse', () => {
     await nav.expectOpen(false);
   });
 
-  test('a short press without movement is a tap (opens), a small wobble below the slop too', async ({
+  test('a short press with a wobble of 3 px, below the slop, is a tap (opens)', async ({
     nav,
     page,
   }) => {
-    // Nothing between down and up but the wobble itself: a tap lasts less than `TAP_MS` (500 ms), and a
-    // measurement or a wait in between would count against it on a loaded machine (wave 85).
+    // The press without any movement is a tap too: `tapCurrent` (a plain click) opens the page in a
+    // large part of this suite. Nothing between down and up but the wobble itself: a tap lasts less
+    // than `TAP_MS` (500 ms), and a measurement or a wait in between would count against it on a
+    // loaded machine (wave 85).
     await nav.goto();
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);

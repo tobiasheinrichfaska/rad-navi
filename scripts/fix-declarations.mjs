@@ -10,7 +10,7 @@
 // This is a text rewrite, not a parse: import-like text inside a comment or a string literal of a
 // declaration file (a doc comment that shows `from './x.ts'`) is rewritten too. That is harmless:
 // declaration files carry no runtime code, and such text only ever documents a specifier.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +43,11 @@ function rewrite(text) {
 function walk(dir) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) walk(path);
+    const entry = lstatSync(path);
+    // A symbolic link (or junction) is not followed and not rewritten: it could lead out of dist/
+    // (declarations of another package would be changed) or back into it (endless recursion, ELOOP).
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) walk(path);
     else if (/\.d\.[mc]?ts$/.test(name)) {
       const before = readFileSync(path, 'utf8');
       const after = rewrite(before);
