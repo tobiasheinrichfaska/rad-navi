@@ -179,7 +179,8 @@ test.describe('hub shortcuts', () => {
   }) => {
     await page.clock.install({ time: 0 });
     await nav.goto();
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y);
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
@@ -190,12 +191,13 @@ test.describe('hub shortcuts', () => {
   });
 
   // wave 82: the cleanup `return () => window.clearTimeout(id)` of the flash timer in `WheelNav.tsx` (FLASH_MS 500).
-  // Lower hub at 1000 ms, upper hub at 1300 ms: the second flash lasts until 1800. Without the cleanup the first
-  // timer (1500) switches the second flash off after 200 ms.
+  // Times are relative to the pause (T). Lower hub at T, upper hub at T + 300: the second flash lasts until T + 800. Without the cleanup the first
+  // timer (T + 500) switches the second flash off after 200 ms.
   test('a second flash 300 ms after the first stays lit its own 500 ms', async ({ nav, page }) => {
     await page.clock.install({ time: 0 });
     await nav.goto();
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const lower = await nav.gearCentre('bottom');
     await page.mouse.click(lower.x, lower.y);
     await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
@@ -204,9 +206,9 @@ test.describe('hub shortcuts', () => {
     await page.mouse.click(upper.x, upper.y);
     await expect(nav.hub('top')).toContainText('Avocado');
     await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
-    await page.clock.runFor(450); // 1750: the first timer (1500) is past, the second (1800) is not
+    await page.clock.runFor(450); // T + 750: the first timer (T + 500) is past, the second (T + 800) is not
     await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
-    await page.clock.runFor(50); // 1800
+    await page.clock.runFor(50); // T + 800
     await expect(page.locator('g[data-lit]')).toHaveCount(0);
   });
 

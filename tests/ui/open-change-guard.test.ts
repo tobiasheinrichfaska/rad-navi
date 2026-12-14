@@ -85,6 +85,22 @@ describe('openChangeEffectProblems', () => {
     expect(problems).toContain('0 block-body effects call onOpenChange, not 1');
   });
 
+  it('a returned callback result is reported, a bare return is not', () => {
+    const bad = GOOD.replace(
+      '    openChange.current?.(openNode);',
+      '    return openChange.current?.(openNode);',
+    );
+    expect(openChangeEffectProblems(bad)).toEqual([
+      'the effect returns a value (it would become the cleanup)',
+    ]);
+    const value = GOOD.replace('    toldOpen.current = openNode;', '    return toldOpen;');
+    expect(openChangeEffectProblems(value)).toContain(
+      'the effect returns a value (it would become the cleanup)',
+    );
+    // the bare early return of the good shape stays accepted
+    expect(openChangeEffectProblems(GOOD)).toEqual([]);
+  });
+
   it('two such effects are reported', () => {
     expect(openChangeEffectProblems(GOOD + GOOD)).toEqual([
       '2 block-body effects call onOpenChange, not 1',

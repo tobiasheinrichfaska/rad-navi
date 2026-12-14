@@ -407,6 +407,9 @@ function App() {
       onOpenChange={(n) => {
         log(`open:${n}`);
         boom('onOpenChange');
+        // openret=1: the app callback hands back a Promise (an async function does); WheelNav must not
+        // return it from its effect, or React takes it for the cleanup and warns
+        if (q.get('openret')) return Promise.resolve() as unknown as void;
       }}
       onStep={() => {
         log('step');

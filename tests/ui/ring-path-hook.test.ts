@@ -112,6 +112,17 @@ describe('useRingPath', () => {
       expect(t.position.glide).toHaveBeenCalledWith(1); // the middle of area A, 0.4 of a turn away
     });
 
+    it('the glide lands on a page, also for an area of an even number of pages (middle at x.5; wave 83)', () => {
+      // area B has two pages (3 and 4): its middle is 3.5, and the nearest whole turn from 0 is -1.5
+      const t = setup(3);
+      expect(names(t.path())).toEqual(['ring:root', 'group:B', 'page:b1']);
+      t.position.now.current = 0; // box at the contact: area A
+      t.render().backTo(1);
+      // `position.glide(snapToPage(toGroup(...)))` → `position.glide(toGroup(...))`: -1.5, no page
+      expect(t.position.glide).toHaveBeenCalledTimes(1);
+      expect(t.position.glide).toHaveBeenCalledWith(-1);
+    });
+
     it('an area that is not on the ring it returns to does not glide', () => {
       const t = setup(1);
       const stranger = distributor('Z', 'Z', [page('z1')]);
@@ -158,6 +169,43 @@ describe('useRingPath', () => {
       });
       t.render().backTo(0);
       expect(t.position.setT).toHaveBeenCalledWith(1);
+    });
+
+    it('the place remembered for the way back is a page, also when the wheel stands between two (wave 83)', () => {
+      const t = setup(1);
+      t.position.now.current = 1.5; // a turn that has not settled yet
+      t.render().open(0); // the container: its ring opens at the inner place
+      t.position.setT.mockClear();
+      t.render().backTo(0);
+      // `tStack.current[ringIndex] = snapToPage(position.now.current)` → `= position.now.current`: 1.5, no page
+      expect(t.position.setT.mock.calls).toEqual([[2]]);
+    });
+
+    it('a ring whose first area has an even number of pages opens on a page (middle at x.5), and the way back with nothing remembered too (wave 83)', () => {
+      // the first area of the inner ring `evenBox` has two pages: its middle is 0.5
+      const pair = distributor('pair', 'Pair', [page('e1'), page('e2')]);
+      const evenBox = distributor('evenBox', 'EvenBox', [pair, page('e3')]);
+      const evenFirst = distributor('F', 'F', [page('f1'), evenBox]);
+      const evenTree = distributor('root', 'Root', [evenFirst, areaB]);
+      const t = setup(undefined, undefined, evenTree);
+      t.render().open(1); // the container evenBox: ring:root, group:F, ring:evenBox
+      // `position.setT(snapToPage(groupMiddle(layoutOf(s.node), 0)))` → without the snap: 0.5
+      expect(t.position.setT.mock.calls.at(-1)).toEqual([1]);
+      // way back with no place remembered (a start request seeded the way, not the stack):
+      const u = setup(undefined, {
+        type: 'set',
+        path: [
+          { node: evenTree, type: 'ring' },
+          { node: evenFirst, type: 'group' },
+          { node: evenBox, type: 'ring' },
+        ],
+        stack: [],
+        glide: false,
+        step: false,
+      });
+      u.render().backTo(0);
+      // `?? snapToPage(groupMiddle(layoutNew, 0))` without the snap: 1 (the middle of the first area, 2 pages: 0.5 → 1)
+      expect(u.position.setT.mock.calls).toEqual([[1]]);
     });
 
     it('from a ring that is not a page nothing is left behind: undefined, not -1 (wave 74)', () => {

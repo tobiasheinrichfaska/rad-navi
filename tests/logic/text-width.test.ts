@@ -235,15 +235,20 @@ describe('textWidthEm', () => {
     for (const ch of '←↑→↓') expect(characterUnits(ch), ch).toBe(95);
     expect(characterUnits('■')).toBe(92);
     expect(characterUnits('✓')).toBe(92);
-    for (const ch of '★☆') expect(characterUnits(ch), ch).toBe(105);
-    expect(textWidthEm('★☆★☆★')).toBe(5 * 1.05);
+    // wave 83: ★ (U+2605) is `Extended_Pictographic` on Unicode 16 engines (then wide, 1.02) and not on
+    // Unicode 17 ones (then 1.05); ☆ (U+2606) is not on either. The engine's own answer picks one of the two.
+    const pictograph = (ch: string) => /\p{Extended_Pictographic}/u.test(ch);
+    const star = pictograph('★') ? 102 : 105;
+    expect(characterUnits('★')).toBe(star);
+    expect(characterUnits('☆')).toBe(105);
+    expect(textWidthEm('★☆★☆★')).toBeCloseTo((3 * star + 2 * 105) / 100, 10);
     expect(characterUnits('\u2190')).toBe(95);
     expect(characterUnits('\u21FF')).toBe(95);
     expect(characterUnits('\u25A0')).toBe(92);
     expect(characterUnits('\u25FF')).toBe(92);
-    expect(characterUnits('\u2605')).toBe(105);
-    expect(characterUnits('\u26FF')).toBe(105);
-    expect(characterUnits('\u2700')).toBe(92);
+    expect(characterUnits('\u2605')).toBe(star);
+    expect(characterUnits('\u26FF')).toBe(pictograph('\u26FF') ? 102 : 105);
+    expect(characterUnits('\u2700')).toBe(pictograph('\u2700') ? 102 : 92);
     expect(characterUnits('\u2713')).toBe(92);
     expect(characterUnits('\u2600')).toBe(102); // a pictograph (sun): the 1.02 of the pictographs
     expect(characterUnits('\u219F')).toBe(95);

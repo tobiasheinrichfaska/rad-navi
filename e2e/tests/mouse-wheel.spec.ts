@@ -111,7 +111,8 @@ test.describe('mouse wheel', () => {
     // the clock is the test's own (`page.clock`, paused): the opening transition is still running at the notch
     await page.clock.install({ time: 0 });
     await nav.goto();
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const g = await nav.geometry();
     await page.mouse.click(g.midX, g.contactY - 14); // a tap on the page at the contact: it opens
     await page.mouse.move(g.midX + 100, g.contactY - 100);

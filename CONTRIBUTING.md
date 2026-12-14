@@ -20,7 +20,9 @@ By submitting code you confirm that you have read and accepted these terms.
 - Open an Issue before starting significant work so we can align on scope.
 - Fork the repository, make your changes on a feature branch, then open a Pull Request.
 - Follow the existing code style and conventions: CLAUDE.md describes the project conventions of this repository.
-- Requirements: Node `>=22 <25`; install the dependencies with `npm ci`. On a fresh Linux machine the
+- Requirements: Node `>=22 <25` (the `engines` range, which is what an install by Git tag needs); for development
+  Node `>=22.12` is needed, because vitest 5 (`^22.12 || ^24 || >=26`) and vite 8 (`>=22.12`) declare it (whether `engines` should say so too,
+  together with the Node 23 question, is the owner's decision); install the dependencies with `npm ci`. On a fresh Linux machine the
   browser tests also need Chromium and its system libraries: `npx playwright install --with-deps chromium`.
 - Do not commit app data, real names or names of private projects: this repository is public (see "Key
   rules" in CLAUDE.md), and so is its git history.

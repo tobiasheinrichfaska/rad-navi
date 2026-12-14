@@ -613,26 +613,27 @@ test.describe('keyboard', () => {
   });
 
   // wave 82: the cleanup `return () => window.clearTimeout(id)` of the announcement's timer in `WheelNav.tsx`. The
-  // clock is the test's own (`page.clock`): announcement A at 1000 ms, announcement B 3000 ms later; B must stay its
-  // own 4000 ms (until 8000), A's timer (5000) must not clear it. Without the cleanup B is gone at 5000.
+  // clock is the test's own (`page.clock`): announcement A at the pause (T), announcement B 3000 ms later; B must stay its
+  // own 4000 ms (until T + 7000), A's timer (T + 4000) must not clear it. Without the cleanup B is gone at T + 4000.
   test('a second announcement keeps its own 4000 ms, the timer of the first does not clear it', async ({
     nav,
     page,
   }) => {
     await page.clock.install({ time: 0 });
     await nav.goto();
-    await page.clock.pauseAt(1000);
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const status = page.getByRole('status');
     await tabToHub(nav, 'top');
     await page.keyboard.press('Shift+Enter'); // A
     await expect(status).toHaveText('Shortcut set to Avocado');
-    await page.clock.runFor(3000); // 4000 ms
+    await page.clock.runFor(3000); // T + 3000
     await nav.hub('bottom').focus();
     await page.keyboard.press('Shift+Enter'); // B, the same text again
     await expect(status).toHaveText('Shortcut set to Avocado');
-    await page.clock.runFor(1500); // 5500 ms: A's timer would have fired at 5000
+    await page.clock.runFor(1500); // T + 4500: A's timer would have fired at T + 4000
     await expect(status).toHaveText('Shortcut set to Avocado');
-    await page.clock.runFor(2499); // 7999 ms: B's 4000 ms end at 8000
+    await page.clock.runFor(2499); // T + 6999: B's 4000 ms end at T + 7000
     await expect(status).toHaveText('Shortcut set to Avocado');
     await page.clock.runFor(1);
     await expect(status).toHaveText('');

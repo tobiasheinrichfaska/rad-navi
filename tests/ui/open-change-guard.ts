@@ -3,6 +3,7 @@
 // e2e `activity.spec.ts`; this only pins the shape:
 //  - a block body (a callback result must not become a cleanup) with the `[openNode]` dependency only
 //    (the callback is read through a ref and must not be a dependency),
+//  - no `return <value>` in the effect body (only a bare `return;`),
 //  - a ref that starts as `undefined` (not `null`: `null` would swallow the "wheel shows" report that
 //    the first run must tell), compared with `openNode` before the callback runs and set to it, and
 //    that ref is the one the effect uses.
@@ -48,6 +49,10 @@ export function openChangeEffectProblems(source: string): string[] {
     return problems;
   }
   const { body, rest } = effects[0] ?? { body: '', rest: '' };
+  // a `return <call>` would hand the app callback's result (a Promise, say) to React as the cleanup:
+  // only a bare `return;` is allowed in the effect body
+  if (/\breturn\b(?!\s*;)/.test(body))
+    problems.push('the effect returns a value (it would become the cleanup)');
   if (!rest.startsWith(', [openNode])'))
     problems.push('the effect does not depend on [openNode] alone');
   const declared = init?.[1];

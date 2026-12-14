@@ -12,6 +12,13 @@ const hex = (code: number): string => 'U+' + code.toString(16).toUpperCase().pad
 
 afterEach(() => vi.unstubAllGlobals());
 
+// Wave 83: whether U+2605 (star), U+26FF and U+2700 are `Extended_Pictographic` depends on the engine's
+// Unicode version (Node 22.0 to about 22.21 carry Unicode 16, where they are; Unicode 17 is not so).
+// A pictograph is WIDE (102), anything else keeps the width of its block. Exactly two values are allowed
+// per code point, chosen by the engine's own answer; nothing is skipped.
+const pictographic = (code: number): boolean => /\p{Extended_Pictographic}/u.test(one(code));
+const WIDE_UNITS = 102;
+
 // [code point, expected units]
 const WIDE_EDGES: ReadonlyArray<readonly [number, number]> = [
   [0x10ff, 77], // last Georgian letter, just below Hangul Jamo
@@ -125,8 +132,8 @@ const SCRIPT_EDGES: ReadonlyArray<readonly [number, number]> = [
   [0x259f, 58], // block elements
   [0x25a0, 92],
   [0x25ff, 92],
-  [0x26ff, 105], // miscellaneous symbols end here (not a pictograph)
-  [0x2700, 92],
+  [0x26ff, pictographic(0x26ff) ? WIDE_UNITS : 105], // miscellaneous symbols end here (a pictograph on Unicode 16 engines)
+  [0x2700, pictographic(0x2700) ? WIDE_UNITS : 92], // first dingbat (a pictograph on Unicode 16 engines)
   [0x27be, 92],
   [0x27c0, 58], // Miscellaneous Mathematical Symbols-A
 ];
