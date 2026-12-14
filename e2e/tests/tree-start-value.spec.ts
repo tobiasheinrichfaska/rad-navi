@@ -2,6 +2,18 @@
 // does) sees no change in the colours and no repeated writes of the remembered page.
 import { expect, test } from './fixtures.ts';
 
+test.describe('texts are not a start value', () => {
+  test('a texts prop that changes at run time takes effect', async ({ nav, page }) => {
+    // wave 80: `useMemo(() => mergeTexts(textOverrides), [textOverrides])` with no dependency keeps the
+    // first texts for ever (the label of the region stays "Navigation")
+    await nav.goto('dyntexts=1');
+    await expect(page.getByRole('region', { name: 'Navigation', exact: true })).toBeVisible();
+    await page.evaluate(() => window.__app.setNavLabel('Navigation-DE'));
+    await expect(page.getByRole('region', { name: 'Navigation-DE', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Navigation', exact: true })).toHaveCount(0);
+  });
+});
+
 test.describe('a new tree object on every render', () => {
   test('the colours of the pieces stay as they were', async ({ nav, page }) => {
     await nav.goto();

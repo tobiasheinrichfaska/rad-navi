@@ -233,6 +233,9 @@ test.describe('touch', () => {
       await nav.quiet(19);
     }
     await expect(page.locator('[data-placeholder]')).toContainText('Apple');
+    // wave 80: the computed value itself (a scroll container does not inherit the swipe area's claim;
+    // `touchAction: ''` on the placeholder leaves `auto`, which the page's own pan would take)
+    await expect(page.locator('[data-placeholder]')).toHaveCSS('touch-action', 'pan-y pinch-zoom');
     expect(await page.evaluate(() => window.__popstates)).toEqual([]);
     expect(await nav.entryIndex).toBe(index);
   });

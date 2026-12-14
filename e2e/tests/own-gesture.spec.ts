@@ -97,6 +97,30 @@ test.describe('own gesture: swipe', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
+  test('a swipe that starts on a child of a sideways scrolling box outside the swipe area (a portal) stays its own', async ({
+    nav,
+    page,
+  }) => {
+    // wave 80: the same fallback with more than one step up: the touch lands on a span (it matches no
+    // selector), and only its parent, the box with `overflow-x: scroll`, makes it a scroll of its own.
+    // `el = el.parentElement` of `parents` as `el = null` ends the walk at the span: the page turns.
+    await nav.goto('portal=1&start=a/a2');
+    const geometry = await page.getByTestId('portal-box').evaluate((el) => ({
+      sideways: el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX,
+      outside: !document.querySelector('[data-sheet]')!.contains(el),
+      box: el.getBoundingClientRect().toJSON() as { x: number; y: number },
+    }));
+    expect(geometry.sideways).toBe('scroll');
+    expect(geometry.outside).toBe(true);
+    const span = await page.getByTestId('portal-span').boundingBox();
+    const y = geometry.box.y + 8;
+    expect(span!.y).toBeLessThan(y);
+    expect(span!.y + span!.height).toBeGreaterThan(y);
+    await touchDrag(page, { x: geometry.box.x + 260, y }, { x: geometry.box.x + 30, y });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a swipe that starts on a video stays its own', async ({ nav, page }) => {
     // wave 75: `video` is named twice, in the selector of `ownGesture` (`WheelNav.tsx`) and in `KEY_OWNERS`
     // (`keys.ts`, asked by `isKeyOwner`): either one alone keeps the swipe, so removing just one of them
