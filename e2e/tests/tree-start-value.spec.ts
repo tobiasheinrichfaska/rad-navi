@@ -1,5 +1,6 @@
 // `tree` is a start value only: an app that builds a new tree object on every render (the harness
-// does) sees no change in the colours and no repeated writes of the remembered page.
+// does) sees no change in the colours and no repeated writes of the remembered page. `texts` is not a
+// start value (wave 80): a new `texts` prop at run time takes effect.
 import { expect, test } from './fixtures.ts';
 
 test.describe('texts are not a start value', () => {

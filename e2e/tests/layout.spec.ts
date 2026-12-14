@@ -49,6 +49,46 @@ test.describe('layout', () => {
     await expect.poll(size).toEqual([360, 640 - bar]);
   });
 
+  test('an open page can scroll its last line clear of the small wheel', async ({ nav, page }) => {
+    // wave 81: the sheet has 112 px of room at the bottom (`padding: '12px 12px 112px'` in `WheelNav`); with 12 px the
+    // last line of the page stays under the small wheel when the page is scrolled to its end
+    await nav.goto('start=b/b2');
+    await expect(nav.sheet).toContainText('Anchors page');
+    await page.locator('[data-page-scroll]').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-page-scroll]')
+          .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+      )
+      .toBeLessThan(1);
+    const last = await page.locator('#two').boundingBox();
+    const button = await page
+      .getByRole('button', { name: /^Back to / })
+      .first()
+      .boundingBox();
+    expect(last).not.toBeNull();
+    expect(button).not.toBeNull();
+    // measured: the last line ends at y 572, the small wheel's button starts at y 602 (without the room: y 672)
+    expect(last!.y + last!.height).toBeLessThanOrEqual(button!.y);
+  });
+
+  test('the light sheet of an open page is 680 px wide, centred and counts its padding in', async ({
+    nav,
+    page,
+  }) => {
+    // wave 81: `maxWidth: 680`, `margin: '0 auto'` and `boxSizing: 'border-box'` of the sheet in `WheelNav`
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await nav.goto('start=b/b2');
+    await expect(nav.sheet).toContainText('Anchors page');
+    const box = await nav.sheet.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBe(680); // not 6800 (viewport width), not 680 + 24 (content-box adds the padding)
+    expect(box!.x).toBe(260); // (1200 - 680) / 2: centred, not at the left edge
+  });
+
   test('scrolling on an open page does not scroll the app behind', async ({ nav, page }) => {
     await nav.goto('tall=1');
     await nav.tapCurrent();
