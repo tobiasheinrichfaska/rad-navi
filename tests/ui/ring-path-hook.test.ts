@@ -257,6 +257,18 @@ describe('useRingPath', () => {
       expect(t.onPage).toHaveBeenCalledWith('a3');
     });
 
+    // wave 84: `if (node.page) onPage(node.page)` as `if (true)`; `NavNode.page` is optional, a leaf without
+    // one is still a neighbour: the way changes and the step is reported, but no page is (not `undefined`)
+    it('a neighbour leaf without a page id changes the way and reports the step, but no page', () => {
+      const nameless: NavNode = { id: 'a3', name: 'a3' };
+      const ofTree = distributor('root', 'Root', [distributor('A', 'A', [box, a2, nameless])]);
+      const t = setup(1, undefined, ofTree);
+      t.render().change(nameless);
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'page:a3']);
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+      expect(t.onPage).not.toHaveBeenCalled();
+    });
+
     it('a node that is not on this level changes nothing', () => {
       const t = setup(1);
       // `!target ||` → `&&`: the missing move would be read

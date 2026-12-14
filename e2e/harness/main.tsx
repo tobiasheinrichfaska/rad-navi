@@ -49,6 +49,9 @@
 //   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
 //   onOpenChange, onStep, onPage, pageFor (the function), pageComponent (the page component while rendering), jumpTarget,
 //   onShortcutsChange, canLeave (a throw), canLeaveReject (a rejected promise); unhandled rejections are logged `rejection: ...`
+//   openret=1         onOpenChange hands back a Promise (like an async function does; wave 83, `callback-throws.spec.ts`):
+//                     WheelNav must not return it from its effect, or React takes it for the cleanup
+//   (wave 84: no new option; `leaks.spec.ts` counts timers and observers with its own init script)
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
 import { Activity, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';

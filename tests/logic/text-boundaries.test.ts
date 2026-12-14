@@ -13,7 +13,8 @@ const hex = (code: number): string => 'U+' + code.toString(16).toUpperCase().pad
 afterEach(() => vi.unstubAllGlobals());
 
 // Wave 83: whether U+2605 (star), U+26FF and U+2700 are `Extended_Pictographic` depends on the engine's
-// Unicode version (Node 22.0 to about 22.21 carry Unicode 16, where they are; Unicode 17 is not so).
+// Unicode version (Node 22.12 carries Unicode 16.0, where they are; Node 22.23 carries
+// Unicode 17.0, where they are not).
 // A pictograph is WIDE (102), anything else keeps the width of its block. Exactly two values are allowed
 // per code point, chosen by the engine's own answer; nothing is skipped.
 const pictographic = (code: number): boolean => /\p{Extended_Pictographic}/u.test(one(code));
