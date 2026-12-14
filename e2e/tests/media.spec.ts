@@ -141,7 +141,11 @@ test.describe('reduced motion', () => {
     await page.mouse.move(g.midX + 100, y, { steps: 8 });
     await page.mouse.up();
     // at least one frame: how many depends on the load (the run-on and the glide are counted in milliseconds),
-    // the test only shows that the counter can see a moving wheel
+    // the test only shows that the counter can see a moving wheel. It does NOT show that the run-on itself
+    // runs: a glide to the snapped place (`coast` replaced by `glide(snap(now.current), 200)`) moves it too, and
+    // telling the two apart would need a frame count or a distance that depends on the speed of the flick,
+    // i.e. on the timestamps of the events (wave 85: looked at, not made deterministic, so left as it is). A
+    // control for the finger's flick was tried too: it saw no moving frame in 1 of 20 runs under load, so it was dropped.
     expect(await changedFrames(nav)).toBeGreaterThan(0);
   });
 

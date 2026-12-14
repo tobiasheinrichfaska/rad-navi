@@ -217,6 +217,19 @@ test.describe('own gesture: swipe', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 
+  test('a swipe that starts on plain text inside a shadow root whose host is an own-gesture box stays its own (the composed path)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 85: `end >= 0` in `ownGesture`. `parentElement` ends at the shadow root, so only the composed
+    // path sees the host (an ancestor outside the shadow root) matching `ownGestureSelector`.
+    await nav.goto('shadow=1&own=1&start=a/a2');
+    const box = await page.locator('#plain').boundingBox();
+    await touchDrag(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a swipe that starts on a canvas inside a shadow root stays its own', async ({
     nav,
     page,

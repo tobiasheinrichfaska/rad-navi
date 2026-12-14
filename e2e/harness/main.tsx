@@ -19,6 +19,8 @@
 //                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
+//                     (wave 85: with own set the host itself is an `.own-gesture` box and the shadow root also holds a plain
+//                     paragraph `#plain`: a touch on it has an ancestor outside the shadow root that is its own gesture)
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   dyntexts=1        texts = { navigation: <label> }, the label changes at run time with window.__app.setNavLabel (wave 80)
@@ -51,6 +53,7 @@
 //   onShortcutsChange, canLeave (a throw), canLeaveReject (a rejected promise); unhandled rejections are logged `rejection: ...`
 //   openret=1         onOpenChange hands back a Promise (like an async function does; wave 83, `callback-throws.spec.ts`):
 //                     WheelNav must not return it from its effect, or React takes it for the cleanup
+//   (wave 85: no new option, see shadow=1 for `#plain`)
 //   (wave 84: no new option; `leaks.spec.ts` counts timers and observers with its own init script)
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
@@ -207,6 +210,7 @@ function ShadowField() {
   return (
     <div
       data-testid="shadow-host"
+      className={q.get('own') ? 'own-gesture' : undefined}
       ref={(el) => {
         if (el && !done.current) {
           done.current = el.attachShadow({ mode: 'open' });
@@ -219,7 +223,10 @@ function ShadowField() {
             '<button type="button" popovertarget="sp">Shadow popover button</button>' +
             '<div id="sp" popover="auto">Shadow popover text</div>' +
             '<div id="sce" contenteditable="true" style="height:36px">shadow editable</div>' +
-            '<canvas id="sc" tabindex="0" width="300" height="40" style="display:block;background:#ddd"></canvas>';
+            '<canvas id="sc" tabindex="0" width="300" height="40" style="display:block;background:#ddd"></canvas>' +
+            (q.get('own')
+              ? '<p id="plain" style="height:36px;margin:0">shadow plain text</p>'
+              : '');
           done.current.appendChild(tpl.content);
         }
       }}
