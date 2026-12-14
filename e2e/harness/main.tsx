@@ -11,6 +11,8 @@
 //                     `overflow-x: scroll` (scroller-always) and a `<video>` (video), plus ownGestureSelector as above
 //   portal=1          the pages get an input (aria-label "Portal field") rendered with createPortal into document.body: a touch on it
 //                     reaches the page swipe through React's tree, but its composed path never passes the swipe area (wave 79)
+//                     (wave 80: also a box with `overflow-x: scroll` and a wide child span, data-testid portal-box / portal-span, at top 300:
+//                     a touch on the span walks up to the box only through `parents`, the box being outside the swipe area as well)
 //   wide=1            the pages get a block 1200 px wide with no scroll box of its own around it, so the page's scroll box
 //                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
@@ -36,7 +38,7 @@
 //   nav=<node id>     a navigateTo request (nonce 1) that is there on the first render
 //   jump=<node id>    jumpTarget returns this id (read at every render; window.__app.setJump(id) changes what
 //                     it returns without a render, undefined = no target); extra=1 an extraAction
-//                     (label "Extra", logs `extra`)
+//                     (label "Extra", logs `extra`; extra=empty: the label is '', wave 80)
 //                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
 //                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
 //   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
@@ -244,6 +246,27 @@ function pageFor(page: string) {
           />,
           document.body,
         )}
+      {q.get('portal') &&
+        createPortal(
+          <div
+            data-testid="portal-box"
+            style={{
+              position: 'fixed',
+              left: 20,
+              top: 300,
+              width: 300,
+              height: 50,
+              overflowX: 'scroll',
+              zIndex: 5000,
+              background: '#eee',
+            }}
+          >
+            <span data-testid="portal-span" style={{ display: 'inline-block', width: 900 }}>
+              wide content in a box outside the swipe area
+            </span>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -269,6 +292,10 @@ declare global {
       setHidden: (hidden: boolean) => void;
       /** `jump=<id>`: what `jumpTarget` answers from now on (no render of its own). */
       setJump: (id: string | undefined) => void;
+      /** `remember=swap`: from now on `rememberStorage` is store `i` of `window.__stores` (wave 80). */
+      setStore: (i: number) => void;
+      /** `dyntexts=1`: a new `texts` object with this label of the region (wave 80). */
+      setNavLabel: (label: string) => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
@@ -282,6 +309,8 @@ declare global {
     __activityCleanups: number;
     /** How many slow (async) canLeave answers have been given. */
     __leaveAnswers: number;
+    /** `remember=swap`: the two stores (plain objects, key to value). */
+    __stores: Array<Record<string, string>>;
     /** Writes seen by the inline `rememberStorage` of `remember=inline`. */
     __storeWrites: number;
   }
@@ -290,6 +319,7 @@ window.__leaveCalls = [];
 window.__leaveLabels = [];
 window.__leaveRendered = '';
 window.__storeWrites = 0;
+window.__stores = [{}, {}];
 window.__leaveAnswers = 0;
 window.__activityCleanups = 0;
 
@@ -319,6 +349,8 @@ function App() {
   }, [leaveLabel]);
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
+  const [storeIndex, setStoreIndex] = useState(0);
+  const [navLabel, setNavLabel] = useState('Navigation');
   // the answers 'held-yes' has not given yet (the test gives them, no timer decides when)
   const held = useRef<Array<() => void>>([]);
   const nonce = useRef(q.get('nav') ? 1 : 0);
@@ -332,6 +364,8 @@ function App() {
     setLeaveLabel,
     setHidden,
     setJump: (id) => (jump.current = id),
+    setStore: setStoreIndex,
+    setNavLabel,
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
@@ -394,6 +428,17 @@ function App() {
             },
           }
         : {})}
+      {...(q.get('remember') === 'swap'
+        ? {
+            rememberStorage: {
+              getItem: (k: string) => window.__stores[storeIndex]![k] ?? null,
+              setItem: (k: string, v: string) => {
+                window.__stores[storeIndex]![k] = v;
+              },
+            },
+          }
+        : {})}
+      {...(q.get('dyntexts') ? { texts: { navigation: navLabel } } : {})}
       {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
       {...(q.get('leave') ? { canLeave } : {})}
@@ -409,7 +454,12 @@ function App() {
           }
         : {})}
       {...(q.get('extra')
-        ? { extraAction: { label: 'Extra', onActivate: () => log('extra') } }
+        ? {
+            extraAction: {
+              label: q.get('extra') === 'empty' ? '' : 'Extra',
+              onActivate: () => log('extra'),
+            },
+          }
         : {})}
       {...(q.get('status') ? { status: q.get('status') as string } : {})}
       {...(q.get('quietremove') ? { texts: { shortcutRemoved: '' } } : {})}

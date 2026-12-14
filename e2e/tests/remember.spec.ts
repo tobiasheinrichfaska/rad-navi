@@ -17,6 +17,25 @@ test.describe('rememberStorage', () => {
     await expect.poll(() => nav.storeWrites).toBe(2);
   });
 
+  test('a rememberStorage handed over at run time takes the later writes', async ({
+    nav,
+    page,
+  }) => {
+    // wave 80: the ref `storageNow` follows the prop (`storageNow.current = rememberStorage`); an empty
+    // block keeps writing into the storage of the first render
+    await nav.goto('remember=swap&start=a/a2');
+    await nav.expectOpen(true);
+    const stored = (i: number) => page.evaluate((n) => window.__stores[n]!['e2e-last'] ?? '', i);
+    await expect.poll(() => stored(0)).toContain('a2');
+    expect(await stored(1)).toBe('');
+    await page.evaluate(() => window.__app.setStore(1));
+    await page.getByRole('button', { name: 'Next page: Avocado' }).click();
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await expect.poll(() => stored(1)).toContain('a3');
+    expect(await stored(0)).toContain('a2'); // the first store did not get the new page
+    expect(await stored(0)).not.toContain('a3');
+  });
+
   test('a startNode on the first page of the level wins over the remembered page', async ({
     nav,
   }) => {

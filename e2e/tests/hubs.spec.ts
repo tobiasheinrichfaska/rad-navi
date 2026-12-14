@@ -266,10 +266,20 @@ test.describe('hub shortcuts', () => {
     await page.mouse.move(top.x, top.y, { steps: 10 });
     await expect(page.locator('g[data-copy="bottom"]')).toBeAttached();
     await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
+    // the label of the idler is not there while the idler is not the target (wave 80)
+    await expect(page.getByText('Remove shortcut', { exact: true })).toHaveCount(0);
     const idler = await nav.gearCentre('idler');
     await page.mouse.move(idler.x, idler.y, { steps: 6 });
     await expect(page.locator('g[data-drop="idler"][data-lit]').first()).toBeAttached();
     await expect(page.locator('g[data-drop="idler"]').filter({ hasText: '×' })).toHaveCount(1);
+    // the label "Remove shortcut" stands under the red × of the idler only (wave 80): once there, not on a hub
+    await expect(page.getByText('Remove shortcut', { exact: true })).toHaveCount(1);
+    await expect(
+      page.locator('g[data-drop="idler"]').getByText('Remove shortcut', { exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.locator('g[data-drop="top"]').getByText('Remove shortcut', { exact: true }),
+    ).toHaveCount(0);
     // drop on an empty corner of the screen
     const w = await nav.geometry();
     await page.mouse.move(w.left + 15, w.top + w.height - 15, { steps: 6 });
@@ -283,6 +293,27 @@ test.describe('hub shortcuts', () => {
       'aria-label',
       'Set shortcut to Avocado (lower hub)',
     );
+  });
+
+  test('the upper hub carried over the lower gear lights the lower gear, not the upper one', async ({
+    nav,
+    page,
+  }) => {
+    // wave 80: the mirror of the test above. `otherHub` is the hub that is not carried: with the
+    // condition of `dragging.hub === 'bottom' ? 'top' : 'bottom'` always true, carrying the upper hub
+    // lit nothing over the lower gear.
+    await nav.goto();
+    const from = await nav.gearCentre('top');
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(bottom.x, bottom.y, { steps: 10 });
+    await expect(page.locator('g[data-copy="top"]')).toBeAttached();
+    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
+    await expect(page.locator('g[data-drop="top"][data-lit]')).toHaveCount(0);
+    await expect(page.locator('g[data-drop="bottom"]').getByText('Remove shortcut')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator('g[data-copy]')).toHaveCount(0);
   });
 
   test('the tap flash of one hub and the marks of a carried gear can light the same hub at once', async ({
@@ -623,6 +654,25 @@ test.describe('hub jump target and extra action', () => {
     await page.mouse.click(bottom.x, bottom.y);
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Apple');
+  });
+
+  test('an upper hub whose extra action has an empty label is named by the empty-shortcut text, not by the page at the contact', async ({
+    nav,
+  }) => {
+    // wave 80: `label || (withJump && extraAction ? empty : assignAria)` in `hubLook`: with a jump target and
+    // an extra action without a label the tap runs the action, so the name must not promise an assignment
+    // ("Set shortcut to Avocado"); the condition as `false` is red
+    await nav.goto('jump=a/a1&extra=empty');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to the current page (upper hub)',
+    );
+    // the control: without the extra action the same hub does assign, and says so
+    await nav.goto('jump=a/a1');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
   });
 
   test('without a jump target the lower hub runs the extra action itself', async ({

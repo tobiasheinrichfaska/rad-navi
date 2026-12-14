@@ -352,6 +352,39 @@ test.describe('keyboard', () => {
     await expect(nav.sheet).toContainText('Page Almond');
   });
 
+  test('Enter and Space on a focused area piece turn the wheel to that area', async ({
+    nav,
+    page,
+  }) => {
+    // wave 80: `choose` of an area piece (`position.glide(snapToPage(toGroup(...)))`); a no-op leaves the wheel
+    await nav.goto();
+    await nav.expectCurrent('Avocado');
+    await nav.piece('Beta').focus();
+    await page.keyboard.press('Enter');
+    await nav.expectCurrent('Details');
+    await nav.piece('Alpha').focus();
+    await page.keyboard.press('Space');
+    await nav.expectCurrent('Avocado');
+  });
+
+  test('a mouse click on a piece draws no focus contour', async ({ nav, page }) => {
+    // wave 80: `matches(':focus-visible')` in `Ring.tsx`; `matches('')` throws, the catch counts every focus
+    // as keyboard focus and draws the contour after a click
+    await nav.goto();
+    const contour = page.locator('.rn-focus-on');
+    await nav.piece('Alpha').focus(); // the control: keyboard focus draws it
+    await expect(contour.first()).toBeAttached();
+    await nav.piece('Alpha').blur();
+    await expect(contour).toHaveCount(0);
+    const box = await nav.piece('Gamma').boundingBox();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await nav.quiet(25);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe(
+      'Gamma',
+    );
+    await expect(contour).toHaveCount(0);
+  });
+
   test('an auto-repeated Enter (repeat: true) on a piece does not act', async ({ nav }) => {
     await nav.goto();
     // the first keydown opens the page and rebuilds the pieces, so a repeat never reaches the same
@@ -605,7 +638,9 @@ test.describe('keyboard', () => {
       'aria-label',
       'Set shortcut to Avocado (upper hub)',
     );
-    await expect(status).toHaveText('Saved'); // not the stale "Shortcut set" for the rest of the 4 s
+    // Not the stale "Shortcut set" for the rest of the 4 s (ANNOUNCE_MS): the limit is below it, so
+    // the old text that goes away by itself after 4 s cannot make this pass (wave 80)
+    await expect(status).toHaveText('Saved', { timeout: 1500 });
   });
 
   test('Ctrl, Alt and Meta with Enter/Space on a piece leave it alone (IME, window menu)', async ({
