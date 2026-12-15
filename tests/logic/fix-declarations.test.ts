@@ -143,6 +143,79 @@ it('clean-dist.mjs removes dist (stale files of renamed sources included) and on
   execFileSync(process.execPath, [join(base, 'scripts', 'clean-dist.mjs')], { encoding: 'utf8' });
 });
 
+// Audit wave 91 (B-1): a dist/ that cannot be removed ended in a raw EACCES stack trace. It must be one
+// clear line and exit code 1. A read-only dist/ is set up by the owner of the test run; as root (where
+// permissions do not stop `rmSync`) the script runs as the user `nobody` (uid 65534) instead. Only where
+// neither works (Windows, no right to switch the user) the test is skipped, and the probe below says so.
+it('clean-dist.mjs: a dist that cannot be removed gives one clear line and exit code 1, not a stack trace', (ctx) => {
+  if (process.platform === 'win32') return ctx.skip();
+  base = mkdtempSync(join(tmpdir(), 'ciq-clean-ro-'));
+  const dist = join(base, 'dist');
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(dist, 'sub'), { recursive: true });
+  copyFileSync(cleanScript, join(base, 'scripts', 'clean-dist.mjs'));
+  writeFileSync(join(dist, 'sub', 'a.d.ts'), 'export {};\n');
+  writeFileSync(join(dist, 'old.js'), 'export {};\n');
+  const asRoot = process.getuid?.() === 0;
+  const who = asRoot ? { uid: 65534, gid: 65534 } : {};
+  const restore = () => {
+    chmodSync(join(dist, 'sub'), 0o755);
+    chmodSync(dist, 0o755);
+  };
+  try {
+    if (asRoot) {
+      // the user `nobody` must be able to reach the script and the node binary
+      chmodSync(base, 0o755);
+      chmodSync(join(base, 'scripts'), 0o755);
+    }
+    chmodSync(join(dist, 'sub'), 0o555);
+    chmodSync(dist, 0o555);
+    // probe: can that user create a file in dist/ anyway? Then the set-up does not work here: skip
+    const probe = spawnSync(
+      process.execPath,
+      ['-e', "require('fs').writeFileSync(process.argv[1] + '/probe', '')", dist],
+      { encoding: 'utf8', ...who },
+    );
+    if (probe.error || probe.status === 0) return ctx.skip();
+    const run = spawnSync(process.execPath, [join(base, 'scripts', 'clean-dist.mjs')], {
+      encoding: 'utf8',
+      ...who,
+    });
+    expect(run.error).toBeUndefined();
+    expect(run.status).toBe(1);
+    expect(run.stdout).not.toContain('dist removed');
+    // one line, no stack trace
+    const lines = run.stderr.trim().split('\n');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^clean-dist: could not remove dist\/ \(permissions\?\): E[A-Z]+$/);
+    expect(existsSync(join(dist, 'old.js'))).toBe(true); // dist/ is still there, nothing was removed
+  } finally {
+    restore();
+  }
+});
+
+it('clean-dist.mjs: a foreign file in dist is removed, and a dist that is a symbolic link is replaced, not followed', (ctx) => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-clean-more-'));
+  mkdirSync(join(base, 'scripts'));
+  copyFileSync(cleanScript, join(base, 'scripts', 'clean-dist.mjs'));
+  mkdirSync(join(base, 'dist'));
+  writeFileSync(join(base, 'dist', 'foreign.txt'), 'not ours');
+  execFileSync(process.execPath, [join(base, 'scripts', 'clean-dist.mjs')], { encoding: 'utf8' });
+  expect(existsSync(join(base, 'dist'))).toBe(false);
+  // dist as a link to a directory elsewhere: the link goes, the directory behind it stays
+  mkdirSync(join(base, 'elsewhere'));
+  writeFileSync(join(base, 'elsewhere', 'keep.txt'), 'x');
+  try {
+    symlinkSync(join(base, 'elsewhere'), join(base, 'dist'), 'junction');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EPERM') return ctx.skip();
+    throw e;
+  }
+  execFileSync(process.execPath, [join(base, 'scripts', 'clean-dist.mjs')], { encoding: 'utf8' });
+  expect(existsSync(join(base, 'dist'))).toBe(false);
+  expect(existsSync(join(base, 'elsewhere', 'keep.txt'))).toBe(true);
+});
+
 it('the build script cleans dist before it compiles', () => {
   const pkg = JSON.parse(
     readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),

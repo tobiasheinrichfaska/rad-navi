@@ -3,6 +3,9 @@
 //                its writes counted in window.__storeWrites; remember=swap, wave 80: two stores in window.__stores,
 //                window.__app.setStore(i) hands the second over at run time; wave 82: window.__app.setRememberKey(key)
 //                changes the `rememberKey` prop at run time, the key starts as 'e2e-last')      shortcuts=1   shortcutsStorageKey set
+//                wave 91: window.__app.setShortcutsKey(key | undefined) changes `shortcutsStorageKey` at run time
+//   openlabel=1   onOpenChange records the label it closed over (window.__openLabels; window.__app.setOpenLabel(label)
+//                gives the app a new onOpenChange function, window.__openRendered is the label of the last commit; wave 91)
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
@@ -315,6 +318,10 @@ declare global {
       setNavLabel: (label: string) => void;
       /** `remember=...`: from now on `rememberKey` is this key (wave 82). */
       setRememberKey: (key: string) => void;
+      /** `shortcuts=1`: from now on `shortcutsStorageKey` is this key (undefined: no key; wave 91). */
+      setShortcutsKey: (key: string | undefined) => void;
+      /** `openlabel=1`: a new label for `onOpenChange`: the app re-renders with a new function that closes over it (wave 91). */
+      setOpenLabel: (label: string) => void;
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
@@ -322,6 +329,10 @@ declare global {
     __leaveLabels: string[];
     /** The `leaveLabel` of the last commit of App (wave 63: a test waits until WheelNav has the new canLeave). */
     __leaveRendered: string;
+    /** `openlabel=1`: the label the asked `onOpenChange` function closed over, per call (wave 91: which render's function was called). */
+    __openLabels: string[];
+    /** The `openLabel` of the last commit of App (wave 91: a test waits until WheelNav has the new onOpenChange). */
+    __openRendered: string;
     /** Unmounts the app (the root is gone, the page stays). */
     __unmount: () => void;
     /** `activity=1`: how often the effects of a probe inside the Activity were cleaned up (hides, StrictMode). */
@@ -337,6 +348,8 @@ declare global {
 window.__leaveCalls = [];
 window.__leaveLabels = [];
 window.__leaveRendered = '';
+window.__openLabels = [];
+window.__openRendered = '';
 window.__storeWrites = 0;
 window.__stores = [{}, {}];
 window.__leaveAnswers = 0;
@@ -366,6 +379,11 @@ function App() {
   useEffect(() => {
     window.__leaveRendered = leaveLabel;
   }, [leaveLabel]);
+  const [openLabel, setOpenLabel] = useState('first');
+  useEffect(() => {
+    window.__openRendered = openLabel;
+  }, [openLabel]);
+  const [shortcutsKey, setShortcutsKey] = useState<string | undefined>('e2e-shortcuts');
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   const [storeIndex, setStoreIndex] = useState(0);
@@ -387,6 +405,8 @@ function App() {
     setStore: setStoreIndex,
     setNavLabel,
     setRememberKey,
+    setShortcutsKey,
+    setOpenLabel,
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
@@ -418,6 +438,7 @@ function App() {
       pageFor={pageFor}
       onOpenChange={(n) => {
         log(`open:${n}`);
+        if (q.get('openlabel')) window.__openLabels.push(openLabel);
         boom('onOpenChange');
         // openret=1: the app callback hands back a Promise (an async function does); WheelNav must not
         // return it from its effect, or React takes it for the cleanup and warns
@@ -463,7 +484,7 @@ function App() {
           }
         : {})}
       {...(q.get('dyntexts') ? { texts: { navigation: navLabel } } : {})}
-      {...(q.get('shortcuts') ? { shortcutsStorageKey: 'e2e-shortcuts' } : {})}
+      {...(q.get('shortcuts') && shortcutsKey ? { shortcutsStorageKey: shortcutsKey } : {})}
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
       {...(q.get('leave') ? { canLeave } : {})}
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}

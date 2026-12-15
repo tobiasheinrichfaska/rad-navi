@@ -476,6 +476,22 @@ test.describe('hub shortcuts', () => {
     await nav.quiet(5);
   });
 
+  // Wave 91 (A-B4, documented as a known limitation, behaviour unchanged): `pageLabel` leaves out the area
+  // when the page has the area's name, so the area piece (lower ring: turns it) and the page piece (upper ring:
+  // opens it) are two tab stops with one accessible name. In a flat tree every page is on both rings.
+  test('a page named like its area shares its accessible name with the area piece (known limitation)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('names=Alpha|Beet|Bear|Beat');
+    await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toHaveCount(2);
+    // the pages of the other areas carry their area ("Beet · Alpha"): those names are unique
+    await expect(page.getByRole('button', { name: 'Beet · Alpha', exact: true })).toHaveCount(1);
+    await nav.goto('tiny=flat');
+    for (const name of ['Apple', 'Apricot', 'Avocado'])
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(2);
+  });
+
   test('the two hubs tell themselves apart for a screen reader', async ({ nav, page }) => {
     await nav.goto();
     await expect(nav.hub('bottom')).toMatchAriaSnapshot(
@@ -753,6 +769,33 @@ test.describe('hub shortcuts', () => {
     await nav.goto('shortcuts=1');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
   });
+
+  // Wave 91 (mutants: `current.current = start.current` replaced by `void 0;` in `useShortcuts.ts`, at the
+  // key that goes away and at the new key with nothing stored): `WheelNav` builds its next value from that
+  // ref, so a stale ref brought the hub of the old key back with the next assignment.
+  for (const next of [undefined, 'e2e-shortcuts-other'] as const) {
+    test(`the storage key ${next === undefined ? 'goes away' : 'changes to one that holds nothing'} at run time: the next assignment does not bring back the hub of the old key`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('shortcuts=1');
+      const top = await nav.gearCentre('top');
+      await page.mouse.click(top.x, top.y); // assigns the page at the contact to the upper hub
+      await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+      await expect(page.locator('g[data-lit]')).toHaveCount(0); // the flash of the assignment is over
+      await page.evaluate((k) => window.__app.setShortcutsKey(k), next);
+      await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
+      await expect(nav.hub('bottom')).toHaveAttribute('aria-label', /^Set shortcut to/);
+      const bottom = await nav.gearCentre('bottom');
+      await page.mouse.click(bottom.x, bottom.y);
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        'Shortcut to Avocado (lower hub)',
+      );
+      // not the old key's shortcut again
+      await expect(nav.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
+    });
+  }
 });
 
 // The hubs' old actions (no shortcut set): the lower hub jumps to `jumpTarget` (or, without one on the

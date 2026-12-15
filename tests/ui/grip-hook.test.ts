@@ -130,6 +130,29 @@ describe('useGrip: safety nets', () => {
     expect(t.idle).toHaveBeenCalledTimes(1);
   });
 
+  // Audit wave 91 (A-B3): `latest.current = { position, onIdle }` left out survived. `usePosition(reducedMotion)`
+  // builds a new `glide` when the setting changes (reduced motion snaps at once), so the end of a hold by
+  // the window must use the position and `onIdle` of the latest render, not those of the first one.
+  it.each(['blur', 'pointercancel'])(
+    'the end of a hold by the window (%s) uses the position and onIdle of the latest render',
+    (type) => {
+      const t = setup();
+      t.grip.onPointerDown(t.event(1));
+      // a later render: another position object (its glide is the one that knows the new setting) and
+      // another onIdle
+      const later = { ...t.position, glide: vi.fn() };
+      const laterIdle = vi.fn();
+      runner.ri = 0;
+      runner.ei = 0;
+      useGrip(layoutOf(smallTree()), later as never, () => t.wheel, false, laterIdle);
+      fakeWindow.dispatchEvent(Object.assign(new Event(type), { pointerId: 1 }));
+      expect(later.glide).toHaveBeenCalledWith(3, 160);
+      expect(t.position.glide).not.toHaveBeenCalled();
+      expect(laterIdle).toHaveBeenCalledTimes(1);
+      expect(t.idle).not.toHaveBeenCalled();
+    },
+  );
+
   it('nothing held: blur does nothing and tells nobody', () => {
     const t = setup();
     fakeWindow.dispatchEvent(new Event('blur'));
