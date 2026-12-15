@@ -68,6 +68,29 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Avocado');
   });
 
+  // wave 92: the dependency list of the wheel listener's effect in `WheelNav.tsx` (`[hasMouse, here.type]`). The
+  // listener sits on the area element, which exists only in the wheel view; without `here.type` the effect does not run
+  // again when a page is closed, and the listener stays on the removed element: the mouse wheel is dead from then on.
+  test('the mouse wheel still turns after a page was opened and closed', async ({ nav, page }) => {
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Apricot');
+    await nav.settled();
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    const after = await nav.geometry();
+    await page.mouse.move(after.midX + 100, after.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await nav.expectCurrent('Apple');
+  });
+
   // wave 82: the guard `transition || hubs.held() || grip.busy()` of `onMouseWheel` in `WheelNav.tsx` (until now only a
   // source regex): a notch while a wheel is held, a hub is carried or a page opens must not turn the wheel. Each of
   // the three alone removed from the guard is red (Avocado turns to Apricot).

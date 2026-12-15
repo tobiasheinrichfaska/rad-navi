@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 91, 454 Tests): 428 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 454 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 92, 457 Tests): 431 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 457 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie
@@ -52,6 +52,12 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Playwright-Upgrade prüfen, ob die Festlegung noch nötig ist, und ob ein E2E-Lauf aus dem Zufall
    grün oder rot war (Re-Run). Zuletzt geprüft 2026-12-11 bei Playwright 1.65.2: beibehalten (schon 1.63
    kannte Ubuntu 26.04 als Ziel und scheiterte dort trotzdem).
+   Auch den Node-Veröffentlichungsplan prüfen (`schedule.json` im Repo `nodejs/Release`; die Seite
+   nodejs.org/en/about/previous-releases nennt nur den Status, kein Datum): Node 22 (LTS) endet nach diesem
+   Plan am 2027-04-30 (Stand 2026-12-15). Dann Node 22 aus der CI-Matrix (`.github/workflows/tests.yml`,
+   `node: [22, 24]`) und aus `engines` (`package.json`, README „Requirements“) nehmen. Nur eine
+   Merkhilfe: `engines` ist bis dahin unverändert, die Änderung braucht Tobias' OK (siehe `CLAUDE.md`,
+   „Development needs Node `>=22.12`“).
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K pass, M skipped)“),

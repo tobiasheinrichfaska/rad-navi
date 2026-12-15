@@ -51,6 +51,8 @@
 //                     (label "Extra", logs `extra`; extra=empty: the label is '', wave 80; extra=long: a long label, wave 81)
 //                     (wave 62: a probe inside the Activity counts its effect cleanups in window.__activityCleanups: when it
 //                     went up after a hide, the passive cleanups of that flush, WheelNav's too, have run)
+//   jumplate=1        with jump=<id>: `jumpTarget` is not given at mount (the first renders have no jump target);
+//                     window.__app.setJumpEnabled(true) hands the function over later (wave 92: the minute tick starts only then)
 //   form=1            the whole app inside a <form> whose submit is logged as `submit` and cancelled (wave 88: a <button> of the
 //                     package without type="button" would submit it)
 //   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
@@ -312,6 +314,8 @@ declare global {
       setHidden: (hidden: boolean) => void;
       /** `jump=<id>`: what `jumpTarget` answers from now on (no render of its own). */
       setJump: (id: string | undefined) => void;
+      /** `jumplate=1`: from now on the app gives `jumpTarget` (true) or no longer (false); renders (wave 92). */
+      setJumpEnabled: (enabled: boolean) => void;
       /** `remember=swap`: from now on `rememberStorage` is store `i` of `window.__stores` (wave 80). */
       setStore: (i: number) => void;
       /** `dyntexts=1`: a new `texts` object with this label of the region (wave 80). */
@@ -386,6 +390,7 @@ function App() {
   const [shortcutsKey, setShortcutsKey] = useState<string | undefined>('e2e-shortcuts');
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
+  const [jumpEnabled, setJumpEnabled] = useState(!q.get('jumplate'));
   const [storeIndex, setStoreIndex] = useState(0);
   const [navLabel, setNavLabel] = useState('Navigation');
   const [rememberKey, setRememberKey] = useState('e2e-last');
@@ -402,6 +407,7 @@ function App() {
     setLeaveLabel,
     setHidden,
     setJump: (id) => (jump.current = id),
+    setJumpEnabled,
     setStore: setStoreIndex,
     setNavLabel,
     setRememberKey,
@@ -490,7 +496,7 @@ function App() {
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
-      {...(q.get('jump')
+      {...(q.get('jump') && jumpEnabled
         ? {
             jumpTarget: () => {
               boom('jumpTarget');
