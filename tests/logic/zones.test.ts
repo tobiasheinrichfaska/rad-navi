@@ -221,6 +221,51 @@ describe('zones: a drag on small radii turns, a hub tap stays a tap', () => {
   });
 });
 
+describe('the hub zone in absolute numbers (not measured against ringRadius itself)', () => {
+  // A gear of pitch radius 100 and module 2: root 100 - 2.2 = 97.8, the drawn ring 62 % of it = 60.636.
+  const module = 2;
+  const big: Gear = { name: 'bottom', x: 200, y: 600, teeth: 100, pitchRadius: 100 };
+
+  it('the ring inside a gear is 62 % of its root radius', () => {
+    expect(rootRadius(big, module)).toBeCloseTo(97.8, 9);
+    expect(ringRadius(big, module)).toBeCloseTo(60.636, 3);
+    expect(ringRadius(big, module) / rootRadius(big, module)).toBeCloseTo(0.62, 3);
+    // a second gear size, so a constant offset instead of a ratio would not pass
+    const small: Gear = { ...big, pitchRadius: 50 };
+    expect(ringRadius(small, module)).toBeCloseTo(0.62 * 47.8, 3);
+  });
+
+  it('a hub taps and grabs up to 60.6 px from its centre, the teeth beyond turn', () => {
+    const g: ZoneGeometry = {
+      train: { module, gears: [big] },
+      cx: 200,
+      contact: 350,
+      topY: 100,
+      bottomY: 600,
+      rBottom: 150,
+      rTop: 150,
+      innerTop: 50,
+      innerBottom: 50,
+    };
+    // the floor (32 px) and the root cap (92.9 px) are not in play here: the ring decides
+    expect(hubRadius(big, module)).toBeCloseTo(60.636, 3);
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ] as const) {
+      expect(zoneAt(g, 200 + dx * 60.4, 600 + dy * 60.4), `${dx},${dy} inside`).toEqual({
+        zone: 'hub',
+        hub: 'bottom',
+      });
+      expect(zoneAt(g, 200 + dx * 60.9, 600 + dy * 60.9).zone, `${dx},${dy} outside`).not.toBe(
+        'hub',
+      );
+    }
+  });
+});
+
 describe('drop targets', () => {
   const g = geometryFor(390, 844);
   const near = (name: string, dx = 0) => {
