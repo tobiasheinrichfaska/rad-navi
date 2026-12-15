@@ -81,8 +81,9 @@ function fakeStorage(): StorageLike & { data: Map<string, string> } {
 }
 
 /** One tab: renders the hook with changing arguments. */
-function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
+function tab(firstStorage: StorageLike, firstInitial?: HubShortcuts) {
   let initial = firstInitial;
+  let storage = firstStorage;
   const inst = fresh();
   const changes: HubShortcuts[] = [];
   let key: string | undefined;
@@ -120,6 +121,11 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
     /** The app passes another `onShortcutsChange` function on a later render. */
     setOnChange(fn: (s: HubShortcuts) => void) {
       onChange = fn;
+      render();
+    },
+    /** The app passes another `storage` object (the 4th argument) on a later render. */
+    setStorage(next: StorageLike) {
+      storage = next;
       render();
     },
     setKey(k: string | undefined) {
@@ -185,6 +191,20 @@ describe('useShortcuts: two tabs share one storage', () => {
     a.setKey('k');
     a.set({ top: 'x' });
     expect(a.shortcuts).toEqual({ top: 'x' });
+  });
+});
+
+describe('useShortcuts: the storage object changes at runtime', () => {
+  it('a change after the app passed another storage is written to the new one only (wave 93)', () => {
+    const first = fakeStorage();
+    const second = fakeStorage();
+    const writes = (s: ReturnType<typeof fakeStorage>) => (s.data.get('k') ? 1 : 0);
+    const a = tab(first);
+    a.setKey('k');
+    a.setStorage(second); // same key, another storage: `set` must follow it
+    a.set({ top: 'x' });
+    expect([writes(first), writes(second)]).toEqual([0, 1]);
+    expect(second.data.get('k')).toContain('"top":"x"');
   });
 });
 

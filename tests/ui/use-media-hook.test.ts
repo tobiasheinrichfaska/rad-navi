@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runner = {
   states: [] as unknown[],
-  effects: [] as Array<{ cleanup?: (() => void) | void }>,
+  effects: [] as Array<{ cleanup?: (() => void) | void; deps?: unknown[] | undefined }>,
   si: 0,
   ei: 0,
 };
@@ -24,10 +24,15 @@ vi.mock('react', () => ({
       },
     ];
   },
-  useEffect: (fn: () => void | (() => void)) => {
+  // Set up once per dependency list (wave 93: the runner compares the dependencies, so a changed `query` runs
+  // the old cleanup and the effect again; before it ignored them and the dependency list was untested);
+  // the tests hide and show by hand
+  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
     const i = runner.ei++;
-    if (runner.effects[i]) return; // set up once; the test hides and shows by hand
-    runner.effects[i] = {};
+    const old = runner.effects[i];
+    if (old && deps && old.deps && deps.every((d, k) => Object.is(d, old.deps![k]))) return;
+    old?.cleanup?.();
+    runner.effects[i] = { deps };
     runner.effects[i]!.cleanup = fn();
   },
 }));
@@ -36,6 +41,7 @@ import { useDark, useMedia, useReducedMotion } from '../../src/ui/colors.ts';
 
 type Listener = (event: { matches: boolean }) => void;
 let matches: boolean;
+let byQuery: Record<string, boolean>;
 let listeners: Set<Listener>;
 let queries: string[];
 
@@ -43,6 +49,7 @@ beforeEach(() => {
   runner.states = [];
   runner.effects = [];
   matches = false;
+  byQuery = {};
   listeners = new Set();
   queries = [];
   vi.stubGlobal('window', {
@@ -50,7 +57,7 @@ beforeEach(() => {
       queries.push(query);
       return {
         get matches() {
-          return matches;
+          return query in byQuery ? byQuery[query]! : matches;
         },
         addEventListener: (_: string, l: Listener) => listeners.add(l),
         removeEventListener: (_: string, l: Listener) => listeners.delete(l),
@@ -108,6 +115,20 @@ describe('useMedia', () => {
     }
     expect(queries).toContain('(prefers-color-scheme: dark)');
     expect(queries).toContain('(prefers-reduced-motion: reduce)');
+  });
+
+  it('a changed query unsubscribes the old list, subscribes the new one and reads its value (wave 93)', () => {
+    // `useMedia` is public: an app may switch the query between renders. With an empty dependency list the
+    // effect would keep listening to the first query and show its value.
+    byQuery = { '(a)': false, '(b)': true };
+    expect(render(() => useMedia('(a)'))).toBe(false);
+    expect(listeners.size).toBe(1);
+    queries.length = 0; // (the state initialiser and the effect both asked for `(a)`)
+    render(() => useMedia('(b)')); // the effect runs for the new query and reads its value
+    expect(queries).toEqual(['(b)']);
+    expect(listeners.size).toBe(1); // the old listener is gone
+    expect(render(() => useMedia('(b)'))).toBe(true);
+    expect(queries).toEqual(['(b)']); // the same query again: no new subscription
   });
 
   it('without matchMedia nothing is subscribed and the value is false', () => {

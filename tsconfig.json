@@ -14,11 +14,10 @@
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["vitest/globals", "node"]
+    "types": ["node"]
   },
   "include": ["src", "tests", "vitest.config.ts", "e2e", "playwright.config.ts"]
 }

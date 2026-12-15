@@ -15,6 +15,20 @@ test.describe('badge', () => {
     await expect(nav.piece('Apple')).toHaveAttribute('aria-label', 'Apple · Alpha');
   });
 
+  test('the pill has a 1.5 px border in the ground colour (wave 93)', async ({ nav, page }) => {
+    // `strokeWidth={1.5}` of the pill in `Ring.tsx`: the border separates the pill from the piece it lies on. Read from the
+    // computed style, not from a measured text, so the check does not depend on the font
+    await nav.goto('badge=1');
+    const pill = page.locator('[data-badge] rect').first();
+    await expect(pill).toHaveCSS('stroke-width', '1.5px');
+    const [fill, stroke] = await pill.evaluate((el) => [
+      getComputedStyle(el).fill,
+      getComputedStyle(el).stroke,
+    ]);
+    expect(stroke).not.toBe('none');
+    expect(stroke).not.toBe(fill); // the border is the other colour of the light/dark pair
+  });
+
   test('a tap on the pill goes through to the piece and opens the page', async ({ nav, page }) => {
     await nav.goto('badge=1');
     const box = await page.locator('[data-badge]').filter({ hasText: '7' }).boundingBox();

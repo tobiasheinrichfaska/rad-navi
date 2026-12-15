@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 92, 457 Tests): 431 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 457 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 93, 462 Tests): 436 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 462 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie
@@ -58,11 +58,14 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `node: [22, 24]`) und aus `engines` (`package.json`, README „Requirements“) nehmen. Nur eine
    Merkhilfe: `engines` ist bis dahin unverändert, die Änderung braucht Tobias' OK (siehe `CLAUDE.md`,
    „Development needs Node `>=22.12`“).
+   Node 26 ist laut demselben Plan seit 2026-10-28 LTS (Ende 2029-04-30, Stand 2026-12-15); es in die CI-Matrix oder `engines`
+   aufzunehmen ist Tobias' Entscheidung (`engines` ist mit `>=22 <25` bewusst festgelegt, siehe README „Requirements“ und den Eintrag „Node.“ in `CLAUDE.md`; Node 25 und höher sind ausgeschlossen):
+   nur als Hinweis melden, nichts ändern.
 6. **Dokumentation:** Stimmen Testzahl und Dateitabelle in `CLAUDE.md` mit dem Stand überein?
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K pass, M skipped)“),
    Abschnitt „Tests“ (`npm test`-Zeile mit logic/ui-Aufteilung, `npm run e2e`-Zeile mit Zahl und Laufzeit),
-   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`) nennt seit Welle 88 keine Testzahl je Datei mehr (sie stand dort und in den Wellenklauseln, also doppelt, und war zweimal falsch): prüfen, dass in der Dateiliste dieser Zeile keine Zahl je Datei wieder aufgetaucht ist; Zahlen je Datei stehen nur in den Wellenklauseln (Stand der jeweiligen Welle) und werden dort mit `npx playwright test --list` geprüft, wenn eine Welle sie nennt, und die „Last updated“-Zeile;
+   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`): die Gesamtzahl der neuesten Wellenklausel (`N in all, M files`) muss stimmen; Zahlen je Datei (`hubs` 44, …) stehen dort nur innerhalb der Wellenklauseln, jede auf den Stand ihrer Welle datiert („as of wave N“), sie sind nicht fortgeschrieben und werden nicht gegen den heutigen Stand geprüft. Zu prüfen ist, dass außerhalb der Wellenklauseln (in der Dateiliste und den Beschreibungen der Zeile) keine Zahl je Datei steht und dass eine neue Wellenklausel keine Zahl je Datei ohne Wellenangabe nennt; nennt eine Welle Zahlen je Datei, prüft man sie bei ihrer Welle mit `npx playwright test --list`. Dazu die „Last updated“-Zeile;
    Quellen: `npm test` (Gesamtzahl, Aufteilung nach `tests/logic/` und `tests/ui/`) und
    `npx playwright test --list` („Total: N tests in M files“). Ebenso README, `manual_tests/` und
    `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`
