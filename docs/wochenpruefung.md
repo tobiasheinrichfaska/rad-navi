@@ -17,6 +17,13 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1255/chrome-linux64/chrome` o. ä.; der Stern `chromium-*` wird in einer Umgebungsvariable nicht expandiert, also die Revision aus `node_modules/playwright-core/browsers.json` (Eintrag `chromium`, Feld `revision`) einsetzen; liegen mehrere Revisionen vor, läuft nur die zur installierten Playwright-Version passende). Nur der volle
    Browser hat die Verlaufs-Wischgeste, die die `touch-action`-Schutzmaßnahmen (`pan-y`) prüfen; die CI
    läuft nur mit der Headless-Shell. Alle vier Läufe getrennt melden (Dev/Production × Shell/voll).
+   **Ohne Inter-Schrift (wie die CI):** CI hat keine Inter-Schrift, ein Rechner mit Inter zeigt mehr bestandene
+   Tests. Ohne Inter läuft man mit einer `FONTCONFIG_FILE`, die `/etc/fonts/fonts.conf` einbindet und per
+   `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
+   `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
+   sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
+   (Stand Welle 91, 454 Tests): 428 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 454 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie

@@ -533,6 +533,11 @@ export function Navigation() {
 - **Path bar separators are read out.** The `›` between the entries of the path bar is plain text, not
   hidden from screen readers, so a screen reader may read it ("Root › Area › Page"). Not changed on
   purpose: a DOM change after `v0.2.0` is the owner's decision.
+- **A page named like its area has the same accessible name as the area piece.** The name of a page piece
+  carries its area ("Beet · Alpha"), except when the page has the name of its area (or is that node): then
+  the area piece (lower ring: turns the ring) and the page piece (upper ring: opens the page) are two tab
+  stops with one name. In a flat tree without areas every page is on both rings under its plain name.
+  Not changed (the label is the owner's decision); give areas and pages distinct names.
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is

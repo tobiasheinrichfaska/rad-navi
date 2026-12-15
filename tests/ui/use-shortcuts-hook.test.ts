@@ -103,6 +103,10 @@ function tab(storage: StorageLike, firstInitial?: HubShortcuts) {
     get shortcuts() {
       return result.shortcuts;
     },
+    /** The ref `WheelNav` reads when it assigns, clears or resolves a shortcut (not the rendered state). */
+    get current() {
+      return result.current.current;
+    },
     /** The app passes another `shortcuts` prop (or none) on a later render. */
     setInitial(i: HubShortcuts | undefined) {
       initial = i;
@@ -192,6 +196,7 @@ describe('useShortcuts: the storage key changes at runtime', () => {
     a.set({ top: 'x' });
     a.setKey('two');
     expect(a.shortcuts).toEqual({});
+    expect(a.current).toEqual({}); // the ref the wheel reads, not only the rendered state
     expect(storage.data.has('two')).toBe(false);
     a.set({ bottom: 'y' });
     expect(storage.data.get('two')).not.toContain('top');
@@ -217,6 +222,7 @@ describe('useShortcuts: the storage key changes at runtime', () => {
     a.set({ top: 'other', bottom: 'y' });
     a.setKey('two');
     expect(a.shortcuts).toEqual({ top: 'start' });
+    expect(a.current).toEqual({ top: 'start' });
   });
 
   it('the first mount with nothing stored keeps the start value and does not call onChange', () => {
@@ -267,6 +273,7 @@ describe('useShortcuts: the stored value is unusable, or gone', () => {
     const before = storage.data.get('one');
     a.setKey(undefined);
     expect(a.shortcuts).toEqual({});
+    expect(a.current).toEqual({}); // the wheel reads this ref: the old key's hub must not come back
     a.set({ bottom: 'y' });
     expect(a.shortcuts).toEqual({ bottom: 'y' });
     expect(storage.data.get('one')).toBe(before);
@@ -281,6 +288,21 @@ describe('useShortcuts: the stored value is unusable, or gone', () => {
     a.set({ top: 'other' });
     a.setKey(undefined);
     expect(a.shortcuts).toEqual({ top: 'start' });
+    expect(a.current).toEqual({ top: 'start' });
+  });
+
+  it('the wheel builds its next value from the ref: after a key change the old hub does not come back', () => {
+    // WheelNav assigns with `{ ...result.current.current, bottom }`: the ref must follow the reset, or the
+    // hub of the old key returns with the next assignment (the repro of audit wave 91, A-B1)
+    for (const next of [undefined, 'two']) {
+      const storage = fakeStorage();
+      const a = tab(storage);
+      a.setKey('one');
+      a.set({ top: 'x' });
+      a.setKey(next);
+      a.set({ ...a.current, bottom: 'y' });
+      expect(a.shortcuts).toEqual({ bottom: 'y' });
+    }
   });
 
   it('no key from the start: no reset on mount', () => {

@@ -111,4 +111,27 @@ test.describe('callbacks and wheel position', () => {
     expect(await nav.log).toEqual(['open:null', 'step', 'step']);
     await nav.expectCurrent('Box'); // not the first area: it stands where the container was opened
   });
+
+  // Wave 91 (mutant: `openChange.current = onOpenChange` removed in WheelNav.tsx): the app passes a new
+  // `onOpenChange` function at a render; the next report must go to that one, not to the first render's.
+  test('an onOpenChange function that changes between renders: the newest one is called', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('openlabel=1&keys=1&start=a/a2');
+    expect(await nav.log).toEqual(['open:a/a2']);
+    expect(await page.evaluate(() => window.__openLabels)).toEqual(['first']);
+    await page.evaluate(() => window.__app.setOpenLabel('second'));
+    // the new function reaches WheelNav in the effects of a commit: wait for that commit
+    await expect.poll(() => page.evaluate(() => window.__openRendered)).toBe('second');
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(await nav.log).toEqual(['open:a/a2', 'step', 'page:a3', 'open:a/a3']);
+    expect(await page.evaluate(() => window.__openLabels)).toEqual(['first', 'second']);
+    await page.evaluate(() => window.__app.setOpenLabel('third'));
+    await expect.poll(() => page.evaluate(() => window.__openRendered)).toBe('third');
+    await page.keyboard.press('ArrowLeft');
+    await expect(nav.sheet).toContainText('Page Apricot');
+    expect(await page.evaluate(() => window.__openLabels)).toEqual(['first', 'second', 'third']);
+  });
 });

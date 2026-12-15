@@ -33,7 +33,8 @@ By submitting code you confirm that you have read and accepted these terms.
   the browser tests `npm run e2e` (Chromium via Playwright). The browser tests use React's
   development build by default; `RAD_NAVI_E2E_NODE_ENV=production npm run e2e` runs them against the
   minified production build (CI runs the default; run the production one too for a change that touches
-  rendering).
+  rendering). CI has no Inter font (the 26 Inter variants of `name-width.spec.ts` are skipped there): a new
+  or changed browser test must pass with and without Inter, see `docs/wochenpruefung.md` item 1.
 
 ## Code of Conduct
 
