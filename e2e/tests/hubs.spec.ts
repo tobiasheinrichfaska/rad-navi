@@ -406,6 +406,9 @@ test.describe('hub shortcuts', () => {
     await page.mouse.down();
     await page.mouse.move(top.x, top.y, { steps: 10 });
     await expect(page.locator('g[data-copy="bottom"]')).toBeAttached();
+    // wave 92 (`copyNode` in `WheelNav.tsx`): the carried copy names the page at the contact. Its width fits the name or cuts
+    // it with an ellipsis (`fitLabel`), which depends on the font: the text always starts with the name's first letters
+    await expect(page.locator('g[data-copy="bottom"]')).toHaveText(/^Av/);
     await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached();
     // the label of the idler is not there while the idler is not the target (wave 80)
     await expect(page.getByText('Remove shortcut', { exact: true })).toHaveCount(0);
@@ -890,6 +893,38 @@ test.describe('hub jump target and extra action', () => {
     await page.clock.install();
     await nav.goto('jump=a/a1');
     await page.clock.resume(); // time flows again (animations, the effects of the first render)
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await page.evaluate(() => window.__app.setJump('a/a4')); // changes the answer, renders nothing
+    await nav.quiet(10);
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Apple',
+    );
+    await page.clock.fastForward(61_000); // the minute tick
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Jump to the suggested page: Almond',
+    );
+  });
+
+  // wave 92: the dependency list of the tick's effect in `WheelNav.tsx` (`[withJump]`). An app that gives `jumpTarget` only
+  // after the mount (first none) needs the effect to run again when `withJump` turns true; with `[]` the interval never
+  // starts and the label never follows a target that changes without another render.
+  test('a jump target given after the mount is read again every minute too', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install();
+    await nav.goto('jump=a/a1&jumplate=1');
+    await page.clock.resume();
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (lower hub)',
+    );
+    await page.evaluate(() => window.__app.setJumpEnabled(true)); // renders: the target is there now
     await expect(nav.hub('bottom')).toHaveAttribute(
       'aria-label',
       'Jump to the suggested page: Apple',

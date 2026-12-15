@@ -271,6 +271,63 @@ test.describe('touch', () => {
     expect(await nav.entryIndex).toBe(index);
   });
 
+  // wave 92: `start.current = null;` in `SwipeArea.onTouchEnd` (`WheelNav.tsx`). A swipe with no page to go to (right swipe
+  // on the first page) must not leave its start behind: a `touchend` without a `touchstart` of its own (a finger that
+  // began outside the swipe area, a lost `touchstart`) would be measured against it and turn the page. The events are
+  // synthetic and sent in one task, so no timer and no frame lies between them (the swipe limit is 800 ms).
+  test('a touchend without its own touchstart is no swipe, even right after a swipe that had no page to go to', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a1');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apple');
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-page-scroll]');
+      if (!el) throw new Error('no page scroll box');
+      const touch = (x: number) =>
+        new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+      const fire = (type: 'touchstart' | 'touchend', x: number) => {
+        const t = touch(x);
+        el.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            touches: type === 'touchstart' ? [t] : [],
+            targetTouches: type === 'touchstart' ? [t] : [],
+            changedTouches: [t],
+          }),
+        );
+      };
+      fire('touchstart', 200);
+      fire('touchend', 300); // 100 px to the right: the page before Apple, there is none
+      fire('touchend', 100); // alone: 100 px to the left of the old start would be the next page
+    });
+    await nav.quiet(19);
+    await expect(nav.sheet).toContainText('Page Apple');
+    // control: the same synthetic events as a swipe with its own touchstart do page (the mutant is not a broken helper)
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-page-scroll]')!;
+      const fire = (type: 'touchstart' | 'touchend', x: number) => {
+        const t = new Touch({ identifier: 2, target: el, clientX: x, clientY: 300 });
+        el.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            touches: type === 'touchstart' ? [t] : [],
+            targetTouches: type === 'touchstart' ? [t] : [],
+            changedTouches: [t],
+          }),
+        );
+      };
+      fire('touchstart', 200);
+      fire('touchend', 100);
+    });
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('a right swipe that starts on the neighbour row (outside the scrollers) is no browser history swipe', async ({
     nav,
     page,
