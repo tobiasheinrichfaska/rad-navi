@@ -111,6 +111,16 @@ describe('fitLabel: the cut', () => {
     expect(fitLabel('abcdeghnop', 17.43, 14)).toEqual({ text: 'a…', size: 8 });
   });
 
+  it('a cut that fills the budget exactly is kept (the budget is exact in floating point at these widths)', () => {
+    // 22.08 px at size 8 are exactly 276 units: the ellipsis 102 and three letters of 58 fit, no more
+    expect(fitLabel('abcdeghnop', 22.08, 14)).toEqual({ text: 'abc…', size: 8 });
+    // 12.8 px are exactly 160 units: one letter (160) fits, a second does not
+    expect(fitLabel('abcdeghnop', 12.8, 14)).toEqual({ text: 'a…', size: 8 });
+    // 26.72 px are exactly 334 units: four letters; 26.71 only three
+    expect(fitLabel('abcdeghnop', 26.72, 14)).toEqual({ text: 'abcd…', size: 8 });
+    expect(fitLabel('abcdeghnop', 26.71, 14)).toEqual({ text: 'abc…', size: 8 });
+  });
+
   it('keeps one letter however little room there is', () => {
     expect(fitLabel('abcdeghnop', 1, 14)).toEqual({ text: 'a…', size: 8 });
     expect(fitLabel('abcdeghnop', 0, 14)).toEqual({ text: 'a…', size: 8 });
