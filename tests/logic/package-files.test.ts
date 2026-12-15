@@ -38,3 +38,14 @@ describe('package.json metadata', () => {
     expect(pkg.version).toBe('0.2.0');
   });
 });
+
+describe('README install references (wave 93)', () => {
+  it('every `#v<version>` install reference names the same tag', () => {
+    // The install line, the npm 12 command and the three yarn commands each carry the tag. At a release they are
+    // changed together (CLAUDE.md, "Release state and README"); one left behind would install another version.
+    const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+    const tags = [...readme.matchAll(/#v(\d+\.\d+\.\d+)\b/g)].map((m) => m[1]);
+    expect(tags.length).toBeGreaterThan(0);
+    expect([...new Set(tags)]).toHaveLength(1);
+  });
+});

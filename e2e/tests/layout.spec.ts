@@ -49,6 +49,36 @@ test.describe('layout', () => {
     await expect.poll(size).toEqual([360, 640 - bar]);
   });
 
+  test('a pure width change moves the gear train with the wheel (wave 93)', async ({
+    nav,
+    page,
+  }) => {
+    // `train` in `WheelNav` depends on `[cx, bottomY, topY]`. On a wide window the wheel sizes follow the height only
+    // (`frictionSizes`), so a change of the width alone leaves bottomY and topY and changes cx = w / 2: without `cx`
+    // in the list the gears (and the hub hit areas) stay on the old centre while the rings and the SVG are centred anew
+    await page.setViewportSize({ width: 600, height: 700 });
+    await nav.goto();
+    const svgWidth = () => nav.wheel.evaluate((svg) => Number(svg.getAttribute('width')));
+    await expect.poll(svgWidth).toBe(600);
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect.poll(svgWidth).toBe(800);
+    for (const which of ['top', 'bottom'] as const) {
+      // the gear's own `data-x` (not the idler: its place also follows the hub distance)
+      await expect
+        .poll(() =>
+          nav.wheel.evaluate(
+            (svg, name) =>
+              Math.abs(
+                Number(svg.querySelector(`g[data-gear="${name}"]`)?.getAttribute('data-x')) -
+                  Number(svg.getAttribute('width')) / 2,
+              ),
+            which,
+          ),
+        )
+        .toBeLessThan(1);
+    }
+  });
+
   test('an open page can scroll its last line clear of the small wheel', async ({ nav, page }) => {
     // wave 81: the sheet has 112 px of room at the bottom (`padding: '12px 12px 112px'` in `WheelNav`); with 12 px the
     // last line of the page stays under the small wheel when the page is scrolled to its end

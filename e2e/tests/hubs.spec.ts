@@ -45,8 +45,9 @@ test.describe('hub shortcuts', () => {
     const lower = await nav.gearCentre('bottom');
     await page.mouse.click(lower.x, lower.y); // assigns the page at the contact
     await expect(nav.hub('bottom')).toContainText('Bear');
-    // the flash of the assigning tap ends before the other hub is tapped
-    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
+    // the flash of the assigning tap ends before the other hub is tapped (wave 93: no assertion that it is lit first, under
+    // CPU load its 500 ms were over before the check: 1 of 120 runs; that the flash lights is tested with a paused clock in
+    // `a second flash 300 ms after the first ...`)
     await expect(page.locator('g[data-lit]')).toHaveCount(0);
     const upper = await nav.gearCentre('top');
     await page.mouse.click(upper.x, upper.y);
@@ -237,7 +238,9 @@ test.describe('hub shortcuts', () => {
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const lower = await nav.gearCentre('bottom');
     await page.mouse.click(lower.x, lower.y);
-    await expect(page.locator('g[data-drop="bottom"][data-lit]').first()).toBeAttached();
+    // wave 93: both layers of the flash (the tint under the copy and the mark above) carry `data-lit`; the clock
+    // is paused, so the 500 ms of the flash cannot run out between the click and the count
+    await expect(page.locator('g[data-drop="bottom"][data-lit]')).toHaveCount(2);
     await page.clock.runFor(300);
     const upper = await nav.gearCentre('top');
     await page.mouse.click(upper.x, upper.y);
@@ -1049,5 +1052,99 @@ test.describe('hub look', () => {
     await expect(nav.hub('bottom').locator('> circle[opacity="0.9"]')).toHaveCount(1);
     await page.mouse.up();
     await expect.poll(() => hubOpacity('bottom')).toBe('1');
+  });
+});
+
+test.describe('hub drawing details (wave 93)', () => {
+  // Presentation attributes read from the computed style (no text measured, so no dependence on the font).
+  const style = (loc: Locator, ...props: string[]) =>
+    loc.evaluate((el, names) => {
+      const cs = getComputedStyle(el);
+      return names.map((n) => cs.getPropertyValue(n));
+    }, props);
+
+  test('the cross where the wheels touch is drawn: 20 px arms, 2 px stroke, half opaque', async ({
+    nav,
+  }) => {
+    // `strokeWidth={2}` of the contact cross in `WheelNav`: without a stroke width a path with only a stroke
+    // would still draw at the default 1 px, so the width itself is pinned; it shows where the page is chosen
+    await nav.goto();
+    const cross = nav.wheel.locator('path[d$="v20"]');
+    await expect(cross).toHaveCount(1);
+    expect(await style(cross, 'stroke-width', 'opacity', 'stroke')).toEqual([
+      '2px',
+      '0.5',
+      expect.not.stringMatching(/^(none|)$/),
+    ]);
+  });
+
+  test('a lit drop target and a waiting one differ in both layers; the carried copy has its shadow and outline', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const from = await nav.gearCentre('bottom');
+    const top = await nav.gearCentre('top');
+    const g = await nav.geometry();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    // first away from both gears: the upper gear waits (dashed outline, faint tint), nothing is lit
+    await page.mouse.move(g.midX + 140, g.contactY + 60, { steps: 8 });
+    await expect(page.locator('g[data-copy="bottom"]')).toBeAttached();
+    const waiting = page.locator('g[data-drop="top"]');
+    await expect(waiting).toHaveCount(2);
+    await expect(page.locator('g[data-lit]')).toHaveCount(0);
+    const wTint = waiting.nth(0).locator('circle');
+    const wMark = waiting.nth(1).locator('circle');
+    expect(await style(wTint, 'fill-opacity')).toEqual(['0.08']);
+    expect(await style(wMark, 'stroke-width', 'opacity', 'stroke-dasharray')).toEqual([
+      '2px',
+      '0.6',
+      '6px, 5px',
+    ]);
+    // then over it: both layers are lit (`data-lit` on each), the tint is stronger, the outline solid and thick
+    await page.mouse.move(top.x, top.y, { steps: 10 });
+    const lit = page.locator('g[data-drop="top"][data-lit]');
+    await expect(lit).toHaveCount(2);
+    expect(await style(lit.nth(0).locator('circle'), 'fill-opacity')).toEqual(['0.28']);
+    expect(
+      await style(lit.nth(1).locator('circle'), 'stroke-width', 'opacity', 'stroke-dasharray'),
+    ).toEqual(['4px', '1', 'none']);
+    // the idler waits, red, with its × and without a lit mark
+    await expect(page.locator('g[data-drop="idler"]')).toHaveCount(2);
+    await expect(page.locator('g[data-drop="idler"][data-lit]')).toHaveCount(0);
+    // the carried copy: a shadow disc (0.22) and a 2 px outline of the gear
+    const copy = page.locator('g[data-copy="bottom"]');
+    expect(await style(copy.locator('> circle').first(), 'opacity')).toEqual(['0.22']);
+    expect(await style(copy.locator('> path'), 'stroke-width')).toEqual(['2px']);
+    // the idler as target: its layers are lit
+    const idler = await nav.gearCentre('idler');
+    await page.mouse.move(idler.x, idler.y, { steps: 8 });
+    await expect(page.locator('g[data-drop="idler"][data-lit]')).toHaveCount(2);
+    await expect(page.locator('g[data-drop="top"][data-lit]')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.locator('g[data-copy]')).toHaveCount(0);
+    await expect(page.locator('g[data-drop]')).toHaveCount(0);
+  });
+
+  test('the gears have a 1.5 px edge, and only the carried one is see-through', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    const gear = (name: string) => nav.wheel.locator(`g[data-gear="${name}"]`);
+    await expect(gear('bottom')).toHaveCount(1);
+    expect(await style(gear('bottom').locator('> path'), 'stroke-width')).toEqual(['1.5px']);
+    expect(await gear('bottom').getAttribute('opacity')).toBe('1');
+    const from = await nav.gearCentre('bottom');
+    const g = await nav.geometry();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(g.midX + 120, g.contactY + 40, { steps: 8 });
+    // `faded={dragging?.hub ?? undefined}`: the gear under the carried copy goes to 0.3, the other stays whole
+    await expect.poll(() => gear('bottom').getAttribute('opacity')).toBe('0.3');
+    expect(await gear('top').getAttribute('opacity')).toBe('1');
+    await page.mouse.up();
+    await expect.poll(() => gear('bottom').getAttribute('opacity')).toBe('1');
   });
 });
