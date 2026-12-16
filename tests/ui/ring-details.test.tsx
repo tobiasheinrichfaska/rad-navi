@@ -184,3 +184,28 @@ describe('a name faded out to 0 takes its badge with it (wave 76)', () => {
     expect(Number(attrs(badgeGroup(out, 'c'), 'g')['opacity'])).toBe(1);
   });
 });
+
+describe('the default see-through of a bare Ring (wave 94)', () => {
+  it('a Ring without seeThrough draws its pieces fully opaque; an explicit value is passed on', () => {
+    // `seeThrough = 1` in `Ring` (public export): `WheelNav` always passes 0.84, so only a bare Ring shows the default
+    const bare = html([piece('a', 0)]);
+    expect(attrs(bare, 'path')['fill-opacity']).toBe('1');
+    const marked = renderToString(
+      createElement(
+        'svg',
+        null,
+        createElement(Ring, {
+          pieces: [piece('a', 0)],
+          cx: 0,
+          cy: 0,
+          inner: INNER,
+          outer: OUTER,
+          baseFont: BASE,
+          seeThrough: 0.84,
+          surfaces: surfaces(false),
+        }),
+      ),
+    );
+    expect(attrs(marked, 'path')['fill-opacity']).toBe('0.84');
+  });
+});

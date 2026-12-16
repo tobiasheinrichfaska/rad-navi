@@ -177,22 +177,46 @@ describe('ownsKeys and KEY_OWNERS', () => {
   it('the selector names the usual users of Esc and the arrows', () => {
     for (const part of ['input', 'textarea', 'select', 'dialog', '[aria-modal="true"]'])
       expect(KEY_OWNERS).toContain(part);
-    for (const role of [
+    // the exact list: every rename, removal or addition of a single role turns this red
+    const parts = KEY_OWNERS.split(', ');
+    expect(parts).toEqual([
+      'input',
+      'textarea',
+      'select',
       'dialog',
-      'alertdialog',
-      'listbox',
-      'menu',
-      'combobox',
-      'slider',
-      'tab',
-      'toolbar',
-      'menuitem',
-      'menuitemcheckbox',
-      'menuitemradio',
-      'switch',
-      'scrollbar',
-    ])
-      expect(KEY_OWNERS).toContain(`[role="${role}"]`);
+      'video',
+      'audio',
+      '[contenteditable]:not([contenteditable="false"])',
+      '[aria-modal="true"]',
+      ...[
+        'dialog',
+        'alertdialog',
+        'listbox',
+        'menu',
+        'menubar',
+        'combobox',
+        'slider',
+        'spinbutton',
+        'textbox',
+        'searchbox',
+        'tab',
+        'tablist',
+        'radiogroup',
+        'tree',
+        'treegrid',
+        'grid',
+        'toolbar',
+        'menuitem',
+        'menuitemcheckbox',
+        'menuitemradio',
+        'switch',
+        'scrollbar',
+      ].map((role) => `[role="${role}"]`),
+      '[role="separator"][tabindex]',
+    ]);
+    expect(
+      parts.filter((part) => part.startsWith('[role="') && !part.includes('separator')),
+    ).toHaveLength(22);
     // only a focusable separator (a splitter) is one; a plain rule is not
     expect(KEY_OWNERS).toContain('[role="separator"][tabindex]');
     expect(KEY_OWNERS).not.toContain('[role="separator"],');

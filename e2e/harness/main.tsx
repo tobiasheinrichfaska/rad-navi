@@ -20,6 +20,7 @@
 //                     a touch on the span walks up to the box only through `parents`, the box being outside the swipe area as well)
 //   wide=1            the pages get a block 1200 px wide with no scroll box of its own around it, so the page's scroll box
 //                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
+//   roles=1           the pages get a focusable role=searchbox and role=spinbutton element (data-testid searchbox, spinbutton; wave 94: `KEY_OWNERS`)
 //   shadow=1          the pages get a custom host with an open shadow root holding an input (aria-label
 //                     "Shadow field"; also a button "Shadow popover button" opening a popover="auto" in the same shadow root), a toast popover="manual" with a button inside (own=1, "Toast button")
 //                     (wave 85: with own set the host itself is an `.own-gesture` box and the shadow root also holds a plain
@@ -253,6 +254,22 @@ function pageFor(page: string) {
       <input aria-label="Notes" />
       {q.get('tall') && <div style={{ height: 2000 }} data-tall-content="" />}
       {q.get('own') === 'more' ? <OwnMore /> : q.get('own') && <OwnThings />}
+      {q.get('roles') && (
+        <div>
+          <div data-testid="searchbox" role="searchbox" tabIndex={0} style={{ height: 36 }}>
+            searchbox
+          </div>
+          <div
+            data-testid="spinbutton"
+            role="spinbutton"
+            tabIndex={0}
+            aria-valuenow={3}
+            style={{ height: 36 }}
+          >
+            spinbutton
+          </div>
+        </div>
+      )}
       {q.get('wide') && (
         <div data-testid="wide" style={{ width: 1200, height: 60 }}>
           content wider than the page (no box of its own around it)
