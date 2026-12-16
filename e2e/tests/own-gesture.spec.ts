@@ -1,4 +1,17 @@
-import { expect, test, touchDrag } from './fixtures.ts';
+import { expect, STAMP_MS, test, touchDrag } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+
+// Wave 96: every swipe here is `quick` (10 ms of touch time per event as the page sees it, see `finger` in
+// `fixtures.ts`). The page swipe refuses a touch over 800 ms, and on a loaded machine the round trips of the
+// events alone can take that long: a swipe that must change the page then stayed on the page (the control case
+// of the two-finger sweep, once under the documented load), and a swipe that must stay its own would have
+// passed for the wrong reason (too slow).
+const swipe = (
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  options: Parameters<typeof touchDrag>[3] = {},
+) => touchDrag(page, from, to, { quick: true, ...options });
 
 // Things that use touch and keys themselves (a box that scrolls sideways, a canvas, the app's
 // `ownGestureSelector`, an open popover): the navigation must leave their swipes and keys alone.
@@ -11,7 +24,7 @@ test.describe('own gesture: swipe', () => {
   }) => {
     await nav.goto('own=1&start=a/a2');
     const box = await page.getByTestId('plain').boundingBox();
-    await touchDrag(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 60, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 60, y: box!.y + 20 });
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -23,8 +36,12 @@ test.describe('own gesture: swipe', () => {
     const box = await page.getByTestId('plain').boundingBox();
     const y = box!.y + 20;
     const cdp = await page.context().newCDPSession(page);
+    // stamped like `swipe` above: 10 ms per event, whatever the machine does
+    let stamp =
+      (await page.evaluate(() => performance.timeOrigin + performance.now())) - 20 * STAMP_MS;
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
       cdp.send('Input.dispatchTouchEvent', {
+        timestamp: (stamp += STAMP_MS) / 1000,
         type,
         touchPoints:
           type === 'touchEnd'
@@ -40,7 +57,7 @@ test.describe('own gesture: swipe', () => {
     await cdp.detach();
     await nav.quiet(30);
     await expect(nav.sheet).toContainText('Page Apricot'); // a one-finger sweep this far shows Avocado
-    await touchDrag(page, { x: box!.x + 280, y }, { x: box!.x + 60, y });
+    await swipe(page, { x: box!.x + 280, y }, { x: box!.x + 60, y });
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -60,11 +77,7 @@ test.describe('own gesture: swipe', () => {
         ).toBe('auto');
       }
       const box = await page.getByTestId(id).boundingBox();
-      await touchDrag(
-        page,
-        { x: box!.x + 250, y: box!.y + 20 },
-        { x: box!.x + 30, y: box!.y + 20 },
-      );
+      await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
       await nav.quiet(25);
       await expect(nav.sheet).toContainText('Page Apricot');
     });
@@ -88,12 +101,12 @@ test.describe('own gesture: swipe', () => {
             .contains(document.querySelector('input[aria-label="Portal field"]')),
       ),
     ).toBe(true); // it really is outside the page's DOM
-    await touchDrag(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 280, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
     // the control: the same swipe on the page's own heading shows the next page
     const h = await page.getByRole('heading', { name: 'Page Apricot' }).boundingBox();
-    await touchDrag(page, { x: h!.x + 280, y: h!.y + 10 }, { x: h!.x + 60, y: h!.y + 10 });
+    await swipe(page, { x: h!.x + 280, y: h!.y + 10 }, { x: h!.x + 60, y: h!.y + 10 });
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -116,7 +129,7 @@ test.describe('own gesture: swipe', () => {
     const y = geometry.box.y + 8;
     expect(span!.y).toBeLessThan(y);
     expect(span!.y + span!.height).toBeGreaterThan(y);
-    await touchDrag(page, { x: geometry.box.x + 260, y }, { x: geometry.box.x + 30, y });
+    await swipe(page, { x: geometry.box.x + 260, y }, { x: geometry.box.x + 30, y });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -127,7 +140,7 @@ test.describe('own gesture: swipe', () => {
     // survives (equivalent). Both removed: the swipe changes the page and this test is red.
     await nav.goto('own=more&start=a/a2');
     const box = await page.getByTestId('video').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -143,7 +156,7 @@ test.describe('own gesture: swipe', () => {
       await box.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX),
     ).toBe('scroll');
     const at = await box.boundingBox();
-    await touchDrag(page, { x: at!.x + 250, y: at!.y + 20 }, { x: at!.x + 30, y: at!.y + 20 });
+    await swipe(page, { x: at!.x + 250, y: at!.y + 20 }, { x: at!.x + 30, y: at!.y + 20 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -163,7 +176,7 @@ test.describe('own gesture: swipe', () => {
         .evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX),
     ).toBe('auto');
     const box = await page.getByTestId('wide').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -178,10 +191,10 @@ test.describe('own gesture: swipe', () => {
     const box = await page.getByTestId('plain').boundingBox();
     const from = { x: box!.x + 280, y: box!.y + 20 };
     const to = { x: box!.x + 60, y: box!.y + 20 };
-    await touchDrag(page, from, to, { restMs: 1000 });
+    await swipe(page, from, to, { restMs: 1000 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
-    await touchDrag(page, from, to);
+    await swipe(page, from, to);
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
@@ -196,11 +209,7 @@ test.describe('own gesture: swipe', () => {
     }) => {
       await nav.goto('own=1&start=a/a2');
       const box = await page.getByTestId(id).boundingBox();
-      await touchDrag(
-        page,
-        { x: box!.x + 250, y: box!.y + 15 },
-        { x: box!.x + 30, y: box!.y + 15 },
-      );
+      await swipe(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
       await nav.quiet(25);
       await expect(nav.sheet).toContainText('Page Apricot');
     });
@@ -212,7 +221,7 @@ test.describe('own gesture: swipe', () => {
   }) => {
     await nav.goto('shadow=1&start=a/a2');
     const box = await page.locator('#sce').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -225,7 +234,7 @@ test.describe('own gesture: swipe', () => {
     // path sees the host (an ancestor outside the shadow root) matching `ownGestureSelector`.
     await nav.goto('shadow=1&own=1&start=a/a2');
     const box = await page.locator('#plain').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -236,7 +245,7 @@ test.describe('own gesture: swipe', () => {
   }) => {
     await nav.goto('shadow=1&start=a/a2');
     const box = await page.locator('canvas#sc').boundingBox(); // Playwright pierces open shadow roots
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
   });
@@ -247,7 +256,7 @@ test.describe('own gesture: swipe', () => {
   }) => {
     await nav.goto('own=1&start=a/a2');
     const box = await page.getByTestId('scroller').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await expect
       .poll(() => page.getByTestId('scroller').evaluate((el) => el.scrollLeft))
       .toBeGreaterThan(50);
@@ -263,7 +272,7 @@ test.describe('own gesture: swipe', () => {
       (el.firstElementChild as HTMLElement).style.width = '100px'; // nothing to scroll any more
     });
     const box = await page.getByTestId('scroller').boundingBox();
-    await touchDrag(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
+    await swipe(page, { x: box!.x + 250, y: box!.y + 20 }, { x: box!.x + 30, y: box!.y + 20 });
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 });

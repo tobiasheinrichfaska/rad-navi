@@ -1,13 +1,15 @@
 // How long the short glides last (wave 75): `position.glide(target, 140)` for a mouse-wheel notch and for an
 // arrow key in `WheelNav.tsx`. The end state is the same whatever the duration, so only the frames in
-// between show a duration of 1400 ms instead of 140 ms. The glide is a function of the animation frames'
-// own timestamps (`(time - begin) / ms`), not of a timer, so the test reads the position on every frame and
-// asks a question that load cannot change: a frame taken 200 ms or more after the first moving frame must
-// already stand on the final place (140 ms glide: yes, whatever the machine does, as the glide began no later
-// than that frame; a glide of 290 ms or more is still on its way at some frame in the window, 1400 ms is about
-// half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red. The sampling goes on until a frame 400 ms after the first moving frame has been seen, so
-// there is always a frame to judge, however few the loaded machine draws.
-import { expect, finger, test, touchDrag, type Nav } from './fixtures.ts';
+// between show a duration of 1400 ms instead of 140 ms. Wave 96: the clock is the test's own (`page.clock`,
+// paused, then stepped by one frame of 16 ms at a time, the React commit awaited after each step), so the
+// glide runs on exactly the frames the test lets it have, whatever the machine does. (Before, the frames
+// were recorded with `performance.now()` inside a real `requestAnimationFrame` callback: that time is later
+// than the frame's own timestamp, which is what the glide counts, so under CPU load a late callback was
+// read as "200 ms after the first moving frame" while the glide was still on its way: 5 of 8 red at one
+// core with three busy loops.) The question is the same as before: a frame 200 ms or more after the first
+// moving frame must already stand on the final place (140 ms glide: yes; a glide of 290 ms or more is still
+// on its way then, 1400 ms is about half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red.
+import { expect, finger, stepFrame, test, touchDrag, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 interface Frame {
@@ -16,40 +18,20 @@ interface Frame {
   y: number;
 }
 
+const FRAME_MS = 16;
+const AVOCADO = 'Avocado';
+
 test.describe('a short glide is over within 200 ms of its first moving frame', () => {
   for (const how of ['a mouse-wheel notch', 'an arrow key'] as const) {
     test(how, async ({ nav, page }) => {
+      await page.clock.install({ time: 0 });
       await nav.goto('keys=1');
+      // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await page.clock.runFor(3000); // the first layout and its transitions are over
       await nav.expectCurrent('Avocado');
-      await nav.settled();
-      // from here on the label of the piece "Avocado" is read on every frame
-      await page.evaluate(() => {
-        const w = window as unknown as { __frames: Frame[]; __first: number; __done: boolean };
-        w.__frames = [];
-        w.__first = -1;
-        w.__done = false;
-        const step = () => {
-          const text = document.querySelector(
-            'svg g[role="button"][aria-label^="Avocado"]:not([data-hub]) text',
-          );
-          if (text) {
-            const f = {
-              t: performance.now(),
-              x: Number(text.getAttribute('x')),
-              y: Number(text.getAttribute('y')),
-            };
-            const first = w.__frames[0];
-            w.__frames.push(f);
-            if (w.__first < 0 && first && (f.x !== first.x || f.y !== first.y)) w.__first = f.t;
-            if (w.__first >= 0 && f.t >= w.__first + 400) {
-              w.__done = true;
-              return;
-            }
-          }
-          requestAnimationFrame(step);
-        };
-        step();
-      });
+      const rest = await stepFrame(page, AVOCADO);
+      expect(await stepFrame(page, AVOCADO)).toEqual(rest); // it stands still
       if (how === 'an arrow key') {
         await page.keyboard.press('ArrowRight');
       } else {
@@ -57,20 +39,20 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
         await page.mouse.move(g.midX + 100, g.contactY - 100);
         await page.mouse.wheel(0, 100); // right half, down: one page back
       }
-      await page.waitForFunction(() => (window as unknown as { __done: boolean }).__done);
-      const { frames, first } = await page.evaluate(() => {
-        const w = window as unknown as { __frames: Frame[]; __first: number };
-        return { frames: w.__frames, first: w.__first };
-      });
+      // the frames of the next 600 ms, one by one: `t` is the clock's own time since the key or the notch
+      const frames: Frame[] = [{ t: 0, ...rest }];
+      for (let t = FRAME_MS; t <= 600; t += FRAME_MS)
+        frames.push({ t, ...(await stepFrame(page, AVOCADO)) });
+      const first = frames.find((f) => Math.hypot(f.x - rest.x, f.y - rest.y) > 0);
+      expect(first, 'the label moved').toBeDefined();
       const last = frames[frames.length - 1] as Frame;
-      const late = frames.filter((f) => f.t >= first + 200);
-      expect(late.length).toBeGreaterThan(0);
+      const late = frames.filter((f) => f.t >= (first as Frame).t + 200);
+      expect(late.length).toBeGreaterThan(10);
       for (const f of late) {
         expect(Math.hypot(f.x - last.x, f.y - last.y)).toBeLessThan(0.5);
       }
       // and it did move (the first frames differ from the end)
-      const start = frames[0] as Frame;
-      expect(Math.hypot(start.x - last.x, start.y - last.y)).toBeGreaterThan(5);
+      expect(Math.hypot(rest.x - last.x, rest.y - last.y)).toBeGreaterThan(5);
     });
   }
 });
