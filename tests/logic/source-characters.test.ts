@@ -86,6 +86,17 @@ function findings(path: string, pattern: RegExp): string[] {
   return found;
 }
 
+/** Line numbers of the code lines (outside comment lines and trailing `//` comments) with a non-ASCII character. */
+function nonAsciiCodeLines(text: string): number[] {
+  return text
+    .split(/\r?\n/)
+    .map((line, index) => ({ line, number: index + 1 }))
+    .filter(({ line }) => !/^\s*(?:\/\*\*|\*|\/\/)/.test(line))
+    .map(({ line, number }) => ({ number, code: line.replace(/\s\/\/\s.*$/, '') }))
+    .filter(({ code }) => /[^\x00-\x7F]/.test(code))
+    .map(({ number }) => number);
+}
+
 // control characters other than tab, line feed and carriage return; format characters (zero-width
 // space and joiners, direction marks and overrides, isolates, word joiner, BOM, soft hyphen);
 // unassigned, private use and line/paragraph separators
@@ -158,14 +169,24 @@ describe('the source holds no invisible characters', () => {
     const path = join(root, 'src/logic/text.ts');
     expect(findings(path, MARKS)).toEqual([]);
     // and none of its code lines (outside comments) holds a non-ASCII character at all
-    const code = readFileSync(path, 'utf8')
-      .split('\n')
-      .map((line, index) => ({ line, number: index + 1 }))
-      .filter(({ line }) => !/^\s*(?:\/\*\*|\*|\/\/)/.test(line))
-      .map(({ line, number }) => ({ number, code: line.replace(/\s\/\/\s.*$/, '') }))
-      .filter(({ code: text }) => /[^\x00-\x7F]/.test(text))
-      .map(({ number }) => `src/logic/text.ts:${number}`);
-    expect(code).toEqual([]);
+    expect(
+      nonAsciiCodeLines(readFileSync(path, 'utf8')).map((n) => `src/logic/text.ts:${n}`),
+    ).toEqual([]);
+  });
+
+  it('the code line check does not depend on the line ending (a checkout with CRLF line endings)', () => {
+    // wave 97: `.` does not match `\r`, so with CRLF the trailing `// comment` of a code line was not cut
+    // off and the test failed on a checkout that git had converted (`core.autocrlf`)
+    const lines = [
+      'const a = 1; // \u00e4',
+      '// \u00e4',
+      ' * \u00e4',
+      'const b = "\u00e4";',
+      'const c = 2; // x',
+    ];
+    expect(nonAsciiCodeLines(lines.join('\n'))).toEqual([4]);
+    expect(nonAsciiCodeLines(lines.join('\r\n'))).toEqual([4]);
+    expect(nonAsciiCodeLines(lines.join('\r\n') + '\r\n')).toEqual([4]);
   });
 
   it('finds what it looks for (a raw BOM, a zero-width space, a right-to-left override)', () => {
