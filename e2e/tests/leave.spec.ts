@@ -92,16 +92,16 @@ test.describe('canLeave', () => {
   }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
-    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }); // left: the next page
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }, { quick: true }); // left: the next page
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
     await nav.quiet(20);
     await expect(nav.sheet).toContainText('Page Apricot');
-    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 }); // right: the previous page
+    await touchDrag(page, { x: 120, y: 300 }, { x: 320, y: 300 }, { quick: true }); // right: the previous page
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3', 'a/a2>a/a1']);
     await nav.quiet(20);
     await expect(nav.sheet).toContainText('Page Apricot');
     await nav.app('setLeave', 'yes');
-    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 });
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }, { quick: true });
     await expect(nav.sheet).toContainText('Page Avocado');
     expect(await nav.leaveCalls).toEqual(['a/a2>a/a3', 'a/a2>a/a1', 'a/a2>a/a3']);
   });

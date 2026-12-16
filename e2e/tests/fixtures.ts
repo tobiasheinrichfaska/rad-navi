@@ -271,20 +271,77 @@ export class Nav {
   }
 }
 
-/** One finger through the DevTools protocol (real touchstart/move/end and pointer events). */
-export async function finger(page: Page) {
+/** Touch time between two events of a `stamped` finger, ms. */
+export const STAMP_MS = 10;
+
+/**
+ * One finger through the DevTools protocol (real touchstart/move/end and pointer events).
+ * `stamped`: every event carries a time stamp of its own, `STAMP_MS` after the one before, so the page sees
+ * (`event.timeStamp`) a touch of `STAMP_MS` per event whatever the machine does. Without it the stamp is the
+ * moment the browser received the event, and on a loaded machine the round trips of one swipe can add up to
+ * more than the 800 ms that the page swipe allows (`swipe` in `ring.ts`). `wait` moves the stamps on by `ms`
+ * of touch time without waiting.
+ */
+export async function finger(page: Page, { stamped = false }: { stamped?: boolean } = {}) {
   const cdp = await page.context().newCDPSession(page);
+  // the touch begins a little in the past, so its stamps never run ahead of the browser's clock
+  let at = stamped
+    ? (await page.evaluate(() => performance.timeOrigin + performance.now())) - 20 * STAMP_MS
+    : 0;
   const send = (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
-    at?: { x: number; y: number },
+    where?: { x: number; y: number },
   ): Promise<unknown> =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: where ? [{ x: where.x, y: where.y }] : [],
+      ...(stamped ? { timestamp: (at += STAMP_MS) / 1000 } : {}),
+    });
   return {
-    down: (at: { x: number; y: number }) => send('touchStart', at),
-    move: (at: { x: number; y: number }) => send('touchMove', at),
+    down: (where: { x: number; y: number }) => send('touchStart', where),
+    move: (where: { x: number; y: number }) => send('touchMove', where),
     up: () => send('touchEnd'),
+    wait: (ms: number) => {
+      at += ms;
+    },
     done: () => cdp.detach(),
   };
+}
+
+/**
+ * With a paused `page.clock`: lets the clock run one frame (`ms`, 16 by default; the frames of the page's
+ * `requestAnimationFrame` are the clock's), waits until React has committed what that frame asked for, and
+ * reads where the label of the piece named `name` (start of its `aria-label`) stands. The clock is the test's
+ * own, so what the page has drawn after N calls is the same on every machine and under any load (a frame
+ * recorded inside a real `requestAnimationFrame` callback with `performance.now()` is later than the frame's
+ * own timestamp, which is what the animations count, and the lateness grows with the load).
+ */
+export async function stepFrame(
+  page: Page,
+  name: string,
+  ms = 16,
+): Promise<{ x: number; y: number }> {
+  await page.clock.runFor(ms);
+  return page.evaluate(
+    (prefix) =>
+      // two hops of a message channel: the render that the frame's `setState` scheduled (a message of the
+      // scheduler, posted before ours) has run when ours arrives; the paused clock gives it no time limit
+      new Promise<{ x: number; y: number }>((resolve) => {
+        const hop = (n: number) => {
+          const c = new MessageChannel();
+          c.port1.onmessage = () => {
+            if (n > 0) return hop(n - 1);
+            const text = document.querySelector(
+              `svg g[role="button"][aria-label^="${prefix}"]:not([data-hub]) text`,
+            );
+            resolve({ x: Number(text?.getAttribute('x')), y: Number(text?.getAttribute('y')) });
+          };
+          c.port2.postMessage(0);
+        };
+        hop(1);
+      }),
+    name,
+  );
 }
 
 /**
@@ -292,6 +349,9 @@ export async function finger(page: Page) {
  * lifts (the wheel is then not thrown, so where it settles does not depend on the speed of the drag,
  * which depends on the load of the machine). `restMs`: the same in milliseconds of real time (a swipe
  * that is too slow, wave 75; it only ever makes the touch longer, so load cannot turn it into a quick one).
+ * `quick` (wave 96): the touch lasts `STAMP_MS` per event as the page sees it (`finger`'s `stamped`), so a page
+ * swipe is never "too slow" on a loaded machine, and a swipe that must NOT count is refused for its own
+ * reason, not for being slow. `restMs` then adds its time to the touch.
  */
 export async function touchDrag(
   page: Page,
@@ -301,9 +361,10 @@ export async function touchDrag(
     steps = 8,
     restFrames = 0,
     restMs = 0,
-  }: { steps?: number; restFrames?: number; restMs?: number } = {},
+    quick = false,
+  }: { steps?: number; restFrames?: number; restMs?: number; quick?: boolean } = {},
 ): Promise<void> {
-  const f = await finger(page);
+  const f = await finger(page, { stamped: quick });
   await f.down(from);
   for (let i = 1; i <= steps; i++) {
     await f.move({
@@ -322,8 +383,11 @@ export async function touchDrag(
       restFrames,
     );
   }
-  if (restMs > 0)
-    await page.evaluate((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)), restMs);
+  if (restMs > 0) {
+    if (quick) f.wait(restMs);
+    else
+      await page.evaluate((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)), restMs);
+  }
   await f.up();
   await f.done();
 }

@@ -49,7 +49,7 @@ test.describe('long page names', () => {
   }) => {
     await nav.goto('noreal=1&keys=1&longname=1&start=a/a1');
     await nav.entryReady();
-    await touchDrag(page, { x: 340, y: 300 }, { x: 60, y: 300 });
+    await touchDrag(page, { x: 340, y: 300 }, { x: 60, y: 300 }, { quick: true });
     await expect(page.locator('[data-placeholder]')).toContainText('Apricot');
     await expect(page.locator('[data-placeholder]')).not.toContainText(LONG);
   });

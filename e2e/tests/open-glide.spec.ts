@@ -5,42 +5,15 @@
 // gliding the few pages to the contact. These tests sample the page's label every animation frame while it opens
 // (harness option `big=1`: 6 areas of 40 pages, 240 in all, so "a few pages" and "a whole turn" are far apart)
 // and check the way it travelled: as long as the distance between the wheel and the page, in one direction.
-import { expect, test, type Nav } from './fixtures.ts';
+// Wave 96: the clock is the test's own (`page.clock`, paused, one frame of 16 ms per step, see `stepFrame`), so
+// the opening always has its frames: before, the frames were sampled in real time and a loaded machine (one
+// core, busy loops) drew none or one in the 260 ms, so the test needed a retry loop on the wall clock, which
+// ran out once in the load run (total 0).
+import { expect, stepFrame, test } from './fixtures.ts';
 
 interface Sample {
-  t: number;
   x: number;
   y: number;
-}
-
-/** Samples the label position of the piece named `name` on every frame until `stop` is called. */
-async function startSampling(nav: Nav, name: string): Promise<() => Promise<Sample[]>> {
-  await nav.page.evaluate((prefix) => {
-    const w = window as unknown as { __glide: Sample[]; __glideOn: boolean };
-    w.__glide = [];
-    w.__glideOn = true;
-    const step = () => {
-      if (!w.__glideOn) return;
-      const text = document.querySelector(
-        `svg g[role="button"][aria-label^="${prefix}"]:not([data-hub]) text`,
-      );
-      if (text) {
-        w.__glide.push({
-          t: performance.now(),
-          x: Number(text.getAttribute('x')),
-          y: Number(text.getAttribute('y')),
-        });
-      }
-      requestAnimationFrame(step);
-    };
-    step();
-  }, name);
-  return () =>
-    nav.page.evaluate(() => {
-      const w = window as unknown as { __glide: Sample[]; __glideOn: boolean };
-      w.__glideOn = false;
-      return w.__glide;
-    });
 }
 
 /** The way the label travelled, in pages: the sum of the steps, the net step and the steps themselves. */
@@ -73,29 +46,29 @@ test.describe('the glide while a page opens takes the short way', () => {
 
   for (const c of cases) {
     test(`${c.title}: ${c.start} to ${c.tap}`, async ({ nav, page }) => {
-      // Wave 75: on a machine with almost no CPU left (one core, busy loops) the browser may draw no frame, or only
-      // one at the start, in the 260 ms of the opening, and there is nothing to measure. A run counts
-      // when the frames show a movement and the last of them is at least 130 ms after the first
-      // moving one (the ease-out has then covered 87 % of the way); otherwise the same steps are
-      // repeated, up to three times. The third run is judged whatever it shows: a wrong glide is never
-      // let through by repeating (a wrong glide is wrong in every run), and nothing is skipped.
-      let samples: Sample[] = [];
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        await nav.goto(`big=1&start=${c.start}`);
-        await nav.expectOpen(true);
-        await page.goBack(); // the wheel view again, standing on the page that was open
-        await nav.expectOpen(false);
-        await nav.expectCurrent(`P${c.start.slice(-3)}`);
-        await nav.settled();
-        const stop = await startSampling(nav, c.tap);
-        await nav.piece(c.tap).focus();
-        await page.keyboard.press('Enter');
-        await nav.expectOpen(true);
-        samples = await stop();
-        const first = samples[0];
-        const moving = first ? samples.find((s) => s.x !== first.x || s.y !== first.y) : undefined;
-        const last = samples[samples.length - 1];
-        if (moving && last && last.t - moving.t >= 130) break;
+      await page.clock.install({ time: 0 });
+      await nav.goto(`big=1&start=${c.start}`);
+      // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await page.clock.runFor(3000);
+      await nav.expectOpen(true);
+      await page.goBack(); // the wheel view again, standing on the page that was open
+      await page.clock.runFor(3000);
+      await nav.expectOpen(false);
+      await nav.expectCurrent(`P${c.start.slice(-3)}`);
+      const label = `svg g[role="button"][aria-label^="${c.tap}"]:not([data-hub]) text`;
+      const read = () =>
+        page.locator(label).evaluate((t) => ({
+          x: Number(t.getAttribute('x')),
+          y: Number(t.getAttribute('y')),
+        }));
+      await nav.piece(c.tap).focus();
+      const samples: Sample[] = [await read()]; // the page's label at rest
+      await page.keyboard.press('Enter');
+      // frame by frame until the page is open (the opening takes 260 ms: 17 frames; 60 are room enough)
+      for (let i = 0; i < 60 && !(await nav.isOpen()); i++) {
+        const at = await stepFrame(page, c.tap);
+        if (Number.isFinite(at.x) && Number.isFinite(at.y)) samples.push(at); // none once the page is open
       }
       expect(samples.length).toBeGreaterThanOrEqual(3);
       const { total, net, steps } = travelled(samples, 240);
