@@ -522,65 +522,36 @@ test.describe('hub shortcuts', () => {
     await expect(nav.hub('top')).toMatchAriaSnapshot('- button "Shortcut to Avocado (upper hub)"');
   });
 
-  // The guard is a window of 500 ms of real time (`FLASH_MS`) that starts at the assigning tap. Each
-  // case below presses the hub a second time at a chosen time after the first press and checks the
-  // outcome: the page stays closed inside the window and opens after it. The real delay can only be
-  // LATER than the target (frame granularity of `untilElapsed`, round trips of the click), never
-  // earlier, and a loaded machine makes it much later; so the bounds are one-sided and use the delay
-  // measured in the page (a capture listener records `performance.now()` at every pointer-up /
-  // key-down; the first press is the start of the window): a press that was aimed at 200 or 350 ms and
-  // really came before 450 ms (clear of the 500 ms window) must be ignored; a press aimed at 600 or
-  // 700 ms that really came at 560 ms or later must open. What this pins: a window much shorter than
-  // 450 ms lets the early presses through (50 and 300 fail), a window much longer than 560 ms
-  // swallows the late ones (650 and 1000 fail), and without the guard the early presses open. It does
-  // not pin the window to exactly 500 (430 and 560 pass: the gap is the jitter budget). An early press
-  // that the machine delayed to 450 ms or more cannot be judged and is repeated on a fresh page (up to
-  // 8 times); a measured delay inside the bounds is never repeated, whatever the outcome.
+  // Wave 94: the guard is a window of 500 ms (`FLASH_MS`, measured with `performance.now()`) that starts at the
+  // assigning tap. The clock is the test's own (`page.clock`, paused): the second press comes exactly `delay` ms
+  // after the first, whatever the machine does (before wave 94 the gap was made of real-time waits and a
+  // measured delay, which a loaded machine stretched past the window: 12 of 12 runs failed under three busy
+  // loops on the one core). The page stays closed inside the window and opens from its end; 499 ms is still
+  // inside, 500 is the first that opens (`<`, not `<=`), so the window is pinned to exactly `FLASH_MS`.
+  // Killed: no guard (the early presses open), a shorter or longer window (350/499 or 500/600 flip), `<` as `<=`
+  // (500 stays closed).
   const CASES = [
     { delay: 200, opens: false },
     { delay: 350, opens: false },
+    { delay: 499, opens: false },
+    { delay: 500, opens: true },
     { delay: 600, opens: true },
     { delay: 700, opens: true },
   ] as const;
-  const IGNORED_BELOW = 450;
-  const OPENS_FROM = 560;
 
-  /** Runs `presses` until its measured delay is usable for the case (ignored cases: under 450 ms). */
-  async function judgedPresses(
-    nav: Nav,
-    opens: boolean,
-    presses: () => Promise<{ real: number; second: number }>,
-  ): Promise<{ real: number; second: number }> {
-    let r = { real: -1, second: 0 };
-    for (let attempt = 0; attempt < 8; attempt++) {
-      await nav.goto();
-      r = await presses();
-      if (opens || r.real < IGNORED_BELOW) break;
-    }
-    if (opens) {
-      expect(r.real, `the delay of the second press (${r.real} ms)`).toBeGreaterThanOrEqual(
-        OPENS_FROM,
-      );
-    } else {
-      expect(r.real, `the delay of the second press (${r.real} ms)`).toBeLessThan(IGNORED_BELOW);
-    }
-    return r;
-  }
-
-  /** Presses the hub twice, the second `delay` ms after the first; returns the real delay and whether the page opened. */
+  /** Presses the lower hub (mouse) or the focused upper hub (Enter) twice, the second `delay` ms of clock time later. */
   async function twoPresses(
     nav: Nav,
     page: Page,
     how: 'mouse' | 'enter',
     delay: number,
-  ): Promise<{ real: number; second: number }> {
-    await page.evaluate(() => {
-      const w = window as unknown as { __presses: number[] };
-      w.__presses = [];
-      const rec = () => w.__presses.push(performance.now());
-      window.addEventListener('pointerup', rec, true);
-      window.addEventListener('keydown', rec, true);
-    });
+  ): Promise<void> {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    const hub = nav.hub(how === 'mouse' ? 'bottom' : 'top');
+    if (how === 'enter') await hub.focus();
     const press = async () => {
       if (how === 'mouse') {
         const g = await nav.gearCentre('bottom');
@@ -589,21 +560,12 @@ test.describe('hub shortcuts', () => {
         await page.keyboard.press('Enter');
       }
     };
-    const hub = nav.hub(how === 'mouse' ? 'bottom' : 'top');
-    if (how === 'enter') await hub.focus();
     await press(); // assigns Avocado: the window starts here
-    const first = await page.evaluate(
-      () => (window as unknown as { __presses: number[] }).__presses[0]!,
-    );
-    await expect(hub).toHaveAttribute('aria-label', /^Shortcut to Avocado/); // only the guard can stop a second press now
-    // the click itself takes a few ms after the wait: aim a little early
-    await nav.untilElapsed(first, delay - 4);
+    await expect(hub).toHaveAttribute('aria-label', /^Shortcut to Avocado/);
+    await page.clock.runFor(delay);
     await press();
-    const second = await page.evaluate(() => {
-      const p = (window as unknown as { __presses: number[] }).__presses;
-      return p[p.length - 1]!;
-    });
-    return { real: second - first, second };
+    // an opening that was not ignored would be done 260 ms (`OPEN_MS`) after the press: a second of clock time is room enough
+    await page.clock.runFor(1000);
   }
 
   for (const reduced of [false, true]) {
@@ -613,16 +575,11 @@ test.describe('hub shortcuts', () => {
         page,
       }) => {
         if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-        const { second } = await judgedPresses(nav, opens, () =>
-          twoPresses(nav, page, 'mouse', delay),
-        );
+        await twoPresses(nav, page, 'mouse', delay);
         if (opens) {
           await nav.expectOpen(true);
           await expect(nav.sheet).toContainText('Page Avocado');
         } else {
-          // an opening that was not ignored would be done 260 ms (`OPEN_MS`) after the tap; "closed" is
-          // only proof once that time (with room) has passed
-          await nav.untilElapsed(second, 700);
           await nav.expectOpen(false);
           await expect(nav.hub('bottom')).toHaveAttribute(
             'aria-label',
@@ -638,16 +595,14 @@ test.describe('hub shortcuts', () => {
       nav,
       page,
     }) => {
-      const { second } = await judgedPresses(nav, opens, () =>
-        twoPresses(nav, page, 'enter', delay),
-      );
+      await twoPresses(nav, page, 'enter', delay);
       if (opens) {
         await nav.expectOpen(true);
       } else {
-        await nav.untilElapsed(second, 700); // an opening would be done after 260 ms (`OPEN_MS`)
         await nav.expectOpen(false);
         // and once the window is over a press opens it, as before
         await page.keyboard.press('Enter');
+        await page.clock.runFor(1000);
         await nav.expectOpen(true);
       }
     });

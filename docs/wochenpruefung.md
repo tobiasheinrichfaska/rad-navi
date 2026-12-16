@@ -22,14 +22,51 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 93, 462 Tests): 436 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 462 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 94, 470 Tests): 444 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 470 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
+   Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
+   und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
+   für die Fenster der Hub-Antipp-Sperre). Stand Welle 94: alle Tests mit `flash` im Titel (12-mal) und die Dateien `hubs`, `keyboard`,
+   `mouse-wheel`, `keys`, `activity`, `navigate-gesture`, `turn-swipe`, `glide-duration`, `open-glide` (3-mal) bestehen so; als lastempfindlich ist kein Test bekannt.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne
    Breaking Change als PR vorschlagen; Major-Sprünge nur melden.
 3. **Geheimnisse und private Daten (öffentliches Repo):** Dateien und gesamte Git-Historie
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
-   wiederholen, nur Fundort (Datei/Commit) nennen.
+   wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
+   ausgeben, nie den Treffer (Stand Welle 94, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
+   ```bash
+   EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+   OK='@users\.noreply\.github\.com$|^(noreply@(anthropic|github)\.com|support@github\.com)$'
+   A=$(mktemp)   # Erlaubtes: die Kontaktadresse aus README.md / LICENSE_COMMERCIAL.md, nur gelesen, nie ausgegeben
+   git grep -IhoE "$EMAIL" -- README.md LICENSE_COMMERCIAL.md | grep -avE "$OK" | sort -u > "$A"
+   echo "Adresse, Baum:     $(git grep -IhoE "$EMAIL" | grep -avE "$OK" | grep -avxFf "$A" | wc -l)"
+   echo "Adresse, Historie: $(git log -p --all | grep -aoE "$EMAIL" | grep -avE "$OK" | grep -avxFf "$A" | wc -l)"
+   rm "$A"
+   WIN='\b[A-Za-z]:\\{1,2}(Users|Documents and Settings|skripte)\\{1,2}'
+   UNIX='(/home/[a-z][a-z0-9_-]*/|/Users/[A-Za-z][A-Za-z0-9._-]*/)'
+   TOK='ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+   for n in WIN UNIX TOK; do p=${!n}
+     echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
+   done
+   ```
+   Erwartet (Stand Welle 94): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
+   README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
+   `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 2 Historienzeilen (der
+   bekannte Pfad des Arbeitsbereichs in den frühen Commits), `UNIX` und `TOK` je 0 und 0. Jede Abweichung
+   (eine zweite Adresse, eine Dateiliste statt 0, ein Token) melden, aber nur mit Fundort ermitteln:
+   `git grep -IlE "$p"` für die Datei, `git log --all --format=%h -G"$p"` für den Commit (nie mit `-p`
+   oder ohne `-l`/`-c`/`wc -l`). Die Muster prüft man an einer Probedatei, deren Beispiele erst beim Lauf zusammengesetzt werden
+   (ein ausgeschriebenes Beispiel in dieser Datei würde die Suche selbst auslösen; in derselben Shell wie der Block oben, wegen `WIN`, `UNIX`, `TOK`):
+   ```bash
+   P=$(mktemp); printf 'C:%sUsers%sx\n/home%sx/\nghp_%s\nAKIA%s\n-----BEGIN %s KEY-----\n' '\' '\' '/' \
+     "$(printf 'a%.0s' {1..24})" "$(printf 'A%.0s' {1..16})" 'RSA PRIVATE' > "$P"
+   for n in WIN UNIX TOK; do p=${!n}; echo "$n: $(grep -acE "$p" "$P")"; done; rm "$P"
+   ```
+   Erwartet: `WIN` 1, `UNIX` 1, `TOK` 3 (ein Treffer je Muster heißt: es erkennt sein Beispiel).
 4. **Code-Sicherheit:** `src/` auf `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML`,
    ungeprüftes `JSON.parse` und Speicherzugriffe ohne try/catch prüfen
    (`src/logic/shortcuts.ts`, `src/ui/useShortcuts.ts`). Kopplungs-Guard `tests/ui/coupling.test.ts`

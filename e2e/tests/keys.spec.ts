@@ -50,6 +50,25 @@ test.describe('keyboardEscape', () => {
     await nav.expectOpen(true);
   });
 
+  for (const role of ['searchbox', 'spinbutton'] as const) {
+    test(`Esc and the arrows are left alone on a focused role=${role} element (wave 94)`, async ({
+      nav,
+      page,
+    }) => {
+      // wave 94: `KEY_OWNERS` (`src/logic/keys.ts`) lists the roles whose widgets use Esc and the arrows; a
+      // misspelt or missing `searchbox` or `spinbutton` went unnoticed. Font-independent: no text measured.
+      await nav.goto('keys=1&roles=1&start=a/a2');
+      const widget = page.getByTestId(role);
+      await widget.focus();
+      await expect(widget).toBeFocused();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('ArrowRight');
+      await nav.quiet(13);
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Apricot');
+    });
+  }
+
   test('Esc asks canLeave and a veto keeps the page', async ({ nav, page }) => {
     await nav.goto('keys=1&leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
