@@ -284,7 +284,12 @@ export const STAMP_MS = 10;
  */
 export async function finger(page: Page, { stamped = false }: { stamped?: boolean } = {}) {
   const cdp = await page.context().newCDPSession(page);
-  // the touch begins a little in the past, so its stamps never run ahead of the browser's clock
+  // The touch begins 20 stamps (200 ms) in the past. Each event adds 10 ms to the stamp, the browser's clock adds
+  // the round trip of that event (a few ms on a fast machine, more on a loaded one), so the stamps stay behind
+  // the clock for as long as the round trips average 10 ms or more; with negligible round trips they would
+  // overtake it after about 19 events (wave 97: 61 events here, round trips of 6 to 33 ms, the stamps stayed 197
+  // to 867 ms behind; whether Chromium accepts a stamp ahead of its clock was not tried). The longest touch of
+  // the suite has 10 events, so none depends on it.
   let at = stamped
     ? (await page.evaluate(() => performance.timeOrigin + performance.now())) - 20 * STAMP_MS
     : 0;

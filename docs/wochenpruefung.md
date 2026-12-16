@@ -22,12 +22,13 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 96, 470 Tests): 444 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 470 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 97, 473 Tests): 447 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 473 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
-   für die Fenster der Hub-Antipp-Sperre; in Welle 96 für `glide-duration` und `open-glide`, Einzelbilder mit `stepFrame` aus `fixtures.ts`).
+   für die Fenster der Hub-Antipp-Sperre; in Welle 96 für die Kurzgleit-Tests von `glide-duration` und für `open-glide`, in Welle 97 auch für die Settle-Tests von `glide-duration`; Einzelbilder mit `stepFrame` aus `fixtures.ts`, Zwischenzeiten mit einem einzigen `page.clock.runFor`, denn jedes gelesene Bild kostet zwei Hin- und Rückwege zur Seite und ein belasteter Rechner zahlt sie langsam).
+   Die Zeitstempel der Seitenereignisse (`event.timeStamp`) folgen unter `page.clock` der Testuhr (alle Ereignisse zwischen zwei Uhrschritten tragen denselben Stempel): eine Fingergeste, deren Geschwindigkeit die Seite aus den Stempeln liest (Flick), bekommt ihre Zeit mit `page.clock.runFor` zwischen den Ereignissen (`drag` in `glide-duration.spec.ts`). Ein Ereignis, das in den ersten 400 ms nach dem Laden ankommen muss, bekommt seinen Stempel über `timestamp` des DevTools-Protokolls (Epochenzeit, `performance.timeOrigin` + Millisekunden; im Test wieder aus der Seite gelesen und geprüft), nicht über `page.clock.pauseAt` (unter Last: „Cannot fast-forward to the past“).
    Seiten-Wischgesten (ein Wisch, der die Seite wechseln muss oder gerade nicht darf) schickt man mit `touchDrag(…, { quick: true })`
    (Zeitstempel 10 ms pro Ereignis): sonst zählt die Seite eine Berührung auf einem belasteten Rechner als langsamer als 800 ms.
    Stand Welle 96: die ganze Suite (alle 31 Dateien, ohne Inter, `--repeat-each=3`, 1410 Läufe) lief vor den Änderungen ohne rote Stelle;
@@ -35,10 +36,15 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    rot unter Last: die beiden Kurzgleit-Tests in `glide-duration.spec.ts` (5 von 8, hier 2 von 8: `performance.now()` im echten
    `requestAnimationFrame` statt Bildzeit), `open-glide.spec.ts` (5 von 60, Wiederholschleife auf der Wanduhr) und, nur einmal beim
    Audit gesehen, der Kontroll-Wisch in `own-gesture.spec.ts` (hier nicht reproduziert, mit je 120 ms Verzögerung pro Ereignis aber rot).
-   **Noch auf der Wanduhr (Rest-Liste, bestehen jede Lastprobe, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
-   „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche), die beiden
-   `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche) und die drei
-   Settle-Tests in `glide-duration.spec.ts` (`judged`, bis zu 5 Versuche, Bilder der echten Uhr, Läufe ohne Aussagekraft werden wiederholt);
+   Stand Welle 97 (Last wie oben, 6 Arbeiter, ein Kern, drei `yes`): die Settle-Tests von `glide-duration.spec.ts` liefen vor der Änderung
+   im Lastlauf des Audits 2-mal in den 30-s-Timeout des Tests (`page.waitForFunction` in `framesAfterUp`; hier nicht als Timeout
+   reproduziert: 552 Läufe über fünf Dateien und 72 Läufe der drei Settle-Tests bestanden, aber mit 24 bis 25,7 s von 30 s Dauer, also
+   dünner Marge); jetzt dauert der längste 9,8 s (100 Läufe), und die geänderten Dateien `glide-duration`, `hubs`, `mouse-wheel` bestehen
+   12-mal (je 1068 Läufe mit und ohne Inter) und `glide-duration` sowie die drei neuen Tests 20-mal (mit und ohne Inter).
+   **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
+   „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
+   `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei
+   Settle-Tests von `glide-duration.spec.ts` standen bis Welle 96 hier („bestehen jede Lastprobe“ stimmte für sie nicht) und stehen seit Welle 97 auf `page.clock`;
    dazu die Wartezeiten mit `nav.untilElapsed` (`hubs`, `keyboard`, `keys`, `mouse-wheel`, `navigate-gesture`, `turn-swipe`, `activity`), die nur
    eine Untergrenze setzen und auf einem belasteten Rechner länger warten, aber nie eine Obergrenze prüfen.
 2. **Abhängigkeiten:** `npm audit` (alle Stufen) und `npm outdated`. Sicherheitsupdates ohne

@@ -118,6 +118,46 @@ test.describe('hub shortcuts', () => {
     expect(size).toBe(12);
   });
 
+  test('on a small screen the lower hub disc keeps the 16 px floor of its radius', async ({
+    nav,
+    page,
+  }) => {
+    // wave 97: the floor of `Math.max(16, rBottom * 0.14)` (`lowerDiscR` in `WheelNav.tsx`). At 390 x 700 the
+    // lower wheel is 147 px and 0.14 of it (20.6 px) wins; the wheel is never smaller than 90 px, so 0.14 of it is
+    // 12.6 px and only a screen like this one (the wheel is 90 px at 320 x 400) shows the floor. The disc is what
+    // the finger sees and the screen reader's focus contour follows (`r + 2`), so it is read from the page's own
+    // drawing and by hit testing: a point 15.5 px from the centre of the gear is on the disc, 16.5 px is not.
+    // (A floor of 15 or 17 is red: the drawn radius and one of the two points change sides.)
+    await page.setViewportSize({ width: 320, height: 400 });
+    await nav.goto();
+    const w = await nav.geometry();
+    const rBottom = await nav.wheel.evaluate((svg) => Number(svg.getAttribute('data-bottom-r')));
+    expect(rBottom * 0.14).toBeLessThan(16); // the floor, not the share, decides here
+    expect(w.bottom.hubR).toBe(16);
+    const drawn = await nav.hub('bottom').evaluate((el) => ({
+      disc: Number(
+        [...el.querySelectorAll('circle')]
+          .find((c) => !c.classList.contains('rn-focus'))!
+          .getAttribute('r'),
+      ),
+      focus: [...el.querySelectorAll('circle.rn-focus')].map((c) => Number(c.getAttribute('r'))),
+    }));
+    expect(drawn.disc).toBe(16);
+    expect(drawn.focus).toEqual([18, 18]);
+    const centre = await nav.gearCentre('bottom');
+    const hubAt = (dy: number) =>
+      page.evaluate(
+        ([x, y]) =>
+          document
+            .elementFromPoint(x as number, y as number)
+            ?.closest('[data-hub]')
+            ?.getAttribute('data-hub') ?? null,
+        [centre.x, centre.y + dy],
+      );
+    expect(await hubAt(15.5)).toBe('bottom');
+    expect(await hubAt(16.5)).not.toBe('bottom');
+  });
+
   test('the labels of the jump target and of the extra action are not fitted to the disc (known limitation, base size and wider than the disc)', async ({
     nav,
   }) => {
@@ -818,6 +858,22 @@ test.describe('hub jump target and extra action', () => {
       'aria-label',
       'Set shortcut to Avocado (upper hub)',
     );
+  });
+
+  test('without a jump target an extra action does not change the upper hub: it still assigns, and says so', async ({
+    nav,
+  }) => {
+    // wave 97: `withJump && extraAction ? empty : assignAria` in `hubLook`: the extra action belongs to the
+    // upper hub only together with a jump target, so here a tap on it assigns the page at the contact and the
+    // name must promise exactly that; `true && extraAction` (the condition without `withJump`) names it
+    // "Set shortcut to the current page (upper hub)" and is red
+    await nav.goto('extra=1');
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
+    // the lower hub of the same page runs the extra action (the control of the test above this one)
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Extra');
   });
 
   test('without a jump target the lower hub runs the extra action itself', async ({

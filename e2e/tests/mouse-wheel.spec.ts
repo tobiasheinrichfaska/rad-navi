@@ -2,6 +2,7 @@ import { expect, test, type Nav } from './fixtures.ts';
 
 declare global {
   interface Window {
+    __wheelStamps: number[];
     __wheelPrevented: boolean[];
   }
 }
@@ -204,6 +205,47 @@ test.describe('mouse wheel', () => {
     // scroll along); the fourth makes 120 px: one page
     expect(taken).toEqual([true, true, true, true]);
     await nav.expectCurrent('Almond');
+  });
+
+  test('the first touchpad delta after the load of 99 px turns no page: the leftover starts at nothing', async ({
+    nav,
+    page,
+  }) => {
+    // wave 97: the start value `rest: 0` of `wheelState` in `WheelNav.tsx`. `restAfter` drops the leftover of a
+    // pause longer than 400 ms, counted from `seen: 0` (the load); only within 400 ms of the load the start value
+    // itself counts, and a start value of 1 makes a first delta of 99 px a page (99 + 1 = 100). On the wall clock
+    // that window is a matter of luck, so the events carry their own time (`timestamp` of the DevTools protocol,
+    // which is the page's `event.timeStamp`): 100 ms and 200 ms after the page's time origin, however long the
+    // test took to get here. The test reads the stamps back from the page and fails if they are not those. The
+    // control: a second delta of 99 px makes 198 px, and that turns exactly one page.
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100); // right half, down: one page back
+    await page.evaluate(() => {
+      window.__wheelStamps = [];
+      window.addEventListener('wheel', (e) => window.__wheelStamps.push(Math.round(e.timeStamp)));
+    });
+    await recordPrevented(nav);
+    const origin = await page.evaluate(() => performance.timeOrigin);
+    const cdp = await page.context().newCDPSession(page);
+    const delta = (at: number) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseWheel',
+        x: g.midX + 100,
+        y: g.contactY - 100,
+        deltaX: 0,
+        deltaY: 99,
+        timestamp: (origin + at) / 1000,
+      });
+    await delta(100);
+    await nav.quiet(30); // a page turned by the first delta would be on its way (the glide is 140 ms)
+    await nav.expectCurrent('Avocado');
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([true]); // taken, though nothing turned
+    await delta(200);
+    await nav.expectCurrent('Apricot');
+    expect(await page.evaluate(() => window.__wheelStamps)).toEqual([100, 200]);
+    await cdp.detach();
   });
 
   test('notches in quick succession add up to the place already on their way', async ({

@@ -9,7 +9,7 @@
 // core with three busy loops.) The question is the same as before: a frame 200 ms or more after the first
 // moving frame must already stand on the final place (140 ms glide: yes; a glide of 290 ms or more is still
 // on its way then, 1400 ms is about half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red.
-import { expect, finger, stepFrame, test, touchDrag, type Nav } from './fixtures.ts';
+import { expect, finger, stepFrame, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 interface Frame {
@@ -62,17 +62,22 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
 // turn zone that moved nothing (it settles a wheel that was running on), and the lift of a drag that rests.
 // A wrong 1600 (a tenth of the speed) survived every test, as the end state is the same.
 //
-// What a test may rely on is only the frames' own timestamps (the glide is a function of them): the anchor is
-// the first frame after the lift (`up`), recorded in the page on every frame, and
-//   - for the touch and the rested drag the glide begins on that very frame, so a frame 160 ms later (plus the
-//     longest gap between two frames seen, three times, and 60 ms for rounding) must stand on the final place;
+// Wave 97: on the paused `page.clock` like the short glides above (before: frames recorded in a real
+// `requestAnimationFrame` loop and judged by their own timestamps, up to five attempts when a run could not
+// tell; under one core with three busy loops two runs of the three tests hit the 30 s timeout of the test
+// inside `waitForFunction`, as the frames that the wait needed came slowly). Now the frames that the verdict
+// needs are read one 16 ms frame at a time (`stepFrame`), the rest of the run is one `runFor` (reading every
+// frame of a 1.8 s run-on costs 115 round trips: too slow on that machine, too), so a run has as many frames
+// as the test lets it have and no wait that depends on the machine. The page's event time stamps (`event.timeStamp`) follow that clock too (all
+// events between two clock steps carry the same stamp; checked in Chromium), so the speed of a flick, which
+// the page reads from them, is made by the test: `drag` lets the clock run `stepMs` before every move.
+//   - for the touch and the rested drag the glide begins on the first frame after the lift, so a frame 160 ms
+//     later (plus one frame) must stand on the final place;
 //   - for the flick the run-on first has to run out: the speed falls by `exp(-0.004 * ms)` from at most `vMax`
 //     to below the stop speed 0.0004 pages/ms, `tStar` = ln(vMax / 0.0004) / 0.004 after the first frame at
 //     the latest (a slower flick runs out sooner), and then the glide begins on the next frame.
-// A run counts only if it can tell: the glide has to cover at least 20 px (else even 1600 ms would be near
-// the end) and no gap between frames above 100 ms (a machine with no CPU left); otherwise the steps are
-// repeated, up to five times, and the last run is judged as it is, so load cannot turn a test red (nothing is
-// skipped). The clock is the frames', never a timer: `touchDrag` options only make a touch longer.
+// A run has to be able to tell (the glide covers at least 20 px, else even 1600 ms would be near the end); with
+// the frames fixed that is a fact of the test and not of the machine, so the test says so and does not repeat.
 interface Sample {
   t: number;
   x: number;
@@ -88,43 +93,48 @@ const PAGES_IN_WHEEL = 12; // the harness' fixed tree: 4 + 4 + 3 pages and the c
 /** Most that a flick can run on before the speed is below the stop speed, in ms (`vMax` = 0.015 rad/ms). */
 const T_STAR = Math.log((0.015 * PAGES_IN_WHEEL) / (2 * Math.PI) / 0.0004) / 0.004;
 
-async function record(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as { __rec: Recording };
-    const rec: Recording = { frames: [], ups: [] };
-    w.__rec = rec;
-    document.addEventListener('touchend', () => rec.ups.push(rec.frames.length), true);
-    const step = () => {
-      const text = document.querySelector(
-        'svg g[role="button"][aria-label^="Avocado"]:not([data-hub]) text',
-      );
-      if (text) {
-        rec.frames.push({
-          t: performance.now(),
-          x: Number(text.getAttribute('x')),
-          y: Number(text.getAttribute('y')),
-        });
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
+interface Run extends Recording {
+  /** The clock's own time since the start of the run, ms (what the frames' `t` is made of). */
+  now: number;
+  /** `n` frames of 16 ms, the label read after each of them. */
+  step: (n: number) => Promise<void>;
+  /** `ms` of clock without reading the label: the frames in between run, the test does not look at them. */
+  skip: (ms: number) => Promise<void>;
+  /** Where the label stands now, without a frame (the clock does not move): what a drag has made of it. */
+  mark: () => Promise<void>;
 }
 
-/** Waits until a frame `ms` after the first frame following the lift number `which` has been recorded. */
-async function framesAfterUp(page: Page, which: number, ms: number): Promise<Recording> {
-  await page.waitForFunction(
-    ([n, after]) => {
-      const rec = (window as unknown as { __rec: Recording }).__rec;
-      const i = rec.ups[n as number];
-      if (i === undefined) return false;
-      const first = rec.frames[i];
-      const last = rec.frames[rec.frames.length - 1];
-      return first !== undefined && last !== undefined && last.t >= first.t + (after as number);
+/** The page on a paused clock at rest on Avocado, and a recording of what the test reads from it. */
+async function paused(nav: Nav, page: Page): Promise<Run> {
+  await page.clock.install({ time: 0 });
+  await nav.goto();
+  // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.clock.runFor(3000); // the first layout and its transitions are over
+  await nav.expectCurrent(AVOCADO);
+  const run: Run = {
+    frames: [],
+    ups: [],
+    now: 0,
+    // Reading the label costs two round trips to the page, which a loaded machine pays slowly: a test that
+    // read every frame of a 1.8 s run-on (115 frames) ran into its 30 s timeout under one core with three
+    // busy loops. So only the frames that the verdict needs are read (a dozen at the end of each run, the
+    // rest is skipped); the clock is the same either way.
+    step: async (n) => {
+      for (let i = 0; i < n; i++) {
+        run.now += FRAME_MS;
+        run.frames.push({ t: run.now, ...(await stepFrame(page, AVOCADO)) });
+      }
     },
-    [which, ms],
-  );
-  return page.evaluate(() => (window as unknown as { __rec: Recording }).__rec);
+    skip: async (ms) => {
+      await page.clock.runFor(ms);
+      run.now += ms;
+    },
+    mark: async () => {
+      run.frames.push({ t: run.now, ...(await stepFrame(page, AVOCADO, 0)) });
+    },
+  };
+  return run;
 }
 
 const dist = (a: Sample, b: Sample) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -138,31 +148,70 @@ function judge(rec: Recording, which: number, beginsAfter: number, before: numbe
   const first = rec.ups[which] as number;
   const anchor = rec.frames[first] as Sample;
   const frames = rec.frames.slice(first);
-  let maxGap = 0;
-  for (let i = 1; i < frames.length; i++)
-    maxGap = Math.max(maxGap, (frames[i] as Sample).t - (frames[i - 1] as Sample).t);
   const last = frames[frames.length - 1] as Sample;
   const from = rec.frames[before] as Sample;
   const covered = dist(from, last);
-  const judgedFrom = anchor.t + beginsAfter + 160 + 3 * maxGap + 60;
+  const judgedFrom = anchor.t + beginsAfter + 160 + FRAME_MS;
   const late = frames.filter((f) => f.t >= judgedFrom);
   const standing = late.every((f) => dist(f, last) < 0.5);
-  return { tells: covered >= 20 && maxGap <= 100 && late.length > 0, standing, covered, maxGap };
+  return { tells: covered >= 20 && late.length > 10, standing, covered, late: late.length };
 }
 
-/** Repeats a run up to five times until it can tell; the verdict of the last one counts. */
-async function judged(run: (attempt: number) => Promise<ReturnType<typeof judge>>) {
-  let result = { ...(await run(0)), attempts: 1 };
-  for (let attempt = 1; attempt < 5 && !result.tells; attempt++)
-    result = { ...(await run(attempt)), attempts: attempt + 1 };
-  return result;
+/**
+ * A straight finger drag on the paused clock: the clock runs `stepMs` before every move (and `restMs` before the
+ * lift), which is the only time the page's events have, so the speed that the page reads is `distance / (steps *
+ * stepMs)` on every machine. (The frames that the clock fires in between are not recorded; `stepFrame` only
+ * runs the clock when it is called.)
+ */
+async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  { steps, stepMs, restMs = 0 }: { steps: number; stepMs: number; restMs?: number },
+): Promise<void> {
+  const f = await finger(page);
+  await f.down(from);
+  for (let i = 1; i <= steps; i++) {
+    await page.clock.runFor(stepMs);
+    await f.move({
+      x: from.x + ((to.x - from.x) * i) / steps,
+      y: from.y + ((to.y - from.y) * i) / steps,
+    });
+  }
+  if (restMs > 0) await page.clock.runFor(restMs);
+  await f.up();
+  await f.done();
 }
 
-/** A quick drag of the upper wheel that is let go while moving (the run-on). */
-async function flick(nav: Nav, page: Page, attempt: number): Promise<void> {
+/** A quick drag of the upper wheel that is let go while moving (the run-on): 200 px in 12 ms. */
+async function flick(nav: Nav, page: Page): Promise<void> {
   const g = await nav.geometry();
-  const y = g.contactY - 100 - attempt * 7;
-  await touchDrag(page, { x: g.midX - 100 - attempt * 5, y }, { x: g.midX + 100, y }, { steps: 6 });
+  const y = g.contactY - 100;
+  await drag(page, { x: g.midX - 100, y }, { x: g.midX + 100, y }, { steps: 6, stepMs: 2 });
+}
+
+/**
+ * Reads what the verdict needs after a lift: the first frame after it (the anchor, `step(1)`), a dozen frames from
+ * `afterMs` after the anchor on and, when `beforeMs` is given, the place that long after the anchor, read without a
+ * frame of its own (the index in `run.frames` is returned).
+ */
+async function readAfterLift(
+  run: Run,
+  afterMs: number,
+  beforeMs?: number,
+): Promise<number | undefined> {
+  run.ups.push(run.frames.length);
+  await run.step(1);
+  const anchor = run.now;
+  let before: number | undefined;
+  if (beforeMs !== undefined) {
+    await run.skip(Math.floor(beforeMs / FRAME_MS) * FRAME_MS);
+    await run.mark();
+    before = run.frames.length - 1;
+  }
+  await run.skip(Math.ceil((afterMs - (run.now - anchor)) / FRAME_MS) * FRAME_MS - FRAME_MS);
+  await run.step(14);
+  return before;
 }
 
 test.describe('the settle glide after a hold lasts 160 ms', () => {
@@ -170,24 +219,16 @@ test.describe('the settle glide after a hold lasts 160 ms', () => {
     nav,
     page,
   }) => {
-    const result = await judged(async (attempt) => {
-      await nav.goto();
-      await nav.settled();
-      expect(await nav.wheel.locator('g[role="button"]:not([data-hub])').count()).toBe(
-        3 + PAGES_IN_WHEEL,
-      ); // areas and pages, so the run-on limit above is the one of this tree
-      await record(page);
-      await flick(nav, page, attempt);
-      const rec = await framesAfterUp(page, 0, T_STAR + 160 + 600);
-      const first = rec.ups[0] as number;
-      const anchor = rec.frames[first] as Sample;
-      // the place at 100 ms before the latest end of the run-on: the speed is then at most a pixel a frame
-      let before = first;
-      for (let i = first; i < rec.frames.length; i++) {
-        if ((rec.frames[i] as Sample).t <= anchor.t + T_STAR - 100) before = i;
-      }
-      return judge(rec, 0, T_STAR, before);
-    });
+    const run = await paused(nav, page);
+    expect(await nav.wheel.locator('g[role="button"]:not([data-hub])').count()).toBe(
+      3 + PAGES_IN_WHEEL,
+    ); // areas and pages, so the run-on limit above is the one of this tree
+    await flick(nav, page);
+    // the place at 100 ms before the latest end of the run-on: the speed is then at most a pixel a frame
+    const begins = T_STAR + 2 * FRAME_MS; // the frame that sees the speed at 0, and the next one, which begins the glide
+    const before = await readAfterLift(run, begins + 160 + FRAME_MS, T_STAR - 100);
+    const result = judge(run, 0, begins, before as number);
+    expect(result.tells, JSON.stringify(result)).toBe(true);
     expect(result.standing, JSON.stringify(result)).toBe(true);
   });
 
@@ -195,44 +236,44 @@ test.describe('the settle glide after a hold lasts 160 ms', () => {
     nav,
     page,
   }) => {
-    const result = await judged(async (attempt) => {
-      await nav.goto();
-      await nav.settled();
-      await record(page);
-      await flick(nav, page, attempt); // the wheel runs on ...
-      const g = await nav.geometry();
-      const f = await finger(page);
-      // ... a touch on the upper wheel stops it where it is: inside the ring of its pieces (`rTop * 0.42`, the
-      // `innerTop` of `WheelNav.tsx`) and outside the hub, so the zone is a turn zone and not a piece or a hub
-      const rTop = await nav.wheel.evaluate((svg) => Number(svg.getAttribute('data-top-r')));
-      expect(rTop * 0.42).toBeGreaterThan(g.top_.hubR + 20);
-      await f.down({ x: g.midX, y: g.top_.y + (g.top_.hubR + rTop * 0.42) / 2 });
-      await nav.quiet(6);
-      await f.up(); // no move: the wheel settles on the nearest page
-      await f.done();
-      const rec = await framesAfterUp(page, 1, 160 + 600);
-      return judge(rec, 1, 0, (rec.ups[1] as number) - 1);
-    });
+    const run = await paused(nav, page);
+    await flick(nav, page); // the wheel runs on ...
+    await run.skip(96);
+    const g = await nav.geometry();
+    const f = await finger(page);
+    // ... a touch on the upper wheel stops it where it is: inside the ring of its pieces (`rTop * 0.42`, the
+    // `innerTop` of `WheelNav.tsx`) and outside the hub, so the zone is a turn zone and not a piece or a hub
+    const rTop = await nav.wheel.evaluate((svg) => Number(svg.getAttribute('data-top-r')));
+    expect(rTop * 0.42).toBeGreaterThan(g.top_.hubR + 20);
+    await f.down({ x: g.midX, y: g.top_.y + (g.top_.hubR + rTop * 0.42) / 2 });
+    await run.skip(96);
+    await run.mark(); // where the touch stopped it
+    await f.up(); // no move: the wheel settles on the nearest page
+    await f.done();
+    const stopped = run.frames.length - 1;
+    await readAfterLift(run, 160 + FRAME_MS);
+    const result = judge(run, 0, 0, stopped);
+    expect(result.tells, JSON.stringify(result)).toBe(true);
     expect(result.standing, JSON.stringify(result)).toBe(true);
   });
 
   test('the lift of a drag that rests on the way settles in 160 ms', async ({ nav, page }) => {
-    const result = await judged(async (attempt) => {
-      await nav.goto();
-      await nav.settled();
-      await record(page);
-      const g = await nav.geometry();
-      const y = g.contactY - 100;
-      // about 0.4 to 0.7 of a page, then the finger rests: nothing is thrown, the wheel settles
-      await touchDrag(
-        page,
-        { x: g.midX, y },
-        { x: g.midX + 55 + attempt * 6, y },
-        { steps: 8, restFrames: 20 },
-      );
-      const rec = await framesAfterUp(page, 0, 160 + 600);
-      return judge(rec, 0, 0, (rec.ups[0] as number) - 1);
-    });
+    const run = await paused(nav, page);
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    // about 0.4 to 0.7 of a page in 8 steps of 16 ms, then the finger rests for 200 ms (more than the 100 ms
+    // window of the speed): nothing is thrown, the wheel settles
+    await drag(
+      page,
+      { x: g.midX, y },
+      { x: g.midX + 55, y },
+      { steps: 8, stepMs: 16, restMs: 200 },
+    );
+    await run.mark();
+    const before = run.frames.length - 1;
+    await readAfterLift(run, 160 + FRAME_MS);
+    const result = judge(run, 0, 0, before);
+    expect(result.tells, JSON.stringify(result)).toBe(true);
     expect(result.standing, JSON.stringify(result)).toBe(true);
   });
 });
