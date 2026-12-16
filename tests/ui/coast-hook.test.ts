@@ -248,6 +248,24 @@ describe('the flick runs on after the release (`onPointerUp` → `coast`)', () =
   });
 });
 
+describe('the first sample of a hold (wave 95)', () => {
+  // mutant (`position.ts`, `onPointerDown`): `samples: [{ t: e.timeStamp, turn: position.now.current }]` as
+  // `samples: []`. The press itself is the first sample of the speed; without it a flick shorter than 100 ms
+  // with one move has only the sample of that move, `throwOff` finds no span and returns 0, and the wheel
+  // settles at once instead of running on.
+  it('a flick of one move under 100 ms runs on from the release (the press is a sample)', () => {
+    const t = setup();
+    t.grip.onPointerDown(t.at(0, 1000));
+    t.grip.onPointerMove(t.at(-1.5 * t.w, 1040));
+    t.grip.onPointerUp(t.at(-1.5 * t.w, 1050));
+    const released = t.position.now.current;
+    expect(released).toBeCloseTo(1.5, 9);
+    tick(1); // a glide's first frame would still stand on the release; a run-on has moved
+    expect(Math.abs(t.position.now.current - released)).toBeGreaterThan(0.001);
+    expect(Math.sign(t.position.now.current - released)).toBe(1);
+  });
+});
+
 describe('a finger that lands on a wheel that is still running on (wave 78)', () => {
   const caught = () => {
     const t = setup();

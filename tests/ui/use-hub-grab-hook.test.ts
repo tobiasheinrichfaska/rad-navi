@@ -131,6 +131,48 @@ describe('useHubGrab', () => {
     expect(drops).toEqual([['bottom', 200, 100]]); // a mouse: the copy is not lifted
   });
 
+  // Wave 95, mutant (`useHubGrab.ts`, `grip()`): `button: e.button` as `button: 0`. The machine only sees
+  // what `grip()` hands it, so a right click (mouse button 2, the barrel button of a pen is 2 as well, the
+  // eraser 5) was a primary press for it: a hub tap or grab that the context menu then interrupts.
+  it('passes the button on: a right click or a middle click does not take the hub', () => {
+    const { hub, taps, event } = setup();
+    for (const button of [1, 2, 3, 4]) {
+      const press = Object.assign(event(10 + button, 40, 30, 0), { button });
+      expect(hub.onPointerDown(press), `button ${button}`).toBe(false);
+      expect(hub.held()).toBe(false);
+    }
+    const pen = Object.assign(event(20, 40, 30, 0), { pointerType: 'pen', button: 5 });
+    expect(hub.onPointerDown(pen)).toBe(false);
+    expect(hub.held()).toBe(false);
+    expect(taps).toEqual([]);
+    // the primary button still takes it
+    expect(hub.onPointerDown(event(30, 40, 30, 0))).toBe(true);
+    expect(hub.held()).toBe(true);
+  });
+
+  // Wave 95, mutant: the `onDrop` of the machine as `options.onDrop(...)` (the options of the first render,
+  // captured once by `useMemo(…, [])`) instead of `opts.current.onDrop(...)`. The app's drop handler is a new
+  // function every render (it closes over the shortcuts), so a drop must reach the newest one.
+  it('a drop goes to the onDrop of the latest render, not to the one of the first', () => {
+    const { drops, event } = setup();
+    const later: Array<[string, number, number]> = [];
+    // a second render with new options (new functions, as an app's render makes them)
+    const options = {
+      zoneOf: () => ({ zone: 'hub' as const, hub: 'bottom' as const }),
+      locked: () => false,
+      onTap: () => undefined,
+      onDrop: (h: string, x: number, y: number) => later.push([h, x, y]),
+    };
+    runner.ri = runner.si = runner.mi = runner.ei = 0;
+    const second = useHubGrab(options as never);
+    second.onPointerDown(event(1, 40, 30, 0));
+    second.onPointerMove(event(1, 140, 30, 10));
+    second.onPointerUp(event(1, 140, 30, 20));
+    expect(later).toEqual([['bottom', 110, 10]]);
+    expect(drops).toEqual([]);
+    expect(second.held()).toBe(false);
+  });
+
   it('takes the capture of the event target, so its own capture is the proof of a live hold', () => {
     const { hub, target, event } = setup();
     expect(hub.onPointerDown(event(1, 40, 30))).toBe(true);
