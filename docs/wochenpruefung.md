@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 101, 485 Tests): 459 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 485 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 102, 486 Tests): 460 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 486 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -54,6 +54,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Stand Welle 101 (Last wie oben): `open-close.spec.ts` (14 Tests, 2 neu: `RingGhost` beim Öffnen und Schließen) besteht 12-mal (168 Läufe) und 20-mal (280 Läufe), die zwei neuen
    Tests allein 12-mal (24) und 20-mal (40), mit und ohne Inter. Sie laufen Bild für Bild auf `page.clock` (`stepFrame`) und lesen die Größe des Geisterpfads (`getBBox`);
    die Vergleichswerte (Kasten des Stücks im Ruhezustand, `data-top-r`) kommen aus der Seite. Im Volllauf dieser Welle bestanden auch die Seiten-Wisch-Tests mit `touchDrag(…, { quick: true })`.
+   Stand Welle 102 (Last wie oben): die 23 Wisch-Tests von `leave`, `own-gesture` und `long-names` mit `touchDrag(…, { quick: true })` plus der neue `touch-stamps.spec.ts` (24 Tests) bestehen 12-mal (288 Läufe) und 20-mal (480 Läufe), mit und ohne Inter. Die Ursache der gelegentlichen
+   Ausfälle war nicht die Last: der erste Zeitstempel des Fingers lag vor dem Zeitursprung der gerade geladenen Seite (`event.timeStamp` 0, React macht daraus `Date.now()`); `stampStart` wartet nun, bis die Seite alt genug ist. Ohne Last (zwei Worker, 240 Läufe des `leave`-Tests allein) fiel der alte Helfer 56-mal aus, der neue nie; ein Lauf unter Last allein findet den Fehler nicht.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei

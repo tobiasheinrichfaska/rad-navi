@@ -1,4 +1,4 @@
-import { expect, STAMP_MS, test, touchDrag } from './fixtures.ts';
+import { expect, STAMP_MS, stampStart, test, touchDrag } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 // Wave 96: every swipe here is `quick` (10 ms of touch time per event as the page sees it, see `finger` in
@@ -37,8 +37,7 @@ test.describe('own gesture: swipe', () => {
     const y = box!.y + 20;
     const cdp = await page.context().newCDPSession(page);
     // stamped like `swipe` above: 10 ms per event, whatever the machine does
-    let stamp =
-      (await page.evaluate(() => performance.timeOrigin + performance.now())) - 20 * STAMP_MS;
+    let stamp = await stampStart(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0) =>
       cdp.send('Input.dispatchTouchEvent', {
         timestamp: (stamp += STAMP_MS) / 1000,

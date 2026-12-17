@@ -273,6 +273,26 @@ export class Nav {
 
 /** Touch time between two events of a `stamped` finger, ms. */
 export const STAMP_MS = 10;
+/** How far before the clock the first stamp of a `stamped` finger lies, ms. */
+export const STAMP_LEAD_MS = 200;
+
+/**
+ * Where the stamps of a touch begin (epoch ms, `performance.timeOrigin` + page time): `lead` ms before the page's
+ * clock, after waiting in the page until the page is `lead` + 50 ms old (see `finger`).
+ */
+export async function stampStart(page: Page, lead = STAMP_LEAD_MS): Promise<number> {
+  return page.evaluate(
+    (back) =>
+      new Promise<number>((resolve) => {
+        const look = () =>
+          performance.now() >= back + 50
+            ? resolve(performance.timeOrigin + performance.now() - back)
+            : requestAnimationFrame(look);
+        look();
+      }),
+    lead,
+  );
+}
 
 /**
  * One finger through the DevTools protocol (real touchstart/move/end and pointer events).
@@ -281,18 +301,25 @@ export const STAMP_MS = 10;
  * moment the browser received the event, and on a loaded machine the round trips of one swipe can add up to
  * more than the 800 ms that the page swipe allows (`swipe` in `ring.ts`). `wait` moves the stamps on by `ms`
  * of touch time without waiting.
+ * `lead` (wave 102): how far before the clock the touch begins. A stamp before the page's time origin reads
+ * as `event.timeStamp` 0 (Blink does not hand out negative ones), and React's synthetic event turns a 0 into
+ * `Date.now()` (`event.timeStamp || Date.now()`), so a touch whose start lies before the origin and whose end
+ * lies after it seemed to last minus 50 years and no swipe counted. A page that has just loaded is that young
+ * (the harness is ready after about 200 ms, the first stamp lay 190 ms back): the finger first waits, in the
+ * page, until the page is `lead` + 50 ms old, so the first stamp is never before the origin.
  */
-export async function finger(page: Page, { stamped = false }: { stamped?: boolean } = {}) {
+export async function finger(
+  page: Page,
+  { stamped = false, lead = STAMP_LEAD_MS }: { stamped?: boolean; lead?: number } = {},
+) {
   const cdp = await page.context().newCDPSession(page);
-  // The touch begins 20 stamps (200 ms) in the past. Each event adds 10 ms to the stamp, the browser's clock adds
+  // The touch begins `lead` ms in the past. Each event adds 10 ms to the stamp, the browser's clock adds
   // the round trip of that event (a few ms on a fast machine, more on a loaded one), so the stamps stay behind
   // the clock for as long as the round trips average 10 ms or more; with negligible round trips they would
   // overtake it after about 19 events (wave 97: 61 events here, round trips of 6 to 33 ms, the stamps stayed 197
   // to 867 ms behind; whether Chromium accepts a stamp ahead of its clock was not tried). The longest touch of
   // the suite has 10 events, so none depends on it.
-  let at = stamped
-    ? (await page.evaluate(() => performance.timeOrigin + performance.now())) - 20 * STAMP_MS
-    : 0;
+  let at = stamped ? await stampStart(page, lead) : 0;
   const send = (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     where?: { x: number; y: number },
