@@ -179,6 +179,18 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - Missing browser APIs: opening a page no longer crashes without `Element.prototype.animate` (the page
   just appears, no fade), and `WheelNav` mounts without `ResizeObserver` (its size is read at mount
   and when the view type changes, not followed on later resizes).
+- Test stubs of `window.matchMedia` (dark mode, reduced motion and the mouse query use it): a stub that
+  returns nothing (a bare `vi.fn()` or `jest.fn()`) or a list without `addEventListener` (the classic
+  Jest stub with only `addListener`, `removeListener` and `dispatchEvent`) no longer throws a
+  `TypeError`; it counts as "does not match" (light, motion on, no mouse) and nothing is subscribed.
+  A stub that returns `matches: true` is honoured at mount, but it never reports a change, because
+  the package does not call `addListener`. A real `matchMedia` behaves as before.
+- Keyboard focus: a ring piece that the keyboard focuses (`:focus-visible`, so Tab, not a click or a
+  tap) while its name lies outside the wheel area, where no focus contour could be seen, turns the
+  wheel until it shows at the contact (a glide of 200 ms, with reduced motion a jump; nothing turns
+  while a page opens or closes, or while a finger or the mouse holds a wheel or a hub). Tab through the pieces therefore also moves the page at the contact,
+  which is the page a hub assigns. `RingPiece` has an optional `reveal` callback for a `Ring` used
+  on its own.
 - The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
   set back or jumps no longer makes an old key look recent.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters

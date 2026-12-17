@@ -13,7 +13,7 @@ vi.mock('react', async (importOriginal) => ({
   useEffect: () => undefined,
 }));
 
-import { Ring, type RingPiece } from '../../src/ui/Ring.tsx';
+import { Ring, outOfSight, type RingPiece } from '../../src/ui/Ring.tsx';
 import { fieldWedge } from '../../src/logic/wheel.ts';
 import { surfaces } from '../../src/ui/colors.ts';
 
@@ -37,7 +37,7 @@ function walk(node: unknown, out: ReactElement<Props>[] = []): ReactElement<Prop
   return out;
 }
 
-function piece(chosen: () => void): Props {
+function piece(chosen: () => void, reveal?: (outOfSight: boolean) => void): Props {
   const pieces: RingPiece[] = [
     {
       id: 'p',
@@ -45,6 +45,7 @@ function piece(chosen: () => void): Props {
       wedge: fieldWedge(0, 0, 2),
       color: '#123456',
       choose: chosen,
+      reveal,
     },
   ];
   const tree = Ring({
@@ -209,5 +210,128 @@ describe('Ring pieces: the contour follows the focus from one piece to the next'
     a.onBlur!();
     b.onFocus!(keyboard);
     expect(settle(undefined)).toBe('B');
+  });
+});
+
+// Wave 98: a keyboard-focused piece that lies outside the wheel area asks the app to turn the wheel (`reveal`).
+describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
+  const rect = (left: number, top: number, right: number, bottom: number) => ({
+    left,
+    top,
+    right,
+    bottom,
+  });
+  /** A fake focused piece: `matches` for :focus-visible, a name rectangle, the svg's rectangle, the window. */
+  const target = (
+    visible: boolean,
+    name: ReturnType<typeof rect>,
+    area = rect(0, 0, 390, 700),
+    win = { clientWidth: 390, clientHeight: 700 },
+  ) => ({
+    matches: () => visible,
+    ownerSVGElement: { getBoundingClientRect: () => area },
+    ownerDocument: { documentElement: win },
+    getBoundingClientRect: () => name,
+    querySelector: (selector: string) =>
+      selector === 'text' ? { getBoundingClientRect: () => name } : null,
+  });
+
+  it('keyboard focus on a name inside the area: reveal(false)', () => {
+    const asked: boolean[] = [];
+    piece(
+      () => undefined,
+      (o) => asked.push(o),
+    ).onFocus!({ currentTarget: target(true, rect(100, 100, 140, 120)) });
+    expect(asked).toEqual([false]);
+  });
+
+  it('keyboard focus on a name outside the area: reveal(true), on every side', () => {
+    for (const name of [
+      rect(100, -200, 140, -180), // above
+      rect(100, 720, 140, 740), // below
+      rect(-80, 100, -40, 120), // left
+      rect(420, 100, 460, 120), // right
+    ]) {
+      const asked: boolean[] = [];
+      piece(
+        () => undefined,
+        (o) => asked.push(o),
+      ).onFocus!({ currentTarget: target(true, name) });
+      expect(asked, JSON.stringify(name)).toEqual([true]);
+    }
+  });
+
+  it('the area is cut by the window: a name below the window but inside a taller svg is out of sight', () => {
+    const asked: boolean[] = [];
+    piece(
+      () => undefined,
+      (o) => asked.push(o),
+    ).onFocus!({
+      currentTarget: target(true, rect(100, 650, 140, 670), rect(0, -100, 390, 800), {
+        clientWidth: 390,
+        clientHeight: 600,
+      }),
+    });
+    expect(asked).toEqual([true]);
+  });
+
+  it('the window cuts the area on every side: a name inside a larger svg but outside the window is out of sight', () => {
+    const big = rect(-100, -100, 800, 900);
+    for (const name of [
+      rect(-60, 300, -20, 320), // left of the window
+      rect(300, -60, 340, -20), // above it
+      rect(450, 300, 490, 320), // right of it
+    ]) {
+      const asked: boolean[] = [];
+      piece(
+        () => undefined,
+        (o) => asked.push(o),
+      ).onFocus!({ currentTarget: target(true, name, big) });
+      expect(asked, JSON.stringify(name)).toEqual([true]);
+    }
+  });
+
+  it('the name decides, not the box of the whole piece', () => {
+    const asked: boolean[] = [];
+    const t = target(true, rect(100, 100, 140, 120)); // the name is in sight ...
+    t.getBoundingClientRect = () => rect(-300, -300, 100, 100); // ... the box of the wedge is mostly not
+    piece(
+      () => undefined,
+      (o) => asked.push(o),
+    ).onFocus!({ currentTarget: t });
+    expect(asked).toEqual([false]);
+  });
+
+  it('a focus that is not :focus-visible (a mouse press) turns nothing', () => {
+    const asked: boolean[] = [];
+    piece(
+      () => undefined,
+      (o) => asked.push(o),
+    ).onFocus!({ currentTarget: target(false, rect(100, -200, 140, -180)) });
+    expect(asked).toEqual([]);
+  });
+
+  it('a browser without :focus-visible: every focus counts as keyboard focus and is judged by its place', () => {
+    const asked: boolean[] = [];
+    const t = target(true, rect(100, -200, 140, -180));
+    t.matches = () => {
+      throw new SyntaxError('not a valid selector');
+    };
+    piece(
+      () => undefined,
+      (o) => asked.push(o),
+    ).onFocus!({ currentTarget: t });
+    expect(asked).toEqual([true]);
+  });
+
+  it('without layout (no svg, no rectangles) nothing is out of sight', () => {
+    expect(outOfSight({} as Element)).toBe(false);
+    expect(outOfSight({ ownerSVGElement: {} } as unknown as Element)).toBe(false);
+  });
+
+  it('a piece without `reveal` (the Ring used on its own) is focused as before', () => {
+    focusSets.length = 0;
+    piece(() => undefined).onFocus!({ currentTarget: target(true, rect(100, -200, 140, -180)) });
+    expect(focusSets).toEqual(['p']);
   });
 });

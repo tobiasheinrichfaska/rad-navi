@@ -1,0 +1,221 @@
+// Wave 98: a piece that the keyboard focuses must be seen (WCAG 2.4.7). The upper wheel is mostly outside the
+// wheel area, so Tab used to land on pieces whose name and contour lay outside the viewport (at 390 x 700: the
+// page pieces of the far side of the upper ring and some areas of the lower one; 5 of the 17 Tab stops of the
+// harness). Now the keyboard focus turns the wheel until the piece shows at the contact. The clock is the
+// test's own (`page.clock`, paused): the glide of 200 ms runs on exactly the time that the test gives it.
+import { expect, finger, test, type Nav } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+
+const VIEWPORT = { width: 390, height: 700 };
+
+/** The two hops of a message channel: the render that a frame's `setState` scheduled has run when they are over. */
+async function commit(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const hop = (n: number) => {
+          const c = new MessageChannel();
+          c.port1.onmessage = () => (n > 0 ? hop(n - 1) : resolve());
+          c.port2.postMessage(0);
+        };
+        hop(1);
+      }),
+  );
+}
+
+interface Stop {
+  label: string | null;
+  hub: boolean;
+  /** Middle of the focused piece's name, client coordinates. */
+  x: number;
+  y: number;
+  /** The two contour paths: how many, and whether the box of each one touches the viewport. */
+  contours: number;
+  contourInSight: boolean;
+}
+
+/** What the focused element is now, and where. */
+function focused(page: Page): Promise<Stop> {
+  return page.evaluate((view) => {
+    const el = document.activeElement as SVGGElement | null;
+    const label = el?.getAttribute('aria-label') ?? null;
+    const hub = !!el?.hasAttribute('data-hub');
+    const r = (el?.querySelector('text') ?? el)?.getBoundingClientRect();
+    const paths = [...document.querySelectorAll('path.rn-focus-on')];
+    const inSight = (b: DOMRect) =>
+      b.right > 0 && b.bottom > 0 && b.left < view.width && b.top < view.height;
+    return {
+      label,
+      hub,
+      x: r ? (r.left + r.right) / 2 : NaN,
+      y: r ? (r.top + r.bottom) / 2 : NaN,
+      contours: paths.length,
+      contourInSight: paths.length > 0 && paths.every((p) => inSight(p.getBoundingClientRect())),
+    };
+  }, VIEWPORT);
+}
+
+const inView = (s: Stop) => s.x >= 0 && s.x <= VIEWPORT.width && s.y >= 0 && s.y <= VIEWPORT.height;
+
+async function paused(nav: Nav, page: Page): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await nav.goto('keys=1');
+  // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.clock.runFor(3000); // the first layout and its transitions are over
+  await nav.expectCurrent('Avocado');
+}
+
+test.describe('the keyboard focus turns the wheel to a piece that is out of sight', () => {
+  test('Tab through all stops: every piece is in the viewport with its contour once the glide is over', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    let hiddenOnArrival = 0;
+    const seen = new Set<string>();
+    for (let n = 0; n < 17; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const arrival = await focused(page);
+      if (arrival.hub || arrival.label === null) continue;
+      seen.add(arrival.label);
+      if (!inView(arrival)) hiddenOnArrival++; // the wheel has not moved yet: the clock is paused
+      await page.clock.runFor(400); // the glide of 200 ms is over, with room
+      await commit(page);
+      const after = await focused(page);
+      expect(after.label, 'the focus stays on the piece').toBe(arrival.label);
+      expect(inView(after), `${after.label} is in sight: ${JSON.stringify(after)}`).toBe(true);
+      expect(after.contours, `contour of ${after.label}`).toBe(2);
+      expect(after.contourInSight, `contour of ${after.label} is in sight`).toBe(true);
+    }
+    expect(seen.size, 'Tab reached the 15 pieces').toBe(15);
+    // the test can tell: without the turn these stops were out of sight (the audit counted 5 of 17)
+    expect(hiddenOnArrival, 'stops that were out of sight before the turn').toBeGreaterThanOrEqual(
+      5,
+    );
+  });
+
+  test('the turn is a glide of 200 ms: under way after 100 ms, over after 260 ms', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    let checked = 0;
+    for (let n = 0; n < 17 && checked < 3; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const arrival = await focused(page);
+      if (arrival.hub || inView(arrival)) {
+        await page.clock.runFor(400);
+        continue;
+      }
+      await page.clock.runFor(100);
+      await commit(page);
+      const half = await focused(page);
+      expect(
+        Math.hypot(half.x - arrival.x, half.y - arrival.y),
+        `${arrival.label} has begun to move`,
+      ).toBeGreaterThan(5);
+      await page.clock.runFor(160);
+      await commit(page);
+      const done = await focused(page);
+      await page.clock.runFor(200);
+      await commit(page);
+      const rest = await focused(page);
+      expect(Math.hypot(done.x - rest.x, done.y - rest.y), `${arrival.label} stands`).toBeLessThan(
+        0.5,
+      );
+      expect(
+        Math.hypot(half.x - rest.x, half.y - rest.y),
+        `${arrival.label} was on its way`,
+      ).toBeGreaterThan(0.5);
+      checked++;
+    }
+    expect(checked, 'stops that were out of sight').toBe(3);
+  });
+
+  test('with reduced motion the piece shows at once (no glide)', async ({ nav, page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await paused(nav, page);
+    let hidden = 0;
+    for (let n = 0; n < 17; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page); // the clock does not run: nothing but the focus handler can have moved the wheel
+      const s = await focused(page);
+      if (s.hub || s.label === null) continue;
+      hidden += inView(s) ? 0 : 1;
+      expect(inView(s), `${s.label} is in sight at once`).toBe(true);
+    }
+    expect(hidden, 'no piece stayed out of sight').toBe(0);
+  });
+
+  test('a piece that is in sight does not turn the wheel', async ({ nav, page }) => {
+    await paused(nav, page);
+    let still = 0;
+    for (let n = 0; n < 17; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const arrival = await focused(page);
+      await page.clock.runFor(400);
+      await commit(page);
+      if (arrival.hub || arrival.label === null || !inView(arrival)) continue;
+      const after = await focused(page);
+      expect(
+        Math.hypot(after.x - arrival.x, after.y - arrival.y),
+        `${arrival.label} stays where it was`,
+      ).toBeLessThan(0.5);
+      still++;
+    }
+    expect(still, 'pieces that were in sight on arrival').toBeGreaterThan(3);
+  });
+
+  test('Tab held down (a stop every 50 ms, the wheel still on its way): the last piece of each burst shows', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    let bursts = 0;
+    for (let burst = 0; burst < 6; burst++) {
+      for (let n = 0; n < 3; n++) {
+        await page.keyboard.press('Tab');
+        await page.clock.runFor(50); // less than the glide of 200 ms: the next focus finds the wheel on its way
+        await commit(page);
+      }
+      await page.clock.runFor(400);
+      await commit(page);
+      const after = await focused(page);
+      if (after.hub || after.label === null) continue;
+      bursts++;
+      expect(inView(after), `${after.label} shows at the end of a burst`).toBe(true);
+      expect(after.contourInSight, `contour of ${after.label} shows`).toBe(true);
+    }
+    expect(bursts, 'bursts that ended on a piece').toBeGreaterThanOrEqual(4);
+  });
+
+  test('a finger on the wheel keeps it: the keyboard focus does not turn it under the finger', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    const g = await nav.geometry();
+    const f = await finger(page);
+    await f.down({ x: g.midX - 100, y: g.contactY - 100 }); // the upper wheel, held, not moved
+    await page.clock.runFor(50);
+    let held: Stop | undefined;
+    for (let n = 0; n < 17 && !held; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const s = await focused(page);
+      if (!s.hub && s.label !== null && !inView(s)) held = s;
+    }
+    expect(held, 'a Tab stop out of sight').toBeDefined();
+    await page.clock.runFor(400);
+    await commit(page);
+    const later = await focused(page);
+    expect(later.label).toBe((held as Stop).label);
+    expect(Math.hypot(later.x - (held as Stop).x, later.y - (held as Stop).y)).toBeLessThan(0.5);
+    await f.up();
+    await f.done();
+  });
+});

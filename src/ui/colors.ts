@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react';
 import { areaOf, pathTo, type NavNode } from '../logic/tree.ts';
 
 // Light or dark follows the device. Server rendering has no window: then light, no motion reduction.
+// Test stubs of `matchMedia` (a bare `vi.fn()` that returns nothing, a classic Jest stub with only
+// `addListener`/`removeListener`) are tolerated: no list or no `addEventListener` means "does not match" and no
+// subscription, never a TypeError. A real `MediaQueryList` behaves as before.
 export function useMedia(query: string): boolean {
   const [match, setMatch] = useState(
-    () => (typeof window !== 'undefined' && window.matchMedia?.(query).matches) || false,
+    () => (typeof window !== 'undefined' && window.matchMedia?.(query)?.matches) || false,
   );
   useEffect(() => {
     const list = window.matchMedia?.(query);
     if (!list) return;
     const change = (event: MediaQueryListEvent) => setMatch(event.matches);
-    list.addEventListener('change', change);
+    list.addEventListener?.('change', change);
     // A hidden `<Activity>` misses the change events while its effects are cleaned up: read the
     // current value again after subscribing (React skips a render when it did not change).
-    setMatch(list.matches);
-    return () => list.removeEventListener('change', change);
+    setMatch(Boolean(list.matches));
+    return () => list.removeEventListener?.('change', change);
   }, [query]);
   return match;
 }

@@ -8,7 +8,8 @@
 // read as "200 ms after the first moving frame" while the glide was still on its way: 5 of 8 red at one
 // core with three busy loops.) The question is the same as before: a frame 200 ms or more after the first
 // moving frame must already stand on the final place (140 ms glide: yes; a glide of 290 ms or more is still
-// on its way then, 1400 ms is about half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red.
+// on its way then, 1400 ms is about half way). Mutants `glide(target, 290)`, 400, 600 and 1400 are red. Wave 98 added the lower
+// bound for both (the frame 80 ms after the first moving one is not on the final place yet): the mutants 70 and 1 are red too.
 import { expect, finger, stepFrame, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
@@ -53,6 +54,14 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
       }
       // and it did move (the first frames differ from the end)
       expect(Math.hypot(rest.x - last.x, rest.y - last.y)).toBeGreaterThan(5);
+      // Wave 98, the lower bound: 80 ms after the first moving frame (16 to 80 ms into a glide of 140 ms, the label has
+      // 3 to 8 per cent of the way left, about 4 px here) it is not there yet. A glide of 70 ms or less (a
+      // mutant `glide(target, 70)` of the notch survived every test) stands on the final place by then.
+      const early = frames.find((f) => f.t === (first as Frame).t + 80) as Frame;
+      expect(
+        Math.hypot(early.x - last.x, early.y - last.y),
+        `${how}: still on its way`,
+      ).toBeGreaterThan(1);
     });
   }
 });

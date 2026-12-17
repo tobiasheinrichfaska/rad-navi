@@ -51,6 +51,31 @@ export interface RingPiece {
   readonly badge?: string | undefined;
   /** Keyboard and screen readers open it (pointer taps go through the wheel). */
   readonly choose?: (() => void) | undefined;
+  /**
+   * The keyboard (`:focus-visible`) focused the piece: the argument says whether its name lies outside the
+   * wheel area, where no focus contour can be seen. The app may turn the wheel until the piece shows. Not called
+   * for a mouse or touch focus.
+   */
+  readonly reveal?: ((outOfSight: boolean) => void) | undefined;
+}
+
+/**
+ * Does the name of this piece lie outside the area that the wheel's svg shows (and the window)? Then a focus
+ * contour on it would not be seen. Without layout (no `ownerSVGElement`, no rectangles) nothing is out of sight.
+ */
+export function outOfSight(piece: Element): boolean {
+  const svg = (piece as SVGElement).ownerSVGElement;
+  if (!svg || typeof piece.getBoundingClientRect !== 'function') return false;
+  const r = (piece.querySelector('text') ?? piece).getBoundingClientRect();
+  const a = svg.getBoundingClientRect();
+  const root = piece.ownerDocument?.documentElement;
+  const x = (r.left + r.right) / 2;
+  const y = (r.top + r.bottom) / 2;
+  const left = Math.max(a.left, 0);
+  const top = Math.max(a.top, 0);
+  const right = root ? Math.min(a.right, root.clientWidth) : a.right;
+  const bottom = root ? Math.min(a.bottom, root.clientHeight) : a.bottom;
+  return x < left || x > right || y < top || y > bottom;
 }
 
 /**
@@ -139,7 +164,10 @@ export function Ring({
                 } catch {
                   // no :focus-visible support: treat every focus as keyboard focus
                 }
-                if (visible) setFocusedId(s.id);
+                if (visible) {
+                  setFocusedId(s.id);
+                  s.reveal?.(outOfSight(e.currentTarget as Element));
+                }
               },
               onBlur: () => setFocusedId((id) => (id === s.id ? undefined : id)),
               onClick: (e: { detail: number }) => {
