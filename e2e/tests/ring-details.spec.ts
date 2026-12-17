@@ -1,6 +1,8 @@
 // Wave 60: details of `Ring.tsx` that only a browser measures: the focus contour of the piece that has
 // keyboard focus, and the badge pill behind its number.
-import { expect, test } from './fixtures.ts';
+import { expect, test, touchDrag } from './fixtures.ts';
+import { gearTrain } from '../../src/logic/gears.ts';
+import { hubRadius } from '../../src/logic/zones.ts';
 
 test.describe('ring details', () => {
   test('Tab through the pieces: every focused piece has exactly the two contour paths', async ({
@@ -128,5 +130,71 @@ test.describe('ring details', () => {
       // between the largest original offset and the nearest mutant (wave 89: 1.5 px let `"middle"` pass without Inter)
       expect(Math.hypot(o.dx, o.dy), `${o.name} (${JSON.stringify(o)})`).toBeLessThan(0.6);
     }
+  });
+
+  test('the lower wheel: inside the ring of its pieces (below 0.42 of the radius) a tap picks no piece, outside a tap picks the area', async ({
+    nav,
+    page,
+  }) => {
+    // wave 106: `innerBottom = rBottom * 0.42` in `WheelNav.tsx` (the radius where the pieces of the lower ring begin).
+    // The mutant `rBottom * 0` survived everything: the zone inside the ring changed from `turn` to `piece`, and no
+    // test tapped there. Points straight below the wheel's centre (the page at the contact sits straight above it,
+    // so its area is never the one there): one between the hub zone and 0.42 of the radius (a turn zone: a tap
+    // picks nothing, a drag turns the wheel), one outside 0.42 (a piece: a tap picks the area, the wheel turns to it).
+    await nav.goto();
+    await nav.settled();
+    const w = await nav.wheel.evaluate((svg) => {
+      const n = (k: string) => Number(svg.getAttribute(k));
+      return { rBottom: n('data-bottom-r'), bottomY: n('data-bottom-y'), topY: n('data-top-y') };
+    });
+    const g = await nav.geometry();
+    // the hub zone of the lower gear, by the same function as the page (the gear train of the two hubs)
+    const train = gearTrain({ x: g.midX, y: w.bottomY }, { x: g.midX, y: w.topY });
+    const gear = train.gears.find((x) => x.name === 'bottom')!;
+    const hubZone = hubRadius(gear, train.module);
+    const ringStart = w.rBottom * 0.42;
+    const inside = (hubZone + ringStart) / 2;
+    const outside = (ringStart + w.rBottom) / 2;
+    expect(inside, 'a point between the hub zone and the ring of pieces').toBeGreaterThan(
+      hubZone + 5,
+    );
+    expect(ringStart - inside).toBeGreaterThan(5);
+    const at = (d: number) => ({ x: g.midX, y: g.bottom.y + d });
+    const before = await nav.current();
+    expect(before).toBe('Avocado');
+
+    // inside: a tap picks no piece
+    await page.mouse.click(at(inside).x, at(inside).y);
+    await nav.settled();
+    expect(await nav.current()).toBe(before);
+    // outside: the same tap picks the area under it, the wheel turns to it
+    await page.mouse.click(at(outside).x, at(outside).y);
+    await nav.settled();
+    const picked = await nav.current();
+    expect(picked).not.toBe(before);
+    expect(picked).not.toBe('');
+  });
+
+  test('the lower wheel: a drag that starts inside the ring of its pieces turns the wheel', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const w = await nav.wheel.evaluate((svg) => ({
+      rBottom: Number(svg.getAttribute('data-bottom-r')),
+    }));
+    const g = await nav.geometry();
+    const d = w.rBottom * 0.3; // outside the hub zone (32 px at this size), inside 0.42
+    expect(d).toBeGreaterThan(g.bottom.hubR + 10);
+    const before = await nav.current();
+    await touchDrag(
+      page,
+      { x: g.midX, y: g.bottom.y + d },
+      { x: g.midX + 90, y: g.bottom.y + d },
+      { steps: 8, restFrames: 8 },
+    );
+    await nav.settled();
+    expect(await nav.current()).not.toBe(before);
   });
 });
