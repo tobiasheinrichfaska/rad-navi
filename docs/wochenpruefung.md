@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 99, 483 Tests): 457 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 483 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 101, 485 Tests): 459 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 485 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -51,6 +51,9 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Test „nearest way“ dreht das Rad erst um 9 Seiten (ein Mausrad-Ereignis von 900 px) und summiert danach je Tab-Halt den Winkel des Stücks um die obere Nabe
    Bild für Bild (höchstens 180 Grad); ein Streckenabstand nach 100 ms trennt die Mutanten nicht. Im Volllauf dieser Welle fiel je ein Seiten-Wisch-Test mit
    `touchDrag(…, { quick: true })` (`long-names`, `leave`) auf der 4-Kern-VM, beide bestehen einzeln 3 von 3.
+   Stand Welle 101 (Last wie oben): `open-close.spec.ts` (14 Tests, 2 neu: `RingGhost` beim Öffnen und Schließen) besteht 12-mal (168 Läufe) und 20-mal (280 Läufe), die zwei neuen
+   Tests allein 12-mal (24) und 20-mal (40), mit und ohne Inter. Sie laufen Bild für Bild auf `page.clock` (`stepFrame`) und lesen die Größe des Geisterpfads (`getBBox`);
+   die Vergleichswerte (Kasten des Stücks im Ruhezustand, `data-top-r`) kommen aus der Seite. Im Volllauf dieser Welle bestanden auch die Seiten-Wisch-Tests mit `touchDrag(…, { quick: true })`.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei
@@ -73,28 +76,32 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    echo "Adresse, Baum:     $(git grep -IhoE "$EMAIL" | grep -avE "$OK" | grep -avxFf "$A" | wc -l)"
    echo "Adresse, Historie: $(git log -p --all | grep -aoE "$EMAIL" | grep -avE "$OK" | grep -avxFf "$A" | wc -l)"
    rm "$A"
-   WIN='\b[A-Za-z]:\\{1,2}(Users|Documents and Settings|skripte)\\{1,2}'
+   WIN='\b[A-Za-z]:\\{1,2}(Users|Documents and Settings|skripte)'
    UNIX='(/home/[a-z][a-z0-9_-]*/|/Users/[A-Za-z][A-Za-z0-9._-]*/)'
    TOK='ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
    for n in WIN UNIX TOK; do p=${!n}
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 94): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 101): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
-   `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 2 Historienzeilen (der
-   bekannte Pfad des Arbeitsbereichs in den frühen Commits), `UNIX` und `TOK` je 0 und 0. Jede Abweichung
+   `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der
+   bekannte Pfad des Arbeitsbereichs in den frühen Commits: je eine Zeile in `d0ba53b` und `6edfeca` im Link in `CLAUDE.md`
+   und je eine in `d0ba53b` und `1dab045` in einem früheren Kommentar der `.gitattributes`; diese beiden Kommentarzeilen
+   sind alt und längst entfernt, im Baum stehen 0; bis Welle 99 verlangte das Muster einen Backslash hinter dem Ordnernamen
+   und fand nur die zwei Zeilen von `CLAUDE.md`, jetzt endet es mit dem Ordnernamen), `UNIX` und `TOK` je 0 und 0. Jede Abweichung
    (eine zweite Adresse, eine Dateiliste statt 0, ein Token) melden, aber nur mit Fundort ermitteln:
    `git grep -IlE "$p"` für die Datei, `git log --all --format=%h -G"$p"` für den Commit (nie mit `-p`
    oder ohne `-l`/`-c`/`wc -l`). Die Muster prüft man an einer Probedatei, deren Beispiele erst beim Lauf zusammengesetzt werden
    (ein ausgeschriebenes Beispiel in dieser Datei würde die Suche selbst auslösen; in derselben Shell wie der Block oben, wegen `WIN`, `UNIX`, `TOK`):
    ```bash
-   P=$(mktemp); printf 'C:%sUsers%sx\n/home%sx/\nghp_%s\nAKIA%s\n-----BEGIN %s KEY-----\n' '\' '\' '/' \
+   P=$(mktemp); printf 'C:%sUsers\n/home%sx/\nghp_%s\nAKIA%s\n-----BEGIN %s KEY-----\n' '\' '/' \
      "$(printf 'a%.0s' {1..24})" "$(printf 'A%.0s' {1..16})" 'RSA PRIVATE' > "$P"
    for n in WIN UNIX TOK; do p=${!n}; echo "$n: $(grep -acE "$p" "$P")"; done; rm "$P"
    ```
-   Erwartet: `WIN` 1, `UNIX` 1, `TOK` 3 (ein Treffer je Muster heißt: es erkennt sein Beispiel).
+   Erwartet: `WIN` 1, `UNIX` 1, `TOK` 3 (ein Treffer je Muster heißt: es erkennt sein Beispiel; das `WIN`-Beispiel endet seit Welle 101
+   ohne Backslash hinter dem Ordnernamen, so wie das Muster).
 4. **Code-Sicherheit:** `src/` auf `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML`,
    ungeprüftes `JSON.parse` und Speicherzugriffe ohne try/catch prüfen
    (`src/logic/shortcuts.ts`, `src/ui/useShortcuts.ts`). Kopplungs-Guard `tests/ui/coupling.test.ts`
@@ -130,7 +137,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K pass, M skipped)“),
    Abschnitt „Tests“ (`npm test`-Zeile mit logic/ui-Aufteilung, `npm run e2e`-Zeile mit Zahl und Laufzeit),
-   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`): die Gesamtzahl der neuesten Wellenklausel (`N in all, M files`) muss stimmen; Zahlen je Datei (`hubs` 44, …) stehen dort nur innerhalb der Wellenklauseln, jede auf den Stand ihrer Welle datiert („as of wave N“), sie sind nicht fortgeschrieben und werden nicht gegen den heutigen Stand geprüft. Zu prüfen ist, dass außerhalb der Wellenklauseln (in der Dateiliste und den Beschreibungen der Zeile) keine Zahl je Datei steht und dass eine neue Wellenklausel keine Zahl je Datei ohne Wellenangabe nennt; nennt eine Welle Zahlen je Datei, prüft man sie bei ihrer Welle mit `npx playwright test --list`. Dazu die „Last updated“-Zeile;
+   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`): die Gesamtzahl der neuesten Wellenklausel (`N in all, M files`) muss stimmen; Zahlen je Datei (`hubs` 44, …) stehen dort nur innerhalb der Wellenklauseln, jede auf den Stand ihrer Welle datiert („as of wave N“), sie sind nicht fortgeschrieben und werden nicht gegen den heutigen Stand geprüft. Zu prüfen ist, dass außerhalb der Wellenklauseln (in der Dateiliste und den Beschreibungen der Zeile) keine Zahl je Datei steht und dass eine neue Wellenklausel keine Zahl je Datei ohne Wellenangabe nennt; nennt eine Welle Zahlen je Datei, prüft man sie bei ihrer Welle mit `npx playwright test --list`. Dazu die „Last updated“-Zeile **samt ihrem Schluss-Zählsatz am Dateiende** („Counts: N tests (K pass, M skipped; logic …, ui …; … test files), E e2e tests in … files.“): er ist in jeder Welle mit den Zahlen des Laufs fortzuschreiben (nach Welle 99 stand er noch auf Welle 98: 1248 / 481); `tail -n 1 CLAUDE.md | grep -o 'Counts: [^*]*'` muss Gesamtzahl, bestanden, übersprungen, logic/ui und die e2e-Zahl des Laufs nennen, und `grep -n` auf die alten Gesamtzahlen darf außerhalb der datierten Wellenklauseln nichts finden;
    Quellen: `npm test` (Gesamtzahl, Aufteilung nach `tests/logic/` und `tests/ui/`) und
    `npx playwright test --list` („Total: N tests in M files“). Ebenso README, `manual_tests/` und
    `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`
