@@ -324,3 +324,79 @@ test.describe('the page grows out of its piece and shrinks back into it (RingGho
     });
   }
 });
+
+// Wave 106: `cover` in `WheelNav.tsx` (`transition ? (open ? 1 - q : q) : 1`) is the opacity of the pieces that do not
+// move, of the hubs and of the gears while a page opens or closes: they fade out on opening and fade in on closing.
+// The mutants `=== -> !==`, `1 - q -> 1 + q`, `2 - q` and `0 - q` survived everything: no test looked at the
+// direction. Now the paused `page.clock` runs the transition frame by frame (`stepFrame`) and each frame reads the
+// `opacity` of an area piece (Beta), of a page piece that does not move (Apricot) and of the upper hub.
+async function coverRead(page: Page): Promise<{ area: number; piece: number; hub: number } | null> {
+  return page.evaluate(() => {
+    const of = (sel: string) => {
+      const el = document.querySelector(sel);
+      return el ? Number(el.getAttribute('opacity')) : null;
+    };
+    const area = of('svg g[role="button"][aria-label^="Beta"]:not([data-hub])');
+    const piece = of('svg g[role="button"][aria-label^="Apricot"]:not([data-hub])');
+    const hub = of('svg g[data-hub="top"]');
+    return area === null || piece === null || hub === null ? null : { area, piece, hub };
+  });
+}
+
+test.describe('the wheel fades out while a page opens and fades in while it closes (cover)', () => {
+  for (const type of ['open', 'close'] as const) {
+    test(`${type === 'open' ? 'opening' : 'closing'} a page: the pieces that stay and the hub get ${type === 'open' ? 'fainter' : 'stronger'}, between 0 and 1`, async ({
+      nav,
+      page,
+    }) => {
+      await page.clock.install({ time: 0 });
+      await nav.goto();
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await page.clock.runFor(3000);
+      await nav.expectOpen(false);
+      const rest = await coverRead(page);
+      expect(rest).toEqual({ area: 1, piece: 1, hub: 1 }); // at rest the pieces are whole
+      await nav.piece('Avocado').focus();
+      let go: () => Promise<unknown>;
+      if (type === 'open') {
+        go = () => page.keyboard.press('Enter');
+      } else {
+        await page.keyboard.press('Enter');
+        await page.clock.runFor(3000); // the opening is over
+        await nav.expectOpen(true);
+        await nav.entryReady();
+        expect(await coverRead(page)).toBeNull(); // no wheel on the open page
+        go = () => page.goBack();
+      }
+      await go();
+      const frames: Array<{ area: number; piece: number; hub: number }> = [];
+      for (let i = 0; i < 40; i++) {
+        await stepFrame(page, 'Avocado');
+        const c = await coverRead(page);
+        if (c) frames.push(c);
+      }
+      // the pieces are there for the transition only (the open page has no wheel), at least 14 frames of it
+      expect(frames.length).toBeGreaterThanOrEqual(14);
+      for (const key of ['area', 'piece', 'hub'] as const) {
+        const run = frames.map((f) => f[key]);
+        for (const [i, o] of run.entries()) {
+          expect(o, `${key}, frame ${i}`).toBeGreaterThanOrEqual(0);
+          expect(o, `${key}, frame ${i}`).toBeLessThanOrEqual(1);
+        }
+        const ordered = type === 'open' ? run : [...run].reverse(); // the way of an opening: from 1 down
+        for (let i = 1; i < ordered.length; i++) {
+          expect(ordered[i] as number, `${key}, frame ${i}`).toBeLessThanOrEqual(
+            (ordered[i - 1] as number) + 1e-6,
+          );
+        }
+        expect(ordered[0] as number, `${key}: the start`).toBeGreaterThan(0.8);
+        expect(ordered[ordered.length - 1] as number, `${key}: the end`).toBeLessThan(0.2);
+        // in between it is neither whole nor gone
+        expect(
+          ordered.filter((o) => o > 0.05 && o < 0.95).length,
+          `${key}: in between`,
+        ).toBeGreaterThanOrEqual(5);
+      }
+    });
+  }
+});

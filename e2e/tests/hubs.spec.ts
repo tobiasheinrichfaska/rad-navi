@@ -262,6 +262,10 @@ test.describe('hub shortcuts', () => {
     const g = await nav.gearCentre('bottom');
     await page.mouse.click(g.x, g.y);
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    // wave 106: the first announcement is exactly its text; the non-breaking space at the end (`flip`) is only for
+    // the same text said again (`toHaveText` normalises white space, so the line above does not see it). The
+    // mutant `flip: ... : true` (the first announcement with the space) survived before.
+    expect(await page.getByRole('status').textContent()).toBe('Shortcut set to Avocado');
     await page.clock.runFor(3999);
     await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
     await page.clock.runFor(1);
