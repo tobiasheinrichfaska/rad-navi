@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 107, 494 Tests): 468 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 494 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 108, 495 Tests): 469 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 495 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -60,6 +60,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Stand Welle 104 (Last wie oben): die zwei geschärften Tests von `hubs.spec.ts` (das × des Leerlaufrads ist genau ein `<text>` in dessen Gruppen, die Gruppen eines Hubs haben keins: „while a hub is carried…“ und „a lit drop target and a waiting one…“) bestehen 12-mal (24 Läufe) und 20-mal (40 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration; ein Lauf mit einer Konfiguration, die nur `Inter` umbiegt, zeigte 475 statt 462 + 26 übersprungen und zählt nicht). Keine Wartezeit; der Mutant `x ||` in `highlight` ist rot, vorher überlebte er.
    Stand Welle 106 (Last wie oben): die drei neuen Tests (`ring-details.spec.ts`: die Zonen des unteren Rades und das Ziehen von innen; `open-close.spec.ts`: Ein- und Ausblenden beim Öffnen und Schließen) und der geschärfte Test von `hubs.spec.ts` (erste Ansage ohne geschütztes Leerzeichen) bestehen, zusammen mit den anderen beiden Treffern des Musters, 12-mal (72 Läufe) und 20-mal (120 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; ohne Inter volle Suite 466 bestanden, 26 übersprungen). Keine Wartezeit, kein `waitForTimeout`; die Mutanten `innerBottom = rBottom * 0`, die vier von `cover` und `flip: … : true` sind rot, vorher überlebten sie alle.
    Stand Welle 107 (Last wie oben): die zwei neuen Tests von `glide-duration.spec.ts` (Standarddauer 200 ms: Tipp auf ein Areal-Stück; Untergrenze des 160-ms-Einrastens nach einem ruhenden Zug) bestehen, zusammen mit den fünf alten Tests der Datei, 12-mal (84 Läufe) und 20-mal (140 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; ohne Inter volle Suite 468 bestanden, 26 übersprungen). Beide laufen Bild für Bild auf einer angehaltenen `page.clock` (`stepFrame`), keine Wartezeit; die Mutanten `ms = 100` und `ms = 400` von `glide` und `160` zu `80` im Loslassen von `useGrip` sind rot, `160` zu `320` auch (alter Settle-Test), vorher überlebten `100`, `400` und `80` alle.
+   Stand Welle 108 (Last wie oben): der neue Test von `glide-duration.spec.ts` (Standarddauer 200 ms über `goTo`: `navigateTo` auf das gezeigte Areal nach einem Pfeiltastendruck) und, zusammen mit ihm, der Tipp-Test und der Untergrenzen-Test des ruhenden Zugs (Muster `navigateTo|80 ms after the lift|default glide`, 3 von 8 Tests der Datei; der Untergrenzen-Test prüft seine 80 ms jetzt gegen die Seitenuhr statt gegen den eigenen Zähler) bestehen 12-mal (36 Läufe) und 20-mal (60 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; ohne Inter volle Suite 469 bestanden, 26 übersprungen). Bild für Bild auf einer angehaltenen `page.clock`, keine Wartezeit; die Mutanten `position.glide(t, 2000)` und `position.glide(t, 20)` in `goTo` sind rot, vorher überlebten beide. Die Prozentangaben der Welle 107 (12 und 4) waren falsch, richtig sind 14 und 2,2.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei
@@ -72,7 +73,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 107, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 108, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -89,7 +90,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 107, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 108, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der
