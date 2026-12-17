@@ -135,6 +135,68 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
     expect(checked, 'stops that were out of sight').toBe(3);
   });
 
+  // Wave 99 (A99-1): the wheel turns to the nearest place of the piece (`k + round((now - k) / n) * n`). From the start
+  // the nearest place is the piece's own (round gives 0), so the three sign mutants of that line (`k -`, `now + k`,
+  // `/ n` for `* n`) stayed green. After a long turn the wheel stands more than half a revolution (n / 2 = 6 places
+  // of 30 degrees) from some pieces: only then does the choice of the copy decide which way the wheel goes.
+  for (const [half, direction, farOff] of [
+    [100, 'back', 100],
+    [-100, 'on', 50],
+  ] as const) {
+    test(`after a turn of 9 pages ${direction}, the wheel takes the nearest way to the piece (never more than half a revolution)`, async ({
+      nav,
+      page,
+    }) => {
+      await paused(nav, page);
+      const g = await nav.geometry();
+      await page.mouse.move(g.midX + half, g.contactY - 100); // right half: down turns back, left half: on
+      await page.mouse.wheel(0, 900); // one event of 900 px: nine pages
+      await commit(page);
+      await page.clock.runFor(1500);
+      await commit(page);
+      await nav.expectCurrent(direction === 'back' ? 'Anchors' : 'Cashew');
+      let turned = 0;
+      let longest = 0;
+      for (let n = 0; n < 17; n++) {
+        await page.keyboard.press('Tab');
+        await commit(page);
+        const arrival = await focused(page);
+        if (arrival.hub || arrival.label === null || inView(arrival)) {
+          await page.clock.runFor(400);
+          continue;
+        }
+        // the way of the piece around the upper wheel's hub, frame by frame, as a signed sum of small angles
+        let before = Math.atan2(arrival.y - g.top_.y, arrival.x - g.top_.x);
+        let way = 0;
+        let farthest = 0;
+        for (let frame = 0; frame < 16; frame++) {
+          await page.clock.runFor(16);
+          await commit(page);
+          const s = await focused(page);
+          const angle = Math.atan2(s.y - g.top_.y, s.x - g.top_.x);
+          let step = angle - before;
+          while (step > Math.PI) step -= 2 * Math.PI;
+          while (step < -Math.PI) step += 2 * Math.PI;
+          way += step;
+          before = angle;
+          farthest = Math.max(farthest, Math.abs(way));
+        }
+        const degrees = (farthest * 180) / Math.PI;
+        expect(degrees, `${arrival.label}: the way of the wheel in degrees`).toBeLessThanOrEqual(
+          180.5,
+        );
+        longest = Math.max(longest, degrees);
+        turned++;
+        await page.clock.runFor(400);
+        await commit(page);
+        expect(inView(await focused(page)), `${arrival.label} shows at the end`).toBe(true);
+      }
+      expect(turned, 'stops that were out of sight').toBeGreaterThanOrEqual(5);
+      // the test can tell: at least one piece lay a good way off (measured: 5 places = 150 degrees back, 2 places = 60 on)
+      expect(longest, 'the longest way of a piece, in degrees').toBeGreaterThan(farOff);
+    });
+  }
+
   test('with reduced motion the piece shows at once (no glide)', async ({ nav, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await paused(nav, page);
