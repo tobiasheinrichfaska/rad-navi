@@ -276,6 +276,10 @@ describe('shortcuts.ts: fitLabel', () => {
   it('a one-letter name is never cut, however narrow', () => {
     expect(fitLabel('a', 1, 14)).toEqual({ text: 'a', size: 8 });
   });
+  // wave 103: `letters.length <= 1` in `fitLabel`; a lone character of two UTF-16 units (the count is of characters, not of `name.length`); the mutant `< 1` fails it as well
+  it('a one-character emoji name is never cut either', () => {
+    expect(fitLabel('😀', 5, 16).text).toBe('😀');
+  });
 });
 
 describe('gears.ts: absolute values', () => {
