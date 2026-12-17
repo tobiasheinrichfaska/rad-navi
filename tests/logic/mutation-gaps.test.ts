@@ -312,6 +312,59 @@ describe('gears.ts: absolute values', () => {
   });
 });
 
+// Wave 99: of the two places where the idler could mesh, it takes the one with the smaller x (the zigzag side), whichever
+// way the upper hub lies from the lower one (below, left, right); the places are pinned and the other one is shown to
+// be further right.
+describe('gears.ts: the idler takes the intersection with the smaller x (wave 99)', () => {
+  const cases = [
+    {
+      name: 'upper hub below the lower one',
+      bottom: { x: 100, y: 100 },
+      top: { x: 100, y: 500 },
+      idler: [14.4, 404.9],
+    },
+    {
+      name: 'upper hub left of the lower one',
+      bottom: { x: 500, y: 300 },
+      top: { x: 100, y: 300 },
+      idler: [195.1, 214.4],
+    },
+    {
+      name: 'upper hub right of the lower one',
+      bottom: { x: 100, y: 300 },
+      top: { x: 500, y: 300 },
+      idler: [398.8, 221.7],
+    },
+    {
+      name: 'upper hub above and left',
+      bottom: { x: 300, y: 500 },
+      top: { x: 100, y: 100 },
+      idler: [72.3, 240.4],
+    },
+  ];
+  it.each(cases)('$name', ({ bottom, top, idler }) => {
+    const train = gearTrain(bottom, top);
+    const by = (name: string) => train.gears.find((g) => g.name === name) as Gear;
+    const i = by('idler');
+    const c = by('compoundLarge');
+    expect(i.x).toBeCloseTo(idler[0] as number, 1);
+    expect(i.y).toBeCloseTo(idler[1] as number, 1);
+    // the other place: the mirror image of the idler across the line from the compound gear to the upper hub
+    const dx = top.x - c.x;
+    const dy = top.y - c.y;
+    const k = ((i.x - c.x) * dx + (i.y - c.y) * dy) / (dx * dx + dy * dy);
+    const otherX = 2 * (c.x + k * dx) - i.x;
+    const otherY = 2 * (c.y + k * dy) - i.y;
+    // it meshes with both neighbours as well, so it is the other solution of the same two circles ...
+    const d2 = by('compoundLarge').pitchRadius + i.pitchRadius;
+    const d3 = i.pitchRadius + by('top').pitchRadius;
+    expect(Math.hypot(otherX - c.x, otherY - c.y)).toBeCloseTo(d2, 6);
+    expect(Math.hypot(otherX - top.x, otherY - top.y)).toBeCloseTo(d3, 6);
+    // ... and it lies further right
+    expect(i.x).toBeLessThan(otherX);
+  });
+});
+
 describe('gears.ts: a chain that does not close (zigzag 1 or less)', () => {
   // the search turns the first link from 5 to 85 degrees; with no zigzag nothing meets, and the idler
   // falls back to the middle between the compound gear (last tried place) and the upper hub

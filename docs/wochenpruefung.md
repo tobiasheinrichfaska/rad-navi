@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 98, 481 Tests): 455 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 481 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 99, 483 Tests): 457 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 483 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -47,6 +47,10 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    detail 1 … on a hub does nothing“ las `nav.now()` vor dem ersten Klick (2 von 792 Läufen rot), jetzt danach. Auf der VM dieser Welle schlugen drei
    Seiten-Wisch-Tests mit `touchDrag(…, { quick: true })` (`leave`, `long-names`, `own-gesture`) schon auf einem sauberen `main` fehl (3 von 3 Läufen);
    ein Rechner, auf dem sie grün sind, bleibt Voraussetzung für die Zahlen oben.
+   Stand Welle 99 (Last wie oben): `focus-reveal.spec.ts` (8 Tests, 2 neu) besteht 12-mal (96 Läufe) und 20-mal (160 Läufe), mit und ohne Inter. Der neue
+   Test „nearest way“ dreht das Rad erst um 9 Seiten (ein Mausrad-Ereignis von 900 px) und summiert danach je Tab-Halt den Winkel des Stücks um die obere Nabe
+   Bild für Bild (höchstens 180 Grad); ein Streckenabstand nach 100 ms trennt die Mutanten nicht. Im Volllauf dieser Welle fiel je ein Seiten-Wisch-Test mit
+   `touchDrag(…, { quick: true })` (`long-names`, `leave`) auf der 4-Kern-VM, beide bestehen einzeln 3 von 3.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei

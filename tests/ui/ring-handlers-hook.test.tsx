@@ -329,6 +329,58 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
     expect(outOfSight({ ownerSVGElement: {} } as unknown as Element)).toBe(false);
   });
 
+  // Wave 99: `outOfSight` judges the middle of the name, not an edge, and the four sides count with `<` / `>`.
+  it('the middle of the name decides on each axis, not the left, right, top or bottom edge (wave 99)', () => {
+    const out = (name: ReturnType<typeof rect>) =>
+      outOfSight(target(true, name) as unknown as Element);
+    // the edge reaches in, the middle is outside
+    expect(out(rect(380, 100, 420, 120)), 'right of the area, left edge inside').toBe(true);
+    expect(out(rect(-30, 100, 10, 120)), 'left of the area, right edge inside').toBe(true);
+    expect(out(rect(100, 690, 140, 730)), 'below the area, top edge inside').toBe(true);
+    expect(out(rect(100, -30, 140, 10)), 'above the area, bottom edge inside').toBe(true);
+    // the edge reaches out, the middle is inside
+    expect(out(rect(-10, 100, 30, 120)), 'left edge outside, middle inside').toBe(false);
+    expect(out(rect(360, 100, 400, 120)), 'right edge outside, middle inside').toBe(false);
+    expect(out(rect(100, -10, 140, 30)), 'top edge outside, middle inside').toBe(false);
+    expect(out(rect(100, 680, 140, 720)), 'bottom edge outside, middle inside').toBe(false);
+  });
+
+  it('a middle exactly on a side of the area is still in sight, one step further is not (wave 99)', () => {
+    const out = (name: ReturnType<typeof rect>) =>
+      outOfSight(target(true, name) as unknown as Element);
+    expect(out(rect(-10, 100, 10, 120)), 'x = 0').toBe(false);
+    expect(out(rect(380, 100, 400, 120)), 'x = 390').toBe(false);
+    expect(out(rect(100, -10, 140, 10)), 'y = 0').toBe(false);
+    expect(out(rect(100, 690, 140, 710)), 'y = 700').toBe(false);
+    expect(out(rect(-12, 100, 8, 120)), 'x = -2').toBe(true);
+    expect(out(rect(382, 100, 402, 120)), 'x = 392').toBe(true);
+    expect(out(rect(100, -12, 140, 8)), 'y = -2').toBe(true);
+    expect(out(rect(100, 692, 140, 712)), 'y = 702').toBe(true);
+  });
+
+  it('the same two rules hold on the sides where the window cuts the area (wave 99)', () => {
+    const big = rect(-100, -100, 800, 900);
+    const win = { clientWidth: 390, clientHeight: 700 };
+    const out = (name: ReturnType<typeof rect>) =>
+      outOfSight(target(true, name, big, win) as unknown as Element);
+    expect(out(rect(-10, 100, 10, 120)), 'x = 0 on the window').toBe(false);
+    expect(out(rect(380, 100, 400, 120)), 'x = 390 on the window').toBe(false);
+    expect(out(rect(100, -10, 140, 10)), 'y = 0 on the window').toBe(false);
+    expect(out(rect(100, 690, 140, 710)), 'y = 700 on the window').toBe(false);
+    expect(out(rect(-12, 100, 8, 120)), 'x = -2 on the window').toBe(true);
+    expect(out(rect(382, 100, 402, 120)), 'x = 392 on the window').toBe(true);
+    expect(out(rect(100, -12, 140, 8)), 'y = -2 on the window').toBe(true);
+    expect(out(rect(100, 692, 140, 712)), 'y = 702 on the window').toBe(true);
+  });
+
+  it('a piece with rectangles but without an `ownerSVGElement` is not out of sight and does not throw (wave 99)', () => {
+    const lone = {
+      getBoundingClientRect: () => rect(900, 900, 940, 920),
+      querySelector: () => null,
+    } as unknown as Element;
+    expect(outOfSight(lone)).toBe(false);
+  });
+
   it('a piece without `reveal` (the Ring used on its own) is focused as before', () => {
     focusSets.length = 0;
     piece(() => undefined).onFocus!({ currentTarget: target(true, rect(100, -200, 140, -180)) });
