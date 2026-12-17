@@ -21,6 +21,7 @@ interface Frame {
 
 const FRAME_MS = 16;
 const AVOCADO = 'Avocado';
+const TARGET_AREA = 'Gamma';
 
 test.describe('a short glide is over within 200 ms of its first moving frame', () => {
   for (const how of ['a mouse-wheel notch', 'an arrow key'] as const) {
@@ -284,5 +285,74 @@ test.describe('the settle glide after a hold lasts 160 ms', () => {
     const result = judge(run, 0, 0, before);
     expect(result.tells, JSON.stringify(result)).toBe(true);
     expect(result.standing, JSON.stringify(result)).toBe(true);
+  });
+});
+
+// Wave 107, the default glide of 200 ms (`glide = (target, ms = 200)` in `position.ts`: a tap on an area piece, the
+// back step to an area, `goTo` and the other calls without a duration). The mutants `ms = 100` and `ms = 400` survived
+// vitest and the whole e2e suite: `glide-duration` only looked at the 140 ms glides and the 160 ms settle. A tap on an
+// area piece (`tap` of the lower wheel in `WheelNav.tsx`) turns both wheels to that area with the default duration.
+// On the paused `page.clock`, frame by frame: the frame 80 ms after the first moving one still has a share of the way
+// left (the glide of 200 ms has about 12 per cent there, a glide of 100 ms none), and a frame 260 ms after it stands on
+// the final place (a glide of 400 ms has about 4 per cent left, which is more than the 0.5 px that the test allows).
+test.describe('the default glide lasts 200 ms', () => {
+  test('a tap on an area piece: still on its way after 80 ms, there after 260 ms', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectCurrent(AVOCADO);
+    const rest = await stepFrame(page, AVOCADO);
+    expect(await stepFrame(page, AVOCADO)).toEqual(rest); // it stands still
+    await nav.clickPiece(TARGET_AREA); // the tap: pointer down and up of the page's own mouse, no clock step in between
+    const frames: Sample[] = [{ t: 0, ...rest }];
+    for (let t = FRAME_MS; t <= 600; t += FRAME_MS)
+      frames.push({ t, ...(await stepFrame(page, AVOCADO)) });
+    const first = frames.find((f) => dist(f, frames[0] as Sample) > 0) as Sample;
+    expect(first, 'the label moved').toBeDefined();
+    const last = frames[frames.length - 1] as Sample;
+    const total = dist(frames[0] as Sample, last);
+    expect(total, 'the glide has a way long enough to tell').toBeGreaterThan(40);
+    // 260 ms after the first moving frame: there (a glide of 400 ms has about 4 per cent of the way left)
+    const late = frames.filter((f) => f.t >= first.t + 260);
+    expect(late.length).toBeGreaterThan(10);
+    for (const f of late) expect(dist(f, last)).toBeLessThan(0.5);
+    // 80 ms after it: a share of the way is left (about 12 per cent; a glide of 100 ms or less has none)
+    const early = frames.find((f) => f.t === first.t + 80) as Sample;
+    expect(dist(early, last) / total, 'still on its way').toBeGreaterThan(0.05);
+  });
+});
+
+// Wave 107, the lower bound of the settle glide after a drag that rests (`position.glide(g.wheel.snap(...), 160)` in the
+// release of `useGrip`): the mutant `160` to `80` survived, as the test above only demands that the wheel stands on its
+// place 160 ms plus a frame after the lift, and a glide of 80 ms does that too. 80 ms after the first frame after the lift a
+// glide of 160 ms has 12.5 per cent of its way left, one of 80 ms none.
+test.describe('the settle glide after a rested drag does not end early', () => {
+  test('80 ms after the lift the wheel is still on its way', async ({ nav, page }) => {
+    const run = await paused(nav, page);
+    const g = await nav.geometry();
+    const y = g.contactY - 100;
+    await drag(
+      page,
+      { x: g.midX, y },
+      { x: g.midX + 55, y },
+      { steps: 8, stepMs: 16, restMs: 200 },
+    );
+    await run.mark();
+    const before = run.frames[run.frames.length - 1] as Sample;
+    await run.step(1); // the first frame after the lift: the glide begins
+    const anchor = run.frames[run.frames.length - 1] as Sample;
+    await run.step(5); // 80 ms later
+    const early = run.frames[run.frames.length - 1] as Sample;
+    expect(early.t).toBe(anchor.t + 80);
+    await run.skip(160 + FRAME_MS);
+    await run.step(1);
+    const last = run.frames[run.frames.length - 1] as Sample;
+    const total = dist(before, last);
+    expect(total, 'the settle has a way long enough to tell').toBeGreaterThanOrEqual(20);
+    expect(dist(early, last) / total, 'still on its way').toBeGreaterThan(0.05);
   });
 });
