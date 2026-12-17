@@ -459,6 +459,12 @@ test.describe('hub shortcuts', () => {
     await page.mouse.move(idler.x, idler.y, { steps: 6 });
     await expect(page.locator('g[data-drop="idler"][data-lit]').first()).toBeAttached();
     await expect(page.locator('g[data-drop="idler"]').filter({ hasText: '×' })).toHaveCount(1);
+    // wave 104: the × is a `<text>` of the idler's mark layer, not a bare text node (a `hasText` filter on the
+    // group also counts that), and the mark layer of a hub has no empty `<text>` (`x &&` in `highlight`)
+    await expect(
+      page.locator('g[data-drop="idler"] > text').filter({ hasText: /^×$/ }),
+    ).toHaveCount(1);
+    await expect(page.locator('g[data-drop="top"] text')).toHaveCount(0);
     // the label "Remove shortcut" stands under the red × of the idler only (wave 80): once there, not on a hub
     await expect(page.getByText('Remove shortcut', { exact: true })).toHaveCount(1);
     await expect(
@@ -1124,6 +1130,10 @@ test.describe('hub drawing details (wave 93)', () => {
     // the idler waits, red, with its × and without a lit mark
     await expect(page.locator('g[data-drop="idler"]')).toHaveCount(2);
     await expect(page.locator('g[data-drop="idler"][data-lit]')).toHaveCount(0);
+    // wave 104: exactly one `<text>` in the idler's groups, the ×; none in those of the hub (no empty `<text>`)
+    await expect(page.locator('g[data-drop="idler"] > text')).toHaveCount(1);
+    await expect(page.locator('g[data-drop="idler"] > text')).toHaveText('×');
+    await expect(page.locator('g[data-drop="top"] text')).toHaveCount(0);
     // the carried copy: a shadow disc (0.22) and a 2 px outline of the gear
     const copy = page.locator('g[data-copy="bottom"]');
     expect(await style(copy.locator('> circle').first(), 'opacity')).toEqual(['0.22']);
