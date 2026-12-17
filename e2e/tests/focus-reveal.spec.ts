@@ -280,4 +280,77 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
     await f.up();
     await f.done();
   });
+
+  // Wave 103 (A102): `if (transition || hubs.held() || grip.busy()) return;` in `reveal` (`WheelNav.tsx`). The finger
+  // test above holds only the third operand: a mutant that read `transition && hubs.held() || grip.busy()` stayed
+  // green. Each of the two tests below holds exactly one of the other two operands, on the test's own clock.
+
+  /** The transforms of every moving part of the wheel: equal strings mean that nothing has turned. */
+  const turning = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('svg [transform]')]
+        .map((el) => el.getAttribute('transform'))
+        .join('|'),
+    );
+
+  test('while a page opens, the keyboard focus does not turn the wheel: no second glide', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    let current = false;
+    for (let n = 0; n < 17 && !current; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      current = ((await focused(page)).label ?? '').startsWith('Avocado');
+    }
+    expect(current, 'Tab reached the piece at the contact').toBe(true);
+    await page.keyboard.press('Enter'); // the page opens (260 ms); the clock is paused, so the opening is under way
+    await commit(page);
+    expect(await nav.sheet.count(), 'the page has not shown yet').toBe(0);
+    const resting = await turning(page);
+    let outOfSight = 0;
+    for (let n = 0; n < 5; n++) {
+      await page.keyboard.press('Tab'); // the next piece: without the lock, one that is out of sight would turn the wheel
+      await commit(page);
+      const s = await focused(page);
+      if (!s.hub && s.label !== null && !inView(s)) outOfSight++;
+    }
+    expect(outOfSight, 'stops that were out of sight during the opening').toBeGreaterThan(0);
+    for (let frame = 0; frame < 12; frame++) {
+      await page.clock.runFor(16);
+      await commit(page);
+      expect(await turning(page), `frame ${frame}: the wheel stands`).toBe(resting);
+    }
+    await page.clock.runFor(400);
+    await commit(page);
+    await expect(nav.sheet).toHaveCount(1); // the page is open, on the page that was at the contact
+  });
+
+  test('a hub that is carried keeps the wheel: the keyboard focus does not turn it', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    const f = await finger(page);
+    await f.down(await nav.gearCentre('bottom')); // a finger on the lower hub: held, no wheel is gripped
+    await page.clock.runFor(50);
+    const resting = await turning(page);
+    let held: Stop | undefined;
+    for (let n = 0; n < 17 && !held; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const s = await focused(page);
+      if (!s.hub && s.label !== null && !inView(s)) held = s;
+    }
+    expect(held, 'a Tab stop out of sight').toBeDefined();
+    await page.clock.runFor(400);
+    await commit(page);
+    const later = await focused(page);
+    expect(later.label).toBe((held as Stop).label);
+    expect(Math.hypot(later.x - (held as Stop).x, later.y - (held as Stop).y)).toBeLessThan(0.5);
+    expect(await turning(page), 'the wheel stands').toBe(resting);
+    await f.up();
+    await f.done();
+  });
 });
