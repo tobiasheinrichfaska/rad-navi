@@ -293,8 +293,10 @@ test.describe('the settle glide after a hold lasts 160 ms', () => {
 // vitest and the whole e2e suite: `glide-duration` only looked at the 140 ms glides and the 160 ms settle. A tap on an
 // area piece (`tap` of the lower wheel in `WheelNav.tsx`) turns both wheels to that area with the default duration.
 // On the paused `page.clock`, frame by frame: the frame 80 ms after the first moving one still has a share of the way
-// left (the glide of 200 ms has about 12 per cent there, a glide of 100 ms none), and a frame 260 ms after it stands on
-// the final place (a glide of 400 ms has about 4 per cent left, which is more than the 0.5 px that the test allows).
+// left (the first moving frame is 16 ms into the glide, so the frame 80 ms later is 96 ms in: the glide of 200 ms has
+// (1 - 96/200)^3 = about 14 per cent left there, a glide of 100 ms none), and a frame 260 ms after the first moving one
+// (288 ms in) stands on the final place (a glide of 400 ms has (1 - 288/400)^3 = about 2.2 per cent left, which is more than
+// the 0.5 px that the test allows on a way of over 40 px). (Wave 107 said about 12 and about 4 per cent: wrong, see wave 108.)
 test.describe('the default glide lasts 200 ms', () => {
   test('a tap on an area piece: still on its way after 80 ms, there after 260 ms', async ({
     nav,
@@ -316,11 +318,46 @@ test.describe('the default glide lasts 200 ms', () => {
     const last = frames[frames.length - 1] as Sample;
     const total = dist(frames[0] as Sample, last);
     expect(total, 'the glide has a way long enough to tell').toBeGreaterThan(40);
-    // 260 ms after the first moving frame: there (a glide of 400 ms has about 4 per cent of the way left)
+    // 260 ms after the first moving frame: there (a glide of 400 ms has about 2.2 per cent of the way left)
     const late = frames.filter((f) => f.t >= first.t + 260);
     expect(late.length).toBeGreaterThan(10);
     for (const f of late) expect(dist(f, last)).toBeLessThan(0.5);
-    // 80 ms after it: a share of the way is left (about 12 per cent; a glide of 100 ms or less has none)
+    // 80 ms after it: a share of the way is left (about 14 per cent; a glide of 100 ms or less has none)
+    const early = frames.find((f) => f.t === first.t + 80) as Sample;
+    expect(dist(early, last) / total, 'still on its way').toBeGreaterThan(0.05);
+  });
+});
+
+// Wave 108, the same duration through the other caller of the default: `goTo` in `position.ts` (`if (plan.glide)
+// position.glide(t)`, 200 ms). A request from outside (`navigateTo`) for the area that is shown already turns the wheel
+// to the middle of that area with a glide (`planSet(..., same, !same)` in `route.ts`). The mutants `position.glide(t, 2000)`
+// and `position.glide(t, 20)` survived tsc, vitest and the whole e2e suite. The harness' `window.__app.navigate` is that request.
+// The frame 80 ms after the first moving one is 96 ms into the glide: a glide of 200 ms has (1 - 96/200)^3 = about 14 per
+// cent of the way left there, a glide of 20 ms none. The frame 260 ms after it is 288 ms in: a glide of 400 ms has
+// (1 - 288/400)^3 = about 2.2 per cent left (more than the 0.5 px that the test allows on a way of over 40 px).
+test.describe('the glide of navigateTo to the area that is shown lasts 200 ms', () => {
+  test('still on its way after 80 ms, there after 260 ms', async ({ nav, page }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('keys=1');
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectCurrent(AVOCADO);
+    await page.keyboard.press('ArrowRight'); // one page away from where the area's middle is ...
+    await page.clock.runFor(1000); // ... and the glide of the key is over
+    const rest = await stepFrame(page, AVOCADO);
+    expect(await stepFrame(page, AVOCADO)).toEqual(rest); // it stands still
+    await nav.app('navigate', 'a'); // the area that is shown: the wheel glides back to its middle
+    const frames: Sample[] = [{ t: 0, ...rest }];
+    for (let t = FRAME_MS; t <= 600; t += FRAME_MS)
+      frames.push({ t, ...(await stepFrame(page, AVOCADO)) });
+    const first = frames.find((f) => dist(f, frames[0] as Sample) > 0) as Sample;
+    expect(first, 'the label moved').toBeDefined();
+    const last = frames[frames.length - 1] as Sample;
+    const total = dist(frames[0] as Sample, last);
+    expect(total, 'the glide has a way long enough to tell').toBeGreaterThan(40);
+    const late = frames.filter((f) => f.t >= first.t + 260);
+    expect(late.length).toBeGreaterThan(10);
+    for (const f of late) expect(dist(f, last)).toBeLessThan(0.5);
     const early = frames.find((f) => f.t === first.t + 80) as Sample;
     expect(dist(early, last) / total, 'still on its way').toBeGreaterThan(0.05);
   });
@@ -344,10 +381,10 @@ test.describe('the settle glide after a rested drag does not end early', () => {
     await run.mark();
     const before = run.frames[run.frames.length - 1] as Sample;
     await run.step(1); // the first frame after the lift: the glide begins
-    const anchor = run.frames[run.frames.length - 1] as Sample;
+    const clockAtAnchor = await page.evaluate(() => Date.now()); // the page's own clock, not the test's counter
     await run.step(5); // 80 ms later
     const early = run.frames[run.frames.length - 1] as Sample;
-    expect(early.t).toBe(anchor.t + 80);
+    expect((await page.evaluate(() => Date.now())) - clockAtAnchor).toBe(80);
     await run.skip(160 + FRAME_MS);
     await run.step(1);
     const last = run.frames[run.frames.length - 1] as Sample;
