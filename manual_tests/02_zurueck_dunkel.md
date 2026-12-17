@@ -107,6 +107,8 @@
 
 1. Mit Tab durch die Räder gehen: Stücke beider Ringe und die beiden Naben.
 2. Mit der Maus oder dem Finger ein Stück antippen.
+3. Wieder mit Tab durch die Stücke gehen und bei jedem hinsehen, auch bei Stücken des oberen Rings, die vorher außerhalb des Bildschirms lagen (Seitenverhältnis hochkant, z. B. 390×700; auch bei Zoom 200 %). Mit Umschalt+Tab rückwärts wiederholen.
+4. Während eine Seite aufgeht oder zugeht und während ein Finger ein Rad hält, Tab drücken.
 
 **Erwartet:**
 
@@ -114,6 +116,8 @@
 - Nach Maus- oder Fingerantippen erscheint keine Kontur (nur bei Tastaturfokus).
 - Entf/Rücktaste auf einer per Tab angewählten Nabe löscht deren Kurzbefehl; auf einer per Maus oder Finger angetippten Nabe nicht, und Kombinationen mit Strg/Alt/Cmd sowie reine Umschalt-, AltGr- oder Feststelltasten zählen nicht als Tastaturbenutzung (alle Regeln und Schritte: MT-09 Schritt 9 in der `README.md`).
 - Auch mit reduzierter Bewegung ist die Kontur sichtbar; sie hat keine Animation.
+- (Welle 98, Schritt 3) Liegt ein per Tab angewähltes Stück außerhalb des sichtbaren Bereichs, dreht sich das Rad (200 ms, mit reduzierter Bewegung sofort), bis das Stück am Berührpunkt steht und seine Kontur zu sehen ist; liegt es schon im Bild, dreht sich nichts. Weil damit die Seite am Berührpunkt wechselt, ändert sich auch, welche Seite eine Nabe zuweist (Umschalt+Eingabetaste, Antippen einer leeren Nabe). Der Fokus bleibt dabei auf dem Stück; die Eingabetaste öffnet dessen Seite.
+- (Schritt 4) Das Rad dreht sich nicht, solange eine Seite auf- oder zugeht oder ein Finger ein Rad hält; der Fokus wandert trotzdem, und die Kontur kann dann außerhalb des Bildes liegen, bis das nächste Stück angewählt wird (nur notieren). Bei gehaltener Tab-Taste (Wiederholung alle 30 bis 50 ms) endet das Rad auf dem zuletzt angewählten Stück.
 - Bekannte Einschränkung: Browser ohne `:focus-visible` (in den unterstützten Browsern, Safari ab 16.2, praktisch nicht zu erwarten): Die Stücke der Ringe haben einen JavaScript-Ersatz und zeigen die Kontur dann bei jedem Fokus, also auch nach Maus- oder Fingerantippen; die beiden Naben laufen nur über CSS und zeigen die Kontur dort nie.
 
 **Zusatzschritt (Fokus beim Öffnen/Schließen):** Ein Stück per Tastatur (Eingabetaste) öffnen, dann mit der Zurück-Geste oder dem Zurück-Weg schließen; beobachten, wo der Fokus danach liegt.

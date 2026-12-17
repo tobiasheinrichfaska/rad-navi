@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 97, 473 Tests): 447 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 473 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 98, 481 Tests): 455 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 481 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -41,6 +41,12 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    reproduziert: 552 Läufe über fünf Dateien und 72 Läufe der drei Settle-Tests bestanden, aber mit 24 bis 25,7 s von 30 s Dauer, also
    dünner Marge); jetzt dauert der längste 9,8 s (100 Läufe), und die geänderten Dateien `glide-duration`, `hubs`, `mouse-wheel` bestehen
    12-mal (je 1068 Läufe mit und ohne Inter) und `glide-duration` sowie die drei neuen Tests 20-mal (mit und ohne Inter).
+   Stand Welle 98 (Last wie oben): `focus-reveal`, `missing-apis`, `glide-duration` (16 Tests) bestehen 12-mal (192 Läufe) und 20-mal (320 Läufe),
+   `keyboard.spec.ts` (33 Tests) 12-mal (396 Läufe) und 20-mal (660 Läufe), jeweils mit und ohne Inter. Die neuen Tests laufen auf `page.clock`
+   (`commit`-Hilfe in `focus-reveal.spec.ts`: zwei Nachrichtenkanal-Sprünge nach jedem Uhrschritt). Gefunden unter Last: der Test „a click event with
+   detail 1 … on a hub does nothing“ las `nav.now()` vor dem ersten Klick (2 von 792 Läufen rot), jetzt danach. Auf der VM dieser Welle schlugen drei
+   Seiten-Wisch-Tests mit `touchDrag(…, { quick: true })` (`leave`, `long-names`, `own-gesture`) schon auf einem sauberen `main` fehl (3 von 3 Läufen);
+   ein Rechner, auf dem sie grün sind, bleibt Voraussetzung für die Zahlen oben.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei

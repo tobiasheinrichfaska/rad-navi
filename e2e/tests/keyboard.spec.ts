@@ -5,27 +5,38 @@ import { focusColors } from '../../src/ui/colors.ts';
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-/** Presses Tab until the hub has focus (the pieces of both rings come first in the tab order). */
+/**
+ * Gets the keyboard focus onto the hub without passing a piece: Shift+Tab from the start of the document goes
+ * to the last stops, which are the two hubs (the pieces of both rings come first in the tab order). Wave 98: Tab
+ * through the pieces turns the wheel to every piece that is out of sight, so the page at the contact (the page
+ * that a hub assigns) would no longer be the first one.
+ */
 async function tabToHub(nav: Nav, hub: 'top' | 'bottom'): Promise<number> {
-  for (let n = 1; n <= 60; n++) {
-    await nav.page.keyboard.press('Tab');
+  for (let n = 1; n <= 3; n++) {
+    await nav.page.keyboard.press('Shift+Tab');
     const found = await nav.page.evaluate(
       (h) => document.activeElement?.getAttribute('data-hub') === h,
       hub,
     );
     if (found) return n;
   }
-  throw new Error(`Tab never reached the ${hub} hub`);
+  throw new Error(`Shift+Tab never reached the ${hub} hub`);
 }
 
 test.describe('keyboard', () => {
   test('Tab reaches both hubs and every piece of the rings', async ({ nav, page }) => {
     await nav.goto();
     const seen = new Set<string>();
+    const hubs = new Map<string, Set<string>>(); // the labels that each hub had when it was focused
     for (let n = 0; n < 40; n++) {
       await page.keyboard.press('Tab');
-      const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
-      if (label) seen.add(label);
+      const stop = await page.evaluate(() => ({
+        label: document.activeElement?.getAttribute('aria-label') ?? null,
+        hub: document.activeElement?.getAttribute('data-hub') ?? null,
+      }));
+      if (stop.hub !== null)
+        hubs.set(stop.hub, (hubs.get(stop.hub) ?? new Set()).add(stop.label ?? ''));
+      else if (stop.label) seen.add(stop.label);
     }
     for (const name of [
       'Alpha',
@@ -37,10 +48,14 @@ test.describe('keyboard', () => {
     ]) {
       expect(seen, `Tab reaches ${name}`).toContain(name);
     }
-    // the two hubs say which one they are
-    expect(seen).toContain('Set shortcut to Avocado (lower hub)');
-    expect(seen).toContain('Set shortcut to Avocado (upper hub)');
-    expect(seen.size).toBe(17); // 3 areas + 12 page pieces + the two hubs' labels
+    expect(seen.size).toBe(15); // 3 areas + 12 page pieces
+    // the two hubs say which one they are (wave 98: the page that they would assign is the one at the contact,
+    // and the keyboard focus has turned the wheel to the pieces that it passed, so it is no longer Avocado)
+    expect([...hubs.keys()].sort()).toEqual(['bottom', 'top']);
+    for (const label of hubs.get('bottom') ?? [])
+      expect(label).toMatch(/^Set shortcut to .+ \(lower hub\)$/);
+    for (const label of hubs.get('top') ?? [])
+      expect(label).toMatch(/^Set shortcut to .+ \(upper hub\)$/);
   });
 
   test('Enter on an empty hub assigns, Enter again opens; Delete clears', async ({ nav, page }) => {
@@ -506,9 +521,12 @@ test.describe('keyboard', () => {
     await nav.quiet(10);
     await expect(hub).toHaveAttribute('aria-label', empty);
     // the same event an assistive technology sends (detail 0) is the tap itself
-    const t = await nav.now(); // the assign window (500 ms) starts with this first valid click
     await hub.dispatchEvent('click', { detail: 0 });
     await expect(hub).toHaveAttribute('aria-label', 'Shortcut to Avocado (lower hub)');
+    // The assign window (500 ms) began with that first valid click, so a time read after the page has shown its
+    // effect is later than its start. (Wave 98: `t` was read before the dispatch; on a loaded machine the click
+    // arrived later than 60 ms after it and the second click fell into the window: 2 of 792 runs red.)
+    const t = await nav.now();
     await nav.expectOpen(false);
     await nav.untilElapsed(t, 560); // real time: the assign window of the hub (500 ms) is over
     await hub.dispatchEvent('click', { detail: 0 });

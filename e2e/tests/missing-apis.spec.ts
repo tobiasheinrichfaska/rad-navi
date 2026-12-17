@@ -50,4 +50,25 @@ test.describe('missing browser APIs', () => {
     expect(m.bottomY).toBeLessThan(m.area + 1);
     expect(m.contact).toBeLessThan(m.area);
   });
+  // Wave 98: the stubs that a consumer's own tests put in place of `matchMedia`. Without the guards in `useMedia`
+  // the effect throws a TypeError at mount (no `addEventListener`) or the first render does (`undefined.matches`).
+  for (const [name, stub] of [
+    [
+      'a classic Jest stub (addListener/removeListener only)',
+      `() => ({ matches: false, media: '', addListener() {}, removeListener() {}, dispatchEvent: () => false })`,
+    ],
+    ['a bare stub that returns nothing', `() => undefined`],
+  ] as const) {
+    test(`with ${name} for matchMedia the wheel mounts and a page opens (wave 98)`, async ({
+      nav,
+      page,
+    }) => {
+      await page.addInitScript(`window.matchMedia = ${stub};`);
+      await nav.goto();
+      await expect(nav.wheel).toBeVisible();
+      await nav.tapCurrent();
+      await nav.expectOpen(true);
+      await expect(nav.sheet).toContainText('Page Avocado');
+    });
+  }
 });

@@ -136,4 +136,36 @@ describe('useMedia', () => {
     expect(render(() => useMedia('(x)'))).toBe(false);
     expect(listeners.size).toBe(0);
   });
+  // Wave 98: consumer test stubs of `matchMedia`. A bare `vi.fn()` returns `undefined` (read `.matches` of it:
+  // TypeError), a classic Jest stub has `addListener`/`removeListener` but no `addEventListener` (TypeError in
+  // the effect). Both mean "does not match", nothing is subscribed, nothing throws.
+  it('a matchMedia stub that returns nothing: false, no error (wave 98)', () => {
+    vi.stubGlobal('window', { matchMedia: vi.fn() });
+    expect(render(() => useMedia('(x)'))).toBe(false);
+    expect(() => hide()).not.toThrow();
+  });
+
+  it('a classic Jest stub with only addListener/removeListener: its value, no error (wave 98)', () => {
+    vi.stubGlobal('window', {
+      matchMedia: (query: string) => ({
+        matches: query === '(on)',
+        media: query,
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }),
+    });
+    expect(render(() => useMedia('(off)'))).toBe(false);
+    expect(() => hide()).not.toThrow();
+    runner.states = [];
+    runner.effects = [];
+    expect(render(() => useMedia('(on)'))).toBe(true);
+    expect(() => hide()).not.toThrow();
+  });
+
+  it('a stub list without `matches` is false, not undefined (wave 98)', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ addEventListener: () => {} }) });
+    expect(render(() => useMedia('(x)'))).toBe(false);
+    expect(runner.states[0]).toBe(false);
+  });
 });

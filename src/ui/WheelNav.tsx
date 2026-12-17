@@ -92,6 +92,8 @@ import { Ring, RingGhost, type RingPiece } from './Ring.tsx';
 import { FadeIn, Frame, Placeholder } from './Frame.tsx';
 
 const OPEN_MS = 260;
+/** The glide that turns a wheel so that a keyboard-focused piece shows (see `reveal` below), ms. */
+const REVEAL_MS = 200;
 const CLOSE_MS = 280;
 /** How long a hub gear stays lit after a tap gave it a shortcut. */
 export const FLASH_MS = 500;
@@ -811,6 +813,16 @@ export function WheelNav({
   const q = transition ? smooth(transition.p) : 1;
   const moving = transition?.move.k;
   const cover = transition ? (transition.move.type === 'open' ? 1 - q : q) : 1;
+  // The keyboard focused a piece (`:focus-visible`, `Ring` asks) that lies outside the wheel area, or the wheel is
+  // still on its way (then the place of the piece cannot be judged): the wheel turns until the piece shows at the
+  // contact, so the focus contour is seen (WCAG 2.4.7). A mouse or touch focus never gets here (no
+  // `:focus-visible`); nothing turns while a page opens or closes, a hub is carried or a finger holds a wheel.
+  const reveal = (target: number, outOfSight: boolean) => {
+    if (transition || hubs.held() || grip.busy()) return;
+    const now = position.now.current;
+    if (!outOfSight && now === snapToPage(now)) return; // in sight and at rest: nothing to do
+    if (target !== now) position.glide(target, REVEAL_MS);
+  };
   const areas: RingPiece[] = layout.groups.map((g, i) => ({
     id: `area-${g.node.id}`,
     node: g.node,
@@ -819,6 +831,8 @@ export function WheelNav({
     opacity: cover,
     badge: badgeFor(badge, g.node),
     choose: () => position.glide(snapToPage(toGroup(layout, i, position.now.current))),
+    reveal: (outOfSight) =>
+      reveal(snapToPage(toGroup(layout, i, position.now.current)), outOfSight),
   }));
   const pagePieces: RingPiece[] = layout.pages.map((s, k) => ({
     id: `page-${s.node.id}`,
@@ -828,6 +842,10 @@ export function WheelNav({
     opacity: k === moving ? 0 : cover,
     marked: !transition && k === pageNow,
     choose: () => openPage(k),
+    reveal: (outOfSight) => {
+      const n = layout.pages.length;
+      reveal(k + Math.round((position.now.current - k) / n) * n, outOfSight);
+    },
     // a page standing in two areas: say which one (not when the page is its own area)
     label: pageLabel(s.node, layout.groups[s.group]?.node),
     badge: badgeFor(badge, s.node),
