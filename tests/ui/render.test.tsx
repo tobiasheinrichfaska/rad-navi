@@ -3,7 +3,8 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { WheelNav, DEFAULT_TEXTS, layoutOf } from '../../src/index.ts';
+import { WheelNav, RingGhost, DEFAULT_TEXTS, layoutOf } from '../../src/index.ts';
+import { wedgePath, type Wedge } from '../../src/logic/wheel.ts';
 import { smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { areaNode, distributor } from '../../src/logic/tree.ts';
 
@@ -145,5 +146,73 @@ describe('WheelNav server render', () => {
       errors.mockRestore();
       warns.mockRestore();
     }
+  });
+});
+
+// Audit wave 101 (B101-2): `RingGhost`, the page that grows out of its piece (or shrinks back) while a page opens
+// or closes, had no test; the mutant "returns null" survived the unit tests and the whole e2e suite. The numbers
+// that WheelNav hands it while the transition runs are checked in the browser (`open-close.spec.ts`, frame by
+// frame); here what the component makes of them.
+describe('RingGhost', () => {
+  const props = {
+    wedge: { middle: 0.5, width: 0.4 } satisfies Wedge,
+    cx: 195,
+    cy: 14,
+    inner: 150,
+    outer: 359,
+    color: '#e0481f',
+    opacity: 1,
+  };
+  const html = (over: Partial<typeof props> = {}) =>
+    renderToString(createElement('svg', null, createElement(RingGhost, { ...props, ...over })));
+  const attr = (markup: string, name: string) =>
+    new RegExp(`<path[^>]* ${name}="([^"]*)"`).exec(markup)?.[1];
+
+  it('is one path, placed at its centre, in the colour and opacity given, and takes no taps', () => {
+    const out = html();
+    expect(out.match(/<path/g)).toHaveLength(1);
+    expect(out).toContain('transform="translate(195 14)"');
+    expect(attr(out, 'fill')).toBe('#e0481f');
+    expect(attr(out, 'opacity')).toBe('1');
+    expect(out).toMatch(/style="pointer-events:none"/);
+    // nothing to focus or press: no role, no tabindex, no label, no text
+    expect(out).not.toMatch(/role=|tabindex|aria-|<text|<g/);
+  });
+
+  it('the outline is the wedge between `inner` and `outer` (`wedgePath`), not another piece of it', () => {
+    expect(attr(html(), 'd')).toBe(wedgePath(props.wedge, 359, 150));
+    // the radii: the outer arcs carry `outer`, the inner arcs `inner`
+    expect(attr(html(), 'd')).toMatch(/A359 359 0 0 1 /);
+    expect(attr(html(), 'd')).toMatch(/A150 150 0 0 0 /);
+    // each argument counts
+    expect(attr(html({ inner: 60 }), 'd')).toBe(wedgePath(props.wedge, 359, 60));
+    expect(attr(html({ outer: 300 }), 'd')).toBe(wedgePath(props.wedge, 300, 150));
+    const wide = { middle: 1, width: 1.2 };
+    expect(attr(html({ wedge: wide }), 'd')).toBe(wedgePath(wide, 359, 150));
+    expect(attr(html({ wedge: wide }), 'd')).not.toBe(attr(html(), 'd'));
+  });
+
+  it('passes colour, opacity and position through', () => {
+    const out = html({ color: '#2563c9', opacity: 0.25, cx: 10, cy: 20 });
+    expect(attr(out, 'fill')).toBe('#2563c9');
+    expect(attr(out, 'opacity')).toBe('0.25');
+    expect(out).toContain('transform="translate(10 20)"');
+  });
+
+  it('opening: from the piece (a field and its hole) to the whole wheel (a full disc); closing is the same way back', () => {
+    // the start of a transition: a narrow field with the hole of its ring; the end: the full circle, no hole
+    const start = attr(html(), 'd') ?? '';
+    const full = attr(html({ wedge: { middle: 0.5, width: 2 * Math.PI }, inner: 0 }), 'd') ?? '';
+    expect(start).not.toBe('');
+    expect(full).not.toBe('');
+    expect(full.match(/A359 359 0 0 1 /g)).toHaveLength(4); // arcs of at most a quarter turn: four of them
+    expect(full).toMatch(/A0 0 0 0 0 /); // the hole is gone
+    expect(start.match(/A359 359 0 0 1 /g)).toHaveLength(1);
+    // the outline does not depend on the direction: the same numbers give the same path (the ghost carries no state)
+    expect(html()).toBe(html());
+  });
+
+  it('a field of no width draws an empty outline (a ghost that has not started)', () => {
+    expect(attr(html({ wedge: { middle: 1, width: 0 } }), 'd')).toBe('');
   });
 });
