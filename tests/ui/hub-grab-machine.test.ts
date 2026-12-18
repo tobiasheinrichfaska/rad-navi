@@ -114,6 +114,17 @@ describe('hub grab machine', () => {
     expect(m.held()).toBe(false);
   });
 
+  it('a blur without a hold tells nobody (wave 112: no setDrag(null) for nothing)', () => {
+    const { m, log } = setup();
+    m.blur();
+    expect(log).toEqual([]);
+    m.down(ev(1));
+    m.up(ev(1, 10, 10, 900)); // a late release: a hold that ended
+    log.length = 0;
+    m.blur();
+    expect(log).toEqual([]);
+  });
+
   it('a second finger is swallowed while the first still holds the capture', () => {
     const { m } = setup();
     m.down(ev(1));

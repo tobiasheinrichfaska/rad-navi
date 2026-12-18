@@ -246,6 +246,24 @@ describe('the flick runs on after the release (`onPointerUp` → `coast`)', () =
     const expectedSpeed = 0.1 / 50;
     expect(t.position.now.current).toBeCloseTo(momentum(released, expectedSpeed, 16).turn, 9);
   });
+
+  // wave 112, mutant: the window as `< 99` (a sample 99 ms old would be dropped; survived the check of audit claim 416 in wave 112)
+  it('a sample 99 ms old is still kept; the speed counts from it', () => {
+    const t = setup();
+    const w = t.w;
+    t.grip.onPointerDown(t.at(0, 1000));
+    t.grip.onPointerMove(t.at(-1 * w, 1001));
+    t.grip.onPointerMove(t.at(-1.5 * w, 1101)); // 99 ms before the move at 1200
+    t.grip.onPointerMove(t.at(-3.5 * w, 1150));
+    t.grip.onPointerMove(t.at(-3.6 * w, 1200));
+    t.grip.onPointerUp(t.at(-3.6 * w, 1200));
+    const released = t.position.now.current;
+    expect(released).toBeCloseTo(3.6, 9);
+    tick(1);
+    // samples that count: 1101 (1.5) to 1200 (3.6): 2.1 pages in 99 ms (dropped it would be 0.1 page in 50 ms)
+    const expectedSpeed = 2.1 / 99;
+    expect(t.position.now.current).toBeCloseTo(momentum(released, expectedSpeed, 16).turn, 9);
+  });
 });
 
 describe('the first sample of a hold (wave 95)', () => {

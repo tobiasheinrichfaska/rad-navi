@@ -86,6 +86,30 @@ describe('gearColors', () => {
     expect(lum(d.middle)).toBeGreaterThan(lum(d.dark));
     expect(l.light).not.toBe(d.light);
   });
+
+  it('gives the light palette to light mode and the dark palette to dark mode (wave 112)', () => {
+    // the ternary `dark ? … : …` swapped survived: both palettes were only checked for their own order
+    expect(gearColors(false, '#fff')).toEqual({
+      light: '#eef1f4',
+      middle: '#a3acb6',
+      dark: '#57606a',
+      mist: '#fff',
+    });
+    expect(gearColors(true, '#000')).toEqual({
+      light: '#8b949e',
+      middle: '#484f58',
+      dark: '#21262d',
+      mist: '#000',
+    });
+    // as relations, so that a retuned colour fails with a readable message: in light mode every
+    // grey is lighter than its dark-mode counterpart
+    const lum = (hex: string) => parseInt(hex.slice(1, 3), 16);
+    const l = gearColors(false, '#fff');
+    const d = gearColors(true, '#000');
+    for (const key of ['light', 'middle', 'dark'] as const) {
+      expect(lum(l[key])).toBeGreaterThan(lum(d[key]));
+    }
+  });
 });
 
 describe('pointAt', () => {

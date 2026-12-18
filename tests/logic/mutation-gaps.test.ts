@@ -417,6 +417,12 @@ describe('colors.ts: areaColor', () => {
     expect(areaColor(-10)).toBe(NINE[8]);
     expect(areaColor(-19)).toBe(NINE[8]);
   });
+  it('an index that is no whole number (NaN, 1.5) falls back to the first colour (wave 112)', () => {
+    // `AREAS[index]` is a hole there; the `?? AREAS[0]` fallback is the only thing between it and `undefined`
+    expect(areaColor(Number.NaN)).toBe(NINE[0]);
+    expect(areaColor(1.5)).toBe(NINE[0]);
+    expect(areaColor(-0.5)).toBe(NINE[0]);
+  });
 });
 
 describe('colors.ts: FOCUS_CSS', () => {
