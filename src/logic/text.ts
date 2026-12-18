@@ -120,7 +120,8 @@ const SLIM: Readonly<Record<string, number>> = {
 /*
  * Wave 57: the average of 0.58 was too tight for whole classes of characters (the audit measured
  * names 11 to 17 % over their piece in Chromium). The classes below are set at or above what was
- * measured with the system sans of that browser (Inter-like, bold). Hundredths of an em.
+ * measured with the system sans of that browser (Inter-like, bold), with the exceptions named at
+ * the wide Cyrillic capitals and at Ы below. Hundredths of an em.
  */
 /** Latin capitals other than I, J, L, E, F, M, W: measured 0.70 to 0.77 (À to Þ 0.73 to 0.77). */
 const LATIN_CAPITAL_UNITS = 78;
@@ -180,10 +181,15 @@ const LATIN = /^\p{Script=Latin}$/u;
 /** Not a capital (small letters, modifier letters ...): the small width of Cyrillic and Greek. */
 const NOT_UPPER = /^\P{Lu}$/u;
 const CYRILLIC = /^\p{Script=Cyrillic}$/u;
-/** Cyrillic capitals with a wide shape (Ж 1.03, Ш 0.98, Щ 1.00, Ю 1.03, Љ and Њ 1.12). */
+/**
+ * Cyrillic capitals with a wide shape. Measured (Chromium, bold, Inter / Liberation Sans): Ж 1.07 /
+ * 0.90, Ш 0.99 / 1.01, Щ 1.02 / 1.02, Ю 1.04 / 1.03, Љ 1.12 / 1.09, Њ 1.13 / 1.06. The value is
+ * above the measurement for Ш, Щ and Ю but deliberately BELOW it for Ж (Inter) and for Љ and Њ
+ * (both fonts), by up to 0.08 em: the "at or above" rule does not hold for these three.
+ */
 const CYRILLIC_WIDE_CAPITAL = /^[\u0416\u0428\u0429\u042E\u0409\u040A]$/;
 const CYRILLIC_WIDE_CAPITAL_UNITS = 105;
-/** Ы measured 0.91 (the audit's table did not list it). */
+/** Ы measured 0.92 in Inter and 0.98 in Liberation Sans (the audit's table did not list it); below the second. */
 const CYRILLIC_YERU_UNITS = 95;
 /** Cyrillic small letters with a wide shape: ж ш щ ю ы м 0.80 to 0.87; ф, љ and њ are set with them. */
 const CYRILLIC_WIDE_SMALL = /^[\u0436\u0448\u0449\u044E\u044B\u043C\u0444\u0459\u045A]$/;
