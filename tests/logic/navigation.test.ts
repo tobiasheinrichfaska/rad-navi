@@ -446,6 +446,13 @@ describe('friction wheels', () => {
     expect(fontSizeForRay('QR', 150)).toBe(16);
   });
 
+  it('a name narrower than 0.58 em is sized as if it were 0.58 em wide (floor of the width)', () => {
+    // 'i' and the empty name measure 0.58 em or less; the divisor is exactly 0.58 (58 / 100)
+    expect(fontSizeForRay('i', 20)).toBeCloseTo(8 / 0.58, 9);
+    expect(fontSizeForRay('', 20)).toBeCloseTo(8 / 0.58, 9);
+    expect(fontSizeForRay('i', 20, 40)).toBeCloseTo(8 / 0.58, 9);
+  });
+
   it('a name written along a ray fits into the ring for many ring sizes and name lengths', () => {
     // Glyph widths come from the shared estimate (`textWidthEm`: CJK 1.02 em, emoji 1.25, M 0.9, W 1.05,
     // the average letter 0.58 em); the size itself always comes from fontSizeForRay.
@@ -476,6 +483,9 @@ describe('swiping between the pages of an area', () => {
     expect(swipe(-120, 0, Number.NaN)).toBe(0);
     expect(swipe(-120, 0, Number.POSITIVE_INFINITY)).toBe(0);
     expect(swipe(-120, 0, -5)).toBe(0);
+    // just under zero: a clock that went back by half a millisecond is already no swipe
+    expect(swipe(-120, 0, -0.5)).toBe(0);
+    expect(swipe(120, 0, -0.5)).toBe(0);
     expect(swipe(Number.NaN, 0, 100)).toBe(0);
   });
 
