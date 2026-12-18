@@ -6,7 +6,9 @@
 //                wave 91: window.__app.setShortcutsKey(key | undefined) changes `shortcutsStorageKey` at run time
 //   openlabel=1   onOpenChange records the label it closed over (window.__openLabels; window.__app.setOpenLabel(label)
 //                gives the app a new onOpenChange function, window.__openRendered is the label of the last commit; wave 91)
-//   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls)
+//   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls;
+//                wave 109: window.__app.setLeaveEnabled(false) takes the `canLeave` prop away at run time, true gives it back;
+//                window.__leaveRendered reads 'off' while it is away)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -325,6 +327,8 @@ declare global {
       setLeave: (mode: LeaveMode) => void;
       /** Answers the oldest question that 'held-yes' keeps waiting: "yes". */
       resolve: () => void;
+      /** `leave=1`: from now on the app gives `canLeave` (true) or no longer (false); renders (wave 109). */
+      setLeaveEnabled: (enabled: boolean) => void;
       /** A new label for `canLeave`: the app re-renders with a new `canLeave` function that closes over it (wave 62). */
       setLeaveLabel: (label: string) => void;
       /** `activity=1`: hides (true) or shows the wheel in an <Activity>. */
@@ -396,10 +400,11 @@ function App() {
   );
   const [hidden, setHidden] = useState(!!q.get('hidden0'));
   const [leaveLabel, setLeaveLabel] = useState('first');
+  const [leaveEnabled, setLeaveEnabled] = useState(true);
   // an effect of App runs after the effects of WheelNav (a child) in the same commit: by then it has the new canLeave
   useEffect(() => {
-    window.__leaveRendered = leaveLabel;
-  }, [leaveLabel]);
+    window.__leaveRendered = leaveEnabled ? leaveLabel : 'off';
+  }, [leaveLabel, leaveEnabled]);
   const [openLabel, setOpenLabel] = useState('first');
   useEffect(() => {
     window.__openRendered = openLabel;
@@ -422,6 +427,7 @@ function App() {
     setLeave: (m) => (leave.current = m),
     resolve: () => held.current.shift()?.(),
     setLeaveLabel,
+    setLeaveEnabled,
     setHidden,
     setJump: (id) => (jump.current = id),
     setJumpEnabled,
@@ -509,7 +515,7 @@ function App() {
       {...(q.get('dyntexts') ? { texts: { navigation: navLabel } } : {})}
       {...(q.get('shortcuts') && shortcutsKey ? { shortcutsStorageKey: shortcutsKey } : {})}
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
-      {...(q.get('leave') ? { canLeave } : {})}
+      {...(q.get('leave') && leaveEnabled ? { canLeave } : {})}
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
