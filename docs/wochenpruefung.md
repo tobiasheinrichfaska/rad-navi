@@ -22,7 +22,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 112, 496 Tests): 470 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   (Stand Welle 113, 496 Tests): 470 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
    auf einem Rechner mit Inter 496 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
@@ -74,7 +74,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 112, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 113, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -91,7 +91,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 112, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 113, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der
@@ -145,7 +145,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Alle Stellen mit Testzahlen in `CLAUDE.md` prüfen (`grep -n "[0-9]* tests\|passed\|Tests" CLAUDE.md`
    nach Zahlen durchsuchen, nicht nur den Abschnitt „Tests“). Die Stellen: Projektübersicht („N tests (K pass, M skipped)“),
    Abschnitt „Tests“ (`npm test`-Zeile mit logic/ui-Aufteilung, `npm run e2e`-Zeile mit Zahl und Laufzeit),
-   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`): die Gesamtzahl der neuesten Wellenklausel (`N in all, M files`) muss stimmen; Zahlen je Datei (`hubs` 44, …) stehen dort nur innerhalb der Wellenklauseln, jede auf den Stand ihrer Welle datiert („as of wave N“), sie sind nicht fortgeschrieben und werden nicht gegen den heutigen Stand geprüft. Zu prüfen ist, dass außerhalb der Wellenklauseln (in der Dateiliste und den Beschreibungen der Zeile) keine Zahl je Datei steht und dass eine neue Wellenklausel keine Zahl je Datei ohne Wellenangabe nennt; nennt eine Welle Zahlen je Datei, prüft man sie bei ihrer Welle mit `npx playwright test --list`. **Messstände:** ein „Stand Welle N“ in Zahlen- und Statuszeilen (`CLAUDE.md`, diese Datei, `FEATURES_REQUIRED.md`) nennt die letzte Welle, die wirklich gemessen hat; eine reine Dokumentationswelle schreibt ihn nicht fort (Regel in `CLAUDE.md`, Key rules); Welle 111 hat neu gemessen, die Stände lauten daher „Welle 111“. Dazu die „Last updated“-Zeile **samt ihrem Schluss-Zählsatz am Dateiende** („Counts: N tests (K pass, M skipped; logic …, ui …; … test files), E e2e tests in … files.“): er ist in jeder Welle mit den Zahlen des Laufs fortzuschreiben (nach Welle 99 stand er noch auf Welle 98: 1248 / 481); `tail -n 1 CLAUDE.md | grep -o 'Counts: [^*]*'` muss Gesamtzahl, bestanden, übersprungen, logic/ui und die e2e-Zahl des Laufs nennen, und `grep -n` auf die alten Gesamtzahlen darf außerhalb der datierten Wellenklauseln nichts finden;
+   Abschnitt „Browser tests“ („Counted separately: N e2e tests in M files“), die Laufzeitangabe der `npm run e2e`-Zeile im Abschnitt „Tests“ („about 30 s to 2.5 min …“; gegen eine eigene Messung auf beiden Browser-Bauarten prüfen), die Verzeichnistabelle (Zeile `e2e/`): die Gesamtzahl der neuesten Wellenklausel (`N in all, M files`) muss stimmen; Zahlen je Datei (`hubs` 44, …) stehen dort nur innerhalb der Wellenklauseln, jede auf den Stand ihrer Welle datiert („as of wave N“), sie sind nicht fortgeschrieben und werden nicht gegen den heutigen Stand geprüft. Zu prüfen ist, dass außerhalb der Wellenklauseln (in der Dateiliste und den Beschreibungen der Zeile) keine Zahl je Datei steht und dass eine neue Wellenklausel keine Zahl je Datei ohne Wellenangabe nennt; nennt eine Welle Zahlen je Datei, prüft man sie bei ihrer Welle mit `npx playwright test --list`. **Messstände:** ein „Stand Welle N“ in Zahlen- und Statuszeilen (`CLAUDE.md`, diese Datei, `FEATURES_REQUIRED.md`) nennt die letzte Welle, die wirklich gemessen hat; eine reine Dokumentationswelle schreibt ihn nicht fort (Regel in `CLAUDE.md`, Key rules); Welle 113 hat neu gemessen, die Stände lauten daher „Welle 113“. Dazu die „Last updated“-Zeile **samt ihrem Schluss-Zählsatz am Dateiende** („Counts: N tests (K pass, M skipped; logic …, ui …; … test files), E e2e tests in … files.“): er ist in jeder Welle mit den Zahlen des Laufs fortzuschreiben (nach Welle 99 stand er noch auf Welle 98: 1248 / 481); `tail -n 1 CLAUDE.md | grep -o 'Counts: [^*]*'` muss Gesamtzahl, bestanden, übersprungen, logic/ui und die e2e-Zahl des Laufs nennen, und `grep -n` auf die alten Gesamtzahlen darf außerhalb der datierten Wellenklauseln nichts finden;
    Quellen: `npm test` (Gesamtzahl, Aufteilung nach `tests/logic/` und `tests/ui/`) und
    `npx playwright test --list` („Total: N tests in M files“). Ebenso README, `manual_tests/` und
    `FEATURES_REQUIRED.md`. Die hartkodierte Tag-Liste (`CLAUDE.md`, `SECURITY.md`) gegen `git tag`

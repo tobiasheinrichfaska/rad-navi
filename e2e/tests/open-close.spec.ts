@@ -122,24 +122,46 @@ test.describe('nested container ring', () => {
     // no timing of the test machine can let the glide end first. ArrowLeft, not ArrowRight: the glide
     // ends on a whole page of the outer ring, and with ArrowRight that is three pages (the size of the
     // inner ring) away from where the inner ring was put, so a glide that ran on would go unseen.
+    //
+    // Wave 113 (the mutant without the `stop()` survived every run of this test before, all of the
+    // suite, and `tsc`): (1) the expected page is fixed (`Xigua`) and not measured in the same run, where
+    // the plain open (a focus glide that had not ended) had the same defect and the two agreed on
+    // `Xylo`; (2) the glide's end is not the proof: the glide ends on a page of the outer ring, which
+    // can be the very page the inner ring was put on (the mutant ended on `Xigua` in about one run of
+    // three), so the test reads the inner ring frame by frame on a paused `page.clock` and wants it not
+    // to move at all while the 140 ms of the glide would run (without the `stop()` the first frame
+    // already sets the inner ring to the place the glide began from).
+    await page.clock.install({ time: 0 });
     await nav.goto('keys=1');
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000); // the first layout and its transitions are over
     await nav.piece('Box').focus();
+    await page.clock.runFor(3000); // a glide that the focus may have started is over
     await page.keyboard.press('Enter'); // the plain open: where the inner ring stands then
     await expect(nav.piece('Xylo')).toHaveCount(2);
-    await nav.settled();
-    const plain = await nav.current();
+    await page.clock.runFor(3000);
+    await nav.expectCurrent('Xigua');
     await nav.frame.getByRole('button', { name: 'Test' }).click(); // back to the outer ring
+    await page.clock.runFor(3000);
     await expect(nav.piece('Apple')).toBeAttached();
-    await nav.settled();
+    await nav.expectCurrent('Box');
     await nav.piece('Box').focus();
+    await page.clock.runFor(3000); // the arrow key must be the only glide
     await page.evaluate(() => {
       const el = document.activeElement as Element;
       for (const key of ['ArrowLeft', 'Enter'])
         el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     });
     await expect(nav.piece('Xylo')).toHaveCount(2);
-    await nav.settled(); // the inner ring has stood still for 4 frames: the glide is over
-    expect(await nav.current()).toBe(plain);
+    // no frame has run yet: the inner ring stands where `open` put it
+    await nav.expectCurrent('Xigua');
+    const rest = await stepFrame(page, 'Xigua');
+    // the 140 ms of the glide, and 160 ms beyond it, frame by frame: the inner ring does not move
+    for (let t = 32; t <= 300; t += 16) {
+      expect(await stepFrame(page, 'Xigua'), `${t} ms after the keys`).toEqual(rest);
+    }
+    await nav.expectCurrent('Xigua');
   });
 
   test('the path bar goes back up to the outer ring', async ({ nav, page }) => {

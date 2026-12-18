@@ -152,7 +152,9 @@ export type DropTarget = Hub | 'delete';
 
 /**
  * The drop target under the point (x, y) for a gear dragged from `from`: the whole other hub gear
- * (up to its tip radius), or the idler gear (delete). Where tips overlap, the nearer centre wins.
+ * (up to its tip radius), or the idler gear (delete). Where tips overlap, the gear whose centre is
+ * nearer in proportion to its own tip radius wins (distance divided by tip radius, not the plain
+ * distance); on an exact tie the other hub gear wins.
  */
 export function dropTarget(
   train: GearTrain,

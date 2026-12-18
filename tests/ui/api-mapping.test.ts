@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { escapeRegExp } from '../escape-regexp.ts';
+import * as api from '../../src/index.ts';
 
 const root = new URL('../../', import.meta.url);
 const indexSrc = readFileSync(new URL('src/index.ts', root), 'utf8');
@@ -145,5 +146,106 @@ describe('docs/api-mapping.md', () => {
       expect(declared('noSuchExportAnywhere')).toBe(false);
       expect(declared('WheelNav')).toBe(true);
     });
+  });
+});
+
+// Documentation to export (wave 113). The tests above read `src/index.ts` as text, so removing an
+// export there also removes it from their list and they stay green; the other tests import from
+// `src/ui/*` directly. This block starts from the documents: what they promise must be exported by
+// `import * as api from 'src/index.ts'`, as a value that exists at run time or, for a type (which has
+// no run-time trace), as a `type` name that `src/index.ts` still exports.
+describe('what the documents name is exported by src/index.ts', () => {
+  const typeNames = new Set<string>();
+  for (const m of indexSrc.replace(/\/\/.*$/gm, '').matchAll(/export\s*\{([^}]*)\}/g)) {
+    for (const part of m[1]!.split(',')) {
+      const t = part.trim();
+      if (/^type\s+/.test(t))
+        typeNames.add(
+          t
+            .replace(/^type\s+/, '')
+            .split(/\s+as\s+/)
+            .pop()!
+            .trim(),
+        );
+    }
+  }
+  const values = new Set(Object.keys(api));
+  const isExport = (n: string): boolean => values.has(n) || typeNames.has(n);
+
+  // Tokens of the "New" column that are no export: props and texts of `WheelNav`, members of types,
+  // `Step.type` literals, and file names. Each is checked to be used, and none may be an export.
+  const NOT_EXPORTS = new Set(
+    (
+      'tree pages pageFor fullHeight startArea startNode jumpTarget onOpenChange onStep onPage ' +
+      'status extraAction label onActivate ownGestureSelector texts navigateTo canLeave badge ' +
+      'keyboardEscape keyboardArrows node type ring group page ts innerLevels wheelDrawing zone ' +
+      'release onPointerCancel onLostPointerCapture onIdle startPage initial shortcuts ' +
+      'onShortcutsChange shortcutsStorageKey shortcutFor shortcutAssign shortcutEmpty ' +
+      'shortcutDelete rememberKey rememberStorage jumpToTargetNamed shortcutAssigned ' +
+      'shortcutRemoved shortcutRemovedFrom badged'
+    ).split(' '),
+  );
+
+  const documented = new Set<string>();
+  let column = -1;
+  for (const line of mapping.split('\n')) {
+    if (!line.startsWith('|')) {
+      column = -1;
+      continue;
+    }
+    const cells = line
+      .replace(/\\\|/g, '\u0001')
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim());
+    const header = cells.indexOf('New');
+    if (header >= 0) {
+      column = header;
+      continue;
+    }
+    if (column < 0 || /^[-\s]+$/.test(cells[0] ?? '')) continue;
+    for (const m of (cells[column] ?? '').matchAll(/`([^`]+)`/g)) {
+      for (const t of m[1]!.split(/[^\w]+/)) if (t) documented.add(t);
+    }
+  }
+
+  it('reads the names of the New column', () => {
+    expect(documented.size).toBeGreaterThan(150);
+    expect(values.size).toBeGreaterThan(100);
+    expect(typeNames.size).toBeGreaterThan(30);
+  });
+
+  it('has every documented new name as an export of src/index.ts', () => {
+    const missing = [...documented].filter((n) => !NOT_EXPORTS.has(n) && !isExport(n));
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps the list of non-exports honest: none is an export, each is still documented', () => {
+    expect([...NOT_EXPORTS].filter((n) => isExport(n))).toEqual([]);
+    expect([...NOT_EXPORTS].filter((n) => !documented.has(n))).toEqual([]);
+  });
+
+  // The functions and components the README tells an app to import work at run time too.
+  it('has every name the README imports from the package', () => {
+    const readme = readFileSync(new URL('README.md', root), 'utf8');
+    const imported: string[] = [];
+    for (const m of readme.matchAll(/import\s*\{([^}]*)\}\s*from\s*'rad-navi'/g)) {
+      for (const part of m[1]!.split(',')) {
+        const name = part.trim().replace(/^type\s+/, '');
+        if (name) imported.push(name);
+      }
+    }
+    expect(imported).toContain('WheelNav');
+    expect(imported.filter((n) => !isExport(n))).toEqual([]);
+  });
+
+  it('is not vacuous: values are found at run time, a vanished name is caught', () => {
+    expect(typeof api.WheelNav).toBe('function');
+    expect(typeof api.MiniWheel).toBe('function');
+    expect(typeof api.useShortcuts).toBe('function');
+    expect(typeof api.useBackGesture).toBe('function');
+    expect(typeof api.useNavigateTo).toBe('function');
+    expect(isExport('noSuchExportAnywhere')).toBe(false);
+    expect(isExport('NavNode')).toBe(true);
   });
 });
