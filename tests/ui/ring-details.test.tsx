@@ -185,6 +185,48 @@ describe('a name faded out to 0 takes its badge with it (wave 76)', () => {
   });
 });
 
+describe('the opacity of the name and the keyboard stop of a piece (wave 112)', () => {
+  // `opacity={s.labelOpacity ?? 1}` at the name's <text>: the mutant `?? 0` hid every name and no test went red
+  // (only 0 and 0.5 were tested); `&&` for `??` changes only a value between 0 and 1 (0.5 became 1).
+  const out = html([
+    piece('a', 0),
+    piece('b', 2.5, { labelOpacity: 0.5 }),
+    piece('c', 5, { labelOpacity: 1 }),
+  ]);
+  /** The attributes of the name's <text> of piece `name` (the label as drawn, upper case). */
+  const nameTag = (name: string): Record<string, string> => {
+    const tag = new RegExp(`<text\\s([^>]*)>${name}</text>`).exec(out)?.[1] ?? '';
+    return Object.fromEntries(
+      [...tag.matchAll(/([a-zA-Z-]+)="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]),
+    );
+  };
+
+  it('draws a name without a labelOpacity fully opaque (exactly 1, not 0 and not a clamped 2)', () => {
+    expect(nameTag('A')['opacity']).toBe('1');
+  });
+
+  it('passes an explicit labelOpacity on unchanged', () => {
+    expect(nameTag('B')['opacity']).toBe('0.5');
+    expect(nameTag('C')['opacity']).toBe('1');
+  });
+
+  it('gives a piece without choose neither a role nor a tab stop (a stop without an action)', () => {
+    const bare = html([
+      piece('a', 0, { choose: undefined }),
+      piece('b', 2.5, { choose: undefined }),
+    ]);
+    expect(bare).not.toContain('role="button"');
+    expect(bare).not.toContain('tabindex');
+    expect(bare).not.toContain('aria-label');
+    // the names are still drawn
+    expect(bare).toMatch(/<text[^>]*>A<\/text>/);
+    // and one piece with an action is a button with a tab stop
+    const mixed = html([piece('a', 0, { choose: undefined }), piece('b', 2.5)]);
+    expect(mixed.match(/role="button"/g)).toHaveLength(1);
+    expect(mixed.match(/tabindex="0"/g)).toHaveLength(1);
+  });
+});
+
 describe('the default see-through of a bare Ring (wave 94)', () => {
   it('a Ring without seeThrough draws its pieces fully opaque; an explicit value is passed on', () => {
     // `seeThrough = 1` in `Ring` (public export): `WheelNav` always passes 0.84, so only a bare Ring shows the default

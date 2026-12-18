@@ -106,6 +106,22 @@ describe('useProgress hidden and shown again', () => {
     expect(frames.size).toBe(0);
   });
 
+  it('reduced motion switched on while a transition runs: the next start ends it at once, state null (wave 112)', () => {
+    // `setState(null)` in the reduced branch of `start`: `loop.stop()` has cancelled the running frame, so without it
+    // the state of the old transition would stay for good (only reachable when the setting changes mid-transition)
+    let h = render(() => useProgress<string>(false));
+    h.start('open', 300);
+    tick(2);
+    h = render(() => useProgress<string>(false));
+    expect(h.state).not.toBeNull();
+    const after = vi.fn();
+    h = render(() => useProgress<string>(true));
+    h.start('close', 300, after);
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(render(() => useProgress<string>(true)).state).toBeNull();
+    expect(frames.size).toBe(0);
+  });
+
   it('StrictMode (cleanup, then setup at once) does not end the transition early nor twice', () => {
     const after = vi.fn();
     const h = render(() => useProgress<string>(false));
