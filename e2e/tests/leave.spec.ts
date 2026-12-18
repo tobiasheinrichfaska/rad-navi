@@ -181,6 +181,46 @@ test.describe('canLeave', () => {
     await nav.expectOpen(false);
   });
 
+  // Wave 109 (mutants of the path effect in WheelNav.tsx: `seenPath.current === path` to `!==`, and
+  // `gate.invalidate()` removed; each survived tsc, vitest and the whole e2e suite before). Every other way
+  // that changes the path calls `gate.invalidate()` itself (a forced `navigateTo` in `showRequested`) or comes
+  // after the answer (`proceed` of a "yes"), so the effect only matters when the way changes without the gate:
+  // the app takes `canLeave` away (`canLeave={dirty ? ask : undefined}`) while a question is open, and Esc
+  // closes the page without asking. The old question must then neither block the gate nor answer for the
+  // page that is opened again. (The `way` counter next to it is dead code behind `invalidate`, see CLAUDE.md.)
+  test('a page closed without a check while a question is open: the question is stale, the gate is free for the page opened again', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&keys=1&start=a/a2');
+    await nav.app('setLeave', 'held-yes');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']); // the question is open
+    await page.evaluate(() => window.__app.setLeaveEnabled(false));
+    await expect.poll(() => page.evaluate(() => window.__leaveRendered)).toBe('off');
+    await page.keyboard.press('Escape'); // no canLeave now: closes at once
+    await nav.expectOpen(false);
+    expect(await nav.leaveCalls).toEqual(['a/a2>null']);
+    await page.evaluate(() => window.__app.setLeaveEnabled(true));
+    await expect.poll(() => page.evaluate(() => window.__leaveRendered)).toBe('first');
+    await nav.expectCurrent('Apricot');
+    await nav.tapCurrent(); // the same page is open again, by the user (no forced request)
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Escape');
+    // a new question is asked: the old, unanswered one does not keep the gate
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null', 'a/a2>null']);
+    await nav.app('resolve'); // the OLD question's yes: ignored, the page stays
+    await nav.answered(1);
+    await nav.quiet(10);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.app('resolve'); // the new question's yes: the page closes
+    await nav.answered(2);
+    await nav.expectOpen(false);
+  });
+
   // Wave 62 (mutant: `leaveCheck.current = canLeave` removed in WheelNav.tsx): the app passes a new
   // `canLeave` function at a render; the next question must go to that one, not to the first render's.
   test('a canLeave function that changes between renders: the newest one is asked', async ({
