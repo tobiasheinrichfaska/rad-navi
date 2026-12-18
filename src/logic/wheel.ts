@@ -102,7 +102,7 @@ export function gearPath(teeth: number, root: number, tip: number): string {
   const parts: string[] = [];
   for (let i = 0; i < teeth; i += 1) {
     const middle = i * pitch;
-    // a tooth a little narrower at its tip than at its root, the gap as wide as the tooth
+    // a tooth narrower at its tip than at its root: 0.54 of the pitch wide at the root (gap 0.46), 0.34 at the tip (gap 0.66)
     parts.push(
       `${i === 0 ? 'M' : 'L'}${xy(middle - pitch * 0.27, root)}`,
       `L${xy(middle - pitch * 0.17, tip)}`,

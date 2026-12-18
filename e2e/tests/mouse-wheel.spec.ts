@@ -1,4 +1,4 @@
-import { expect, test, type Nav } from './fixtures.ts';
+import { expect, stepFrame, test, type Nav } from './fixtures.ts';
 
 declare global {
   interface Window {
@@ -553,5 +553,41 @@ test.describe('mouse wheel', () => {
       await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => undefined);
       await cdp.detach().catch(() => undefined);
     }
+  });
+});
+
+// Wave 114: `if (angle === 0) return;` of the wheel handler. Without it a touchpad delta that adds up to no page yet
+// still set the notch memory and started a fresh glide of 140 ms toward the place already on its way, so the wheel
+// arrived late. The clock is paused and runs frame by frame (`stepFrame`): the 4 px delta arrives 96 ms after the
+// notch, and 112 ms after the first moving frame the glide of the notch must be over.
+test.describe('mouse wheel on a paused clock', () => {
+  test('a few pixels of a touchpad in the middle of a notch glide do not restart it', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectCurrent('Avocado');
+    const rest = await stepFrame(page, 'Avocado');
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100); // one notch: one page, glide of 140 ms
+    const frames = [{ t: 0, ...rest }];
+    for (let t = 16; t <= 400; t += 16) {
+      if (t === 96) await page.mouse.wheel(0, 4); // a touchpad's few pixels: no page yet
+      frames.push({ t, ...(await stepFrame(page, 'Avocado')) });
+    }
+    const last = frames[frames.length - 1]!;
+    const firstMoving = frames.find((f) => Math.hypot(f.x - rest.x, f.y - rest.y) > 0);
+    expect(firstMoving, 'the notch moved the wheel').toBeDefined();
+    expect(Math.hypot(last.x - rest.x, last.y - rest.y), 'a whole page').toBeGreaterThan(20);
+    // 112 ms after the first moving frame the glide of 140 ms has arrived (the mutant restarted it at 96 ms
+    // and was still 6 px away at 144 ms and 3 px at 160 ms)
+    const late = frames.filter((f) => f.t >= firstMoving!.t + 112);
+    expect(late.length).toBeGreaterThan(5);
+    for (const f of late)
+      expect(Math.hypot(f.x - last.x, f.y - last.y), `${f.t} ms`).toBeLessThan(0.5);
   });
 });

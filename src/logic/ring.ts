@@ -164,8 +164,11 @@ export function frictionSizes(width: number, height: number, margin = 10): Frict
 }
 
 /**
- * Rotation (degrees, SVG) of a name written along a ray at `angle`: it reads outward on the upper
- * half and the right; in the lower left it would stand on its head, so there it reads inward.
+ * Rotation (degrees, SVG) of a name written along a ray at `angle` (radians, 0 = up, clockwise): it
+ * reads outward, from the hub towards the rim. On the left, for rays from 225 to 315 degrees (exactly
+ * 225 and 315 still read outward), the name would stand on its head, so the whole sector is turned
+ * round by half a revolution and reads inward there (at 240, 270 and 300 degrees inward, at 210
+ * degrees outward).
  */
 export function rayTextRotation(angle: number): number {
   const degrees = (angle * 180) / Math.PI - 90;

@@ -1173,3 +1173,41 @@ test.describe('hub drawing details (wave 93)', () => {
     await expect.poll(() => gear('bottom').getAttribute('opacity')).toBe('1');
   });
 });
+
+// Wave 114: `hubs.onPointerDown` takes a press on a hub zone first, but its `locked` also holds while a finger holds a
+// wheel; the grip's own `locked` does not. With `z.zone === 'hub' ? undefined : wheelFor(z)` as `false ? …` a second
+// finger on a hub zone took the first finger's hold over and the wheel stopped following the first finger.
+test.describe('two fingers', () => {
+  test('a second finger that lands on a hub does not take the hold of the first one over', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto();
+    await nav.settled();
+    const g = await nav.geometry();
+    const hub = await nav.gearCentre('bottom');
+    const cdp = await page.context().newCDPSession(page);
+    const send = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      ...points: { x: number; y: number; id: number }[]
+    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const y = g.contactY - 100; // on the upper wheel, away from the hubs
+    const first = (dx: number) => ({ x: g.midX + dx, y, id: 1 });
+    const second = { x: hub.x, y: hub.y, id: 2 };
+    const labelX = async () =>
+      (await nav.piece('Avocado').locator('text').boundingBox())?.x ?? Number.NaN;
+    try {
+      await send('touchStart', first(0));
+      for (let i = 1; i <= 4; i++) await send('touchMove', first(i * 10));
+      const before = await labelX();
+      await send('touchStart', first(40), second); // the second finger lands on the lower hub
+      for (let i = 5; i <= 8; i++) await send('touchMove', first(i * 10), second); // the first one goes on
+      const after = await labelX();
+      // the wheel kept following the first finger: about 24 px further at 390 px wide (the mutant: not at all)
+      expect(Math.abs(after - before)).toBeGreaterThan(12);
+    } finally {
+      await send('touchEnd').catch(() => undefined);
+      await cdp.detach().catch(() => undefined);
+    }
+  });
+});
