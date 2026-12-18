@@ -280,6 +280,11 @@ describe('shortcuts.ts: fitLabel', () => {
   it('a one-character emoji name is never cut either', () => {
     expect(fitLabel('😀', 5, 16).text).toBe('😀');
   });
+  // wave 115: `total <= budget` in `fitLabel` (the audit called the equality unreachable; it is not, because zero-width characters count 0: a soft hyphen after a `t` is a name of 0.37 em); the mutant `<` cuts the name to `t…` where the budget is exactly spent
+  it('a name that just fits the budget at the minimum size is kept whole (the budget is met exactly)', () => {
+    expect(fitLabel('t\u00AD', 3.7, 14, 10)).toEqual({ text: 't\u00AD', size: 10 });
+    expect(fitLabel('\u00AD\u00AD', 0, 14)).toEqual({ text: '\u00AD\u00AD', size: 8 });
+  });
 });
 
 describe('gears.ts: absolute values', () => {
