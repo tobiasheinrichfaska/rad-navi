@@ -382,3 +382,51 @@ test.describe('open popover', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 });
+
+// Wave 114: two mutants of `WheelNav.tsx` that survived every test. (1) `extra ?` as `true ?` in `ownGesture`: the
+// selector then ends in a comma for an empty `ownGestureSelector` (`''` is allowed and means none), `matches` throws a
+// `SyntaxError` and the page swipe is dead. (2) `path[0] ?? e.target` as `e.target` in the swipe area's `touchstart`:
+// a field in a shadow root inside a portal outside the swipe area reaches the swipe area through React's tree only,
+// the composed path never passes it, and `e.target` is the shadow host, which no selector names.
+test.describe('own gesture: empty selector and a shadow root in a portal', () => {
+  test.use({ hasTouch: true });
+
+  test('an empty ownGestureSelector is no selector: the page swipe works and nothing throws', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('ownempty=1&start=a/a2');
+    const heading = await page.getByRole('heading', { name: 'Page Apricot' }).boundingBox();
+    expect(heading).not.toBeNull();
+    const at = (dx: number) => ({ x: heading!.x + dx, y: heading!.y + 10 });
+    await swipe(page, at(280), at(60));
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('a swipe on a field in a shadow root in a portal outside the swipe area stays its own', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('portal=shadow&start=a/a2');
+    const box = await page.getByTestId('shadow-host').boundingBox();
+    expect(box).not.toBeNull();
+    // the host is outside the page sheet (that is what makes the composed path miss the swipe area)
+    expect(
+      await page.evaluate(
+        () =>
+          !document
+            .querySelector('[data-sheet]')!
+            .contains(document.querySelector('[data-testid="shadow-host"]')),
+      ),
+    ).toBe(true);
+    await swipe(page, { x: box!.x + 140, y: box!.y + 10 }, { x: box!.x + 10, y: box!.y + 10 });
+    await nav.quiet(25);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // the control: the same swipe on the page itself changes the page
+    const heading = await page.getByRole('heading', { name: 'Page Apricot' }).boundingBox();
+    expect(heading).not.toBeNull();
+    const at = (dx: number) => ({ x: heading!.x + dx, y: heading!.y + 10 });
+    await swipe(page, at(280), at(60));
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+});

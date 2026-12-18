@@ -422,3 +422,38 @@ test.describe('the wheel fades out while a page opens and fades in while it clos
     });
   }
 });
+
+// Wave 114: `back` of `WheelNav` (`if (transition) return;`) was pinned by no test: a click on the path bar while a
+// page closes started a second `backTo`, and the wheel went up to the root ring instead of staying where the close
+// leaves it. The clock is paused (the page only moves when the test lets it run) so that the click lands inside the
+// 280 ms of the close, whatever the machine does.
+test.describe('the path bar during a close', () => {
+  test('a click on the path bar while a page closes is ignored, the inner ring stays', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('start=c/box');
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectCurrent('Box');
+    // `tapCurrent` and `settled` wait for animation frames, which a paused clock never gives: a click of our own
+    const g = await nav.geometry();
+    const tap = () => page.mouse.click(g.midX, g.contactY - 14);
+    await tap(); // the container opens its ring at once
+    await page.clock.runFor(3000);
+    await nav.expectCurrent('Xigua');
+    await tap(); // the page opens (260 ms)
+    await page.clock.runFor(3000);
+    await expect(nav.sheet).toHaveCount(1);
+    await page.getByRole('button', { name: /^Back to/ }).click(); // the close starts
+    await page.clock.runFor(48); // three frames into its 280 ms
+    await expect(nav.sheet).toHaveCount(0); // the sheet is already gone: the wheel shows under the closing page
+    await nav.frame.getByRole('button', { name: 'Test' }).click(); // the root entry of the path bar, in the middle of the close
+    await page.clock.runFor(3000);
+    await expect(nav.piece('Xigua')).toHaveCount(2); // still the inner ring (the mutant went up to the root ring: `Apple`)
+    await expect(nav.piece('Apple')).toHaveCount(0);
+    await nav.expectCurrent('Xigua');
+  });
+});

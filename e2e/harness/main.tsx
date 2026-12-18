@@ -20,6 +20,9 @@
 //                     reaches the page swipe through React's tree, but its composed path never passes the swipe area (wave 79)
 //                     (wave 80: also a box with `overflow-x: scroll` and a wide child span, data-testid portal-box / portal-span, at top 300:
 //                     a touch on the span walks up to the box only through `parents`, the box being outside the swipe area as well)
+//   portal=shadow     (wave 114) a portal into document.body, outside the swipe area, that holds a `ShadowField` host (data-testid
+//                     shadow-host; a swipe on its input must stay its own: the first entry of the composed path is the node inside the shadow root)
+//   ownempty=1        (wave 114) ownGestureSelector='' (an empty string is allowed and means none: `matches` would throw on a selector ending in a comma)
 //   wide=1            the pages get a block 1200 px wide with no scroll box of its own around it, so the page's scroll box
 //                     (`data-page-scroll`) overflows sideways (data-testid wide; wave 75)
 //   roles=1           the pages get a focusable role=searchbox and role=spinbutton element (data-testid searchbox, spinbutton; wave 94: `KEY_OWNERS`)
@@ -278,7 +281,14 @@ function pageFor(page: string) {
         </div>
       )}
       {q.get('shadow') && <ShadowField />}
-      {q.get('portal') &&
+      {q.get('portal') === 'shadow' &&
+        createPortal(
+          <div style={{ position: 'fixed', left: 20, top: 450, width: 300, zIndex: 5000 }}>
+            <ShadowField />
+          </div>,
+          document.body,
+        )}
+      {q.get('portal') === '1' &&
         createPortal(
           <input
             aria-label="Portal field"
@@ -287,7 +297,7 @@ function pageFor(page: string) {
           />,
           document.body,
         )}
-      {q.get('portal') &&
+      {q.get('portal') === '1' &&
         createPortal(
           <div
             data-testid="portal-box"
@@ -517,6 +527,7 @@ function App() {
       {...(q.get('badge') ? { badge: (node: NavNode) => badges[node.id] } : {})}
       {...(q.get('leave') && leaveEnabled ? { canLeave } : {})}
       {...(q.get('own') ? { ownGestureSelector: '.own-gesture' } : {})}
+      {...(q.get('ownempty') ? { ownGestureSelector: '' } : {})}
       {...(q.get('keys') ? { keyboardEscape: true, keyboardArrows: true } : {})}
       {...(nav ? { navigateTo: nav } : {})}
       {...(q.get('jump') && jumpEnabled
