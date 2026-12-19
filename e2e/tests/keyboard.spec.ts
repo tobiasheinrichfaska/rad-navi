@@ -326,12 +326,15 @@ test.describe('keyboard', () => {
   }) => {
     await nav.goto();
     await tabToHub(nav, 'top');
-    const t = await nav.now(); // the assign window (500 ms) starts with the first key down
     await page.keyboard.down('Enter'); // the key goes down ...
     await page.keyboard.down('Enter'); // ... and repeats (repeat: true), twice
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    // the assign window (500 ms) began with the first key down, so a time read after the page has shown its effect is
+    // later than its start (as in the test of wave 98 below: `t` read before the first key went down was too early by
+    // the round trip of the keys, and the fresh press fell into the window on a loaded machine)
+    const t = await nav.now();
     await nav.untilElapsed(t, 560); // real time: longer than the assign window of the hub (500 ms)
     await nav.expectOpen(false);
     await page.keyboard.press('Enter'); // a fresh press opens it

@@ -125,8 +125,8 @@ const SLIM: Readonly<Record<string, number>> = {
  */
 /**
  * Latin capitals other than I, J, L, E, F, M, W: measured 0.61 (Liberation Sans Bold T and Z) to 0.78 (Liberation Sans
- * Bold G, Q, Ò to Ö and Ø; Inter Bold up to 0.77), wave 116. À to Þ lie at 0.72 to 0.78 except È to Ë (0.61 Inter /
- * 0.67 Liberation), Ý (0.73 / 0.67), Þ (0.67 / 0.67) and Ì to Ï (0.28 in both). 0.78 is the upper bound.
+ * Bold G, Q, Ò to Ö and Ø; Inter Bold up to 0.78: Q 0.777, Ò to Ö and Ø 0.771), wave 116. À to Þ lie at 0.72 to 0.78
+ * except È to Ë (0.61 Inter / 0.67 Liberation), Ý (0.73 / 0.67), Þ (0.67 / 0.67), Ì to Ï (0.28): 0.78 bounds.
  */
 const LATIN_CAPITAL_UNITS = 78;
 /**
