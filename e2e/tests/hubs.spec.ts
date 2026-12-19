@@ -462,14 +462,24 @@ test.describe('hub shortcuts', () => {
     await page.keyboard.press('Shift+Tab'); // the upper hub
     await page.keyboard.press('Shift+Tab'); // the piece before the hubs: its focus contour is drawn
     await expect(page.locator('path.rn-focus-on')).toHaveCount(2);
+    // Wave 118: the elements are looked up and read in ONE `page.evaluate`, i.e. in one task. `locator.evaluateAll` looks
+    // them up first and reads them in a second protocol call; a React commit in between (the tab stop reveal glides for
+    // 200 ms and the marked piece changes under it: `Ring.tsx` key `outline-<id>`) detaches the path, and the computed
+    // style of a detached element is `""`, not `none`. That was the whole flake of waves 116 and 117 (`isConnected` was
+    // `false` in every bad read); a pause of some frames only made the window rarer, it never closed it.
     const events = (selector: string) =>
-      page
-        .locator(selector)
-        .evaluateAll((els) => els.map((el) => getComputedStyle(el).pointerEvents));
+      page.evaluate(
+        (s) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el).pointerEvents),
+        selector,
+      );
     const parents = (selector: string) =>
-      page
-        .locator(selector)
-        .evaluateAll((els) => els.map((el) => getComputedStyle(el.parentElement!).pointerEvents));
+      page.evaluate(
+        (s) =>
+          [...document.querySelectorAll(s)].map(
+            (el) => getComputedStyle(el.parentElement!).pointerEvents,
+          ),
+        selector,
+      );
     const groups: [string, () => Promise<string[]>, number][] = [
       ['the names of the pieces', () => events('g[role="button"]:not([data-hub]) text'), 15],
       ['the outline of the marked piece', () => events('path[stroke-width="2.5"]'), 1],
@@ -479,10 +489,6 @@ test.describe('hub shortcuts', () => {
       ['the label of a hub', () => events('g[role="button"][data-hub] text'), 1],
       ['the contact cross', () => events('path[d*="h20"]'), 1],
     ];
-    // Wave 117: the tab stop reveal glides for 200 ms and React replaces the outline path of the marked piece (`Ring.tsx`,
-    // key `outline-<id>`) while it runs, so a read in that moment found a path whose style was not yet set (`""` instead
-    // of `none`, about 2 of 10 runs): the frames of the glide are waited out first
-    await nav.quiet(5);
     for (const [what, read, least] of groups) {
       const values = await read();
       expect(values.length, `${what}: how many there are`).toBeGreaterThanOrEqual(least);
