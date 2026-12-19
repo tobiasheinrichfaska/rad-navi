@@ -50,7 +50,7 @@ export function restAfter(
   return t - prev.seen > WHEEL_PAUSE_MS ? 0 : prev.rest;
 }
 
-/** Pointer this close (px) to a wheel's vertical middle line turns nothing. */
+/** Pointer closer than this (px, on either side) to a wheel's vertical middle line turns nothing. */
 export const DEAD_ZONE = 6;
 
 /**

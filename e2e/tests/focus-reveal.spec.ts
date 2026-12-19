@@ -3,7 +3,7 @@
 // page pieces of the far side of the upper ring and some areas of the lower one; 5 of the 17 Tab stops of the
 // harness). Now the keyboard focus turns the wheel until the piece shows at the contact. The clock is the
 // test's own (`page.clock`, paused): the glide of 200 ms runs on exactly the time that the test gives it.
-import { expect, finger, test, type Nav } from './fixtures.ts';
+import { expect, finger, stepFrame, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 const VIEWPORT = { width: 390, height: 700 };
@@ -353,4 +353,60 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
     await f.up();
     await f.done();
   });
+});
+
+// Wave 116: the AREA pieces' `reveal` (`WheelNav.tsx`). The areas are always in sight, so the Tab tests above never
+// need it; but `reveal` also turns the wheel when it is not at rest (`now !== snapToPage(now)`): an area that the
+// keyboard focuses while the wheel still runs on after a flick gets the wheel's turn to its place, and without the
+// property the wheel runs on to wherever the flick throws it. Everything runs on the paused `page.clock`: the
+// flick's speed is made by the clock steps between the touch moves (as in `glide-duration.spec.ts`), the focus
+// comes 400 ms after the lift (the run-on of this flick lasts well over a second, so the wheel is still moving),
+// and the verdict is read after 2 s more, so no machine and no load can change where the wheel ends.
+// The control test says what the flick does alone: it ends outside area Alpha (on `Details`), so a wheel that
+// ends in Alpha after the focus was turned there by the area piece.
+const ALPHA_PAGES = /^(Apple|Apricot|Avocado|Almond)$/;
+
+test.describe('the keyboard focus on an area piece while the wheel still runs on after a flick', () => {
+  for (const focus of [true, false]) {
+    test(
+      focus
+        ? 'the wheel turns to that area and stays there'
+        : 'control: without the focus the same flick ends outside that area',
+      async ({ nav, page }) => {
+        await paused(nav, page);
+        const g = await nav.geometry();
+        const y = g.contactY - 100;
+        // a quick flick of the upper wheel: 200 px in 12 ms of the clock, let go while moving
+        const f = await finger(page);
+        await f.down({ x: g.midX - 100, y });
+        for (let i = 1; i <= 6; i++) {
+          await page.clock.runFor(2);
+          await f.move({ x: g.midX - 100 + (200 * i) / 6, y });
+        }
+        await f.up();
+        await f.done();
+        await page.clock.runFor(400);
+        await commit(page);
+        // the wheel is still on its way (two frames, two places)
+        const a = await stepFrame(page, 'Avocado');
+        const b = await stepFrame(page, 'Avocado');
+        expect(Math.hypot(a.x - b.x, a.y - b.y), 'the wheel runs on').toBeGreaterThan(1);
+        if (focus) {
+          await page.keyboard.press('Shift'); // the last input is the keyboard: the focus is `:focus-visible`
+          await page.getByRole('button', { name: 'Alpha', exact: true }).focus();
+          await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeFocused();
+          await commit(page);
+        }
+        await page.clock.runFor(2000);
+        await commit(page);
+        const where = await nav.current();
+        if (focus) expect(where).toMatch(ALPHA_PAGES);
+        else expect(where).not.toMatch(ALPHA_PAGES);
+        // ... and it stands there
+        const c = await stepFrame(page, where);
+        const d = await stepFrame(page, where);
+        expect(Math.hypot(c.x - d.x, c.y - d.y), 'the wheel stands').toBeLessThan(0.5);
+      },
+    );
+  }
 });

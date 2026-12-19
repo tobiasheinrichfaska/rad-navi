@@ -17,6 +17,7 @@ import {
   type HubShortcuts,
   type StorageLike,
 } from '../../src/logic/shortcuts.ts';
+import { distributor } from '../../src/logic/tree.ts';
 import { evenTree, smallTree } from './fixtures.ts';
 
 /** A storage in memory, with switches for the failures real ones have. */
@@ -63,6 +64,17 @@ describe('shortcuts: assign, clear, resolve', () => {
     expect(resolveShortcut(layout, 'a99/gone')).toBeUndefined();
     // an area that is not a page of this level is not found either
     expect(resolveShortcut(layout, 'a0')).toBeUndefined();
+  });
+
+  it('an empty id is no shortcut, also where a container of the level has the empty id (wave 116)', () => {
+    // `distributor('', ...)` is allowed (a root with an empty id); as a piece of a ring it is a page piece
+    // like any container, so only the guard `if (!nodeId) return undefined;` keeps '' from resolving to it
+    const leaf = (id: string) => ({ id, name: id, page: id });
+    const box = distributor('', 'Box', [distributor('b', 'B', [leaf('q')])]);
+    const layout = layoutOf(distributor('root', 'Root', [distributor('a', 'A', [leaf('p'), box])]));
+    expect(layout.pages.map((s) => s.node.id)).toEqual(['p', '']); // the container is a piece of the level
+    expect(resolveShortcut(layout, '')).toBeUndefined();
+    expect(resolveShortcut(layout, 'p')).toBe(0); // control
   });
 
   it('a page standing in two areas is found by its own node id', () => {

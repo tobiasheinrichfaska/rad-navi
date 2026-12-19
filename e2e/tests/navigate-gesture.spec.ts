@@ -236,3 +236,27 @@ test.describe('a gesture that ends without any change of state', () => {
     });
   }
 });
+
+// Wave 116: the WINDOW ends a hub hold (a lost focus, or a system cancel that never reaches the wheel's svg).
+// Nothing else changes then, so only `onIdle` of the hub grab (`gestureEnded`) makes the render that lets a
+// `navigateTo` request, which waited for the hold, run. The svg's own handlers are tested above.
+test.describe('a hub hold that the window ends', () => {
+  for (const type of ['blur', 'pointercancel'] as const) {
+    test(`hub held, window ${type}: the waiting request runs`, async ({ nav, page }) => {
+      await nav.goto('keys=1');
+      const from = await nav.gearCentre('bottom');
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down(); // the hub is held (no move: still a possible tap)
+      await nav.app('navigate', 'c/c3'); // waits for the gesture to end
+      await nav.quiet();
+      await nav.expectOpen(false);
+      // the window ends the hold; the svg never sees it
+      await page.evaluate((t) => {
+        if (t === 'blur') window.dispatchEvent(new Event('blur'));
+        else
+          window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
+      }, type);
+      await expect(nav.sheet).toContainText('Page Cashew');
+    });
+  }
+});
