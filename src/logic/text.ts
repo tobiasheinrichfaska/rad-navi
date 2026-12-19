@@ -95,7 +95,7 @@ const WIDE_LATIN: Readonly<Record<string, number>> = {
   M: 90,
   m: 90,
   w: 85,
-  '\u00C6': 105, // measured 1.01 (wave 57; was 90)
+  '\u00C6': 105, // measured 1.022 in Inter Bold and 1.000 in Liberation Sans Bold (wave 120; wave 57 said 1.01; was 90)
   '\u00E6': 95, // measured 0.91
   '\u0152': 105, // not measured, as Æ
   '\u0153': 95, // not measured, as æ
