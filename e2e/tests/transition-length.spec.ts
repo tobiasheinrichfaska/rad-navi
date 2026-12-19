@@ -1,0 +1,43 @@
+// Wave 117 (finding of the wave 116 audit): the length of the opening transition is pinned from both sides.
+// `OPEN_MS` (260) of `WheelNav.tsx` 10 % longer (286) survived `npm test` and the whole e2e suite:
+// the ghost test of `open-close.spec.ts` only asks for 14 to 19 frames.
+// On a paused `page.clock` stepped 16 ms at a time the number of frames that show the ghost path is
+// deterministic (17 for the opening, 10 of 10 runs without Inter); 273 gives 18, 234 gives 15.
+import type { Page } from '@playwright/test';
+import { expect, stepFrame, test } from './fixtures.ts';
+
+async function ghostShown(page: Page): Promise<boolean> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('svg.rn-wheel path[transform^="translate("]')].some((p) =>
+      (p.getAttribute('style') ?? '').includes('pointer-events: none'),
+    ),
+  );
+}
+
+async function frames(page: Page, go: () => Promise<unknown>): Promise<number> {
+  await go();
+  let shown = 0;
+  for (let i = 0; i < 40; i++) {
+    await stepFrame(page, 'Avocado');
+    if (await ghostShown(page)) shown++;
+  }
+  return shown;
+}
+
+test.describe('the length of the page transitions', () => {
+  test('opening a page shows the transition for 260 ms: 16 or 17 frames of 16 ms', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectOpen(false);
+    await nav.piece('Avocado').focus();
+    const n = await frames(page, () => page.keyboard.press('Enter'));
+    await nav.expectOpen(true);
+    expect(n).toBeGreaterThanOrEqual(16);
+    expect(n).toBeLessThanOrEqual(17);
+  });
+});
