@@ -442,6 +442,57 @@ test.describe('hub shortcuts', () => {
     );
   });
 
+  // Wave 116: everything that is drawn above the wheels, apart from the hit areas of the pieces and the hubs, takes
+  // no pointer events: the zones are decided from the pointer's coordinates (`zoneAt`), so the name of a piece, the
+  // contact cross, the outline of the marked piece, the focus contour, a gear and the label of a hub must not take the
+  // hit away from what lies below (a click on a contour or on a label would else not reach its piece or hub). Each of
+  // the ten `pointerEvents: 'none'` that survived `tsc`, `npm test` and the whole e2e suite is pinned by the computed
+  // style of its element (`Ring.tsx` names, contour group and outline, `GearTrain.tsx` gears behind and in the train,
+  // the carried copy, `WheelNav.tsx` label of a hub and contact cross). The paths inside the contour group take it by
+  // inheritance, so their own declaration is equivalent as long as the group has it.
+  test('names, outlines, contours, gears, labels and the contact cross take no pointer events', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.hub('bottom').focus();
+    await page.keyboard.press('Shift+Enter'); // the lower hub takes the page at the contact: it shows a name
+    await page.keyboard.press('Shift+Tab'); // the upper hub
+    await page.keyboard.press('Shift+Tab'); // the piece before the hubs: its focus contour is drawn
+    await expect(page.locator('path.rn-focus-on')).toHaveCount(2);
+    const events = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((els) => els.map((el) => getComputedStyle(el).pointerEvents));
+    const parents = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((els) => els.map((el) => getComputedStyle(el.parentElement!).pointerEvents));
+    const groups: [string, () => Promise<string[]>, number][] = [
+      ['the names of the pieces', () => events('g[role="button"]:not([data-hub]) text'), 15],
+      ['the outline of the marked piece', () => events('path[stroke-width="2.5"]'), 1],
+      ['the focus contour group', () => parents('path.rn-focus-on'), 2],
+      ['the focus contour paths', () => events('path.rn-focus-on'), 2],
+      ['the gears', () => events('[data-gear]'), 5],
+      ['the label of a hub', () => events('g[role="button"][data-hub] text'), 1],
+      ['the contact cross', () => events('path[d*="h20"]'), 1],
+    ];
+    for (const [what, read, least] of groups) {
+      const values = await read();
+      expect(values.length, `${what}: how many there are`).toBeGreaterThanOrEqual(least);
+      expect(values, what).toEqual(values.map(() => 'none'));
+    }
+    // the carried copy of a hub gear (while a hub is dragged)
+    const from = await nav.gearCentre('bottom');
+    const top = await nav.gearCentre('top');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(top.x, top.y, { steps: 10 });
+    await expect(page.locator('g[data-copy="bottom"]')).toBeAttached();
+    expect(await events('g[data-copy]'), 'the carried copy').toEqual(['none']);
+    await page.mouse.up();
+  });
+
   test('while a hub is carried the other gear and the idler light up; a drop elsewhere does nothing', async ({
     nav,
     page,

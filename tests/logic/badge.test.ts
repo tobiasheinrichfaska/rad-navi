@@ -283,6 +283,13 @@ describe('cleanBadge: what draws nothing is defined once', () => {
     expect(cleanBadge('a\u200D\u0000b')).toBe('a\u200Db');
     expect(cleanBadge('\u{1F44B}\u200D\uE000')).toBe('\u{1F44B}');
     expect(cleanBadge('\u0600\u0000\u0661')).toBe('\u0600\u0661');
+    // wave 116: the unassigned (U+0378) and the lone surrogate halves, which the title promised and no line checked
+    expect(cleanBadge('a\u200D\u0378b')).toBe('a\u200Db');
+    expect(cleanBadge('\u{1F44B}\u200D\u0378')).toBe('\u{1F44B}');
+    expect(cleanBadge('\u0600\u0378\u0661')).toBe('\u0600\u0661');
+    expect(cleanBadge('a\u200D\uD800b')).toBe('a\u200Db');
+    expect(cleanBadge('\u0600\uD800\u0661')).toBe('\u0600\u0661');
+    expect(cleanBadge('\u0600\uDC00\u0661')).toBe('\u0600\u0661');
   });
   it('keeps format characters that do draw: the Arabic number signs', () => {
     for (const c of [

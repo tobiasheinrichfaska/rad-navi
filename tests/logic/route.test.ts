@@ -284,3 +284,13 @@ describe('planGoTo: a node with children AND a page id is no page route', () => 
     expect(plan).toMatchObject({ type: 'set', page: 'w1' });
   });
 });
+
+describe('routeTo: an empty id on a root whose own id is empty (wave 116)', () => {
+  it('still gives no route (the empty id counts as unknown, not as the root)', () => {
+    // `distributor('', ...)` is allowed; without the guard `pathTo(tree, '')` finds the root and the
+    // route of the top ring would come back (`if (id === '') return undefined;` in `routeTo`).
+    const tree = distributor('', 'Root', [distributor('a', 'A', [leaf('p1'), leaf('p2')])]);
+    expect(routeTo(tree, '')).toBeUndefined();
+    expect(routeTo(tree, 'a')).toBeDefined(); // control: the tree itself is fine
+  });
+});

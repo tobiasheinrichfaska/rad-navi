@@ -388,3 +388,25 @@ test.describe('first request under StrictMode', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 });
+
+// Wave 116: the wheel positions of a first-render request (`nav=` / `start=`) deeper in the tree. The inner
+// ring has to stand on the page that was opened (`initialPlan.t` as the start position of `useRingPath`), not
+// where the first area of the top ring stands: after Back it shows that page at the contact. The pieces are
+// counted by the older tests only.
+test.describe('the first request inside an inner ring', () => {
+  for (const query of ['nav=box/x2', 'start=box/x2']) {
+    test(`${query}: after Back the inner ring stands on the page that was open`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(query);
+      await expect(nav.sheet).toContainText('Page Xylo');
+      await nav.entryReady();
+      await page.goBack();
+      await nav.expectOpen(false);
+      await expect(nav.piece('Xylo')).toHaveCount(2); // the inner ring is shown
+      await nav.quiet();
+      await nav.expectCurrent('Xylo'); // ... and Xylo is the page at the contact
+    });
+  }
+});

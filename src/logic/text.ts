@@ -123,9 +123,16 @@ const SLIM: Readonly<Record<string, number>> = {
  * measured with the system sans of that browser (Inter-like, bold), with the exceptions named at
  * the wide Cyrillic capitals and at Ы below. Hundredths of an em.
  */
-/** Latin capitals other than I, J, L, E, F, M, W: measured 0.70 to 0.77 (À to Þ 0.73 to 0.77). */
+/**
+ * Latin capitals other than I, J, L, E, F, M, W: measured 0.61 (Liberation Sans Bold T and Z) to 0.78 (Liberation Sans
+ * Bold G, Q, Ò to Ö and Ø; Inter Bold up to 0.77), wave 116. À to Þ lie at 0.72 to 0.78 except È to Ë (0.61 Inter /
+ * 0.67 Liberation), Ý (0.73 / 0.67), Þ (0.67 / 0.67) and Ì to Ï (0.28 in both). 0.78 is the upper bound.
+ */
 const LATIN_CAPITAL_UNITS = 78;
-/** E F J L stay at the average when they stand alone (a capital with marks is as wide as the others). */
+/**
+ * E F J L stay at the average when they stand alone. A capital with marks takes the capital value above, which
+ * is an upper bound for È to Ë (0.61 to 0.67) and Ì to Ï (0.28), not their width.
+ */
 const LATIN_NARROW_CAPITAL = /^[EFJL]$/;
 /** Digraph letters Ǆ ǅ ǆ Ǉ ǈ ǉ Ǌ ǋ ǌ and Ǳ ǲ ǳ: Ǳ measured 1.37. */
 const DIGRAPH = /^[\u01C4-\u01CC\u01F1-\u01F3]$/;
