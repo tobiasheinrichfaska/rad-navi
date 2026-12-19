@@ -523,11 +523,14 @@ describe('badge.ts: fitBadge values and thresholds', () => {
     expect(fitBadge('1', wedge(0, Math.PI + 0.5), 60, outer)).not.toBeUndefined();
   });
 
-  it('a name the pill would push below 9 px takes the pill away, exactly 9 px does not', () => {
+  it('a name the pill would push below 9 px takes the pill away, one just above 9 px does not', () => {
     const six = { text: 'xxxxxx', base: 16 };
     // about 63.73 - 20.41 = 43.32 px of ray: (43.32 - 12) / (0.58 * 6) is 9 in exact arithmetic. The
     // name width is 3.48 em (whole hundredths, see `characterUnits`); the double 63.73 falls one
-    // rounding step short of 9, the next double up reaches it (found by stepping the doubles).
+    // rounding step short of 9 (8.999999999999998), the next double up lies one step above it
+    // (9.000000000000002). No double near 63.73 gives exactly 9, so this test pins the side of the
+    // rule only: it cannot tell `<` from `<=`. That equality is pinned by
+    // `badge-name-boundary.test.ts` (wave 119), where the font size is exactly 9.
     expect(fitBadge('1', wedge(0), 0, 63.730000000000004, six)).not.toBeUndefined();
     expect(fitBadge('1', wedge(0), 0, 63.73, six)).toBeUndefined();
     expect(fitBadge('1', wedge(0), 0, 63.72, six)).toBeUndefined();
