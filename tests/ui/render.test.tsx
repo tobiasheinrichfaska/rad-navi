@@ -81,6 +81,9 @@ describe('WheelNav server render', () => {
     expect(html).toContain('>Three<');
     // The rendering differs from the default one (the wheels are turned to the start area).
     expect(html).not.toBe(render());
+    // wave 128: the page at the contact is the first page of that area (the default one is "Beta · One")
+    expect(html).toMatch(/aria-label="Alpha · Three" aria-current="true"/);
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
   });
 
   it('shows the status line, the jump target name and the extra action label', () => {
@@ -128,6 +131,9 @@ describe('WheelNav server render', () => {
     const html = render({ extraAction: { label: 'Extra', onActivate: () => undefined } });
     expect(html).toContain('>Extra<');
     expect(html).not.toContain(DEFAULT_TEXTS.jumpToTarget);
+    // wave 128: it is the lower hub that carries it, the upper one does not
+    expect(html).toMatch(/aria-label="Extra" data-hub="bottom"/);
+    expect(html).not.toMatch(/aria-label="Extra" data-hub="top"/);
   });
 
   it('gives every page of the fixture tree a piece', () => {

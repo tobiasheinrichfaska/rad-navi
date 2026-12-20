@@ -259,7 +259,7 @@ describe('audit wave 6 source guards', () => {
     expect(code.match(/jumpTarget\?\.\(\)/g) ?? []).toHaveLength(1); // read once per render only
   });
 
-  it('the announcement: an empty text is off (no `??`), a repeat alternates, hubs ignore Ctrl/Alt/Meta', () => {
+  it('source guard of the announcement: an empty text is off (no `??`), hubs ignore Ctrl/Alt/Meta (the repeat: e2e `hubs.spec.ts`)', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).not.toMatch(/announcement\?\.text \?\? status/);
     expect(code).toMatch(/if \(!text\) \{\s*setAnnouncement\(null\);/); // an empty text clears a showing one
