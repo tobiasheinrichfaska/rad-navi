@@ -139,7 +139,7 @@ describe('zones: one zone for every point', () => {
     }
   });
 
-  it('the rings are pieces, the empty middle and the outside are turn', () => {
+  it('the rings are pieces, the empty middle is turn, outside the screen is none', () => {
     const g = geometryFor(390, 844);
     expect(zoneAt(g, g.cx + 5, g.contact - 30)).toEqual({ zone: 'piece', wheel: 'top' });
     expect(zoneAt(g, g.cx + 5, g.contact + 30)).toEqual({ zone: 'piece', wheel: 'bottom' });

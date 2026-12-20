@@ -223,7 +223,7 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   `ms < 0` (`swipe(-100, 0, -5)` was 1); `momentum` gives the turn unchanged and speed 0 for a
   non-finite speed, `ms` or `stop`, and a `friction` that is non-finite or `<= 1e-9` glides the straight
   distance and stops (no `NaN`); `turnFor(i, n, turn)` with `n <= 0` gives 0 (was `NaN`); `neighbour`
-  finds the page by its `id`, not by object identity (a tree built again works).
+  finds the page by its `id`, not by object identity (a tree built again works); `gearPath(teeth, root, tip)` gives `''` unless `teeth` is a whole number from 1 to 1000 (`v0.2.0`: `Infinity` never returned, `0`, negative and `NaN` gave `'Z'`); `saveLastNode` does not store an id over 300 characters (`v0.2.0` stored it, `loadLastNode` never read it back).
 - `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount and then by a
   `setInterval` every 60 s), and a 60 s tick still renders to pick up a target that changed without any
   other render. Keep it cheap and pure.
