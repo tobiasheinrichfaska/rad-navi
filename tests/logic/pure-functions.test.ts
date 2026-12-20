@@ -71,7 +71,7 @@ describe('fieldColor', () => {
 });
 
 describe('gearColors', () => {
-  it('returns hex steel greys, darkest to lightest reversed between light and dark', () => {
+  it('returns hex steel greys, light > middle > dark in the same order in light and dark mode, the two palettes differ', () => {
     const lum = (hex: string) => parseInt(hex.slice(1, 3), 16);
     for (const dark of [false, true]) {
       const g = gearColors(dark, '#123456');

@@ -63,7 +63,8 @@ describe('wheelSteps', () => {
     expect(steps).toEqual([1, 1, 1, 1, 1]);
     expect(rest).toBe(0);
   });
-  it('counts every 100 px notch as exactly one page, backwards too', () => {
+  it('counts every 100 or 120 px notch as exactly one page, backwards too', () => {
+    expect(wheelSteps(0, -100, 0)).toEqual({ steps: -1, rest: 0 });
     expect(wheelSteps(0, -120, 0)).toEqual({ steps: -1, rest: 0 });
     expect(wheelSteps(60, 100, 0)).toEqual({ steps: 1, rest: 0 });
   });
