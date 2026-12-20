@@ -184,8 +184,8 @@ test.describe('own gesture: swipe', () => {
     page,
   }) => {
     // wave 75: `e.timeStamp - s.t` in `SwipeArea` (`WheelNav.tsx`). `swipe` refuses a touch over 800 ms;
-    // with a time of 0 every slow drag would change the page. The finger rests 1000 ms before it lifts (a
-    // loaded machine only makes it longer).
+    // with a time of 0 every slow drag would change the page. The touch lasts 1000 ms as the page sees it
+    // (time stamps, no real wait).
     await nav.goto('own=1&start=a/a2');
     const box = await page.getByTestId('plain').boundingBox();
     const from = { x: box!.x + 280, y: box!.y + 20 };

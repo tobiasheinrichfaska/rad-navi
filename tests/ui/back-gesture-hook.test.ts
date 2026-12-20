@@ -628,7 +628,7 @@ describe.each([true, false])('useBackGesture with a guard (Navigation API: %s)',
     expect(s.b.cur.href).toBe('https://app.example/?r=app');
   });
 
-  it('a delayed "yes" after a "no" of another request still finds the entry in place', async () => {
+  it('a quick second back is asked again and the entry stays in place', async () => {
     const answers: Array<() => void> = [];
     const s = setup(nav, (go) => answers.push(go));
     s.setOpen('a');
