@@ -85,7 +85,7 @@ test.describe('back gesture', () => {
     await nav.expectOpen(false);
   });
 
-  test('reload with a page open and no rememberKey: the wheel shows, the old entry is reused (the dead Back is checked by the next test)', async ({
+  test('reload with a page open and no rememberKey: the wheel shows, the old entry is reused', async ({
     nav,
     page,
   }) => {
