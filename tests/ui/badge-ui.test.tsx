@@ -96,7 +96,7 @@ describe('badge prop', () => {
     expect(render({ badge: (() => Promise.resolve('1')) as never })).toBe(plain);
   });
 
-  it('moves with its piece: light and dark colours come from the surfaces', () => {
+  it('the colours are read from the surfaces in the source (a source check, not a rendered one)', () => {
     const ring = src('ui/Ring.tsx');
     expect(ring).toContain('fill={surfaces.text}');
     expect(ring).toContain('fill={surfaces.ground}');

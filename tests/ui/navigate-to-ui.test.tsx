@@ -65,7 +65,7 @@ describe('navigateTo', () => {
     expect(render({ navigateTo: undefined })).toBe(plain);
   });
 
-  it('a request on the first render is the start: the page is open at once, startNode and remembered page lose', () => {
+  it('a request on the first render is the start: the page is open at once, a different startNode loses', () => {
     const pageFor = () => createElement('p', null, 'x');
     const viaStart = render({ startNode: 'two/gamma', pageFor });
     expect(viaStart).toContain('data-sheet="light"');

@@ -3,6 +3,9 @@
 // the ghost test of `open-close.spec.ts` only asks for 14 to 19 frames.
 // On a paused `page.clock` stepped 16 ms at a time the number of frames that show the ghost path is
 // deterministic (17 for the opening, 10 of 10 runs without Inter); 273 gives 18, 234 gives 15.
+// Wave 130 (measured by editing `OPEN_MS` in a copy, with and without Inter): the test allows 16 or 17 frames, so
+// every `OPEN_MS` from 241 to 272 ms stays green (240 gives 15, 273 gives 18, both red): the window is about -19/+12 ms
+// around 260, not 2 to 3 ms; a mutant of a few per cent survives, only about ten per cent (234, 286) is caught.
 import type { Page } from '@playwright/test';
 import { expect, stepFrame, test } from './fixtures.ts';
 

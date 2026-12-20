@@ -340,6 +340,11 @@ test.describe('hub shortcuts', () => {
     expect(m.size).toBeGreaterThan(9);
     expect(m.size).toBeLessThan(10);
     expect(m.length).toBeLessThanOrEqual(m.discWidth);
+    // wave 130: the room of the name is 1.7 of the disc radius (`fitLabel(label, r * 1.7, base)` in `WheelNav.tsx`) and
+    // Apricot is 3.6 em wide, so the size over the radius is 1.7 / 3.6 whatever the font (the disc radius itself moves a
+    // little with and without Inter: 38.87 and 38.81 px wide, sizes 9.177 and 9.163); the loose bounds above let 1.717
+    // and 1.74 through, and 1.683 only by the cut of the next test; a band of 0.0005 is about 0.1 % of the factor
+    expect(m.size / (m.discWidth / 2)).toBeCloseTo(1.7 / 3.6, 3);
   });
 
   test('a name that does not fit even at the smallest size is cut with an ellipsis (Avocado)', async ({
