@@ -43,7 +43,7 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - New props: `navigateTo`, `canLeave`, `badge`, `keyboardEscape`, `keyboardArrows`; a `startNode` that
   is a page deeper in the tree (a ring in a ring) now opens there.
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
-  browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`).
+  browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`), and a non-finite input no longer poisons the leftover (`wheelSteps(0, NaN, 0)` is `{ steps: 0, rest: 0 }`, before `{ steps: NaN, rest: NaN }`; `wheelSteps(NaN, 10, 0)` is `{ steps: 0, rest: 10 }`, before `steps` was `NaN`).
 - Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
   Back happens meanwhile, showing it again puts the page's history entry back where the browser has
   the Navigation API (before, the next Back or Esc left the app; an app that replaces the entry's

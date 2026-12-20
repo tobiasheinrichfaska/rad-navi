@@ -47,15 +47,16 @@ describe('wave 68: Frame', () => {
     }),
   );
 
-  // mutant (Frame.tsx, `zIndex: 1000`): another number, or none
+  // mutants (Frame.tsx): `zIndex: 1000` another number, or none; `inset: 0` removed
   it('lies above the page behind it (z-index 1000, fixed over the whole screen)', () => {
     const root = /<div[^>]*role="region"[^>]*>/.exec(html)?.[0] ?? '';
     expect(root).toContain('position:fixed');
+    expect(root).toContain('inset:0');
     expect(root).toContain('z-index:1000');
   });
 
   // mutant (Frame.tsx, `minWidth: 0` of the box that holds the path): removed or 1
-  it('the box of the path may shrink below its content (min-width 0), so a long path wraps and cuts', () => {
+  it('the box of the path may shrink below its content (min-width 0), so a long path wraps', () => {
     const bar = /<div style="flex:1;[^"]*"/.exec(html)?.[0] ?? '';
     expect(bar).toContain('flex:1;min-width:0;');
     expect(bar).toContain('flex-wrap:wrap');

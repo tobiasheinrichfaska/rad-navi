@@ -1,8 +1,10 @@
 import { test } from './fixtures.ts';
 
 // A pen is a pointer like a mouse: its tip (button 0) taps, its barrel button (button 2, a right click:
-// `contextmenu` follows) and eraser do not. Driven through the DevTools protocol as a synthetic pen
-// (`Input.dispatchMouseEvent` with `pointerType: 'pen'`); `isPrimaryPress` is unit-tested.
+// `contextmenu` follows), eraser and middle button do not. This file drives only the tip and the barrel
+// button, through the DevTools protocol as a synthetic pen (`Input.dispatchMouseEvent` with
+// `pointerType: 'pen'`); the eraser (5) and the middle button (1) are covered by unit tests
+// (`isPrimaryPress` in `tests/logic/zones.test.ts`, the hub grab machine in `tests/ui/review-fixes.test.tsx`).
 test.describe('pen', () => {
   test('a tap with the pen tip opens the page, the barrel button does not', async ({
     nav,

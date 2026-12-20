@@ -187,7 +187,7 @@ describe('zones: source guards', () => {
     expect(nav).not.toMatch(/backgroundGearAt/);
   });
 
-  it('the grip has no private 8 px threshold and keeps the angle from pointer-down', () => {
+  it('source guard: the grip has no private 8 px threshold and goes through `gesture(`', () => {
     expect(position).not.toMatch(/>=?\s*8\b/);
     expect(position).toMatch(/gesture\(/);
   });
@@ -238,8 +238,8 @@ describe('zones: source guards', () => {
     expect(grab).not.toMatch(/assign/);
   });
 
-  it('the hub grab ends only for its own pointer and survives no lost events', () => {
-    // the behaviour is tested on the machine (hub-grab-machine.test.ts); here only the wiring
+  it('source guard: the hub grab is wired to cancel, lost capture, blur and pointercancel', () => {
+    // the behaviour (its own pointer only, no stuck hold) is tested on the machine (hub-grab-machine.test.ts); here only the wiring
     expect(grab).toMatch(/onPointerCancel: .*machine\.cancel\(e\)/);
     expect(grab).toMatch(/onLostPointerCapture: .*machine\.lostCapture\(e\)/);
     expect(grab).toMatch(/addEventListener\('blur'/);
