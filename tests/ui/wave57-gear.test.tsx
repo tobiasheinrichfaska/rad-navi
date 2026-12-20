@@ -51,7 +51,7 @@ describe('wave 57: the gear train drawing', () => {
     expect(html).toContain(`translate(${train.gears[3]?.x} ${train.gears[3]?.y}) rotate(`);
   });
 
-  // mutant (GearTrain.tsx:88/89): the two colour pairs of the big compound gear and of the others swapped
+  // mutant (GearTrain.tsx:87/88, `color` and `edge`): the two colour pairs of the big compound gear and of the others swapped
   it('the big compound gear is dark with a middle edge, the idler and the small gear the other way round', () => {
     const html = behind();
     const big = gearMarkup(html, 'compoundLarge');
@@ -62,7 +62,7 @@ describe('wave 57: the gear train drawing', () => {
       expect(g, name).toContain(`fill="${colors.middle}"`);
       expect(g, name).toContain(`stroke="${colors.dark}"`);
     }
-    // every gear: the axle in the light colour; the hubs: middle with a dark edge and a dark axle
+    // the axle in the light colour (checked on the big compound gear only); the hubs: middle with a dark edge and a dark axle
     expect(big).toContain(`fill="${colors.light}"`);
     const hub = gearMarkup(hubs(), 'bottom');
     expect(hub).toContain(`fill="${colors.middle}"`);

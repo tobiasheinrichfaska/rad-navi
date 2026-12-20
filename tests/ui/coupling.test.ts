@@ -7,7 +7,7 @@
 // A variable that is set but unusable (empty string, only commas, empty or unreadable file) fails the run loudly.
 // Without a list (nothing set, e.g. CI) the word check is skipped and reported as skipped; the generic checks
 // (imports only inside src and react packages) always run. The word check covers `src/` and also the
-// docs and tests around it (README, CLAUDE.md, docs/, manual_tests/, tests/, e2e/; not this file). Matching is case-insensitive substring.
+// docs and tests around it (README, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, FEATURES_REQUIRED.md, docs/, manual_tests/, tests/, e2e/; not this file). Matching is case-insensitive substring.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -133,7 +133,7 @@ describe('src coupling', () => {
 
   wordCheck(
     forbiddenWords.length > 0
-      ? 'the docs, manual tests, tests and e2e contain no app words'
+      ? 'the docs (README, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, FEATURES_REQUIRED.md, docs/), manual tests, tests and e2e contain no app words'
       : 'no word list set: the app word check of the docs and tests is skipped',
     () => {
       const escaped = forbiddenWords.map(escapeRegExp);
