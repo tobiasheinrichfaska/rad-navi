@@ -22,7 +22,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 120, 516 Tests): 490 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   (Stand Welle 122, 516 Tests): 490 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
    auf einem Rechner mit Inter 516 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
@@ -69,6 +69,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Stand Welle 118 (Last wie oben): der geänderte Test `hubs.spec.ts` „names, outlines, contours, gears, labels and the contact cross take no pointer events“ besteht ungeladen `--repeat-each=40` (`--workers=4`) mit Inter 40 von 40 und ohne Inter 40 von 40 sowie unter Last (`--workers=6`) 12-mal (12 Läufe) und 20-mal (20 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; ohne Inter volle Suite 488 bestanden, 26 übersprungen; mit Inter 514 bestanden). Ursache des einmaligen, nicht reproduzierten Ausfalls aus Audit A (Welle 117): `locator.evaluateAll` sucht die Elemente in einem Protokollaufruf und liest sie in einem zweiten; ein React-Commit dazwischen (der Tab-Reveal gleitet 200 ms, das markierte Stück wechselt, `Ring.tsx` Schlüssel `outline-<id>`) löst den Pfad vom Dokument, und `getComputedStyle` eines gelösten Elements ist `""`. Der Test liest jetzt in einem einzigen `page.evaluate` und wartet nicht mehr (`nav.quiet(5)` machte das Fenster nur seltener). Vorher rot: dieselbe Lesart ohne die Pause 9 von 40 auf der Fix-Maschine (die Rate ist maschinenabhängig: auf einer zweiten Maschine 1 von 160 Läufen in Audit B von Welle 118 (so die Aufschlüsselung des Audits: 0 von 40 bei `--workers=4`, bei `--workers=6 --repeat-each=60` 1 von 60 und 0 von 60; die „220“, die Welle 119 hier schrieb, ergibt sich daraus nicht und war falsch; die Ursache gilt für beide Maschinen); 100 Lesungen in Folge nach `quiet(5)`: zweistufig 3 von 40 Läufen, einstufig 0 von 80. Vor dem Fund ohne jeden Treffer: 97 Läufe des Tests in Konfigurationen von `--workers=4` bis zur Lastprobe. Keine Wartezeit auf der Wanduhr.
    Stand Welle 119: kein e2e-Test geändert, deshalb keine Lastläufe; gemessen wurden die volle Suite mit und ohne Inter (514 bestanden; 488 bestanden, 26 übersprungen), eine kleine Stichprobe `ring-details`, `open-close` und `tree-start-value` zusammen `--repeat-each=10 --workers=4` (260 von 260) und eine Sonde mit `MutationObserver` (je 30 Läufe: 0 Änderungen der Konturpfade `rn-focus-on` in 400 ms nach `toHaveCount(2)`, 0 Ersetzungen von `[data-badge]` in 1,5 s nach `toHaveCount(3)`), die Sonde ist nicht Teil des Repos.
    Stand Welle 120 (Last wie oben): die zwei neuen Tests (`own-gesture-ancestor.spec.ts`: ein seitlich scrollender App-Wurzelknoten um das Rad nimmt den Seitenwisch nicht, `path.slice(0, end)` als `slice(0)` oder `slice()` rot; `no-neighbours.spec.ts`: eine einzelne Seite zeichnet keinen Nachbar-Text, `return 0` statt `null` in `Neighbours` rot) bestehen ungeladen `--repeat-each=40` (`--workers=4`) mit Inter 80 von 80 und ohne Inter 80 von 80 sowie unter Last (`--workers=6`) 12-mal (24 Läufe) und 20-mal (40 Läufe), mit und ohne Inter (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; ohne Inter volle Suite 490 bestanden, 26 übersprungen; mit Inter 516 bestanden). Beide Tests warten nicht auf die Wanduhr (der Wisch ist `quick`: Zeitstempel 10 ms auseinander über `finger` und `stampStart`).
+   Stand Welle 122: kein e2e-Test geändert, deshalb keine Lastläufe; gemessen wurden die volle Suite mit und ohne Inter (516 bestanden; 490 bestanden, 26 übersprungen).
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei
@@ -81,7 +82,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 120, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 122, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -98,7 +99,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 120, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 122, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der

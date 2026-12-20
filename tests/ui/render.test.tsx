@@ -199,7 +199,7 @@ describe('RingGhost', () => {
     expect(out).toContain('transform="translate(10 20)"');
   });
 
-  it('opening: from the piece (a field and its hole) to the whole wheel (a full disc); closing is the same way back', () => {
+  it('opening: from the piece (a field and its hole) to the whole wheel (a full disc)', () => {
     // the start of a transition: a narrow field with the hole of its ring; the end: the full circle, no hole
     const start = attr(html(), 'd') ?? '';
     const full = attr(html({ wedge: { middle: 0.5, width: 2 * Math.PI }, inner: 0 }), 'd') ?? '';
@@ -208,8 +208,6 @@ describe('RingGhost', () => {
     expect(full.match(/A359 359 0 0 1 /g)).toHaveLength(4); // arcs of at most a quarter turn: four of them
     expect(full).toMatch(/A0 0 0 0 0 /); // the hole is gone
     expect(start.match(/A359 359 0 0 1 /g)).toHaveLength(1);
-    // the outline does not depend on the direction: the same numbers give the same path (the ghost carries no state)
-    expect(html()).toBe(html());
   });
 
   it('a field of no width draws an empty outline (a ghost that has not started)', () => {

@@ -142,6 +142,20 @@ describe('the tree as wheel layout', () => {
     expect(sum).toBeCloseTo(2 * Math.PI, 12);
   });
 
+  it('an index outside the areas has no width and sits as the middle coordinate 0 would', () => {
+    const layout = layoutOf(smallTree());
+    const w = pageWidth(layout);
+    const placement = { offset: 0.7, direction: -1 } as const;
+    for (const i of [layout.groups.length, -1]) {
+      expect(groupWedge(layout, i, 0).width).toBe(0);
+      expect(groupWedge(layout, i, 3, placement).width).toBe(0);
+      // no area: its middle counts as 0 (groupMiddle), so only the offset and the turn are left
+      expect(groupWedge(layout, i, 0).middle).toBe(0);
+      expect(groupWedge(layout, i, 2).middle).toBeCloseTo(-2 * w, 12);
+      expect(groupWedge(layout, i, 2, placement).middle).toBeCloseTo(0.7 + 2 * w, 12);
+    }
+  });
+
   it('a shared page appears once per area in the row', () => {
     const layout = layoutOf(smallTree());
     const betas = layout.pages.filter((p) => p.node.page === 'beta');

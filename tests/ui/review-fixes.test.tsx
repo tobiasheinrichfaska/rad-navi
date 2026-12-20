@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -215,18 +215,22 @@ describe('effects hand no value to React as cleanup', () => {
     expect(text).not.toMatch(/useEffect\(\(\) => openChange\.current/);
     expect(openChangeEffectProblems(text)).toEqual([]);
   });
-  it('no src effect has an expression body except the two intended cleanup returns', () => {
-    for (const f of [
-      'WheelNav.tsx',
-      'position.ts',
-      'innerLevels.ts',
-      'Frame.tsx',
-      'useShortcuts.ts',
-    ]) {
+  it('no src effect has an expression body except the one intended cleanup return', () => {
+    // every file of src/ui, `useEffect` and `useLayoutEffect` alike; prettier keeps `() =>` on the call's line
+    const files = readdirSync(new URL('../../src/ui/', import.meta.url)).filter((f) =>
+      /\.tsx?$/.test(f),
+    );
+    expect(files).toContain('WheelNav.tsx');
+    const found: string[] = [];
+    for (const f of files) {
       const text = src(`ui/${f}`);
-      const hits = [...text.matchAll(/useEffect\(\(\) => (?!\{)([^\n]*)/g)].map((m) => m[1]);
-      for (const h of hits) expect(h).toMatch(/^stop,|^\(isOpen \? registerLevel/);
+      for (const m of text.matchAll(/use(?:Layout)?Effect\(\(\) => (?!\{)([^\n]*)/g)) {
+        found.push(`${f}: ${m[1]}`);
+      }
     }
+    expect(found).toEqual([
+      'innerLevels.ts: (isOpen ? registerLevel(() => current.current()) : undefined), [isOpen]);',
+    ]);
   });
 });
 

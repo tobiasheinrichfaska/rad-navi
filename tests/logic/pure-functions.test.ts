@@ -209,7 +209,7 @@ describe('MIN_HUB_RADIUS', () => {
     expect(MIN_HUB_RADIUS).toBe(32);
   });
 
-  it('is the floor of a hub zone for a small gear, but never above its root radius', () => {
+  it('is the floor of a hub zone, unless 0.95 x the root radius of a small gear is smaller', () => {
     const train = gearTrain({ x: 0, y: 100 }, { x: 0, y: -100 });
     const small: Gear = { ...train.gears[0]!, pitchRadius: 20 };
     const mod = 2;
