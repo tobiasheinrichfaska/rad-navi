@@ -61,7 +61,9 @@
 //                     window.__app.setJumpEnabled(true) hands the function over later (wave 92: the minute tick starts only then)
 //   form=1            the whole app inside a <form> whose submit is logged as `submit` and cancelled (wave 88: a <button> of the
 //                     package without type="button" would submit it)
-//   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`):
+//   window.__throw = { onStep: true, ... } makes that app callback throw from then on (wave 68, `callback-throws.spec.ts`);
+//   throw=1 (query option) must be set as well for pageComponent (the page body that can throw) and onShortcutsChange
+//   (wave 130: without it neither is wired in and `window.__throw` has no effect on them); the callbacks:
 //   onOpenChange, onStep, onPage, pageFor (the function), pageComponent (the page component while rendering), jumpTarget,
 //   onShortcutsChange, canLeave (a throw), canLeaveReject (a rejected promise); unhandled rejections are logged `rejection: ...`
 //   openret=1         onOpenChange hands back a Promise (like an async function does; wave 83, `callback-throws.spec.ts`):
