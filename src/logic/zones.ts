@@ -52,7 +52,7 @@ export type Zone =
 
 export type ZoneKind = Zone['zone'];
 
-/** Smallest radius (px) of a hub, so a finger can hit it. */
+/** Smallest radius (px) of a hub, so a finger can hit it (unless 0.95 x the root radius is smaller). */
 export const MIN_HUB_RADIUS = 32;
 /** Movement (px) inside a hub or a piece that is still a tap; beyond it a grab or a turn. */
 export const TAP_SLOP = 8;
@@ -98,8 +98,9 @@ export function isHubKeyUse(e: {
 }
 
 /**
- * Radius of a hub gear's hit zone: the drawn ring inside the gear, at least `MIN_HUB_RADIUS`, but
- * always smaller than the gear's root radius (the teeth stay for turning).
+ * Radius of a hub gear's hit zone: the drawn ring inside the gear, at least 32 px (`MIN_HUB_RADIUS`)
+ * unless 0.95 x the root radius is smaller; then that wins, so the zone is always smaller than the
+ * gear's root radius (the teeth stay for turning).
  */
 export function hubRadius(gear: Gear, module: number): number {
   return Math.min(

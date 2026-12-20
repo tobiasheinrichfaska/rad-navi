@@ -198,7 +198,7 @@ Everything here was added after the extraction (hub shortcuts first, 2026-11-22)
 | ----------------------------------------- | ------------------------------------------------------------------------------ |
 | `zoneAt`                                  | The one zone (`hub`, `turn`, `piece`, `none`) of a point of the wheel screen   |
 | `ZoneGeometry`, `Zone`, `ZoneKind`, `Hub` | Input geometry, the zone result, its kind, `'bottom' \| 'top'`                 |
-| `hubRadius`, `MIN_HUB_RADIUS`             | Hit radius of a hub (at least 32 px, below the gear's root radius)             |
+| `hubRadius`, `MIN_HUB_RADIUS`             | Hit radius of a hub (32 px at least, unless 0.95 x the root radius is smaller) |
 | `gesture`, `TAP_SLOP`, `TURN_SLOP`        | When a pointer has left the tap (8 px on hub/piece, 2 px on the turn zone)     |
 | `dropTarget`, `DropTarget`                | What a carried hub gear is dropped on: the other hub, `'delete'` (idler), none |
 | `copyPoint`, `TOUCH_LIFT`                 | Where the carried copy is drawn (under a mouse, 56 px above a finger)          |

@@ -62,7 +62,8 @@ const num = (x: number) => (Math.abs(x) < 5e-4 ? '0' : x.toFixed(3).replace(/\.?
 /**
  * SVG path of a field: a ring piece between `inner` and `outer`. Arcs are drawn in pieces of at
  * most a quarter turn — a half circle as one arc lets a renderer pick either side when rounding
- * puts the ends a hair past 180°, and a full ring (a field growing over the wheel) has no arc at all.
+ * puts the ends a hair past 180°. A single arc whose ends coincide would draw nothing, so a full
+ * ring (a field growing over the wheel) is drawn as four quarter arcs outside and four inside.
  */
 export function wedgePath(w: Wedge, outer: number, inner: number): string {
   const width = Math.min(w.width, 2 * Math.PI);

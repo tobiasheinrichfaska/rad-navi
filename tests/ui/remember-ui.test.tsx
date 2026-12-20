@@ -69,7 +69,9 @@ describe('WheelNav rememberKey', () => {
     expect(text).toMatch(/saveLastNode\([^;]*, openNode, isStartPage\)/);
   });
 
-  it('without the key the storage is never touched', () => {
+  // renderToString runs no effects: this test covers reading while rendering only; that nothing is
+  // written without the key is guarded by the source test below
+  it('without the key the storage is not read while rendering', () => {
     const { calls, storage } = spy({ last: 'two/gamma' });
     const html = render({ rememberStorage: storage });
     expect(calls).toEqual([]);
