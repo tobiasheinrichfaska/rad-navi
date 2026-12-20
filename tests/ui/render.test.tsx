@@ -81,7 +81,8 @@ describe('WheelNav server render', () => {
     expect(html).toContain('>Three<');
     // The rendering differs from the default one (the wheels are turned to the start area).
     expect(html).not.toBe(render());
-    // wave 128: the page at the contact is the first page of that area (the default one is "Beta · One")
+    // wave 128: the page at the contact is the middle page of that area, the second of its three (the default
+    // one is "Beta · One", the second of two)
     expect(html).toMatch(/aria-label="Alpha · Three" aria-current="true"/);
     expect(html.match(/aria-current="true"/g)).toHaveLength(1);
   });

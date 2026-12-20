@@ -346,6 +346,41 @@ describe('the threshold between settling and running on (`Math.abs(v) * w < 0.00
     expect(frames.size).toBe(0);
   });
 
+  // Wave 129 (A-B2 d): mutants of the `160` of `if (Math.abs(v) * w < 0.0008) position.glide(g.wheel.snap(...), 160)`
+  // in `onPointerUp` as 159, 150, 100 or 161: the test above only asks for "no frame before the glide" and "on
+  // snap after 160 ms and a frame", which a glide of 150 or 100 ms also meets, and the e2e windows cannot tell 144
+  // from 160. The frames of the settling glide stand on the ease-out of exactly 160 ms, 16 ms apart, and at 159 ms
+  // the glide is still short of snap (one frame 159 ms after the first), at 160 ms on it.
+  it('a flick that settles glides onto snap in exactly 160 ms, frame by frame', () => {
+    const t = setup();
+    t.flick((0.00075 / t.w) * 1);
+    const held = t.position.now.current;
+    const target = snap(held);
+    expect(target).not.toBe(held);
+    expect(frames.size).toBe(1);
+    for (let k = 1; k <= 11; k++) {
+      tick(1);
+      const share = Math.min(1, ((k - 1) * 16) / 160); // frame 1 only begins the glide
+      const expected = held + (target - held) * (1 - (1 - share) ** 3);
+      expect(t.position.now.current, `frame ${k}`).toBeCloseTo(expected, 9);
+    }
+    expect(t.position.now.current).toBe(target);
+    expect(frames.size).toBe(0);
+  });
+
+  it('the settling glide of a flick is still short of snap 159 ms in and on it at 160 ms', () => {
+    const t = setup();
+    t.flick((0.00075 / t.w) * 1);
+    const held = t.position.now.current;
+    const target = snap(held);
+    tick(1); // begins the glide
+    tick(1, 159);
+    expect(t.position.now.current).toBeCloseTo(held + (target - held) * (1 - (1 / 160) ** 3), 9);
+    expect(t.position.now.current).not.toBe(target);
+    tick(1, 1);
+    expect(t.position.now.current).toBe(target);
+  });
+
   it('slightly over 0.0008 rad/ms the wheel runs on', () => {
     const t = setup();
     const v = 0.00085 / t.w;

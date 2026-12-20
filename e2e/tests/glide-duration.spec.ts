@@ -63,6 +63,25 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
         Math.hypot(early.x - last.x, early.y - last.y),
         `${how}: still on its way`,
       ).toBeGreaterThan(1);
+      // Wave 129 (A-B2 c): the upper side was pinned (the label stands on the final place 200 ms after the first moving
+      // frame, 154 ms or more is red by `mouse-wheel.spec.ts`), the lower side not: `glide(target, 126)` survived the
+      // whole suite. The ease-out is deterministic on the paused clock: the share of the way still to go
+      // (distance to the final place over the distance at rest) 16, 32 and 48 ms after the first moving frame is
+      // 0.463, 0.287 and 0.162 for 140 ms (126 ms: 0.419, 0.240, 0.121; 133: 0.442, 0.264, 0.141; 147: 0.483, 0.309,
+      // 0.182; 154: 0.502, 0.330, 0.202), so a band of 0.005 (`toBeCloseTo(…, 2)`) tells 133 and 147 from 140 (a tolerance of about 2 ms).
+      const total = Math.hypot(rest.x - last.x, rest.y - last.y);
+      const firstAt = frames.indexOf(first as Frame);
+      for (const [after, share] of [
+        [1, 0.4632],
+        [2, 0.2868],
+        [3, 0.1618],
+      ] as const) {
+        const f = frames[firstAt + after] as Frame;
+        expect(
+          Math.hypot(f.x - last.x, f.y - last.y) / total,
+          `${how}: ${after * FRAME_MS} ms after the first moving frame`,
+        ).toBeCloseTo(share, 2);
+      }
     });
   }
 });
