@@ -173,7 +173,7 @@ describe('what the documents name is exported by src/index.ts', () => {
   const isExport = (n: string): boolean => values.has(n) || typeNames.has(n);
 
   // Tokens of the "New" column that are no export: props and texts of `WheelNav`, members of types,
-  // `Step.type` literals, and file names. Each is checked to be used, and none may be an export.
+  // `Step.type` literals, and file names. Each is checked to be documented, and none may be an export.
   const NOT_EXPORTS = new Set(
     (
       'tree pages pageFor fullHeight startArea startNode jumpTarget onOpenChange onStep onPage ' +
