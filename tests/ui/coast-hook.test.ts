@@ -446,11 +446,17 @@ describe('a drag through the centre of the wheel does not make the wheel jump (`
     expect(t.position.now.current).toBeGreaterThan(0);
   });
 
+  // mutant `> 30` as `>= 30`: a point at exactly 30 px from the centre would turn the wheel
   it('just inside 30 px nothing turns, just outside it does', () => {
     const inside = setup();
     inside.grip.onPointerDown(inside.at(0, 1000, CX, CY - 60));
     inside.grip.onPointerMove(inside.at(0, 1010, CX + 29.9, CY));
     expect(inside.position.now.current).toBe(0);
+    // exactly 30 px (`Math.hypot(30, 0)` is exactly 30): the rule is `> 30`, so this is still inside
+    const edge = setup();
+    edge.grip.onPointerDown(edge.at(0, 1000, CX, CY - 60));
+    edge.grip.onPointerMove(edge.at(0, 1010, CX + 30, CY));
+    expect(edge.position.now.current).toBe(0);
     const outside = setup();
     outside.grip.onPointerDown(outside.at(0, 1000, CX, CY - 60));
     outside.grip.onPointerMove(outside.at(0, 1010, CX + 30.1, CY));
