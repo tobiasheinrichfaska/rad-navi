@@ -464,6 +464,29 @@ describe('a drag through the centre of the wheel does not make the wheel jump (`
   });
 });
 
+describe('the default glide lasts exactly 200 ms (wave 128)', () => {
+  // mutants: `ms = 200` of `glide = (target, ms = 200)` in `usePosition` as `199` or `201`. The e2e tests of the
+  // default glide (`glide-duration.spec.ts`) look at 16 ms frames and cannot tell 1 ms apart; here the fake frames
+  // are placed at 199 and 200 ms after the first one (which only begins the glide, share 0): a glide of 199 ms
+  // stands on the target at 199 ms, one of 201 ms is still short of it at 200 ms.
+  it('a call without a duration is still short of the target 199 ms in and on it at 200 ms', () => {
+    const t = setup(smallTree(), 0.5);
+    const from = t.position.now.current;
+    t.position.glide(4); // the default duration
+    expect(frames.size).toBe(1);
+    tick(1); // the first frame begins the glide: share 0, stays where it was
+    expect(t.position.now.current).toBe(from);
+    tick(1, 199);
+    const share = 199 / 200;
+    expect(t.position.now.current).toBeCloseTo(from + (4 - from) * (1 - (1 - share) ** 3), 9);
+    expect(t.position.now.current).not.toBe(4);
+    expect(frames.size).toBe(1);
+    tick(1, 1); // 200 ms in
+    expect(t.position.now.current).toBe(4);
+    expect(frames.size).toBe(0);
+  });
+});
+
 describe('usePosition with reduced motion (wave 84)', () => {
   // mutant `if (reducedMotion)` as `if (false)` in `coast`: the flick ran on and glided with the preference set
   const reduced = () => {

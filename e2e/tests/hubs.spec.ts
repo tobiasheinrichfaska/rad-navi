@@ -272,6 +272,31 @@ test.describe('hub shortcuts', () => {
     await expect(page.getByRole('status')).toHaveText('');
   });
 
+  // Wave 128: `flip` in `announce` (`WheelNav.tsx`): the same text said again gets a trailing no-break space, so a
+  // live region reads it as a change. Both hubs say "Shortcut set to Avocado" for the same page: the lower hub's tap
+  // is the first announcement (no space), the upper hub's tap 300 ms later (inside the 4000 ms, the clock paused) the
+  // same text again (with the space), and when it runs out the region is empty. `textContent` is read, because
+  // `toHaveText` normalises white space. Mutants: `flip: prev?.text === text ? !prev.flip : false` as `flip: false`
+  // or as `? prev.flip :`, and the `(announcement.flip ? '\u00a0' : '')` of `statusShown` as `''`: red.
+  test('the same announcement said again ends with a no-break space', async ({ nav, page }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    const lower = await nav.gearCentre('bottom');
+    await page.mouse.click(lower.x, lower.y);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    expect(await page.getByRole('status').textContent()).toBe('Shortcut set to Avocado');
+    await page.clock.runFor(300);
+    const upper = await nav.gearCentre('top');
+    await page.mouse.click(upper.x, upper.y);
+    await expect(page.locator('g[data-drop="top"][data-lit]').first()).toBeAttached(); // the tap is through
+    expect(await page.getByRole('status').textContent()).toBe('Shortcut set to Avocado\u00a0');
+    await page.clock.runFor(3999);
+    expect(await page.getByRole('status').textContent()).toBe('Shortcut set to Avocado\u00a0');
+    await page.clock.runFor(1);
+    expect(await page.getByRole('status').textContent()).toBe('');
+  });
+
   // wave 82: the cleanup `return () => window.clearTimeout(id)` of the flash timer in `WheelNav.tsx` (FLASH_MS 500).
   // Times are relative to the pause (T). Lower hub at T, upper hub at T + 300: the second flash lasts until T + 800. Without the cleanup the first
   // timer (T + 500) switches the second flash off after 200 ms.

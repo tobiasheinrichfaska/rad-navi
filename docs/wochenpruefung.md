@@ -22,8 +22,8 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 127, 516 Tests): 490 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
-   auf einem Rechner mit Inter 516 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
+   (Stand Welle 128, 517 Tests): 491 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   auf einem Rechner mit Inter 517 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
    und kein Test darf an einem Zeitabstand auf der Wanduhr gemessen werden (Fenster stellt man mit `page.clock` ein; so schon in Welle 94
@@ -73,6 +73,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Stand Welle 123 (Last wie oben): nur der Kommentar von `gear-behind.spec.ts` (Mausrad auf einem Zahnrad) geändert, das Verhalten des Tests nicht; die Datei (5 Tests) besteht ungeladen `--repeat-each=20 --workers=4` mit Inter 100 von 100 und ohne Inter 100 von 100 sowie unter Last (`taskset -c 0`, drei `taskset -c 0 yes`, `--workers=6`) `--repeat-each=12` mit Inter 60 von 60 und ohne Inter 60 von 60 (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; auf einem Rechner mit 4 Kernen, die Zahlen sind maschinenabhängig); gemessen wurden außerdem die volle Suite mit und ohne Inter (516 bestanden; 490 bestanden, 26 übersprungen).
    Stand Welle 126 (Last wie oben): `pen.spec.ts` (nur Kopfkommentar) und `media.spec.ts` (nur zwei Testtitel) geändert, das Verhalten nicht; beide Dateien (12 Tests) bestehen ungeladen `--repeat-each=20 --workers=4` mit Inter 240 von 240 und ohne Inter 240 von 240 sowie unter Last (`taskset -c 0`, drei `taskset -c 0 yes`, `--workers=6`) `--repeat-each=12` mit Inter 144 von 144 und ohne Inter 144 von 144 (4 Kerne, die Zahlen sind maschinenabhängig); die volle Suite mit Inter 516 bestanden, ohne Inter 490 bestanden und 26 übersprungen.
    Stand Welle 127 (Last wie oben): nur ein Kommentar von `own-gesture.spec.ts` geändert, das Verhalten der Datei nicht; die Datei (29 Tests) besteht ungeladen `--repeat-each=20 --workers=4` mit Inter 580 von 580 und ohne Inter 580 von 580 sowie unter Last (`taskset -c 0`, drei `taskset -c 0 yes`, `--workers=6`) `--repeat-each=12` mit Inter 348 von 348 und ohne Inter 348 von 348 (4 Kerne, die Zahlen sind maschinenabhängig); die volle Suite mit Inter 516 bestanden, ohne Inter 490 bestanden und 26 übersprungen.
+   Stand Welle 128 (Last wie oben): der neue Test von `hubs.spec.ts` („the same announcement said again ends with a no-break space“: die Ansage „Shortcut set to Avocado“ des unteren Hubs, 300 ms später dieselbe Ansage des oberen Hubs mit angehängtem U+00A0, nach 4000 ms leer; angehaltene `page.clock`; `flip: false`, `? prev.flip :` und der Zusatz von `statusShown` als `''` rot) besteht, mit dem Namensfilter `-g "no-break space"` (1 Test), ungeladen `--repeat-each=40 --workers=4` mit Inter 40 von 40 und ohne Inter 40 von 40 sowie unter Last (`taskset -c 0`, drei `taskset -c 0 yes`, `--workers=6`) `--repeat-each=12` mit Inter 12 von 12 und ohne Inter 12 von 12 und `--repeat-each=20` mit Inter 20 von 20 und ohne Inter 20 von 20 (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; 4 Kerne, die Zahlen sind maschinenabhängig); die volle Suite mit Inter 517 bestanden, ohne Inter 491 bestanden und 26 übersprungen.
    **Noch auf der Wanduhr (Rest-Liste; die Tests bestanden bisher jede Lastprobe, in Welle 97 auch 12-mal mit Last, bei einem Ausfall auf `page.clock` umstellen):** `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche) und die beiden
    `activity.spec.ts`-Tests „hide N ms after a tap“ (Hide muss in die 260 ms der Öffnung fallen, bis zu 5 Versuche); die drei
@@ -85,7 +86,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 127, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 128, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -102,7 +103,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 127, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 128, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der

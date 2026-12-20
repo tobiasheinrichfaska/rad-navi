@@ -468,7 +468,7 @@ describe('friction wheels', () => {
             expect(size * Math.max(0.58, textWidthEm(name))).toBeLessThanOrEqual(
               length - margin + 1e-9,
             );
-            // never smaller than needed: a longer name gets a size that is not larger
+            // a longer name gets a size that is not larger (not a proof that the size is no smaller than needed)
             expect(fontSizeForRay(name + unit, length, base)).toBeLessThanOrEqual(size);
           }
         }

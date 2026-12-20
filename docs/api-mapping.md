@@ -269,11 +269,11 @@ outer rim of a ring piece (pages above, areas below). `RingPiece.badge` and `Rin
 
 New, no old counterpart (the original kept the page in app code).
 
-| New            | Meaning                                                                                                                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `loadLastNode` | Remembered node id from a storage under a key, or none when missing, invalid (`isValid`) or storage fails                                                                                      |
-| `saveLastNode` | Stores the node id only (optionally only if `isValid`); errors swallowed; an id over 300 characters is not stored (`false`; `v0.2.0` stored it, `loadLastNode` never read it back; unreleased) |
-| `NodeStorage`  | Injected storage (`getItem` / `setItem`) for the two functions                                                                                                                                 |
+| New            | Meaning                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `loadLastNode` | Remembered node id from a storage under a key, or none when missing, invalid (`isValid`) or storage fails; only a non-empty string is returned (`v0.2.0` also returned an object or array with a `length` of at most 300 that a non-conforming storage gave, and called `isValid` with it; unreleased) |
+| `saveLastNode` | Stores the node id only (optionally only if `isValid`); errors swallowed; an id over 300 characters is not stored (`false`; `v0.2.0` stored it, `loadLastNode` never read it back; unreleased)                                                                                                         |
+| `NodeStorage`  | Injected storage (`getItem` / `setItem`) for the two functions                                                                                                                                                                                                                                         |
 
 ### scroll.ts
 

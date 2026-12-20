@@ -94,7 +94,7 @@ describe('wave 55: the path bar', () => {
 
 describe('wave 55: no positive tabindex', () => {
   // mutant: `tabIndex: 0` of a piece as `tabIndex: 1` (it would jump the queue before everything else)
-  it('the wheel view has tab stops at 0 only (pieces, hubs), never a positive tabindex', () => {
+  it('the wheel view has no positive tabindex (0 or -1 only; the pieces and hubs are tab stops)', () => {
     const html = renderToString(createElement(WheelNav, { tree: smallTree() }));
     const values = [...html.matchAll(/tabindex="(-?\d+)"/g)].map((m) => Number(m[1]));
     expect(values.length).toBeGreaterThan(2); // the pieces and the two hubs are tab stops
