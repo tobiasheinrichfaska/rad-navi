@@ -91,8 +91,9 @@ const MAX_GEAR_TEETH = 1000;
  * SVG path of a gear around (0, 0) with `teeth` teeth from `root` to `tip` radius, one tooth
  * centred at the top (equal teeth, equal turn). `teeth` must be a whole number from 1 to
  * 1000; anything else (`0`, negative, `NaN`, `Infinity`, a fraction, more than
- * 1000) gives `''`, an empty path (before: `Infinity` never returned, `0`, negative and `NaN` gave
- * `'Z'`). `root` and `tip` must be finite numbers: there is no guard for them (the UI passes fixed
+ * 1000) gives `''`, an empty path (before: `Infinity` threw `RangeError: Invalid array length`
+ * after about half a minute on one machine, `0`, negative and `NaN` gave `'Z'`). `root` and `tip`
+ * must be finite numbers: there is no guard for them (the UI passes fixed
  * values), and with anything else the path is invalid (`NaN` or `Infinity` in its coordinates).
  */
 export function gearPath(teeth: number, root: number, tip: number): string {

@@ -178,7 +178,7 @@ describe('useNavigateTo', () => {
     expect(t.run).toHaveBeenCalledTimes(1);
   });
 
-  it('a request that was dropped by the new nonce is gone even if the same node comes back', () => {
+  it('while busy, a newer request replaces the waiting one: only the newer node runs afterwards', () => {
     const t = setup();
     t.set({ node: 'a', nonce: 1 }, true);
     t.set({ node: 'b', nonce: 2 }, true);
@@ -192,7 +192,7 @@ describe('useNavigateTo', () => {
     expect(t.run).not.toHaveBeenCalled();
   });
 
-  it('hands the force flag of the request on (true only for exactly true)', () => {
+  it('hands the force flag of the request on (true or false as given, none counts as false)', () => {
     const t = setup();
     t.set({ node: 'a', nonce: 1, force: true });
     t.set({ node: 'b', nonce: 2, force: false });
@@ -201,6 +201,16 @@ describe('useNavigateTo', () => {
       ['a', true, true],
       ['b', false, false],
       ['c', false, false],
+    ]);
+  });
+
+  it('a truthy force that is not exactly true counts as no force', () => {
+    const t = setup();
+    t.set({ node: 'a', nonce: 1, force: 1 as never });
+    t.set({ node: 'b', nonce: 2, force: 'yes' as never });
+    expect(t.run.mock.calls).toEqual([
+      ['a', true, false],
+      ['b', false, false],
     ]);
   });
 
