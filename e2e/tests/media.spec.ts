@@ -114,7 +114,7 @@ test.describe('reduced motion', () => {
   // wave 84 (`position.ts`, `coast`): `if (reducedMotion)` as `if (false)` made a flick run on and glide with the
   // preference set (39 of 40 frames moved); the documented behaviour is that everything is immediate.
   // The control shows that the counter does see the wheel move when the preference is not set.
-  test('a flick with the mouse does not run on: the wheel stands at its page at once', async ({
+  test('a flick with the mouse does not run on: the wheel changes in at most 2 of the next 40 frames', async ({
     nav,
     page,
   }) => {
@@ -152,7 +152,7 @@ test.describe('reduced motion', () => {
   test.describe('touch', () => {
     test.use({ hasTouch: true });
 
-    test('a flick with the finger does not run on: the wheel stands at its page at once', async ({
+    test('a flick with the finger does not run on: the wheel changes in at most 2 of the next 40 frames', async ({
       nav,
       page,
     }) => {

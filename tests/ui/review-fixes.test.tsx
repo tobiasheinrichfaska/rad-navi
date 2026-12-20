@@ -75,7 +75,7 @@ describe('non-primary mouse buttons', () => {
     // Ctrl+click on the wheel and a hub): the hub hook hands the event's `ctrlKey` on
     expect(src('ui/useHubGrab.ts')).toMatch(/ctrlKey: e\.ctrlKey/);
   });
-  it('the wheel grip ignores a secondary mouse press', () => {
+  it('source guard: the wheel grip asks `isPrimaryPress` (the rule itself is tested above)', () => {
     expect(src('ui/position.ts')).toMatch(/locked \|\| !isPrimaryPress\(e\)/);
   });
 });
@@ -176,8 +176,8 @@ describe('mouse wheel during a finger drag (audit round 4)', () => {
   });
 });
 
-describe('a node with `children: []` is a page everywhere (audit round 4)', () => {
-  it('no UI file tests `children` for truthiness to decide on a ring', () => {
+describe('source guard: a node with `children: []` is a page everywhere (audit round 4)', () => {
+  it('no UI file tests `.node.children` to decide on a ring', () => {
     for (const f of ['ui/position.ts', 'ui/WheelNav.tsx']) {
       expect(src(f), f).not.toMatch(/\.node\.children\b/);
     }

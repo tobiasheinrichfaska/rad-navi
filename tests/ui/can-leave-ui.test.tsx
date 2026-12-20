@@ -75,7 +75,7 @@ describe('canLeave', () => {
     );
   });
 
-  it('is exported with its types and documented', () => {
+  it('is exported with its types (the prop type and the entry exports)', () => {
     const props = src('ui/props.ts');
     expect(props).toMatch(/readonly canLeave\?: CanLeave \| undefined;/);
     expect(src('index.ts')).toMatch(/createLeaveGate/);
