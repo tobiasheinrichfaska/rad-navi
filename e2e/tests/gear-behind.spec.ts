@@ -107,8 +107,8 @@ test.describe('the gears behind the wheels turn by hand', () => {
   }) => {
     await nav.goto();
     await nav.settled();
-    // the root ring has 12 pages: one notch is a twelfth of a turn of the lower wheel and, by the
-    // gear's own ratio, of the gear itself
+    // the root ring has 12 pages: one notch turns the gear itself by a twelfth of a turn (30 degrees,
+    // one page width of that ring); the lower wheel follows by the gear's ratio (0.5: two pages)
     for (const name of ['compoundLarge', 'compoundSmall'] as const) {
       const distance = name === 'compoundLarge' ? 170 : 100;
       const right = await freePoint(nav, name, distance, Math.PI / 2 + 0.1);
