@@ -135,6 +135,49 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
     expect(checked, 'stops that were out of sight').toBe(3);
   });
 
+  // Wave 129 (A-B2 b): `REVEAL_MS` (200) 10 % shorter or longer (180, 220) survived the whole suite: the test above
+  // only asks "under way after 100 ms" and "over after 260 ms" (1 and 800 ms are red). On the paused clock the
+  // ease-out is deterministic: for the first Tab stop out of sight (`Apple · Alpha`) the share of the way still to go
+  // (distance of the name to where it ends up over the distance on arrival) 48 and 112 ms after the first frame
+  // that moves it is 0.4555 and 0.0890 for 200 ms (180: 0.410 and 0.056; 190: 0.433 and 0.073; 210: 0.4755 and
+  // 0.106; 220: 0.495 and 0.121), a band of 0.005 (`toBeCloseTo(…, 2)`) is about 2 ms.
+  test('the turn is a glide of 200 ms: the share of the way still to go, frame by frame', async ({
+    nav,
+    page,
+  }) => {
+    await paused(nav, page);
+    let arrival: Stop | undefined;
+    for (let n = 0; n < 17 && !arrival; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const stop = await focused(page);
+      if (stop.hub || inView(stop)) await page.clock.runFor(400);
+      else arrival = stop;
+    }
+    expect(arrival, 'a stop out of sight').toBeDefined();
+    const track: Stop[] = [arrival as Stop];
+    for (let i = 0; i < 16; i++) {
+      await page.clock.runFor(16);
+      await commit(page);
+      track.push(await focused(page));
+    }
+    const rest = track[track.length - 1] as Stop;
+    const total = Math.hypot((arrival as Stop).x - rest.x, (arrival as Stop).y - rest.y);
+    expect(total, 'the turn is long').toBeGreaterThan(100);
+    // frame 0 is the arrival, frame 1 the first one of the glide (it only begins it), frame 2 the first that moves
+    // the name: 16 ms into the glide; frame i is 16 * (i - 1) ms into it
+    for (const [frame, share] of [
+      [4, 0.4555],
+      [8, 0.089],
+    ] as const) {
+      const s = track[frame] as Stop;
+      expect(
+        Math.hypot(s.x - rest.x, s.y - rest.y) / total,
+        `${16 * (frame - 1)} ms into the glide`,
+      ).toBeCloseTo(share, 2);
+    }
+  });
+
   // Wave 99 (A99-1): the wheel turns to the nearest place of the piece (`k + round((now - k) / n) * n`). From the start
   // the nearest place is the piece's own (round gives 0), so the three sign mutants of that line (`k -`, `now + k`,
   // `/ n` for `* n`) stayed green. After a long turn the wheel stands more than half a revolution (n / 2 = 6 places

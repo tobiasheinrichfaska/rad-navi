@@ -1,12 +1,17 @@
 // WheelNav inside `<Activity mode="hidden">` (React 19.2): hiding cleans every effect up, showing sets
 // them up again, the state stays. A transition or a glide that was running at the hide must not stay
 // open for good (the wheel would be locked); the history entry side is in back-gesture.spec.ts.
-import { expect, ORIGIN, test, type Nav } from './fixtures.ts';
+import { expect, ORIGIN, stepFrame, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
-/** `OPEN_MS` of `WheelNav.tsx`; `MARGIN`: how much earlier than its end the hide must land. */
-const OPEN_MS = 260;
-const MARGIN = 20;
+/** Is the ghost path of an opening or closing page drawn (the transition is running)? */
+async function ghostShown(page: Page): Promise<boolean> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('svg.rn-wheel path[transform^="translate("]')].some((p) =>
+      (p.getAttribute('style') ?? '').includes('pointer-events: none'),
+    ),
+  );
+}
 
 const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((h) => window.__app.setHidden(h), hidden);
@@ -22,46 +27,46 @@ async function expectOperable(nav: Nav, page: Page): Promise<void> {
   await nav.settled();
 }
 
+// Wave 129 (A-B1): this test used to hide `delay` ms after a real click on the wall clock and repeated the
+// attempt when the round trip of the click ate the margin; under the load profile (`taskset -c 0`, three `yes`,
+// `--workers=6`) it once failed (the hide landed at 374.9 ms, all five attempts missed the 240 ms window). Now the
+// page's clock is paused and the test steps it frame by frame (`stepFrame`), so the hide lands after the same
+// number of frames on every machine, and the precondition is read from the page (the ghost of the opening is
+// still drawn) instead of timed.
 for (const delay of [80, 180]) {
   test.describe(`<Activity> hidden ${delay} ms into a transition`, () => {
     test(`hide ${delay} ms after a tap, show: the page is open, Esc closes, the wheel is operable`, async ({
       nav,
       page,
     }) => {
-      // precondition: the hide really lands inside the open transition (OPEN_MS, 260 ms). On a slow
-      // machine the tap's round trip can eat the delay, so such an attempt is repeated on a fresh
-      // page; only attempts that did not meet the precondition are repeated, never a failed check
-      let hiddenAfter = Number.POSITIVE_INFINITY;
-      for (let attempt = 0; attempt < 5 && hiddenAfter >= OPEN_MS - MARGIN; attempt++) {
-        await nav.goto('activity=1&keys=1');
-        await nav.settled();
-        const g = await nav.geometry();
-        const t0 = await nav.now();
-        await page.mouse.click(g.midX, g.contactY - 14); // the open transition (260 ms) begins
-        hiddenAfter = await page.evaluate(
-          ([since, wait]) =>
-            new Promise<number>((resolve) => {
-              const step = () => {
-                if (performance.now() - since < wait) return requestAnimationFrame(step);
-                window.__app.setHidden(true); // in the same task as the time check
-                resolve(performance.now() - since);
-              };
-              step();
-            }),
-          [t0, delay] as const,
-        );
-      }
-      expect(hiddenAfter, 'the hide must land while the open transition still runs').toBeLessThan(
-        OPEN_MS - MARGIN,
-      );
-      await nav.quiet(5);
+      await page.clock.install({ time: 0 });
+      await nav.goto('activity=1&keys=1');
+      // relative to the clock as it stands: under CPU load the page may already be past 1000 ms
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await page.clock.runFor(3000); // the first layout and its transitions are over
+      const g = await nav.geometry();
+      // `tapCurrent` waits for animation frames, which a paused clock never gives: a click of our own
+      await page.mouse.click(g.midX, g.contactY - 14); // the open transition (260 ms) begins
+      const frames = Math.floor(delay / 16);
+      for (let i = 0; i < frames; i++) await stepFrame(page, 'Avocado');
+      await page.clock.runFor(delay - frames * 16);
+      // the precondition: the hide lands inside the open transition (OPEN_MS, 260 ms), its ghost is still drawn
+      expect(
+        await ghostShown(page),
+        'the hide must land while the open transition still runs',
+      ).toBe(true);
+      await setHidden(page, true);
+      await page.clock.runFor(100); // the hidden time
       await setHidden(page, false);
+      await page.clock.runFor(3000);
       // the transition ended by itself: the page is open (the tap's effect), nothing is frozen
       await nav.expectOpen(true);
       await nav.entryReady();
       await page.keyboard.press('Escape');
+      await page.clock.runFor(3000);
       await nav.expectOpen(false);
       await expect(nav.marked).toHaveCount(1); // the wheel shows its mark again
+      await page.clock.resume(); // `expectOperable` waits for animation frames
       await expectOperable(nav, page);
     });
   });

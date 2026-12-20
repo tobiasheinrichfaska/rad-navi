@@ -40,4 +40,22 @@ test.describe('the length of the page transitions', () => {
     expect(n).toBeGreaterThanOrEqual(16);
     expect(n).toBeLessThanOrEqual(17);
   });
+
+  // Wave 129 (A-B2 a): `CLOSE_MS` (280) 10 % shorter (252) survived `npm test` and the whole e2e suite (308 was
+  // red by the ghost test of `open-close.spec.ts`). The ghost is drawn for the frames at 0, 16, ... 272 ms of the
+  // closing (p < 1), 18 frames; a duration from 273 to 288 ms gives the same 18, 272 or less gives 17 or fewer
+  // (252: 16), 289 or more 19 or more (308: 20).
+  test('closing a page shows the transition for 280 ms: 18 frames of 16 ms', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('keys=1&start=b/b1');
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await nav.expectOpen(true);
+    const n = await frames(page, () => page.keyboard.press('Escape'));
+    await nav.expectOpen(false);
+    expect(n).toBe(18);
+  });
 });

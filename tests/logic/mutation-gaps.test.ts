@@ -539,7 +539,7 @@ describe('badge.ts: fitBadge values and thresholds', () => {
 
   it('a name that stays at 9 px or more with the pill keeps its pill, though the pill shrinks it', () => {
     const six = { text: 'xxxxxx', base: 16 };
-    // ray 53.76 - 20.41: font 12 with the pill, 14.4 without
+    // ray 74.17 - 20.41 = 53.76 with the pill: font 12; without the pill the ray is 74.17: font 16 (the base)
     expect(fitBadge('1', wedge(0), 0, 74.17, six)).not.toBeUndefined();
   });
 
