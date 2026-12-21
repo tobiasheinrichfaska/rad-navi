@@ -142,6 +142,29 @@ describe('hub grab machine', () => {
     expect(m.held()).toBe(false);
   });
 
+  // Wave 144 (audit A of wave 143): `hold.id !== e.pointerId && deps.hasCapture(hold.id)` as `deps.hasCapture(hold.id)`
+  // survived the whole suite: only another pointer id was tested. A new pointer-down with the id of the old hold
+  // is a new press (the old one lost its up without us hearing of it), whatever the capture says. Whether a
+  // browser can reach this state (the same id twice with the capture kept) does not matter here: the machine's
+  // rule is "a second finger" means another id.
+  it('a pointer-down with the same id as the hold is not a second finger: the old hold ends, the press starts afresh', () => {
+    const { m, log, captured } = setup();
+    m.down(ev(1, 10, 10, 0));
+    expect(captured.has(1)).toBe(true); // the capture of the old hold is still there
+    expect(m.down(ev(1, 500, 10, 100))).toBe(false); // outside every hub: the old hold went, no new one
+    expect(m.held()).toBe(false);
+    expect(log).toEqual(['nodrag']);
+  });
+
+  it('a pointer-down with the same id on a hub restarts the hold: its press time counts', () => {
+    const { m, log } = setup();
+    m.down(ev(1, 10, 10, 0));
+    expect(m.down(ev(1, 20, 20, 1000))).toBe(true);
+    expect(m.held()).toBe(true);
+    m.up(ev(1, 20, 20, 1100)); // 100 ms after the new press (1100 after the old one: no tap then)
+    expect(log).toEqual(['nodrag', 'nodrag', 'tap bottom']);
+  });
+
   it('a throwing capture still starts the hold', () => {
     const m = createHubGrab({
       zoneOf: () => ({ zone: 'hub', hub: 'top' }),

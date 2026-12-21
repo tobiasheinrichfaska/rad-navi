@@ -1,8 +1,9 @@
 // Wave 117 (finding of the wave 116 audit): the length of the opening transition is pinned from both sides.
 // `OPEN_MS` (260) of `WheelNav.tsx` 10 % longer (286) survived `npm test` and the whole e2e suite:
-// the ghost test of `open-close.spec.ts` only asks for 14 to 19 frames.
+// the ghost test of `open-close.spec.ts` only asks for 14 to 19 frames when opening and 15 to 19 when closing.
 // On a paused `page.clock` stepped 16 ms at a time the number of frames that show the ghost path is
-// deterministic (17 for the opening, 10 of 10 runs without Inter); 273 gives 18, 234 gives 15.
+// deterministic (measured 17 for the opening in 10 of 10 runs without Inter; the test below allows 16 or 17);
+// 273 gives 18, 234 gives 15.
 // Wave 130 (measured by editing `OPEN_MS` in a copy, with and without Inter): the test allows 16 or 17 frames, so
 // every `OPEN_MS` from 241 to 272 ms stays green (240 gives 15, 273 gives 18, both red): the window is about -19/+12 ms
 // around 260, not 2 to 3 ms; a mutant within -19/+12 ms (about -7 / +5 per cent) survives, 240, 273 and beyond are caught.

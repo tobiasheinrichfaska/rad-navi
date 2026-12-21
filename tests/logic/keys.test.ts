@@ -415,13 +415,15 @@ describe("isKeyOwner (what the page swipe leaves alone, the keys' own list)", ()
   });
 
   it('a browser that throws on :popover-open still answers for the rest', () => {
-    const throwing = {
+    // the rest is `KEY_OWNERS`: its answer decides, whichever way it goes
+    const throwing = (owners: boolean) => ({
       matches: (s: string) => {
         if (s === OPEN_ESC_POPOVER) throw new SyntaxError('unknown pseudo-class');
-        return s === KEY_OWNERS ? false : false;
+        return s === KEY_OWNERS ? owners : false;
       },
-    };
-    expect(isKeyOwner(throwing)).toBe(false);
+    });
+    expect(isKeyOwner(throwing(false))).toBe(false);
+    expect(isKeyOwner(throwing(true))).toBe(true);
     expect(
       isKeyOwner({
         matches: (s: string) => {

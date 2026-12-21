@@ -97,6 +97,32 @@ describe('wheel.ts: gearPath', () => {
   });
 });
 
+describe('wheel.ts: gearPath, all four points of a tooth (wave 144)', () => {
+  // `xy(middle + pitch * 0.27, root)` as `xy(pitch * 0.27, root)` (the last root point of every tooth but the first
+  // on tooth 0's angle) survived: the test above reads only the two tip points of each tooth.
+  it('each tooth runs root, tip, tip, root at -0.27, -0.17, +0.17, +0.27 of the pitch around its middle', () => {
+    const teeth = 12;
+    const root = 30;
+    const tip = 38;
+    const pitch = (2 * Math.PI) / teeth;
+    const pts = [...gearPath(teeth, root, tip).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ]) as [number, number][];
+    expect(pts).toHaveLength(teeth * 4);
+    const radii = [root, tip, tip, root];
+    const offsets = [-0.27, -0.17, 0.17, 0.27];
+    for (let i = 0; i < teeth; i++) {
+      for (let k = 0; k < 4; k++) {
+        const [x, y] = pts[i * 4 + k] as [number, number];
+        expect(Math.hypot(x, y)).toBeCloseTo(radii[k] as number, 2);
+        const want = i * pitch + (offsets[k] as number) * pitch;
+        expect(Math.cos(Math.atan2(x, -y) - want)).toBeCloseTo(1, 4);
+      }
+    }
+  });
+});
+
 describe('wheel.ts: gearPath guard (audit wave 46)', () => {
   // alone and first: a missing guard loops for ever (or runs out of memory) on Infinity, so the
   // mutant fails here at once and clearly; the short timeout makes it fail instead of waiting

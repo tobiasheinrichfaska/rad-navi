@@ -65,7 +65,7 @@ describe('throwOff: the window, its edge and the smallest time span', () => {
     expect(throwOff(samples, 100, 99)).toBeCloseTo(2 / 40, 12);
   });
 
-  it('two samples 1 ms apart already give a speed', () => {
+  it('two samples 1 ms apart, and two 0.5 ms apart, already give a speed', () => {
     expect(
       throwOff(
         [
