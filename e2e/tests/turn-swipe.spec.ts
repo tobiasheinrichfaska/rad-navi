@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, finger, test, touchDrag } from './fixtures.ts';
+import { expect, finger, test, touchDrag, type Nav } from './fixtures.ts';
 
 declare global {
   interface Window {
@@ -14,6 +14,19 @@ const rings = (page: Page) =>
       .map((el) => el.getAttribute('transform'))
       .join('|'),
   );
+
+/**
+ * The page on a paused `page.clock` at rest on Avocado: what the page reads as time (event stamps, frames, the
+ * glides) is what the test lets the clock run, whatever the load of the machine.
+ */
+async function pausedOnAvocado(nav: Nav, page: Page): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await nav.goto();
+  // relative to the clock as it stands: under CPU load the page may already be past 1000 ms ("Cannot fast-forward to the past")
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.clock.runFor(3000); // the first layout and its transitions are over
+  await nav.expectCurrent('Avocado');
+}
 
 test.describe('turning with the mouse', () => {
   // A drag that ends in a rest is decided by the place alone: the wheel settles on the nearest page.
@@ -69,29 +82,35 @@ test.describe('turning with the mouse', () => {
     nav,
     page,
   }) => {
-    await nav.goto();
-    await nav.settled();
+    await pausedOnAvocado(nav, page);
     const g = await nav.geometry();
     const y = g.contactY - 14;
     await page.mouse.move(g.midX, y);
+    const before = await rings(page);
     await page.mouse.down();
     await page.mouse.move(g.midX + 60, y, { steps: 2 });
+    // the wheel follows the finger while it is down (the page's time stands still, so the whole drag is
+    // 0 ms of touch time: far, and quick enough for a tap if distance did not count)
+    await expect.poll(() => rings(page)).not.toBe(before);
     await page.mouse.up();
-    await nav.quiet(40);
+    await page.clock.runFor(400); // a settle is 160 ms: no run-on without time between the moves
     await nav.expectOpen(false);
+    await nav.expectCurrent('Avocado'); // 60 px is 0.43 of a page: back to the page it began on
   });
 
   test('a drag of less than half a page that rests springs back', async ({ nav, page }) => {
-    await nav.goto();
+    await pausedOnAvocado(nav, page);
     const g = await nav.geometry();
     const y = g.contactY - 100;
     await page.mouse.move(g.midX, y);
+    const before = await rings(page);
     await page.mouse.down();
     await page.mouse.move(g.midX + 40, y, { steps: 12 });
-    await nav.quiet(30);
+    await expect.poll(() => rings(page)).not.toBe(before); // first it moved ...
+    await page.clock.runFor(200); // ... then the finger rests (the page reads speed from the last 100 ms)
     await page.mouse.up();
-    await nav.quiet(25); // long enough for a settle
-    await nav.expectCurrent('Avocado');
+    await page.clock.runFor(400); // long enough for a settle (160 ms)
+    await nav.expectCurrent('Avocado'); // ... and it came back
     await nav.expectOpen(false);
   });
 
