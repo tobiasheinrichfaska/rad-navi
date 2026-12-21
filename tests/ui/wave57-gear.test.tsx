@@ -51,7 +51,7 @@ describe('wave 57: the gear train drawing', () => {
     expect(html).toContain(`translate(${train.gears[3]?.x} ${train.gears[3]?.y}) rotate(`);
   });
 
-  // mutant (GearTrain.tsx:87/88, `color` and `edge`): the two colour pairs of the big compound gear and of the others swapped
+  // mutant (GearTrain.tsx:88/89, `color` and `edge`): the two colour pairs of the big compound gear and of the others swapped
   it('the big compound gear is dark with a middle edge, the idler and the small gear the other way round', () => {
     const html = behind();
     const big = gearMarkup(html, 'compoundLarge');

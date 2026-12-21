@@ -119,15 +119,18 @@ test.describe('turning with the mouse', () => {
     page,
   }) => {
     // The press without any movement is a tap too: `tapCurrent` (a plain click) opens the page in a
-    // large part of this suite. Nothing between down and up but the wobble itself: a tap lasts less
-    // than `TAP_MS` (500 ms), and a measurement or a wait in between would count against it on a
-    // loaded machine (wave 85).
-    await nav.goto();
+    // large part of this suite. A tap lasts less than `TAP_MS` (500 ms) of touch time, and on the real clock
+    // the five round trips of down, three moves and up took longer than that under load (wave 138: the
+    // page's own time stamps measured 503, 621 and 690 ms in 3 of 80 runs, and exactly those runs did not
+    // open). On a paused `page.clock` the time stamps stand still between clock steps, so the touch is 0 ms
+    // whatever the machine does and only the wobble is under test (`TAP_SLOP` 8 as 2 or `far` as `true` is red).
+    await pausedOnAvocado(nav, page);
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);
     await page.mouse.down();
     await page.mouse.move(g.midX + 3, g.contactY - 14, { steps: 3 });
     await page.mouse.up();
+    await page.clock.runFor(400); // the page opens at the end of its 260 ms transition
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Avocado');
   });
@@ -238,8 +241,12 @@ test.describe('touch', () => {
     // own history swipe (a right swipe is "back" for it in a full Chromium) did not pop the entry:
     // on a failure the app's log and the popstate events say what happened instead.
     const swipeTo = async (from: number, to: number, expected: string): Promise<void> => {
-      await touchDrag(page, { x: from, y: 300 }, { x: to, y: 300 });
-      await nav.quiet(19); // a swipe's transition; a stray history step would show by now
+      // `quick` (wave 138): the touch lasts 10 ms per event as the page sees it. On the real clock a swipe is
+      // refused when it lasts more than 800 ms (`swipe` in `ring.ts`), and under load it did: touch times of
+      // 890, 915 and 951 ms were measured, each time the second swipe was ignored (no `step` in the log); a
+      // swipe has no transition lock (`change` in `position.ts`), so this was never about the frame count below
+      await touchDrag(page, { x: from, y: 300 }, { x: to, y: 300 }, { quick: true });
+      await nav.quiet(19); // the new page has been drawn; a stray history step would show by now
       try {
         await expect(nav.sheet).toContainText(`Page ${expected}`);
         expect(await nav.entryIndex, 'no history step').toBe(index);

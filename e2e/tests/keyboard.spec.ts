@@ -58,7 +58,10 @@ test.describe('keyboard', () => {
       expect(label).toMatch(/^Set shortcut to .+ \(upper hub\)$/);
   });
 
-  test('Enter on an empty hub assigns, Enter again opens; Delete clears', async ({ nav, page }) => {
+  test('Enter and Space on an empty hub assign, Delete and Backspace clear it again, no page opens', async ({
+    nav,
+    page,
+  }) => {
     await nav.goto();
     await tabToHub(nav, 'top');
     await expect(nav.hub('top')).toBeFocused();
@@ -368,9 +371,19 @@ test.describe('keyboard', () => {
   });
 
   test('Enter and Space on a focused piece open its page', async ({ nav, page }) => {
+    // wave 138: the title named both keys, the body pressed Space only (`e.key === 'Enter' ||` removed from
+    // `onKeyDown` in `Ring.tsx` was green); now Space, Back to the wheel, then Enter on the same piece
     await nav.goto();
     await nav.piece('Almond').focus();
     await page.keyboard.press('Space');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Almond');
+    await nav.entryReady();
+    await page.goBack();
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.piece('Almond').focus();
+    await page.keyboard.press('Enter');
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Almond');
   });
