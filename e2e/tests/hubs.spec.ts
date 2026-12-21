@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, finger, test, type Nav } from './fixtures.ts';
+import { expect, finger, Nav, test } from './fixtures.ts';
 
 const STORE = 'e2e-shortcuts';
 
@@ -836,6 +836,45 @@ test.describe('hub shortcuts', () => {
       'aria-label',
       'Shortcut to Avocado (lower hub)',
     );
+  });
+
+  // Wave 144 (audit A of wave 143): `readRaw(storage ?? browserStorage(), storageKey)` in the `set` of
+  // `useShortcuts.ts` as `readRaw(storage, storageKey)` survived `tsc`, `npm test` and the whole suite, because
+  // `WheelNav` never passes `storage`, so the merge with what another tab stored was tested on no real path.
+  // Two pages of one browser context share the localStorage: the stale one (loaded before the other wrote)
+  // must replace only the hub it touches, not wipe the other hub.
+  test('two tabs: a stale tab that assigns the other hub keeps what the first tab stored', async ({
+    nav,
+    page,
+    context,
+  }) => {
+    await nav.goto('shortcuts=1');
+    const second = await context.newPage();
+    second.on('pageerror', (e) => nav.problems.push(`pageerror: ${e.message}`));
+    second.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning')
+        nav.problems.push(`console ${m.type()}: ${m.text()}`);
+    });
+    const other = new Nav(second);
+    await other.goto('shortcuts=1'); // loaded now, with nothing stored: it is the stale tab from here on
+    await expect(other.hub('top')).toHaveAttribute('aria-label', /^Set shortcut to/);
+
+    const bottom = await nav.gearCentre('bottom');
+    await page.mouse.click(bottom.x, bottom.y); // the first tab assigns the lower hub
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    expect(
+      JSON.parse((await page.evaluate((k) => localStorage.getItem(k), STORE)) ?? 'null'),
+    ).toEqual({ v: 1, bottom: 'a/a3' });
+
+    const top = await other.gearCentre('top');
+    await second.mouse.click(top.x, top.y); // the stale tab does not know the lower hub: it assigns the upper one
+    await expect(other.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    expect(
+      JSON.parse((await second.evaluate((k) => localStorage.getItem(k), STORE)) ?? 'null'),
+    ).toEqual({ v: 1, top: 'a/a3', bottom: 'a/a3' }); // both: the merge read the other tab's write
   });
 
   test('a hub whose shortcut is not on the level shown assigns there and overwrites the stored one (known limitation, wave 68)', async ({

@@ -204,7 +204,7 @@ describe('useRingPath', () => {
         step: false,
       });
       u.render().backTo(0);
-      // `?? snapToPage(groupMiddle(layoutNew, 0))` without the snap: 1 (the middle of the first area, 2 pages: 0.5 → 1)
+      // `?? snapToPage(groupMiddle(layoutNew, 0))` without the snap: 0.5 (the middle of the first area, 2 pages; the snapped value, which the assertion expects, is 1)
       expect(u.position.setT.mock.calls).toEqual([[1]]);
     });
 

@@ -105,6 +105,13 @@ test.describe('keyboardArrows', () => {
     await page.keyboard.press('ArrowDown');
     await nav.quiet(13);
     await expect(nav.sheet).toContainText('Page Apple');
+    // Up has a previous area only from a later one: the middle area, with an area on each side
+    await nav.goto('keys=1&start=b/b2');
+    await expect(nav.sheet).toContainText('Anchors page');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowDown');
+    await nav.quiet(13);
+    await expect(nav.sheet).toContainText('Anchors page');
   });
 
   test('in a field the arrows keep their own job', async ({ nav, page }) => {
@@ -655,6 +662,8 @@ test.describe('a key that does nothing is not cancelled (defaultPrevented)', () 
     await nav.settled();
     expect(await cancelled(page, 'ArrowDown')).toBe(false);
     expect(await cancelled(page, 'ArrowUp')).toBe(false);
+    expect(await cancelled(page, 'ArrowLeft')).toBe(true); // the wheel is a ring: Left turns it back, from the first page too
+    await nav.settled();
     expect(await cancelled(page, 'ArrowRight')).toBe(true);
   });
 
