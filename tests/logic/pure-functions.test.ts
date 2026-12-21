@@ -196,7 +196,7 @@ describe('mesh', () => {
     },
   );
 
-  it('is a full-circle consistent: a turned by one tooth turns b by one tooth the other way', () => {
+  it('meshes consistently: a gear turned by one tooth turns the other by one tooth the other way', () => {
     const a = gear('bottom');
     const b = gear('compoundSmall');
     const d = mesh(a, TAU / a.teeth, b) - mesh(a, 0, b);

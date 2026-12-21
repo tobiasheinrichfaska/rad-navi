@@ -171,11 +171,14 @@ describe('useKeyboardNav: the listener', () => {
     expect(t.performed).toEqual(['previous']);
   });
 
-  it('a prop switched on later is honoured by the same listener', () => {
+  it('a prop switched on later is honoured by the same listener (it is not replaced)', () => {
     const t = setup({ escape: true, arrows: false });
+    const listener = listeners[0];
     press({ key: 'ArrowLeft' });
     expect(t.performed).toEqual([]);
     t.set({ arrows: true });
+    expect(listeners).toHaveLength(1);
+    expect(listeners[0]).toBe(listener);
     press({ key: 'ArrowLeft' });
     expect(t.performed).toEqual(['previous']);
     t.set({ escape: false });
@@ -215,7 +218,7 @@ describe('useKeyboardNav: what a key does', () => {
     expect(t.performed).toEqual(['previous']);
   });
 
-  it('does not even ask for keys that are not ours', () => {
+  it('does not even ask for keys that are not ours, nor for a key that is ours but held, modified, handled or aimed at a field', () => {
     const t = setup();
     for (const k of ['Enter', 'a', 'Tab', ' ']) press({ key: k });
     press({ key: 'Escape', repeat: true });

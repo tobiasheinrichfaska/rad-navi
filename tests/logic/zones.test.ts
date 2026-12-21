@@ -97,7 +97,7 @@ describe('zones: one zone for every point', () => {
     expect(checked).toBeGreaterThanOrEqual(SIZES.length);
   });
 
-  it('the hub is smaller than the gear root, at least the minimum or the drawn ring', () => {
+  it('the hub is smaller than the gear root and at least the smaller of 0.95 of the root and the drawn ring (and at least the minimum where the root is larger than it)', () => {
     for (const [w, h] of SIZES) {
       const g = geometryFor(w, h);
       for (const hub of ['bottom', 'top'] as const) {
@@ -115,7 +115,7 @@ describe('zones: one zone for every point', () => {
     }
   });
 
-  it('the teeth and the body of a hub gear around the hub only turn, never a hub or a tap', () => {
+  it("the teeth and the body of a hub gear around the hub are never a hub, and inside the ring's hole they only turn", () => {
     for (const [w, h] of SIZES) {
       const g = geometryFor(w, h);
       for (const hub of ['bottom', 'top'] as const) {

@@ -34,25 +34,41 @@ interface Stop {
   contourInSight: boolean;
 }
 
-/** What the focused element is now, and where. */
-function focused(page: Page): Promise<Stop> {
-  return page.evaluate((view) => {
-    const el = document.activeElement as SVGGElement | null;
-    const label = el?.getAttribute('aria-label') ?? null;
-    const hub = !!el?.hasAttribute('data-hub');
-    const r = (el?.querySelector('text') ?? el)?.getBoundingClientRect();
-    const paths = [...document.querySelectorAll('path.rn-focus-on')];
-    const inSight = (b: DOMRect) =>
-      b.right > 0 && b.bottom > 0 && b.left < view.width && b.top < view.height;
-    return {
-      label,
-      hub,
-      x: r ? (r.left + r.right) / 2 : NaN,
-      y: r ? (r.top + r.bottom) / 2 : NaN,
-      contours: paths.length,
-      contourInSight: paths.length > 0 && paths.every((p) => inSight(p.getBoundingClientRect())),
-    };
-  }, VIEWPORT);
+/**
+ * What the focused element is now, and where. With `afterCommit` the two hops of `commit` run first, in the same
+ * round trip to the page (wave 140: one round trip instead of two, see "nearest way" below).
+ */
+function focused(page: Page, afterCommit = false): Promise<Stop> {
+  return page.evaluate(
+    async ({ view, hops }) => {
+      if (hops) {
+        await new Promise<void>((resolve) => {
+          const hop = (n: number) => {
+            const c = new MessageChannel();
+            c.port1.onmessage = () => (n > 0 ? hop(n - 1) : resolve());
+            c.port2.postMessage(0);
+          };
+          hop(1);
+        });
+      }
+      const el = document.activeElement as SVGGElement | null;
+      const label = el?.getAttribute('aria-label') ?? null;
+      const hub = !!el?.hasAttribute('data-hub');
+      const r = (el?.querySelector('text') ?? el)?.getBoundingClientRect();
+      const paths = [...document.querySelectorAll('path.rn-focus-on')];
+      const inSight = (b: DOMRect) =>
+        b.right > 0 && b.bottom > 0 && b.left < view.width && b.top < view.height;
+      return {
+        label,
+        hub,
+        x: r ? (r.left + r.right) / 2 : NaN,
+        y: r ? (r.top + r.bottom) / 2 : NaN,
+        contours: paths.length,
+        contourInSight: paths.length > 0 && paths.every((p) => inSight(p.getBoundingClientRect())),
+      };
+    },
+    { view: VIEWPORT, hops: afterCommit },
+  );
 }
 
 const inView = (s: Stop) => s.x >= 0 && s.x <= VIEWPORT.width && s.y >= 0 && s.y <= VIEWPORT.height;
@@ -190,6 +206,13 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
       nav,
       page,
     }) => {
+      // wave 140: every frame of the way costs round trips to the page (17 Tab stops, up to 16 frames each: a clock
+      // step, the two hops and the read), and a machine under load pays for each of them: the audit of wave 139 saw
+      // 4 of 20 runs time out at the default 30 s (one core, three busy loops, six workers); on the machine of this
+      // wave the old version took up to 22.4 s there (40 runs, none timed out). The steps and what is read are
+      // the same as before; the test gets three times the time (`test.slow()`: 90 s) and a frame costs two round
+      // trips, not three (the new version took up to 19.9 s under the same load, 40 runs).
+      test.slow();
       await paused(nav, page);
       const g = await nav.geometry();
       await page.mouse.move(g.midX + half, g.contactY - 100); // right half: down turns back, left half: on
@@ -202,8 +225,7 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
       let longest = 0;
       for (let n = 0; n < 17; n++) {
         await page.keyboard.press('Tab');
-        await commit(page);
-        const arrival = await focused(page);
+        const arrival = await focused(page, true);
         if (arrival.hub || arrival.label === null || inView(arrival)) {
           await page.clock.runFor(400);
           continue;
@@ -214,8 +236,7 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
         let farthest = 0;
         for (let frame = 0; frame < 16; frame++) {
           await page.clock.runFor(16);
-          await commit(page);
-          const s = await focused(page);
+          const s = await focused(page, true);
           const angle = Math.atan2(s.y - g.top_.y, s.x - g.top_.x);
           let step = angle - before;
           while (step > Math.PI) step -= 2 * Math.PI;
@@ -231,8 +252,7 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
         longest = Math.max(longest, degrees);
         turned++;
         await page.clock.runFor(400);
-        await commit(page);
-        expect(inView(await focused(page)), `${arrival.label} shows at the end`).toBe(true);
+        expect(inView(await focused(page, true)), `${arrival.label} shows at the end`).toBe(true);
       }
       expect(turned, 'stops that were out of sight').toBeGreaterThanOrEqual(5);
       // the test can tell: at least one piece lay a good way off (measured: 5 places = 150 degrees back, 2 places = 60 on)
