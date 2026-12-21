@@ -196,8 +196,15 @@ describe('Navigation: no boxes around fields', () => {
     const nav = flat(source('WheelNav.tsx'));
     expect(nav).toMatch(/className="rn-focus rn-focus-out"[^>]*r=\{r \+ 2\}/);
     expect(nav).toMatch(/className="rn-focus rn-focus-in"[^>]*r=\{r \+ 2\}/);
+  });
+
+  // wave 140: these two guards stood in the focus test above, under a title that did not name them
+  it('a lost pointer capture is handed to the hub grab', () => {
+    const nav = flat(source('WheelNav.tsx'));
     expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
-    // the open-page callback is read through a ref: it must not be a dependency of its effect
+  });
+
+  it('the open-page callback is read through a ref: it is no dependency of its effect', () => {
     expect(openChangeEffectProblems(source('WheelNav.tsx'))).toEqual([]);
   });
 });

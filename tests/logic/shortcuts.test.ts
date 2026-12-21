@@ -67,8 +67,8 @@ describe('shortcuts: assign, clear, resolve', () => {
   });
 
   it('an empty id is no shortcut, also where a container of the level has the empty id (wave 116)', () => {
-    // `distributor('', ...)` is allowed (a root with an empty id); as a piece of a ring it is a page piece
-    // like any container, so only the guard `if (!nodeId) return undefined;` keeps '' from resolving to it
+    // `distributor('', ...)` is allowed (an empty id; here it is a container among the pages of area `a`);
+    // as a piece of a ring it is a page piece like any container, so only the guard `if (!nodeId) return undefined;` keeps '' from resolving to it
     const leaf = (id: string) => ({ id, name: id, page: id });
     const box = distributor('', 'Box', [distributor('b', 'B', [leaf('q')])]);
     const layout = layoutOf(distributor('root', 'Root', [distributor('a', 'A', [leaf('p'), box])]));

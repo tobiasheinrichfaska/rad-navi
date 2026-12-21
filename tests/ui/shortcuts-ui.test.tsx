@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TEXTS, WheelNav, browserStorage } from '../../src/index.ts';
-import { evenTree, smallTree } from '../logic/fixtures.ts';
+import { evenTree, smallTree, SMALL_PAGES } from '../logic/fixtures.ts';
 import { escapeRegExp } from '../escape-regexp.ts';
 
 const render = (props: Partial<Parameters<typeof WheelNav>[0]> = {}) =>
@@ -77,6 +77,39 @@ describe('WheelNav shortcuts: first render', () => {
       expect(isButton(html, 'top')).toBe(true);
       expect(isButton(html, 'bottom')).toBe(true);
     }
+  });
+
+  // wave 140: `label: targetName ?? extraAction?.label` in `hubLook` (`WheelNav.tsx`). A jump target is a
+  // target even when its page has an empty name: the lower hub shows that empty name and its label names
+  // the same empty page; the extra action's label belongs to the upper hub then. With `||` for `??` the
+  // lower hub drew "Extra" (a mutant that survived `tsc`, `npm test` and the whole browser suite).
+  it('a jump target with an empty page name keeps the lower hub empty; the extra label does not take its place', () => {
+    const lowerText = (html: string) =>
+      /data-hub="bottom"[^>]*>[\s\S]*?<text[^>]*>([^<]*)<\/text>/.exec(html)?.[1];
+    const aria = (html: string, hub: string) =>
+      /aria-label="([^"]*)"/.exec(hubTag(html, hub))?.[1] ?? '';
+    const pages = { ...SMALL_PAGES, alpha: { name: '' } };
+    const withTarget = render({
+      tree: smallTree(),
+      pages,
+      jumpTarget: () => 'one/alpha',
+      extraAction: extra,
+    });
+    expect(lowerText(withTarget)).toBe('');
+    expect(aria(withTarget, 'bottom')).toBe(DEFAULT_TEXTS.jumpToTargetNamed(''));
+    expect(aria(withTarget, 'top')).toBe('Extra');
+    // control: without a jump target the extra action's label is the lower hub's text
+    const noTarget = render({ tree: smallTree(), pages, extraAction: extra });
+    expect(lowerText(noTarget)).toBe('Extra');
+    expect(aria(noTarget, 'bottom')).toBe('Extra');
+    // control: with a named target the lower hub shows that name
+    const named = render({
+      tree: smallTree(),
+      pages: SMALL_PAGES,
+      jumpTarget: () => 'one/alpha',
+      extraAction: extra,
+    });
+    expect(lowerText(named)).toBe('Alpha');
   });
 
   it('the two hubs never share an accessible name (a screen reader list tells them apart)', () => {
