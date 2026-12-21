@@ -27,7 +27,7 @@ test.describe('where the pieces of a ring begin', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
   });
 
-  test('lower wheel: a tap at 0.40 of the radius from the hub picks no area, at 0.44 it picks the area under it', async ({
+  test('lower wheel: a tap at 0.40 of the radius from the hub picks no area, at 0.44 it picks an area (not the current one)', async ({
     nav,
     page,
   }) => {

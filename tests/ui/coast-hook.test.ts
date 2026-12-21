@@ -394,7 +394,7 @@ describe('the threshold between settling and running on (`Math.abs(v) * w < 0.00
   });
 
   // with three pages w = 2.09 rad per page (above 1): the unit matters, 0.0009 rad/ms is 0.00043 pages/ms
-  it('three pages (w above 1): 0.0009 rad/ms runs on, 0.0007 rad/ms settles', () => {
+  it('three pages (w above 1): 0.0009 rad/ms runs on', () => {
     const tree3 = distributor('root', 'Root', [
       areaNode({ a: { name: 'A' }, b: { name: 'B' }, c: { name: 'C' } }, 'x', 'X', ['a', 'b', 'c']),
     ]);
@@ -423,7 +423,7 @@ describe('the threshold between settling and running on (`Math.abs(v) * w < 0.00
   });
 
   // mutant `Math.max(1, layout.pages.length)` as `Math.max(0, …)`: with no page w would be infinite
-  it('a tree with no pages: w is a whole turn (2 pi), a flick of 0.002 rad/ms runs on with its limit 0.015 / 2 pi', () => {
+  it('a tree with no pages: w is a whole turn (2 pi), a flick of 0.002 rad/ms runs on', () => {
     const empty = setup(distributor('root', 'Root', []));
     expect(empty.layout.pages).toHaveLength(0);
     expect(empty.w).toBeCloseTo(2 * Math.PI, 12);
