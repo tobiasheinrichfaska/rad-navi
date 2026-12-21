@@ -281,6 +281,7 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
       rect(-60, 300, -20, 320), // left of the window
       rect(300, -60, 340, -20), // above it
       rect(450, 300, 490, 320), // right of it
+      rect(300, 720, 340, 740), // below it
     ]) {
       const asked: boolean[] = [];
       piece(

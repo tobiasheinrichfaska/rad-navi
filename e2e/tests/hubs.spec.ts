@@ -975,7 +975,7 @@ test.describe('hub jump target and extra action', () => {
       'aria-label',
       'Set shortcut to Avocado (upper hub)',
     );
-    // the lower hub of the same page runs the extra action (the control of the test above this one)
+    // the lower hub of the same page runs the extra action (the test below this one taps it and checks the action)
     await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Extra');
   });
 
