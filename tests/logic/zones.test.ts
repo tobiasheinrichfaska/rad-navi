@@ -97,7 +97,7 @@ describe('zones: one zone for every point', () => {
     expect(checked).toBeGreaterThanOrEqual(SIZES.length);
   });
 
-  it('the hub is smaller than the gear root and at least the smaller of 0.95 of the root and the drawn ring (and at least the minimum where the root is larger than it)', () => {
+  it('the hub is smaller than the gear root and at least the smaller of 0.95 of the root and the drawn ring (and at least the minimum of 32 px where 0.95 of the root reaches it)', () => {
     for (const [w, h] of SIZES) {
       const g = geometryFor(w, h);
       for (const hub of ['bottom', 'top'] as const) {
@@ -108,7 +108,8 @@ describe('zones: one zone for every point', () => {
           Math.min(rootRadius(c, g.train.module) * 0.95, ringRadius(c, g.train.module)),
         );
         expect(r).toBeGreaterThan(0);
-        if (rootRadius(c, g.train.module) > MIN_HUB_RADIUS) {
+        // below that the 0.95 of the root wins and the radius is under the minimum (a root of 32 to 33.7 px)
+        if (rootRadius(c, g.train.module) * 0.95 >= MIN_HUB_RADIUS) {
           expect(r).toBeGreaterThanOrEqual(MIN_HUB_RADIUS);
         }
       }

@@ -167,7 +167,7 @@ describe('keyboardAction: events that are not ours', () => {
 });
 
 describe('keyboardAction: targets that are not elements', () => {
-  it('null, window, document and nodes without closest count as the page body', () => {
+  it('null, undefined, plain objects, strings, numbers and a non-function closest count as the page body', () => {
     for (const target of [null, undefined, {}, 'x', 3, { closest: 5 }])
       expect(act('Escape', {}, { target })).toBe('back');
   });
