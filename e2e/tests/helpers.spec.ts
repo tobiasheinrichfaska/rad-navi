@@ -67,8 +67,8 @@ test.describe('the test helpers', () => {
     const g = await nav.geometry();
     await page.mouse.move(g.midX + 100, g.contactY - 100);
     await page.mouse.wheel(0, 100);
-    // six frames (96 ms): the wheel moves in every one of them after the first, so `settled()` has not seen four
-    // frames of rest; with a counter that is never reset it would be done after four frames
+    // six frames (96 ms): the wheel moves in most of them (the assertion asks for four of the six), so `settled()` has
+    // not seen four frames of rest in a row; with a counter that is never reset it would be done after four frames
     let moved = 0;
     let before = rest;
     for (let i = 0; i < 6; i++) {

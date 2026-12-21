@@ -1,4 +1,4 @@
-// useMedia (useDark, useReducedMotion, the mouse query) under React 19.2 `<Activity mode="hidden">`:
+// useMedia (useDark and useReducedMotion; the mouse query is not tested here) under React 19.2 `<Activity mode="hidden">`:
 // the effects are cleaned up on hide (the listener goes), the state stays, and the `change` events
 // of the hidden time are lost. After the show the effect subscribes again and must read the current
 // value, else the old one stays until the next change. React's hooks are replaced by a tiny runner,

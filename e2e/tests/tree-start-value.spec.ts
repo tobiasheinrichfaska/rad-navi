@@ -42,11 +42,11 @@ test.describe('a new tree object on every render', () => {
     });
     await nav.goto('remember=1&start=a/a2');
     const writes = () => page.evaluate(() => (window as unknown as { __writes: number }).__writes);
-    await expect.poll(writes).toBeGreaterThan(0);
+    await expect.poll(writes).toBe(1); // wave 142: exactly one write at mount
     await nav.quiet(5);
-    const first = await writes();
+    expect(await writes()).toBe(1);
     for (let i = 0; i < 3; i++) await nav.app('setBadges', {});
     await nav.quiet(5);
-    expect(await writes()).toBe(first);
+    expect(await writes()).toBe(1);
   });
 });

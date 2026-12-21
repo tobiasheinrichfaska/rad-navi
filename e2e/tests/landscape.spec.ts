@@ -77,7 +77,7 @@ test.describe('landscape phone 667×335', () => {
   });
 });
 
-// KNOWN LIMITATION (wave 79, CLAUDE.md "Contact point above the wheel area at 400 % zoom"): at a browser
+// KNOWN LIMITATION (wave 79, CLAUDE.md "Contact point above the wheel area at about 400 % browser zoom"): at a browser
 // zoom of about 400 % the viewport is 320 x 256 CSS px or less (WCAG 1.4.10 Reflow names 320 x 256). The
 // contact point lies `190 px` above the bottom of the wheel area (`frictionSizes`), so below a viewport
 // height of about 230 px it lies above the area, the page ring is cut off and no tap opens a page. These

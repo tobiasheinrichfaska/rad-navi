@@ -63,18 +63,21 @@ test.describe('turning with the mouse', () => {
     nav,
     page,
   }) => {
-    await nav.goto();
-    await nav.settled();
+    // wave 142: the touch time is what the page reads from the event stamps. On the real clock the test took
+    // its start time before the press and waited until 700 ms after it, so a press that arrived more than
+    // 200 ms late (a loaded machine; one failure in 2560 runs) was held for less than `TAP_MS` (500 ms) and
+    // opened the page. On a paused `page.clock` the press and the release are exactly 700 ms apart.
+    await pausedOnAvocado(nav, page);
     const g = await nav.geometry();
     await page.mouse.move(g.midX, g.contactY - 14);
-    const t = await nav.now();
     await page.mouse.down();
-    await nav.untilElapsed(t, 700);
+    await page.clock.runFor(700);
     await page.mouse.up();
-    await nav.quiet(25);
+    await page.clock.runFor(400); // longer than the 260 ms transition that a tap would start
     await nav.expectOpen(false);
     await nav.expectCurrent('Avocado');
-    await nav.tapCurrent(); // control: a quick click on the same spot opens it
+    await page.mouse.click(g.midX, g.contactY - 14); // control: a quick click on the same spot opens it
+    await page.clock.runFor(400);
     await nav.expectOpen(true);
   });
 

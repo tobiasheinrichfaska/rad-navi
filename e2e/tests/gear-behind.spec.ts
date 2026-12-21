@@ -1,6 +1,6 @@
 // Wave 72: the gears behind the wheels turn by hand too (the `behind` branch of `wheelFor` in
 // `WheelNav.tsx`): where neither wheel covers them, a drag or the mouse wheel on the compound gears
-// turns the lower wheel by their ratio, so that the gear itself follows the finger exactly.
+// turns the lower wheel by their ratio, so that the gear itself follows the finger's angle (to half a degree: `toBeCloseTo(…, 0)`).
 import { expect, test, type Nav } from './fixtures.ts';
 
 type Compound = 'compoundLarge' | 'compoundSmall';
@@ -56,7 +56,10 @@ test.describe('the gears behind the wheels turn by hand', () => {
     const distance = name === 'compoundLarge' ? 170 : 100;
     const side = name === 'compoundLarge' ? Math.PI / 2 : Math.PI / 2 + 0.1;
 
-    test(`dragging ${name} turns it by exactly the angle of the finger`, async ({ nav, page }) => {
+    test(`dragging ${name} turns it by the angle of the finger (to half a degree)`, async ({
+      nav,
+      page,
+    }) => {
       await nav.goto();
       await nav.settled();
       const { at } = await freePoint(nav, name, distance, side);
