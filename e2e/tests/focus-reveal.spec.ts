@@ -138,8 +138,8 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
   // Wave 129 (A-B2 b): `REVEAL_MS` (200) 10 % shorter or longer (180, 220) survived the whole suite: the test above
   // only asks "under way after 100 ms" and "over after 260 ms" (1 and 800 ms are red). On the paused clock the
   // ease-out is deterministic: for the first Tab stop out of sight (`Apple · Alpha`) the share of the way still to go
-  // (distance of the name to where it ends up over the distance on arrival) 48 and 112 ms after the first frame
-  // that moves it is 0.4555 and 0.0890 for 200 ms (180: 0.410 and 0.056; 190: 0.433 and 0.073; 210: 0.4755 and
+  // (distance of the name to where it ends up over the distance on arrival) 48 and 112 ms into the glide (32 and 96
+  // ms after the first frame that moves it) is 0.4555 and 0.0890 for 200 ms (180: 0.410 and 0.056; 190: 0.433 and 0.073; 210: 0.4755 and
   // 0.106; 220: 0.495 and 0.121), a band of 0.005 (`toBeCloseTo(…, 2)`) is about 2 ms.
   test('the turn is a glide of 200 ms: the share of the way still to go, frame by frame', async ({
     nav,

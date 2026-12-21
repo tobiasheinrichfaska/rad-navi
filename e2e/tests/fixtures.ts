@@ -131,8 +131,8 @@ export class Nav {
   }
   /**
    * For a check that something does NOT happen: there is no event to wait for, so this waits for a
-   * number of animation frames (a glide takes about 10, a page transition about 17, the app's slow
-   * answers are awaited by their own signal). Unlike a timer it cannot run out before the page has
+   * number of animation frames (a glide takes 9 to 13, 140 to 200 ms, a page transition about 17 to 18, the
+   * app's slow answers are awaited by their own signal). Unlike a timer it cannot run out before the page has
    * rendered, and it needs no guess in milliseconds.
    */
   async quiet(frames = 30): Promise<void> {

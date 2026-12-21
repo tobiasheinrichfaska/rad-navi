@@ -18,7 +18,6 @@ test.describe('open and close a page', () => {
     await expect(nav.sheet).toContainText('Page Avocado');
     await nav.entryReady();
     expect(await nav.historyLength).toBe(before + 1);
-    await nav.entryReady();
     await page.goBack();
     await nav.expectOpen(false);
     await expect(nav.wheel).toBeVisible();
@@ -311,7 +310,8 @@ test.describe('the page grows out of its piece and shrinks back into it (RingGho
       expect(on.slice(first, last + 1).every(Boolean)).toBe(true);
       expect(last).toBeLessThan(frames.length - 1); // and goes away
       const run = frames.slice(first, last + 1) as GhostRead[];
-      // 260 ms (open) or 280 ms (close) at 16 ms a frame: 16 or 17 frames, a few less when the first one is lost
+      // 260 ms (open) or 280 ms (close) at 16 ms a frame: 17 (open) or 18 (close) frames (measured: 17 and 18 in every run),
+      // a few less when the first one is lost
       expect(run.length).toBeGreaterThanOrEqual(type === 'open' ? 14 : 15);
       expect(run.length).toBeLessThanOrEqual(19);
       // what it is: the colour of the piece's area, opaque, no taps, at the top wheel's centre
