@@ -255,7 +255,7 @@ describe('neighbour buttons', () => {
 });
 
 describe('audit wave 6 source guards', () => {
-  it('a tap on the lower hub uses the target of the last render, the one its label names', () => {
+  it('source guard of the lower hub: a tap uses the target of the last render, the one its label names', () => {
     const code = src('ui/WheelNav.tsx');
     expect(code).toMatch(/const jumpIndex = \(\): number =>\s*targetId \?/);
     expect(code.match(/jumpTarget\?\.\(\)/g) ?? []).toHaveLength(1); // read once per render only
