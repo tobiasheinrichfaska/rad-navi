@@ -105,7 +105,8 @@ test.describe('keyboardArrows', () => {
     await page.keyboard.press('ArrowDown');
     await nav.quiet(13);
     await expect(nav.sheet).toContainText('Page Apple');
-    // Up has a previous area only from a later one: the middle area, with an area on each side
+    // Up/Down stay free on an open page also in the middle area, where an area lies on each side (the wheel
+    // view would go to the previous or next area there): the page stays
     await nav.goto('keys=1&start=b/b2');
     await expect(nav.sheet).toContainText('Anchors page');
     await page.keyboard.press('ArrowUp');

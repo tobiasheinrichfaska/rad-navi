@@ -109,6 +109,7 @@ test.describe('navigateTo during a pointer gesture', () => {
     await page.keyboard.press('Escape');
     await nav.expectOpen(false);
   });
+
   test('a hold whose wheel is gone ends the gesture at once: the waiting request runs without a mouse-up', async ({
     nav,
     page,

@@ -55,8 +55,8 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
       }
       // and it did move (the first frames differ from the end)
       expect(Math.hypot(rest.x - last.x, rest.y - last.y)).toBeGreaterThan(5);
-      // Wave 98, the lower bound: 80 ms after the first moving frame (16 to 80 ms into a glide of 140 ms, the label has
-      // 3 to 8 per cent of the way left, about 4 px here) it is not there yet. A glide of 70 ms or less (a
+      // Wave 98, the lower bound: 80 ms after the first moving frame (that frame is 16 ms into the glide, so this one is 96 ms into a
+      // glide of 140 ms: (1 - 96/140)^3, about 3 per cent of the way left, about 4 px here) it is not there yet. A glide of 70 ms or less (a
       // mutant `glide(target, 70)` of the notch survived every test) stands on the final place by then.
       const early = frames.find((f) => f.t === (first as Frame).t + 80) as Frame;
       expect(

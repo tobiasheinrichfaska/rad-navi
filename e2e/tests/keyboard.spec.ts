@@ -780,7 +780,7 @@ test.describe('keyboard', () => {
     await expect(page.getByRole('status')).toHaveText('Shortcut removed from the lower hub');
   });
 
-  test('a neighbour button shows a focus contour on keyboard focus only (WCAG 2.4.7)', async ({
+  test('a neighbour button shows no box while unfocused and a focus contour once Tab reaches it (WCAG 2.4.7)', async ({
     nav,
     page,
   }) => {

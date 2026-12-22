@@ -606,13 +606,15 @@ test.describe('hub shortcuts', () => {
     await expect(page.locator('g[data-copy]')).toHaveCount(0);
   });
 
-  test('the tap flash of one hub and the marks of a carried gear can light the same hub at once', async ({
+  test('a tap flash on one hub followed at once by a carried gear that has that hub as its drop target raises no console error', async ({
     nav,
     page,
   }) => {
     // The e2e bundle is React's development build, which reports two children with the same key on
     // the console; the fixtures fail a test on any console error. The flash lasts 500 ms, so the
-    // drag starts right after the tap (a slow machine only makes this test pass without the overlap).
+    // drag starts right after the tap. The test asserts no overlap itself (only the quiet console at the end,
+    // nothing about both marks being on the hub together): a slow machine, where the flash is over before the
+    // carried gear shows its marks, makes it pass without the overlap.
     await nav.goto();
     const bottom = await nav.gearCentre('bottom');
     const top = await nav.gearCentre('top');

@@ -9,7 +9,8 @@ declare global {
 test.describe('layout', () => {
   test('the first painted frame already has the real size', async ({ nav, page }) => {
     await page.setViewportSize({ width: 520, height: 820 });
-    // A mutation observer runs before the next paint: it records the wheel as first committed.
+    // A mutation observer is the proxy for "first painted frame": its callback runs as a microtask after the DOM
+    // change, before the next paint, so it records the first committed size of the wheel, not a rendered frame.
     await page.addInitScript(() => {
       window.__firstWheel = null;
       new MutationObserver(() => {
