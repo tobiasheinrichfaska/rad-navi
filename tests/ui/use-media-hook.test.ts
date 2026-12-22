@@ -44,6 +44,10 @@ let matches: boolean;
 let byQuery: Record<string, boolean>;
 let listeners: Set<Listener>;
 let queries: string[];
+// the event names and listeners the fake list was given (wave 160: it used to ignore the name, so a typo in
+// `addEventListener('chang', …)` or `removeEventListener('chang', …)` went unseen)
+let added: Array<[string, Listener]>;
+let removed: Array<[string, Listener]>;
 
 beforeEach(() => {
   runner.states = [];
@@ -52,6 +56,8 @@ beforeEach(() => {
   byQuery = {};
   listeners = new Set();
   queries = [];
+  added = [];
+  removed = [];
   vi.stubGlobal('window', {
     matchMedia: (query: string) => {
       queries.push(query);
@@ -59,8 +65,14 @@ beforeEach(() => {
         get matches() {
           return query in byQuery ? byQuery[query]! : matches;
         },
-        addEventListener: (_: string, l: Listener) => listeners.add(l),
-        removeEventListener: (_: string, l: Listener) => listeners.delete(l),
+        addEventListener: (name: string, l: Listener) => {
+          added.push([name, l]);
+          listeners.add(l);
+        },
+        removeEventListener: (name: string, l: Listener) => {
+          removed.push([name, l]);
+          listeners.delete(l);
+        },
       };
     },
   });
@@ -85,6 +97,12 @@ describe('useMedia', () => {
     expect(listeners.size).toBe(1);
     [...listeners][0]!({ matches: false });
     expect(render(() => useMedia('(x)'))).toBe(false);
+    // wave 160: the event is `change` for the subscription and for the removal, with the same listener
+    expect(added.map(([name]) => name)).toEqual(['change']);
+    expect(removed).toEqual([]);
+    hide();
+    expect(removed.map(([name]) => name)).toEqual(['change']);
+    expect(removed[0]![1]).toBe(added[0]![1]);
   });
 
   it('after hide and show it reads the value that changed while hidden', () => {

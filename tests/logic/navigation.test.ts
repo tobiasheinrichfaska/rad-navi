@@ -89,8 +89,8 @@ describe('wheel geometry', () => {
 
   it('momentum: a negative duration counts as 0, it cannot overflow to Infinity or NaN', () => {
     // exp(-friction * ms) alone overflows for ms below about -177000 (friction 0.004), turning the turn into
-    // -Infinity (or NaN for a speed of 0: 0 * Infinity); time never runs backwards in a frame loop, so such a
-    // step stands still
+    // -Infinity (+Infinity for a negative speed; NaN for a speed of 0: 0 * Infinity); time never runs
+    // backwards in a frame loop, so such a step stands still
     const still = momentum(1, 0.01, 0);
     expect(still).toEqual({ turn: 1, v: 0.01 });
     for (const ms of [-1, -16, -1e6, -1e308, -0]) {

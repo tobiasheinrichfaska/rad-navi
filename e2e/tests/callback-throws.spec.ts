@@ -88,6 +88,41 @@ test.describe('throwing app callbacks', () => {
     await nav.expectOpen(false);
   });
 
+  // Wave 160 (mutants swapping `setPath` and `onStep` in `useRingPath`, `src/ui/position.ts`, which
+  // survived `tsc`, `npm test` and the whole suite): `setPath` has to be queued before `onStep` runs,
+  // so that an `onStep` that throws cannot stall the step. One test per path: the way back (`backTo`)
+  // and the neighbour change (`change`).
+  test('onStep that throws on the way back: the page still closes (setPath is queued before onStep)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('throw=1&keys=1&start=a/a2');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.entryReady();
+    await throwFrom(page, 'onStep');
+    await page.evaluate(() => history.back());
+    await nav.expectOpen(false);
+    expect(told(await nav.log, 'onStep')).toBe(true);
+    thrown(nav, 'onStep', false);
+    expect(await nav.entryIndex).toBe(0);
+  });
+
+  test('onStep that throws on a neighbour change: the neighbour page still opens (setPath is queued before onStep)', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('throw=1&keys=1&start=a/a2');
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    await nav.entryReady();
+    await throwFrom(page, 'onStep');
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(told(await nav.log, 'onStep')).toBe(true);
+    thrown(nav, 'onStep', false);
+  });
+
   test('onPage: navigation goes on, the app is told the open page', async ({ nav, page }) => {
     await nav.goto('throw=1');
     await throwFrom(page, 'onPage');
