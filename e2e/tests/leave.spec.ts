@@ -20,6 +20,23 @@ test.describe('canLeave', () => {
     await nav.expectOpen(false);
   });
 
+  // Wave 162 (mutant: `history.pushState(ENTRY, '')` and `ask(…)` swapped in `onBack` of useBackGesture.ts, green in
+  // `tsc`, `npm test` and the whole suite before): the entry the gesture popped comes back BEFORE anything is asked,
+  // so the app's `canLeave` already sees the page's entry (`history.state` `{ radNavi: 'page' }`), not the entry
+  // below it (`null`). The harness records `history.state` at every question (`window.__leaveStates`).
+  test('system back: the page entry is back in the history before canLeave is asked', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    await nav.entryReady();
+    await page.goBack();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    expect(await page.evaluate(() => window.__leaveStates)).toEqual(['{"radNavi":"page"}']);
+    await nav.expectOpen(true);
+  });
+
   test('an async answer: "no" stays, "yes" leaves', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'async-no');

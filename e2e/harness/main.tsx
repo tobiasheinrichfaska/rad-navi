@@ -8,7 +8,8 @@
 //                gives the app a new onOpenChange function, window.__openRendered is the label of the last commit; wave 91)
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls;
 //                wave 109: window.__app.setLeaveEnabled(false) takes the `canLeave` prop away at run time, true gives it back;
-//                window.__leaveRendered reads 'off' while it is away)
+//                window.__leaveRendered reads 'off' while it is away; wave 162: window.__leaveStates holds `history.state` as JSON at
+//                every question, so a test sees the history entry the question is asked in)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -362,6 +363,8 @@ declare global {
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
+    /** `JSON.stringify(history.state)` at every canLeave question, parallel to `__leaveCalls` (wave 162: the entry is put back before the question). */
+    __leaveStates: string[];
     /** The label the asked `canLeave` function closed over, per question (wave 62: which render's function was called). */
     __leaveLabels: string[];
     /** The `leaveLabel` of the last commit of App (wave 63: a test waits until WheelNav has the new canLeave). */
@@ -383,6 +386,7 @@ declare global {
   }
 }
 window.__leaveCalls = [];
+window.__leaveStates = [];
 window.__leaveLabels = [];
 window.__leaveRendered = '';
 window.__openLabels = [];
@@ -451,6 +455,7 @@ function App() {
   };
   const canLeave = (change: { from: string; to: string | null }) => {
     window.__leaveCalls.push(`${change.from}>${change.to}`);
+    window.__leaveStates.push(JSON.stringify(history.state));
     boom('canLeave');
     if (window.__throw?.canLeaveReject) return Promise.reject(new Error('boom canLeaveReject'));
     window.__leaveLabels.push(leaveLabel);
