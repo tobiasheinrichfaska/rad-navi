@@ -87,6 +87,24 @@ describe('wheel geometry', () => {
     expect(momentum(1, 0.5, 16, 0.004, Number.NaN)).toEqual({ turn: 1, v: 0 });
   });
 
+  it('momentum: a negative duration counts as 0, it cannot overflow to Infinity or NaN', () => {
+    // exp(-friction * ms) alone overflows for ms below about -177000 (friction 0.004), turning the turn into
+    // NaN (0 * Infinity) or Infinity; time never runs backwards in a frame loop, so such a step stands still
+    const still = momentum(1, 0.01, 0);
+    expect(still).toEqual({ turn: 1, v: 0.01 });
+    for (const ms of [-1, -16, -1e6, -1e308, -0]) {
+      const r = momentum(1, 0.01, ms);
+      expect(r).toEqual(still);
+      expect(Number.isFinite(r.turn) && Number.isFinite(r.v)).toBe(true);
+    }
+    // the same on the straight branch (no usable friction) and with a speed below the stop value
+    expect(momentum(1, 0.01, -1e6, 0)).toEqual({ turn: 1, v: 0 });
+    expect(momentum(1, 0.01, -1e308, Number.NaN)).toEqual({ turn: 1, v: 0 });
+    expect(momentum(1, 0.0001, -1e6)).toEqual({ turn: 1, v: 0 });
+    // a positive step is unchanged
+    expect(momentum(1, 0.01, 16).turn).toBeGreaterThan(1);
+  });
+
   it('morph: the fields unfold out of the field opened, side by side, into the wheel', () => {
     const source = fieldWedge(5, 0.3, 8);
     const start = unfold(source, 3, 0, 0);

@@ -221,7 +221,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   optional peer (`^19.2.0`).
 - Exported logic functions check their input: `swipe(dx, dy, ms)` gives 0 for a non-finite value or
   `ms < 0` (`swipe(-100, 0, -5)` was 1); `momentum` gives the turn unchanged and speed 0 for a
-  non-finite speed, `ms` or `stop`, and a `friction` that is non-finite or `<= 1e-9` glides the straight
+  non-finite speed, `ms` or `stop`, a negative `ms` counts as 0 (it overflowed to `Infinity` or `NaN` below
+  about -177000 ms), and a `friction` that is non-finite or `<= 1e-9` glides the straight
   distance and stops (no `NaN`); `turnFor(i, n, turn)` with `n <= 0` gives 0 (was `NaN`); `neighbour`
   finds the page by its `id`, not by object identity (a tree built again works); `gearPath(teeth, root, tip)` gives `''` unless `teeth` is a whole number from 1 to 1000 (`v0.2.0`: `Infinity` threw `RangeError: Invalid array length` after about half a minute on one machine, `0`, negative and `NaN` gave `'Z'`); `saveLastNode` does not store an id over 300 characters (`v0.2.0` stored it, `loadLastNode` never read it back); `loadLastNode` returns only a non-empty string (`v0.2.0` returned any truthy value with a `length` of at most 300 that a non-conforming storage gave, an object or an array, and called `isValid` with it); `fontSizeForRay` never returns a negative size (`v0.2.0`: a ray shorter than 12 px gave one).
 - `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount and then by a
