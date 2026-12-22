@@ -581,7 +581,7 @@ export function Navigation() {
 - **Back gesture during the opening animation:** the history entry of an open page is pushed when the
   260 ms opening animation of a page ends, not at the tap. A system Back within about a quarter of a
   second after the tap on a page therefore leaves the app instead of closing the page (measured in
-  Chromium with Back 0 to 250 ms after the tap; from 300 ms on it closes the page). Pieces with children
+  Chromium with Back at 0, 80, 200 and 250 ms after the tap; at 300 and 600 ms it closed the page). Pieces with children
   open at once and with reduced motion there is no animation. Whether the entry should be pushed at the
   tap is an open decision of the maintainer.
 - **Short viewports.** On a short visible viewport (a phone in landscape, or a portrait phone with the

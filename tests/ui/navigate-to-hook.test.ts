@@ -1,5 +1,5 @@
 // Behaviour of useNavigateTo (nonce rule, queue while busy, last one wins) with React's hooks
-// replaced by a tiny runner; the browser behaviour is in CLAUDE.md (Chromium checks), MT-10 and the
+// replaced by a tiny runner; the browser behaviour is in MT-10 and the
 // e2e specs e2e/tests/navigate-to.spec.ts and e2e/tests/activity.spec.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

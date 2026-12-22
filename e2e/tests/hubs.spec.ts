@@ -123,7 +123,8 @@ test.describe('hub shortcuts', () => {
     page,
   }) => {
     // wave 97: the floor of `Math.max(16, rBottom * 0.14)` (`lowerDiscR` in `WheelNav.tsx`). At 390 x 700 the
-    // lower wheel is 147 px and 0.14 of it (20.6 px) wins; the wheel is never smaller than 90 px, so 0.14 of it is
+    // wheel area is 660 px high (700 less the 40 px path bar), the lower wheel 138.6 px (`frictionSizes`) and 0.14 of
+    // it (19.4 px) wins; the wheel is never smaller than 90 px, so 0.14 of it is
     // 12.6 px and only a screen like this one (the wheel is 90 px at 320 x 400) shows the floor. The disc is what
     // the finger sees and the screen reader's focus contour follows (`r + 2`), so it is read from the page's own
     // drawing and by hit testing: a point 15.5 px from the centre of the gear is on the disc, 16.5 px is not.
