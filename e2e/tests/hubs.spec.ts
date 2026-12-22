@@ -586,6 +586,56 @@ test.describe('hub shortcuts', () => {
     );
   });
 
+  // wave 154: the colours of the idler's "remove shortcut" target in both colour schemes (`removeColors(dark)`, `f.ground`,
+  // `labelColor` in `WheelNav.highlight`). Unit tests only see the pure function and the source text; a `removeColors(false)`,
+  // `remove.text` where `remove.mark` belongs, a `fill={labelColor}` on the cross or a halo in the text colour changed nothing
+  // in a test before. Read as computed style, so the rendered paint is compared, not the source.
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the idler target paints its tint, ring, cross and hint in the ${scheme} colours`, async ({
+      nav,
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await nav.goto();
+      const from = await nav.gearCentre('bottom');
+      const idler = await nav.gearCentre('idler');
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(idler.x, idler.y, { steps: 10 });
+      const hint = page
+        .locator('g[data-drop="idler"]')
+        .getByText('Remove shortcut', { exact: true });
+      await expect(hint).toHaveCount(1);
+      const paint = await page.evaluate(() => {
+        const groups = [...document.querySelectorAll('g[data-drop="idler"]')];
+        const styleOf = (el: Element) => {
+          const c = getComputedStyle(el);
+          return { fill: c.fill, stroke: c.stroke };
+        };
+        const find = (sel: string, text?: string) =>
+          groups
+            .flatMap((g) => [...g.querySelectorAll(sel)])
+            .filter((el) => text === undefined || el.textContent === text);
+        const tint = find('circle').filter((c) => getComputedStyle(c).fill !== 'none');
+        const ring = find('circle').filter((c) => getComputedStyle(c).fill === 'none');
+        return {
+          tint: tint.map(styleOf),
+          ring: ring.map(styleOf),
+          cross: find('text', '×').map(styleOf),
+          hint: find('text', 'Remove shortcut').map(styleOf),
+        };
+      });
+      const red = 'rgb(209, 36, 47)'; // #d1242f: tint, ring and cross in both schemes
+      const hintFill = scheme === 'dark' ? 'rgb(255, 123, 114)' : red; // #ff7b72 on the dark ground (4.5:1)
+      const ground = scheme === 'dark' ? 'rgb(13, 17, 23)' : 'rgb(246, 248, 250)'; // #0d1117 / #f6f8fa: the halo
+      expect(paint.tint.map((t) => t.fill)).toEqual([red]);
+      expect(paint.ring.map((r) => r.stroke)).toEqual([red]);
+      expect(paint.cross).toEqual([{ fill: red, stroke: ground }]);
+      expect(paint.hint).toEqual([{ fill: hintFill, stroke: ground }]);
+      await page.mouse.up();
+    });
+  }
+
   test('the upper hub carried over the lower gear lights the lower gear, not the upper one', async ({
     nav,
     page,

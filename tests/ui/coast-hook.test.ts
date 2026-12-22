@@ -242,7 +242,7 @@ describe('the flick runs on after the release (`onPointerUp` → `coast`)', () =
     expect(released).toBeCloseTo(3.6, 9);
     tick(1);
     // samples that count: 1150 (3.5) and 1200 (3.6): 0.1 page in 50 ms. With the 1100 sample kept it would
-    // be 2.1 pages in 100 ms, twenty times as fast
+    // be 2.1 pages in 100 ms: 0.021 against 0.002 pages per ms, 10.5 times as fast
     const expectedSpeed = 0.1 / 50;
     expect(t.position.now.current).toBeCloseTo(momentum(released, expectedSpeed, 16).turn, 9);
   });

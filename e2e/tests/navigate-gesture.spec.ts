@@ -199,6 +199,16 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
       await page.mouse.up();
       await page.keyboard.press('Escape');
       await nav.expectOpen(false);
+      await nav.settled();
+      // wave 154: nothing hangs, the hub works as before (the counterpart of the wheel drag above): the carried gear
+      // dropped on the other hub takes the page at the contact (a hold that stayed would carry no copy)
+      const name = await nav.current();
+      await nav.dragHubTo('bottom', await nav.gearCentre('top'));
+      await expect(page.locator('g[data-copy]')).toHaveCount(0);
+      await expect(nav.hub('bottom')).toHaveAttribute(
+        'aria-label',
+        `Shortcut to ${name} (lower hub)`,
+      );
     });
   }
 });

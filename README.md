@@ -227,6 +227,9 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount and then by a
   `setInterval` every 60 s), and a 60 s tick still renders to pick up a target that changed without any
   other render. Keep it cheap and pure.
+- Hub drag over the idler gear: the 13 px hint "Remove shortcut" is drawn in a lighter red (`#ff7b72`) in
+  dark mode (it was `#d1242f`, 3.61:1 on the dark ground, now 7.51:1); light mode, the red tint, ring
+  and × are unchanged. No API change.
 - Smaller fixes (labels, `fitLabel`, `areaNode` rejects an empty page id, build with paths that have
   spaces) and new exports (route, leave, badge, key and wheel helpers, see `docs/api-mapping.md`).
 
@@ -616,11 +619,23 @@ export function Navigation() {
 - **Colours.** The colours are not a setting: there is no prop for them. The areas take a fixed
   palette of nine colours (`areaColor`, `colorOf`) in the order of the areas in the tree, and the
   fields below an area its colour a little darker each. The names on the rings are white text on
-  them (fill opacity 0.84, a "planned" piece at half opacity), and in light mode that is below
-  WCAG 4.5:1 for several colours (about 3.4 to 4.3:1 worst case, a planned piece about 1.8 to 2.4:1;
-  dark mode 5.3 to 13:1). That is the package's behaviour, a documented limitation, not something an
-  app can fix by passing darker colours. Only the focus contour and the badge contrast are checked by
-  the package's tests.
+  them (fill opacity 0.84, a "planned" piece at half opacity), and that is below WCAG 4.5:1 for
+  several colours. Light mode: 3.39 to 7.58:1 for ordinary pieces (8 of the 27 fills below 4.5:1), a
+  planned piece 1.82 to 2.40:1. Dark mode: 5.34 to 12.90:1 for ordinary pieces, but a planned piece
+  3.14 to 4.57:1 (median about 3.8:1; 26 of the 27 fills below 4.5:1). That is the package's
+  behaviour, a documented limitation (the half-opacity look of a planned page is decorative and
+  temporary), not something an app can fix by passing darker colours. Three contrast tests exist:
+  the focus contour, the badge pill and the "Remove shortcut" hint of the idler drop target; the
+  names on the rings are not checked by the package's tests.
+- **Drop targets while a hub gear is carried.** The dashed ring round a gear that could take the
+  drop (blue on the other hub gear, red on the idler gear) is drawn at 0.6 opacity, and the red ×
+  on the idler at 0.5, until the carried gear is over it. In that pale state they are below the 3:1
+  of WCAG for non-text contrast: the blue ring 2.54:1 on the light ground and 1.94:1 on the dark
+  one, the red ring 2.74:1 and 1.94:1, the × 2.30:1 and 1.67:1. Once the carried gear is over a
+  target it turns solid (opacity 1: blue 5.32:1 light and 3.34:1 dark, red 4.93:1 and 3.61:1). The
+  pale state exists only during a drag and the information is not in the colour alone (the carried
+  copy names the page, and "Remove shortcut" appears when the idler is the target). A documented
+  limitation, left as it is.
 - **Scrolling and corners.** On an open page the scroll wheel over the neighbour button row, the path
   bar and the small wheel scrolls the document behind (only the page scroller contains it; the
   navigation takes the wheel only on the wheels themselves). On a `fullHeight` page the small wheel
