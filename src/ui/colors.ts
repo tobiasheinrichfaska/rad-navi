@@ -154,6 +154,14 @@ export interface GearColors {
   readonly mist: string;
 }
 
+/**
+ * Red of the idler's "remove shortcut" drop target. The cross and the ring keep `mark` (large, 3:1 is
+ * enough); the 13 px hint text needs 4.5:1 on its ground, so on the dark ground it is a lighter red.
+ */
+export function removeColors(dark: boolean): { readonly mark: string; readonly text: string } {
+  return { mark: '#d1242f', text: dark ? '#ff7b72' : '#d1242f' };
+}
+
 /** Steel greys for the gears and the shaft of the wheels, light or dark. */
 export function gearColors(dark: boolean, ground: string): GearColors {
   return dark

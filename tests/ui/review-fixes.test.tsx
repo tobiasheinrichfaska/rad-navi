@@ -73,7 +73,7 @@ describe('non-primary mouse buttons', () => {
     expect(isPrimaryPress({ pointerType: 'pen', ctrlKey: true })).toBe(true);
     // textual guard (the rule itself is `isPrimaryPress`, tested above; e2e `keys.spec.ts` sends a synthetic
     // `pointerdown` and `contextmenu` with `ctrlKey` by `dispatchEvent` to the wheel's svg, at a piece and at a
-    // hub; a real Ctrl+click is a hand test only, MT-09 step 7 in `manual_tests/README.md`): the hub hook hands the
+    // hub; a real Ctrl+click is a hand test only, MT-09 step 9.7 in `manual_tests/README.md`): the hub hook hands the
     // event's `ctrlKey` on
     expect(src('ui/useHubGrab.ts')).toMatch(/ctrlKey: e\.ctrlKey/);
   });

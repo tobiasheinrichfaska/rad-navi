@@ -22,7 +22,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 150, 527 Tests): 501 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   (Stand Welle 152, 527 Tests): 501 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
    auf einem Rechner mit Inter 527 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
@@ -85,6 +85,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    Stand Welle 146: kein e2e-Test hinzugefügt oder entfernt und kein Verhalten geändert (nur Titel und Kommentare in `keyboard`, `hubs`, `keys`, `callback-throws`, `glide-duration` und `layout`, eine Leerzeile in `navigate-gesture` und die zwei Tests der Welle 64 in `navigate-to` unter einer eigenen `describe`), deshalb keine Lastläufe; die neun Tests aus sieben der geänderten Dateien (`hubs`: Tipp-Blitz und getragenes Rad; `keyboard`: Fokuskontur des Nachbarknopfs; `navigate-to`: StrictMode-Test und die zwei Nonce-Tests; `navigate-gesture`: der Test hinter der Leerzeile; `keys`; `layout`; `callback-throws`; nur der Kommentar von `glide-duration` blieb ohne Wiederholung) bestehen ungeladen `--repeat-each=20 --workers=4` mit Inter 180 von 180 und ohne Inter 180 von 180 (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; 4 Kerne, die Zahlen sind maschinenabhängig); die volle Suite mit Inter 527 bestanden, ohne Inter 501 bestanden und 26 übersprungen.
    Stand Welle 148: kein e2e-Test hinzugefügt, entfernt oder geändert und kein Verhalten geändert (die Wellennotiz dokumentiert nur eine bekannte Grenze der Zurück-Geste während der Öffnungsanimation, geprüft mit einem nicht eingecheckten Probelauf auf dem Test-Harness), deshalb keine Wiederholungs- und keine Lastläufe; die volle Suite mit Inter 527 bestanden, ohne Inter 501 bestanden und 26 übersprungen (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; 4 Kerne, `--workers=3`, die Zahlen sind maschinenabhängig).
    Stand Welle 150: kein e2e-Test hinzugefügt oder entfernt und kein Verhalten geändert (nur der Kommentar des Tests „on a small screen the lower hub disc keeps the 16 px floor of its radius“ in `hubs.spec.ts`: die Radgröße 138.6 px und 19.4 px statt 147 px und 20.6 px), deshalb keine Lastläufe; dieser eine Test besteht ungeladen `--repeat-each=20 --workers=2` mit Inter 20 von 20 und ohne Inter 20 von 20; die volle Suite mit Inter 527 bestanden, ohne Inter 501 bestanden und 26 übersprungen (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; `--workers=3`, die Zahlen sind maschinenabhängig).
+   Stand Welle 152: kein e2e-Test hinzugefügt, entfernt oder geändert (die Welle ändert `src/ui/colors.ts` und `WheelNav.tsx`: die Farbe des Hinweistexts „Remove shortcut“ im Dunkelmodus; kein e2e-Test liest sie), deshalb keine Wiederholungs- und keine Lastläufe; die volle Suite mit Inter 527 bestanden, ohne Inter 501 bestanden und 26 übersprungen (ohne Inter mit der `<rejectfont>`-Konfiguration, `fc-list | grep -ci inter` 0; `--workers=2`, die Zahlen sind maschinenabhängig).
    **Noch auf der Wanduhr (Rest-Liste; „die Tests bestanden bisher jede Lastprobe“ hat sich nicht gehalten: der Test „hide N ms after a tap“ von `activity.spec.ts` fiel im Audit der Welle 128 einmal unter Last aus (Hide bei 374,9 ms statt unter 240 ms, alle 5 Wiederholversuche verfehlten das Fenster) und steht seit Welle 129 auf `page.clock`; bei einem weiteren Ausfall eines Tests dieser Liste ebenso umstellen):** nur noch `keyboard.spec.ts`
    „Tab to a hub, then a mouse click on it: Backspace and Delete …“ (Abstand unter 450 ms, bis zu 8 Versuche; in Welle 129 unter Last 40 von 40 Läufen bestanden, also nicht belegt fragil und nicht umgestellt); die drei
    Settle-Tests von `glide-duration.spec.ts` standen bis Welle 96 hier („bestehen jede Lastprobe“ stimmte für sie nicht) und stehen seit Welle 97 auf `page.clock`, die beiden `activity.spec.ts`-Tests „hide N ms after a tap“ seit Welle 129;
@@ -96,7 +97,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 150, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 152, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -113,7 +114,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 150, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 152, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der
