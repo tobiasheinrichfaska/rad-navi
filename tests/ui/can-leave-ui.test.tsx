@@ -1,6 +1,6 @@
 // canLeave in the first render and in the source: the prop alone changes nothing on the server
 // (nothing is asked at render); the wiring is guarded in the source. The behaviour in a browser is
-// in CLAUDE.md (Chromium checks) and MT-12.
+// in MT-12 and the e2e spec e2e/tests/leave.spec.ts.
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';

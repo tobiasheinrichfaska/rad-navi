@@ -216,9 +216,10 @@ describe('MIN_HUB_RADIUS', () => {
     // ring (about 0.62 * (20 - 2.2)) is far below 32, root*0.95 = 16.9: root caps it
     expect(hubRadius(small, mod)).toBeCloseTo((20 - mod * 1.1) * 0.95);
     const large: Gear = { ...small, pitchRadius: 60 };
-    // ring = 0.62 * (60 - 2.2) = 35.8 > 32 => ring; use a gear where ring < 32 < root*0.95
+    // large: root 57.8, ring 0.62 * (60 - 2.2) = 35.836 > 32 and below the cap 54.91 => the ring itself
+    // (the floor branch is `mid`: ring < 32 < root*0.95)
     const mid: Gear = { ...small, pitchRadius: 50 }; // root 47.8, ring 29.6, cap 45.4 -> floor 32
     expect(hubRadius(mid, mod)).toBe(MIN_HUB_RADIUS);
-    expect(hubRadius(large, mod)).toBeGreaterThanOrEqual(MIN_HUB_RADIUS);
+    expect(hubRadius(large, mod)).toBeCloseTo(0.62 * (60 - mod * 1.1), 5);
   });
 });
