@@ -75,6 +75,7 @@ import {
   colorOf,
   surfaces,
   gearColors,
+  removeColors,
   useDark,
   useMedia,
   useReducedMotion,
@@ -158,6 +159,7 @@ export function WheelNav({
   // a mouse is there (a touch-only device has none): its wheel may turn the wheels
   const hasMouse = useMedia('(any-hover: hover) and (any-pointer: fine)');
   const f = surfaces(dark);
+  const remove = removeColors(dark);
   const gears = gearColors(dark, f.ground);
   // The page the app was on, so a restarted app opens there.
   // Only a page of the top ring can be opened at the start: the same check for loading and saving.
@@ -980,6 +982,7 @@ export function WheelNav({
     layer: 'tint' | 'mark',
     source: 'drag' | 'flash',
     x?: string,
+    labelColor: string = color,
   ) => {
     const gear = gearOf(name);
     if (!gear) return null;
@@ -1028,7 +1031,7 @@ export function WheelNav({
                 x={gear.x}
                 y={gear.y + 46}
                 textAnchor="middle"
-                fill={color}
+                fill={labelColor}
                 fontSize={13}
                 fontWeight={700}
                 stroke={f.ground}
@@ -1164,7 +1167,7 @@ export function WheelNav({
           {dragging &&
             otherHub &&
             highlight(otherHub, dragTarget === otherHub, '#2563c9', 'tint', 'drag')}
-          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'tint', 'drag')}
+          {dragging && highlight('idler', dragTarget === 'delete', remove.mark, 'tint', 'drag')}
           {flash && highlight(flash.hub, true, '#2563c9', 'tint', 'flash')}
           {ghost && (
             <RingGhost
@@ -1194,7 +1197,16 @@ export function WheelNav({
           {dragging &&
             otherHub &&
             highlight(otherHub, dragTarget === otherHub, '#2563c9', 'mark', 'drag')}
-          {dragging && highlight('idler', dragTarget === 'delete', '#d1242f', 'mark', 'drag', '×')}
+          {dragging &&
+            highlight(
+              'idler',
+              dragTarget === 'delete',
+              remove.mark,
+              'mark',
+              'drag',
+              '×',
+              remove.text,
+            )}
           {flash && highlight(flash.hub, true, '#2563c9', 'mark', 'flash')}
         </svg>
       </div>
