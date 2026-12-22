@@ -209,7 +209,7 @@ test.describe('onOpenChange that returns a Promise', () => {
     await expect(nav.wheel).toHaveCount(0);
     await nav.quiet(5);
     const told = (await nav.log).filter((l) => l.startsWith('open:'));
-    expect(told.length).toBeGreaterThanOrEqual(3); // null (mount), the page, null, the page
+    expect(told.length).toBeGreaterThanOrEqual(3); // four are expected (null at the mount, the page, null at the close, the page); three at least are asked: the point is the quiet console, the count only shows that the callback ran
     expect(nav.problems).toEqual([]);
   });
 });

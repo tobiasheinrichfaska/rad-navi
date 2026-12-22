@@ -362,8 +362,11 @@ test.describe('first request under StrictMode', () => {
     expect(count(strict, 'step')).toBe(count(plain, 'step'));
     expect(count(strict, 'open:a/a3')).toBe(1);
   });
+});
 
-  // Wave 64: a nonce that comes back after other ones is a new request, not the first render's again
+// Wave 64: a nonce that comes back after other ones is a new request, not the first render's again (these two
+// tests run without StrictMode; they were filed under "first request under StrictMode" until wave 146).
+test.describe('the first render nonce coming back later', () => {
   test('the first render nonce coming back later is a new request, not dropped', async ({
     nav,
   }) => {
