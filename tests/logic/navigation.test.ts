@@ -443,6 +443,9 @@ describe('friction wheels', () => {
     for (let a = 0; a < 2 * Math.PI; a += 0.05) {
       expect(Math.abs(rayTextRotation(a))).toBeLessThanOrEqual(135);
     }
+  });
+
+  it('a short name on a long ray keeps the base size of 16 px', () => {
     expect(fontSizeForRay('QR', 150)).toBe(16);
   });
 

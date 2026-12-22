@@ -215,6 +215,7 @@ describe('zones: a drag on small radii turns, a hub tap stays a tap', () => {
   });
 
   it('only the hub and the pieces keep the tap tolerance; the turn zone starts at about 2 px', () => {
+    expect(gesture('hub', TAP_SLOP)).toBe('pending');
     expect(TURN_SLOP).toBeLessThanOrEqual(2);
     expect(gesture('turn', TURN_SLOP)).toBe('active');
     expect(gesture('piece', 5)).toBe('pending');

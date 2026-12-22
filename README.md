@@ -578,6 +578,12 @@ export function Navigation() {
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
   with no page open it leaves the app instead of going one level up (the app's own back, path bar or
   small wheel, still works).
+- **Back gesture during the opening animation:** the history entry of an open page is pushed when the
+  260 ms opening animation of a page ends, not at the tap. A system Back within about a quarter of a
+  second after the tap on a page therefore leaves the app instead of closing the page (measured in
+  Chromium with Back 0 to 250 ms after the tap; from 300 ms on it closes the page). Pieces with children
+  open at once and with reduced motion there is no animation. Whether the entry should be pushed at the
+  tap is an open decision of the maintainer.
 - **Short viewports.** On a short visible viewport (a phone in landscape, or a portrait phone with the
   browser bars showing; measured in Chromium with real clicks on the upper hub's hit zone, whose radius
   is about 39–48 px at these viewports (up to about 52 px on a tall one): a 375×553 viewport leaves
