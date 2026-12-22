@@ -1,6 +1,6 @@
 // keyboardEscape / keyboardArrows in the first render and in the source: the props alone change no
 // markup (the listener is added in an effect); the wiring is guarded in the source. Behaviour in a
-// browser is in CLAUDE.md (Chromium checks) and MT-13.
+// browser is in `e2e/tests/keys.spec.ts` and `e2e/tests/keyboard.spec.ts` and in MT-13.
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
