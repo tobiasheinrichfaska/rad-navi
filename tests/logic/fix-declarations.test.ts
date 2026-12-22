@@ -8,7 +8,9 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -285,9 +287,14 @@ it('fix-declarations.mjs without dist/ prints one clear line and exits 1 (no sta
   expect(err.trim().split('\n')).toHaveLength(1);
   expect(err).toContain('dist/ not found');
   expect(err).not.toMatch(/ENOENT|at |node:internal/);
-  // a file named dist is no dist either
+  // a file named dist is no dist either: the same one clear line, not the ENOTDIR stack trace of
+  // `readdirSync` (wave 162: `|| !statSync(root).isDirectory()` removed was green, only the code was checked)
   writeFileSync(join(base, 'dist'), 'x');
-  expect(runIn(base).code).toBe(1);
+  const file = runIn(base);
+  expect(file.code).toBe(1);
+  expect(file.err.trim().split('\n')).toHaveLength(1);
+  expect(file.err).toContain('dist/ not found');
+  expect(file.err).not.toMatch(/ENOTDIR|at |node:internal/);
 });
 
 it('the CI grep finds what the script rewrites and ignores what it leaves alone', () => {
@@ -492,4 +499,51 @@ it('fix-declarations.mjs processes .d.mts and .d.cts files too, not only .d.ts (
   }
   expect(readFileSync(join(base, 'dist', 'notes.txt'), 'utf8')).toBe(bad);
   expect(readFileSync(join(base, 'dist', 'x.js'), 'utf8')).toBe(bad);
+});
+
+// Wave 162 (mutant: `if (after !== before)` as `if (true)` in `walk`, green in every test before: the script
+// wrote the unchanged files too and counted them, "declarations rewritten: 32 files" instead of 19, with the
+// same dist/ hash): a declaration file that needs no change is neither written nor counted.
+it('fix-declarations.mjs counts and writes only the files it changed (a clean .d.ts keeps its modification time)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-count-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist', 'sub'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const bad = join(base, 'dist', 'bad.d.ts');
+  const clean = join(base, 'dist', 'sub', 'clean.d.ts');
+  const cleanMts = join(base, 'dist', 'clean.d.mts');
+  writeFileSync(bad, "export * from './x.ts';\n");
+  for (const path of [clean, cleanMts]) {
+    writeFileSync(path, "export * from './x.js';\nexport type T = number;\n");
+    utimesSync(path, 1_000_000_000, 1_000_000_000); // 2001: a write now would show
+  }
+  const before = [clean, cleanMts].map((path) => statSync(path).mtimeMs);
+  const { out, code } = runIn(base);
+  expect(code).toBe(0);
+  expect(out.trim()).toBe('declarations rewritten: 1 files');
+  expect([clean, cleanMts].map((path) => statSync(path).mtimeMs)).toEqual(before);
+  expect(readFileSync(bad, 'utf8')).toBe("export * from './x.js';\n");
+  // a second run has nothing left to do: 0 files
+  expect(runIn(base).out.trim()).toBe('declarations rewritten: 0 files');
+});
+
+// Wave 162 (mutant: the `$` removed from `/\.d\.[mc]?ts$/` in `walk`, green before): a file whose name only
+// CONTAINS `.d.ts` (a source map `x.d.ts.map`, a backup `x.d.ts.bak`) is not a declaration file and stays as it is.
+it('fix-declarations.mjs leaves files alone whose name merely contains .d.ts (x.d.ts.map, x.d.ts.bak)', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-suffix-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const bad = "export * from './x.ts';\n";
+  for (const name of ['x.d.ts.map', 'x.d.ts.bak', 'y.d.mts.map', 'z.d.cts.old']) {
+    writeFileSync(join(base, 'dist', name), bad);
+  }
+  writeFileSync(join(base, 'dist', 'a.d.ts'), bad); // the control: a real declaration file is rewritten
+  const { out, code } = runIn(base);
+  expect(code).toBe(0);
+  expect(out.trim()).toBe('declarations rewritten: 1 files');
+  for (const name of ['x.d.ts.map', 'x.d.ts.bak', 'y.d.mts.map', 'z.d.cts.old']) {
+    expect(readFileSync(join(base, 'dist', name), 'utf8'), name).toBe(bad);
+  }
+  expect(readFileSync(join(base, 'dist', 'a.d.ts'), 'utf8')).toBe("export * from './x.js';\n");
 });

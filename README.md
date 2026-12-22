@@ -313,6 +313,11 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
   works, only the error reaches the console.
 - `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
   unhandled rejection is raised.
+- The `back` callback of an inner level (`useInnerLevel`, `registerLevel`) runs in the system Back
+  handler and must not throw: if it throws, the history entry the gesture removed is not put back, so
+  the page and the view stay open but the history is one entry short (the next Back can leave the
+  app). The package does not guard it; an app that wants this handled needs a change in the package
+  (owner decision, not made).
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no old action (below) takes the page at the contact (the page piece where the

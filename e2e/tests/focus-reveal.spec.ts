@@ -263,16 +263,13 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
   test('with reduced motion the piece shows at once (no glide)', async ({ nav, page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await paused(nav, page);
-    let hidden = 0;
     for (let n = 0; n < 17; n++) {
       await page.keyboard.press('Tab');
       await commit(page); // the clock does not run: nothing but the focus handler can have moved the wheel
       const s = await focused(page);
       if (s.hub || s.label === null) continue;
-      hidden += inView(s) ? 0 : 1;
       expect(inView(s), `${s.label} is in sight at once`).toBe(true);
     }
-    expect(hidden, 'no piece stayed out of sight').toBe(0);
   });
 
   test('a piece that is in sight does not turn the wheel', async ({ nav, page }) => {

@@ -199,6 +199,34 @@ test.describe('throwing app callbacks', () => {
     expect(stored).toContain('a/a3');
   });
 
+  // Wave 162 (mutant: `current.current = merged` moved behind `change.current?.(merged)` in `set` of
+  // useShortcuts.ts, green in `tsc`, `npm test` and the whole suite before): the callback throws after the shortcut
+  // is kept in state and storage, but the ref the next tap reads must be updated before it is called. With the ref
+  // stale the second tap finds no shortcut, assigns again and throws again instead of opening the page.
+  test('onShortcutsChange that throws: the next tap on the hub opens the assigned page', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('throw=1&shortcuts=1');
+    // relative to the clock as it stands: under CPU load the page may already be past 1000 ms
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await throwFrom(page, 'onShortcutsChange');
+    const g = await nav.gearCentre('bottom');
+    await page.mouse.click(g.x, g.y); // assigns Avocado, the callback throws
+    await expect(nav.hub('bottom')).toHaveAttribute(
+      'aria-label',
+      'Shortcut to Avocado (lower hub)',
+    );
+    await page.clock.runFor(600); // past the 500 ms window in which a second tap is ignored
+    await page.mouse.click(g.x, g.y); // the shortcut opens its page
+    await page.clock.runFor(1000);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect((await nav.log).filter((l) => l.includes('boom onShortcutsChange'))).toHaveLength(1);
+    thrown(nav, 'onShortcutsChange', false);
+  });
+
   for (const how of ['canLeave', 'canLeaveReject'] as const) {
     test(`canLeave ${how === 'canLeave' ? 'that throws' : 'whose promise rejects'} counts as "no": the page stays, no unhandled rejection`, async ({
       nav,
