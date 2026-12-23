@@ -24,7 +24,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    `<rejectfont>` sowohl den Glob `/usr/share/fonts/opentype/inter/*` als auch die Familien `Inter`,
    `Inter Display` und `Inter Variable` ablehnt (nur die Familie `Inter` zu sperren lässt `Inter Display`
    sichtbar). Prüfen: `FONTCONFIG_FILE=<Datei> fc-list | grep -ci inter` muss 0 ergeben. Erwartet
-   (Stand Welle 166, 534 Tests): 508 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
+   (Stand Welle 168, 534 Tests): 508 bestanden, 26 übersprungen (die Inter-Varianten von `name-width.spec.ts`);
    auf einem Rechner mit Inter 534 bestanden. Neue oder geänderte e2e-Tests müssen in beiden Aufbauten grün sein.
    **Unter Last:** neue oder geänderte e2e-Tests laufen zusätzlich 12- und 20-mal mit `--workers=6 --repeat-each=N` auf einem
    Kern (`taskset -c 0`, daneben drei `taskset -c 0 yes >/dev/null`, danach beenden), mit und ohne Inter; keine darf scheitern,
@@ -106,7 +106,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
    (`git log -p --all`) nach Zugangsdaten, Tokens, `.env`-Resten, E-Mail-Adressen, echten Namen und
    Namen privater Projekte durchsuchen (siehe CLAUDE.md „Key rules“). Treffer nie im Bericht
    wiederholen, nur Fundort (Datei/Commit) nennen. Beispiele, die nur Zahlen und Dateinamen
-   ausgeben, nie den Treffer (Stand Welle 166, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
+   ausgeben, nie den Treffer (Stand Welle 168, alle im Repo-Wurzelverzeichnis; `grep -a`, weil die
    Historie Binärreste enthalten kann; vor jedem Lauf `git fetch --all`):
    ```bash
    EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -123,7 +123,7 @@ hochladen, nie mergen, nie auf GitHub kommentieren (Tobias' OK nötig).
      echo "$n: Dateien im Baum: $(git grep -IlE "$p" | wc -l), Zeilen in der Historie: $(git log -p --all | grep -acE "$p")"
    done
    ```
-   Erwartet (Stand Welle 166, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
+   Erwartet (Stand Welle 168, neu gemessen): beide Adresszeilen 0 (erlaubt sind die `noreply`-Adressen von GitHub und
    Anthropic, `support@github.com` aus den Sign-off-Zeilen von Dependabot und die Kontaktadresse, die
    README.md und LICENSE_COMMERCIAL.md tragen; sie ist auch die Adresse der frühen Commits, siehe
    `CLAUDE.md`, und wird nirgends neu ausgeschrieben); `WIN` 0 Dateien und 4 Historienzeilen (der
