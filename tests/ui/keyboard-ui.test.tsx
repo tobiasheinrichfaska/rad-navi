@@ -25,7 +25,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     expect(render({ startNode: 'two/gamma', pageFor: page, keyboardEscape: true })).toBe(open);
   });
 
-  it('the root element is reached through a ref only (no new attribute or element)', () => {
+  it('source guard: the root element is reached through a ref only (no new attribute or element)', () => {
     const frame = src('ui/Frame.tsx');
     expect(frame).toMatch(/ref=\{rootRef\}/);
     expect(frame).not.toMatch(/data-root|data-rn-root/);
@@ -34,7 +34,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     expect(nav).not.toMatch(/data-key|data-piece/);
   });
 
-  it('the listener is only registered through the hook, and only while a prop is on', () => {
+  it('source guard: the listener is only registered through the hook, and only while a prop is on', () => {
     const hook = src('ui/useKeyboardNav.ts');
     expect(hook.match(/addEventListener\(/g)).toHaveLength(1);
     expect(hook).toMatch(/window\.addEventListener\('keydown', onKeyDown\)/);
@@ -49,7 +49,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     expect(nav).toMatch(/arrows: keyboardArrows === true/);
   });
 
-  it('Esc and the neighbour keys go through the same leave check as every other way off a page', () => {
+  it('source guard: Esc and the neighbour keys go through the same leave check as every other way off a page', () => {
     const nav = src('ui/WheelNav.tsx');
     expect(nav).toMatch(/return requestLeave\(null, oneLevel\) !== 'dropped'/);
     expect(nav).toMatch(/changeTo\(target\) !== 'dropped'/);
@@ -63,7 +63,7 @@ describe('keyboardEscape / keyboardArrows', () => {
     expect(keyBlock).not.toMatch(/history|pushState|popstate/);
   });
 
-  it('the decision file has no DOM, React or window access', () => {
+  it('source guard: the decision file has no DOM, React or window access', () => {
     // comments may name window and document; the code may not
     const keys = src('logic/keys.ts')
       .replace(/\/\*[\s\S]*?\*\//g, '')

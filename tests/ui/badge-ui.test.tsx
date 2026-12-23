@@ -102,7 +102,7 @@ describe('badge prop', () => {
     expect(ring).toContain('fill={surfaces.ground}');
   });
 
-  it('is a shape without a tap box and takes no pointer events', () => {
+  it('source guard: is a shape without a tap box and takes no pointer events', () => {
     const ring = src('ui/Ring.tsx');
     expect(ring).toContain('aria-hidden="true"');
     const pillPart = ring.slice(
@@ -115,7 +115,7 @@ describe('badge prop', () => {
     expect(pillPart).not.toMatch(/onClick|onPointer|onTouch|tabIndex|role=/);
   });
 
-  it('is wired: WheelNav hands the cleaned badge and the label text to the rings', () => {
+  it('source guard: is wired: WheelNav hands the cleaned badge and the label text to the rings', () => {
     const nav = src('ui/WheelNav.tsx');
     expect(count(nav, 'badge: badgeFor(badge,')).toBe(2);
     expect(count(nav, 'badgedLabel={texts.badged}')).toBe(2);

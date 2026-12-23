@@ -43,7 +43,7 @@ describe('canLeave', () => {
     expect(nav).toMatch(/else requestLeave\(id, apply\)/);
   });
 
-  it('the check never touches the transition lock, the zones or the wheels', () => {
+  it('source guard: the check never touches the transition lock, the zones or the wheels', () => {
     const gate = src('logic/leave.ts');
     expect(gate).toMatch(/export function createLeaveGate/);
     expect(gate).not.toMatch(/transition|zone|position|history|window|document/i);
@@ -53,7 +53,7 @@ describe('canLeave', () => {
     expect(nav).not.toMatch(/gate\.pending/);
   });
 
-  it('is asked only for an open page: the opening path and the wheel are not wired to it', () => {
+  it('source guard: is asked only for an open page: the opening path and the wheel are not wired to it', () => {
     const nav = src('ui/WheelNav.tsx');
     expect(nav).toMatch(/if \(initial \|\| force \|\| openNode === null\) \{/);
     // openPage / open are called raw (opening from the wheel is never asked)
@@ -63,7 +63,7 @@ describe('canLeave', () => {
   // Wave 62: on show (`<Activity>`) `connect` applies a "yes" that was parked while hidden. It must run
   // after the effect of `useNavigateTo` (a request that came meanwhile), and a request that changes the
   // way without a question invalidates the gate before it applies.
-  it('the gate connects after useNavigateTo; a request without a question invalidates first', () => {
+  it('source guard: the gate connects after useNavigateTo; a request without a question invalidates first', () => {
     const nav = src('ui/WheelNav.tsx');
     const navigate = nav.indexOf('useNavigateTo(navigateTo,');
     const connect = nav.indexOf('return gate.connect();');
@@ -75,7 +75,7 @@ describe('canLeave', () => {
     );
   });
 
-  it('is exported with its types (the prop type and the entry exports)', () => {
+  it('source guard: is exported with its types (the prop type and the entry exports)', () => {
     const props = src('ui/props.ts');
     expect(props).toMatch(/readonly canLeave\?: CanLeave \| undefined;/);
     expect(src('index.ts')).toMatch(/createLeaveGate/);

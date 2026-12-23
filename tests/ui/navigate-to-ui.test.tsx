@@ -91,7 +91,7 @@ describe('navigateTo', () => {
     expect(withProp).toBe(base);
   });
 
-  it('is wired: WheelNav passes the prop and busy state to the hook, goTo applies the plan', () => {
+  it('source guard: is wired: WheelNav passes the prop and busy state to the hook, goTo applies the plan', () => {
     const nav = src('ui/WheelNav.tsx');
     expect(nav).toMatch(
       /useNavigateTo\(navigateTo, !!transition \|\| grip\.busy\(\) \|\| hubs\.held\(\),/,
@@ -103,14 +103,14 @@ describe('navigateTo', () => {
     expect(nav).toMatch(/const \[tree\] = useState\(treeProp\)/);
   });
 
-  it('adds no history code: the open page decides, as for a tap', () => {
+  it('source guard: adds no history code: the open page decides, as for a tap', () => {
     expect(src('ui/useNavigateTo.ts')).toMatch(/export function useNavigateTo/);
     expect(src('logic/route.ts')).toMatch(/export function routeTo/);
     expect(src('ui/useNavigateTo.ts')).not.toMatch(/history\.|pushState|popstate/);
     expect(src('logic/route.ts')).not.toMatch(/history\.|pushState|popstate|window\.|document\./);
   });
 
-  it('documents force as skipping canLeave', () => {
+  it('source guard: documents force as skipping canLeave', () => {
     const props = src('ui/props.ts');
     expect(props).not.toMatch(/Reserved for a later/);
     expect(props).toMatch(/skips the `canLeave` check/);
