@@ -299,6 +299,14 @@ describe('graphemes without Intl.Segmenter: the boundary code points of the stan
     ]);
   });
 
+  it('an empty text has no character, as with Intl.Segmenter (the last piece is only yielded when there is one)', async () => {
+    // wave 170 (finding of the wave 169 audit): `if (cur !== '') yield cur;` at the end of `graphemes` as `if (true) yield cur;`
+    // survived: the stand-in then gave `['']` for an empty text where `Intl.Segmenter` gives nothing
+    const graphemes = await fallbackGraphemes();
+    expect([...graphemes('')]).toEqual([]);
+    expect([...graphemes('a')]).toEqual(['a']);
+  });
+
   it('a pictograph sticks after a zero-width joiner, a letter does not', async () => {
     const graphemes = await fallbackGraphemes();
     expect([...graphemes('\u{1F468}\u200D\u{1F469}')]).toHaveLength(1);
