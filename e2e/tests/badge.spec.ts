@@ -15,28 +15,38 @@ test.describe('badge', () => {
     await expect(nav.piece('Apple')).toHaveAttribute('aria-label', 'Apple · Alpha');
   });
 
-  test('the pill has a 1.5 px border in the colour of its text, the ground colour, and not in its fill colour (wave 93)', async ({
-    nav,
-    page,
-  }) => {
-    // `strokeWidth={1.5}` of the pill in `Ring.tsx`: the border separates the pill from the piece it lies on. Read from the
-    // computed style, not from a measured text, so the check does not depend on the font
-    await nav.goto('badge=1');
-    const pill = page.locator('[data-badge] rect').first();
-    await expect(pill).toHaveCSS('stroke-width', '1.5px');
-    const [fill, stroke] = await pill.evaluate((el) => [
-      getComputedStyle(el).fill,
-      getComputedStyle(el).stroke,
-    ]);
-    // the text of the pill is drawn in `surfaces.ground` too (`Ring.tsx`), so its fill is the ground colour as the page computes it
-    const ground = await page
-      .locator('[data-badge] text')
-      .first()
-      .evaluate((el) => getComputedStyle(el).fill);
-    expect(stroke).not.toBe('none');
-    expect(stroke).not.toBe(fill); // the border is the other colour of the light/dark pair
-    expect(stroke).toBe(ground); // and that other colour is the ground colour, the colour of the text
-  });
+  // The ground colour is read from the background of the frame (`Frame.tsx`, `f.ground`), a place of its own, not from the
+  // text of the pill, which `Ring.tsx` paints in `surfaces.ground` too: a change of only one of the two places in `Ring.tsx`
+  // (the border, the text) must not be matched by the other (wave 170). Both colour schemes (`colorScheme`), because the
+  // ground is one half of the light/dark pair.
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`the pill has a 1.5 px border in the ground colour of the frame, the colour of its text, and not in its fill colour (${scheme}, wave 93)`, async ({
+      nav,
+      page,
+    }) => {
+      // `strokeWidth={1.5}` of the pill in `Ring.tsx`: the border separates the pill from the piece it lies on. Read from the
+      // computed style, not from a measured text, so the check does not depend on the font
+      await page.emulateMedia({ colorScheme: scheme });
+      await nav.goto('badge=1');
+      const pill = page.locator('[data-badge] rect').first();
+      await expect(pill).toHaveCSS('stroke-width', '1.5px');
+      const [fill, stroke] = await pill.evaluate((el) => [
+        getComputedStyle(el).fill,
+        getComputedStyle(el).stroke,
+      ]);
+      const textFill = await page
+        .locator('[data-badge] text')
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+      const ground = await nav.frame.evaluate((el) => getComputedStyle(el).backgroundColor);
+      // #0d1117 / #f6f8fa: the colour of the frame itself, so the check cannot be satisfied by the pill alone
+      expect(ground).toBe(scheme === 'dark' ? 'rgb(13, 17, 23)' : 'rgb(246, 248, 250)');
+      expect(stroke).not.toBe('none');
+      expect(stroke).not.toBe(fill); // the border is the other colour of the light/dark pair
+      expect(stroke).toBe(ground); // and that other colour is the ground colour of the frame
+      expect(textFill).toBe(ground); // the text of the pill is in the ground colour too
+    });
+  }
 
   test('a tap on the pill goes through to the piece and opens the page', async ({ nav, page }) => {
     await nav.goto('badge=1');

@@ -603,6 +603,41 @@ test.describe('keyboardArrows: where a key comes from', () => {
     await nav.expectCurrent('Almond');
   });
 
+  test('a key on a body that scrolls sideways is ours, the body is not a box of its own gesture', async ({
+    nav,
+    page,
+  }) => {
+    // wave 170 (finding of the wave 169 audit): `ownGesture` of `useKeyboardNav` in `WheelNav.tsx` asks first whether the
+    // target is inside the navigation (`root.current.contains(target) || path.includes(root.current)`). The body is not, so
+    // a sideways-scrolling body is no box the key could belong to and the key goes on. The mutant `(true)` for that
+    // condition survived `tsc`, `npm test` and the whole suite: `ownGesture` then walks from the body, finds its own
+    // `overflow-x: scroll` and the key counts as that box's own. (`root.current.contains(target)` as `false` is
+    // equivalent: a target inside the navigation is also on the path of its event.)
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await page.evaluate(() => {
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.cssText += ';overflow-x:scroll;width:100px;';
+      const wide = document.createElement('div');
+      wide.style.cssText = 'width:3000px;height:1px;pointer-events:none';
+      document.body.appendChild(wide);
+    });
+    // the real condition of the rule: the body really overflows sideways
+    expect(
+      await page.evaluate(
+        () =>
+          document.body.scrollWidth > document.body.clientWidth &&
+          getComputedStyle(document.body).overflowX,
+      ),
+    ).toBe('scroll');
+    await page.evaluate(() =>
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      ),
+    );
+    await nav.expectCurrent('Almond');
+  });
+
   test('a key in another part of the page is not ours', async ({ nav, page }) => {
     await nav.goto('keys=1');
     await page.evaluate(() => {
