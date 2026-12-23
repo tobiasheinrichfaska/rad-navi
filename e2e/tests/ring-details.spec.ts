@@ -43,9 +43,13 @@ test.describe('ring details', () => {
     await expect(pills).toHaveCount(3);
     const boxes = await pills.evaluateAll((groups) =>
       groups.map((g) => {
-        const rect = g.querySelector('rect')!.getBBox();
-        const text = g.querySelector('text')!.getBBox();
+        const pill = g.querySelector('rect')!;
+        const number = g.querySelector('text')!;
+        const rect = pill.getBBox();
+        const text = number.getBBox();
         return {
+          // wave 174: SVG paints in document order, so "behind" means that the number follows the pill
+          behind: !!(pill.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING),
           rect: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, h: rect.height },
           text: {
             x: text.x + text.width / 2,
@@ -58,6 +62,7 @@ test.describe('ring details', () => {
       }),
     );
     for (const b of boxes) {
+      expect(b.behind, 'the pill is painted before its number').toBe(true);
       expect(Math.abs(b.rect.x - b.text.x), 'horizontal middle').toBeLessThan(1);
       expect(Math.abs(b.rect.y - b.text.y), 'vertical middle').toBeLessThan(b.rect.h / 4);
       expect(b.rectWidth, 'the pill is wider than its number').toBeGreaterThan(b.text.w);

@@ -107,7 +107,7 @@ describe('focus css scope', () => {
     expect(selectors.length).toBeGreaterThan(3);
     for (const s of selectors) expect(s.startsWith('.rn-wheel ')).toBe(true);
   });
-  it('the wheel svg carries the scope class', () => {
+  it('source guard: the wheel svg carries the scope class', () => {
     expect(src('ui/WheelNav.tsx')).toContain('className="rn-wheel"');
   });
 });
@@ -150,7 +150,7 @@ describe('focus contour of a ring piece', () => {
 });
 
 describe('jump target label and tap agree (audit round 4)', () => {
-  it('the target is derived at every render, not cached in state between minute ticks', () => {
+  it('source guard: the target is derived at every render, not cached in state between minute ticks', () => {
     const nav = src('ui/WheelNav.tsx');
     expect(nav).toContain('const targetId = withJump ? jumpTarget?.() : undefined;');
     expect(nav).not.toContain('setTarget');
@@ -171,7 +171,7 @@ describe('jump target label and tap agree (audit round 4)', () => {
 });
 
 describe('mouse wheel during a finger drag (audit round 4)', () => {
-  it('the wheel handler ignores the wheel while a grip is busy', () => {
+  it('source guard: the wheel handler ignores the wheel while a grip is busy', () => {
     expect(src('ui/WheelNav.tsx')).toMatch(
       /!el \|\| transition \|\| hubs\.held\(\) \|\| grip\.busy\(\)/,
     );
@@ -203,7 +203,7 @@ describe('a jump target that is not on the level shown (audit round 5)', () => {
 });
 
 describe('ring opened or left stands on a whole page (audit round 5)', () => {
-  it('guard: position.ts snaps every ring position it sets', () => {
+  it('source guard: position.ts snaps every ring position it sets', () => {
     const pos = src('ui/position.ts');
     expect(pos).toContain('position.setT(snapToPage(groupMiddle(layoutOf(s.node), 0)))');
     expect(pos).toContain('snapToPage(groupMiddle(layoutNew, 0))');
@@ -211,7 +211,7 @@ describe('ring opened or left stands on a whole page (audit round 5)', () => {
   });
 });
 
-describe('effects hand no value to React as cleanup', () => {
+describe('source guard: effects hand no value to React as cleanup', () => {
   it('onOpenChange effect has a block body (a callback result must not become a cleanup)', () => {
     const text = src('ui/WheelNav.tsx');
     expect(text).not.toMatch(/useEffect\(\(\) => openChange\.current/);
@@ -237,7 +237,7 @@ describe('effects hand no value to React as cleanup', () => {
 });
 
 describe('back to an area via the path bar', () => {
-  it('glides to a whole page, like every other jump to an area', () => {
+  it('source guard: glides to a whole page, like every other jump to an area', () => {
     const code = src('ui/position.ts');
     const calls = code.match(/position\.glide\([^;]*;/g) ?? [];
     const toGroupCalls = calls.filter((c) => c.includes('toGroup('));
@@ -247,7 +247,7 @@ describe('back to an area via the path bar', () => {
 });
 
 describe('neighbour buttons', () => {
-  it('the empty placeholder button is hidden from screen readers', () => {
+  it('source guard: the empty placeholder button is hidden from screen readers', () => {
     expect(src('ui/WheelNav.tsx')).toMatch(
       /disabled=\{!node\}\s*aria-hidden=\{node \? undefined : true\}/,
     );

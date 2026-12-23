@@ -19,7 +19,7 @@ function between(text: string, start: string, end: string): string {
   return text.slice(from, to);
 }
 
-describe('touch-action: the page claims the horizontal pan (pan-y, pinch zoom stays)', () => {
+describe('source guard: touch-action: the page claims the horizontal pan (pan-y, pinch zoom stays)', () => {
   const nav = src('ui/WheelNav.tsx');
 
   it('the swipe area has it', () => {

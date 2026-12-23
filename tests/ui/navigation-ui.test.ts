@@ -92,13 +92,13 @@ describe('Navigation: no boxes around fields', () => {
     expect(NO_BOX).toEqual({ WebkitTapHighlightColor: 'transparent', outline: 'none' });
   });
 
-  it('the frame passes the transparent tap highlight down to every field', () => {
+  it('source guard: the frame passes the transparent tap highlight down to every field', () => {
     expect(flat(source('Frame.tsx'))).toMatch(
       /WebkitTapHighlightColor: NO_BOX\.WebkitTapHighlightColor/,
     );
   });
 
-  it('every tappable field carries the style', () => {
+  it('source guard: every tappable field carries the style', () => {
     // element by element: the opening tag (JSX) or object literal (props object) that holds
     // role="button" must itself hold NO_BOX
     let count = 0;
@@ -155,7 +155,7 @@ describe('Navigation: no boxes around fields', () => {
     expect(elementAround(generic, generic.indexOf('role'))).toMatch(/^<g role/);
   });
 
-  it('the real <button>s of the frame and the small wheel keep the default keyboard focus ring (out of scope of the NO_BOX rule)', () => {
+  it('source guard: the real <button>s of the frame and the small wheel keep the default keyboard focus ring (out of scope of the NO_BOX rule)', () => {
     // The rule above is for the fields drawn on the wheels (SVG groups): there a rectangular ring or
     // tap box would sit around a wedge. The path bar buttons (Frame.tsx) and the small wheel
     // (MiniWheel.tsx) are real <button>s on the opaque frame, where the browser's own focus ring is
@@ -168,7 +168,7 @@ describe('Navigation: no boxes around fields', () => {
     }
   });
 
-  it('the neighbour buttons have a focus contour on :focus-visible only, no box otherwise', () => {
+  it('source guard: the neighbour buttons have a focus contour on :focus-visible only, no box otherwise', () => {
     // a real <button> on the sheet: no NO_BOX (its inline `outline: none` would beat the stylesheet)
     const nav = flat(source('WheelNav.tsx'));
     const buttons = nav.slice(nav.indexOf('function Neighbours'));
@@ -186,7 +186,7 @@ describe('Navigation: no boxes around fields', () => {
     expect(NEIGHBOUR_FOCUS_CSS).not.toMatch(/animation|transition/);
   });
 
-  it('the keyboard focus is a contour of the shape, never a box', () => {
+  it('source guard: the keyboard focus is a contour of the shape, never a box', () => {
     expect(FOCUS_CSS).toMatch(/:focus-visible>\.rn-focus\{stroke-opacity:1\}/);
     expect(FOCUS_CSS).toMatch(/\.rn-focus-out\{[^}]*stroke-width:6/);
     expect(FOCUS_CSS).not.toMatch(/outline|animation|transition/);
@@ -199,12 +199,12 @@ describe('Navigation: no boxes around fields', () => {
   });
 
   // wave 140: these two guards stood in the focus test above, under a title that did not name them
-  it('a lost pointer capture is handed to the hub grab', () => {
+  it('source guard: a lost pointer capture is handed to the hub grab', () => {
     const nav = flat(source('WheelNav.tsx'));
     expect(nav).toMatch(/onLostPointerCapture=\{\(e\) => \{\s*hubs\.onLostPointerCapture\(e\)/);
   });
 
-  it('the open-page callback is read through a ref: it is no dependency of its effect', () => {
+  it('source guard: the open-page callback is read through a ref: it is no dependency of its effect', () => {
     expect(openChangeEffectProblems(source('WheelNav.tsx'))).toEqual([]);
   });
 });
@@ -212,7 +212,7 @@ describe('Navigation: no boxes around fields', () => {
 // The two constant checks are change detectors on purpose ("the value was changed: look at the manual
 // test again"), not a proof of behaviour; the wiring below is what the constants guard.
 describe('Navigation: timing and fade constants are bound', () => {
-  it('the hub flash lasts 500 ms and a carried hub fades to 0.3', () => {
+  it('source guard: the hub flash lasts 500 ms and a carried hub fades to 0.3', () => {
     expect(FLASH_MS).toBe(500);
     expect(FADED).toBe(0.3);
     const nav = flat(source('WheelNav.tsx'));
@@ -224,7 +224,7 @@ describe('Navigation: timing and fade constants are bound', () => {
 // The pages an app draws may be made for light only (white rows, inherited text); in dark mode the
 // wheel's light text would sit on their white rows.
 describe('Navigation: the real pages stay readable in dark mode', () => {
-  it('a real page stands on a light sheet with its own dark text', () => {
+  it('source guard: a real page stands on a light sheet with its own dark text', () => {
     const sheet =
       /data-sheet="light"\s*style=\{\{([^}]*)\}\}/.exec(flat(source('WheelNav.tsx')))?.[1] ?? '';
     expect(sheet).toMatch(/background: '#fff'/);

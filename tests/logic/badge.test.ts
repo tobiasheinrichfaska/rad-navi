@@ -126,12 +126,21 @@ describe('cleanBadge', () => {
     expect(cleanBadge('1\uFE0F\u20E3')).toBe('1\uFE0F\u20E3');
     const supplement = `a${'\u{E0100}\u{E01EF}'.repeat(5)}`;
     expect(cleanBadge(supplement)).toBe(supplement);
+    // wave 174: the edges of that class: such a mark stays after four others, the marks beside it do not
+    const four = `a${'\u0301'.repeat(4)}`;
+    for (const free of ['\u034F', '\uFE00', '\uFE0F', '\u{E0100}', '\u{E01EF}'])
+      expect(cleanBadge(four + free), JSON.stringify(free)).toBe(four + free);
+    for (const counted of ['\u034E', '\u0350', '\uFE20'])
+      expect(cleanBadge(four + counted), JSON.stringify(counted)).toBe(four);
   });
   it('does not let a run of joiners or variation selectors stack up behind a character', () => {
     expect(cleanBadge(`a${'\u200D'.repeat(500)}b`)).toBe('a\u200Db');
     expect(Array.from(cleanBadge(`a${'\uFE0F'.repeat(500)}`)!).length).toBe(12);
     expect(cleanBadge('a\u200D')).toBe('a');
     expect(cleanBadge('a\u200C')).toBe('a');
+    // wave 174: tag characters are no such run, from the first (U+E0020) to the last (U+E007F)
+    for (const tag of ['\u{E0020}', '\u{E007F}'])
+      expect(cleanBadge(`a${tag}${tag}`), JSON.stringify(tag)).toBe(`a${tag}${tag}`);
   });
   it('keeps a cluster of exactly 12 code points whole and cuts one of 13 to 12', () => {
     const twelve = `\u{1F3F4}${'\u{E0067}'.repeat(11)}`;
@@ -260,6 +269,8 @@ describe('cleanBadge: what draws nothing is defined once', () => {
     '\u00AD',
     '\u180E',
     '\uFFF9',
+    '\uFFFA',
+    '\uFFFB',
     '\u{E0001}',
   ];
   it('treats a text of only such characters as none, also repeated or padded with spaces (clipBadge gives an empty text)', () => {
@@ -278,6 +289,11 @@ describe('cleanBadge: what draws nothing is defined once', () => {
       expect(clipBadge(`${c}12${c}3${c}`)).toBe('123');
     }
     expect(cleanBadge('a\u0000b')).toBe('ab');
+  });
+  it('keeps the visible characters next to the annotation marks U+FFF9 to U+FFFB', () => {
+    // wave 174: U+FFEE is the last assigned one before them, U+FFFC and U+FFFD follow them
+    for (const c of ['\uFFEE', '\uFFFC', '\uFFFD'])
+      expect(cleanBadge(c), JSON.stringify(c)).toBe(c);
   });
   it('removes control, unassigned, private-use and surrogate code points even inside a character', () => {
     expect(cleanBadge('a\u200D\u0000b')).toBe('a\u200Db');
@@ -454,6 +470,24 @@ describe('fitBadge', () => {
     expect(digit.width).toBeCloseTo(0.62 * 11 + 10, 6);
     const plain = fitBadge('12', wedge(0), inner, outer)!;
     expect(fitBadge('\u200E1\u200B2\u3164', wedge(0), inner, outer)!.width).toBe(plain.width);
+  });
+
+  it('counts a character as wide from the first to the last code point of each wide range, and as narrow right outside', () => {
+    // wave 174 (finding of the wave 173 audit): the lower bound U+20000 of the astral range in `textWidth` as
+    // U+19999 made the mathematical letters (U+1D400) wide and no test saw it. On each side of a bound stands
+    // the nearest code point that can reach the pill and has been assigned since Unicode 15; between it and the
+    // bound are only noncharacters (U+FFFE, U+1FFFF) and code points that no, or only a later, version assigns
+    const width = (text: string) => fitBadge(text, wedge(0), inner, outer)!.width;
+    for (const wide of [0x1100, 0x11ff, 0x2e80, 0xfffd, 0x20000, 0x323af])
+      expect(width(String.fromCodePoint(wide)), wide.toString(16)).toBeCloseTo(1.15 * 11 + 10, 6);
+    for (const narrow of [0x10ff, 0x1200, 0x2e5d, 0x10000, 0x1d400, 0x1fbf9])
+      expect(width(String.fromCodePoint(narrow)), narrow.toString(16)).toBeCloseTo(
+        0.62 * 11 + 10,
+        6,
+      );
+    // above the last range only marks that draw nothing follow; inside a character they do not make it wide
+    for (const mark of ['\u{E0020}', '\u{E0100}'])
+      expect(width(`a${mark}`), mark.codePointAt(0)!.toString(16)).toBeCloseTo(0.62 * 11 + 10, 6);
   });
 
   it('reserves room on the name that does not depend on the angle', () => {
