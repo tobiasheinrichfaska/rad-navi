@@ -1,5 +1,6 @@
 // Wheel geometry, the coupled friction wheels, the gear train between them, the swipe and the
-// choice wheel. Ported 1:1 from the original suite apart from names and the test tree.
+// choice wheel. The core was ported from the original suite (names and the test tree changed); tests added
+// in the package since then stand among it.
 import { describe, expect, it } from 'vitest';
 import {
   angleDiff,
@@ -452,7 +453,7 @@ describe('friction wheels', () => {
     }
   });
 
-  it('names along a ray read outward, never on their head', () => {
+  it('names along a ray read outward, on the left (between 225 and 315 degrees) inward, never on their head', () => {
     expect(rayTextRotation(0)).toBe(-90); // top: reads upward
     expect(rayTextRotation(Math.PI / 2)).toBe(0); // right: reads to the right
     expect(rayTextRotation(Math.PI)).toBe(90); // bottom: reads downward

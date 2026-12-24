@@ -454,6 +454,21 @@ it('fix-declarations.mjs: whitespace before the parenthesis, .mts/.cts and bare 
   );
 });
 
+// Wave 176 (mutant: the lookbehind `(?<!\.d)` as `(?<!d)` in `RELATIVE` or in `REFERENCE`, green before): only
+// `.d.ts` marks a declaration file, a module whose name merely ends in the letter d (`bad.ts`) is rewritten.
+it('fix-declarations.mjs also rewrites a specifier and a reference path whose file name ends in the letter d', () => {
+  base = mkdtempSync(join(tmpdir(), 'ciq-decl-letter-'));
+  mkdirSync(join(base, 'scripts'));
+  mkdirSync(join(base, 'dist'), { recursive: true });
+  copyFileSync(script, join(base, 'scripts', 'fix-declarations.mjs'));
+  const decl = join(base, 'dist', 'a.d.ts');
+  writeFileSync(decl, '/// <reference path="./bad.ts" />\nexport * from \'./bad.ts\';\n');
+  expect(runIn(base).code).toBe(0);
+  expect(readFileSync(decl, 'utf8')).toBe(
+    '/// <reference path="./bad.d.ts" />\nexport * from \'./bad.js\';\n',
+  );
+});
+
 it('fix-declarations.mjs also rewrites import-like text in comments and strings (documented, harmless)', () => {
   base = mkdtempSync(join(tmpdir(), 'ciq-decl-comment-'));
   mkdirSync(join(base, 'scripts'));

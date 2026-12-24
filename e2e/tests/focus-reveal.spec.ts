@@ -36,7 +36,7 @@ interface Stop {
 
 /**
  * What the focused element is now, and where. With `afterCommit` the two hops of `commit` run first, in the same
- * round trip to the page (wave 140: one round trip instead of two, see "nearest way" below).
+ * round trip to the page (wave 140: one round trip instead of two, see "… the nearest way …" below).
  */
 function focused(page: Page, afterCommit = false): Promise<Stop> {
   return page.evaluate(
@@ -112,6 +112,40 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
     );
   });
 
+  // Wave 176: `Math.max(a.top, 0)` in `outOfSight` as `0` was green: at 390 x 700 no piece stands under the path bar
+  // on arrival. In a wide window three do: the name is in the viewport, but above the svg, behind the path bar
+  // (at 800 x 600 at y 7.6 with Inter; at 1024 x 768 only 0.9, and -0.2 without Inter, where the bar is 1 px lower).
+  test('in a window of 800 x 600 a piece under the path bar counts as out of sight: every name ends inside the svg', async ({
+    nav,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 600 });
+    await paused(nav, page);
+    const name = () =>
+      page.evaluate(() => {
+        const el = document.activeElement as SVGGElement;
+        const r = (el.querySelector('text') ?? el).getBoundingClientRect();
+        const top = el.ownerSVGElement?.getBoundingClientRect().top ?? NaN;
+        return { label: el.getAttribute('aria-label'), y: (r.top + r.bottom) / 2, top };
+      });
+    let underTheBar = 0;
+    for (let n = 0; n < 17; n++) {
+      await page.keyboard.press('Tab');
+      await commit(page);
+      const stop = await focused(page);
+      if (stop.hub || stop.label === null) continue;
+      const arrival = await name();
+      if (arrival.y >= 0 && arrival.y < arrival.top) underTheBar++;
+      await page.clock.runFor(400); // the glide of 200 ms is over, with room
+      await commit(page);
+      const after = await name();
+      expect(after.label, 'the focus stays on the piece').toBe(arrival.label);
+      expect(after.y, `${after.label} is below the path bar`).toBeGreaterThanOrEqual(after.top);
+    }
+    // the test can tell: at least one stop was in the viewport but under the path bar before the turn
+    expect(underTheBar, 'stops under the path bar on arrival').toBeGreaterThanOrEqual(1);
+  });
+
   test('the turn is a glide of 200 ms: under way after 100 ms, over after 260 ms', async ({
     nav,
     page,
@@ -152,7 +186,7 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
   });
 
   // Wave 129 (A-B2 b): `REVEAL_MS` (200) 10 % shorter or longer (180, 220) survived the whole suite: the test above
-  // only asks "under way after 100 ms" and "over after 260 ms" (1 and 800 ms are red). On the paused clock the
+  // only asks "… under way after 100 ms, over after 260 ms" (1 and 800 ms are red). On the paused clock the
   // ease-out is deterministic: for the first Tab stop out of sight (`Apple · Alpha`) the share of the way still to go
   // (distance of the name to where it ends up over the distance on arrival) 48 and 112 ms into the glide (32 and 96
   // ms after the first frame that moves it) is 0.4555 and 0.0890 for 200 ms (180: 0.410 and 0.056; 190: 0.433 and 0.073; 210: 0.4755 and

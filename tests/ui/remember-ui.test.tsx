@@ -26,20 +26,37 @@ const render = (props: Partial<Parameters<typeof WheelNav>[0]>) =>
     }),
   );
 
+/** The page the upper wheel stands on (the marked piece), or none: with a page open no piece is drawn. */
+const standsOn = (html: string) =>
+  [...html.matchAll(/aria-label="([^"]*)" aria-current="true"/g)].map((m) => m[1]);
+/** No page is open: no sheet, no page of the app, and the path says "here" for the wheel, not for a page. */
+const expectNoPage = (html: string) => {
+  expect(html).not.toContain('data-sheet');
+  expect(html).not.toContain('real ');
+  expect(html).toContain('aria-current="location"');
+  expect(html).not.toContain('aria-current="page"');
+};
+
 describe('WheelNav rememberKey', () => {
   it('opens the remembered page', () => {
     const { storage } = spy({ last: 'two/gamma' });
     expect(render({ rememberKey: 'last', rememberStorage: storage })).toContain('real gamma');
   });
 
-  it('an unknown remembered id starts on the first page', () => {
+  // The first area (One) has two pages, Alpha and Beta: its middle lies between them and the wheel settles on
+  // Beta, so "the first page" (Alpha) and "the middle of the first area" are told apart here (wave 176).
+  it('an unknown remembered id opens no page: the wheel stands on the middle page of the first area, or of startArea', () => {
     const { storage } = spy({ last: 'gone/page' });
-    const html = render({ rememberKey: 'last', rememberStorage: storage });
-    expect(html).toContain('>One<');
-    expect(html).not.toContain('real ');
+    const props = { rememberKey: 'last', rememberStorage: storage };
+    const html = render(props);
+    expectNoPage(html);
+    expect(standsOn(html)).toEqual(['Beta · One']);
+    const two = render({ ...props, startArea: 'two' });
+    expectNoPage(two);
+    expect(standsOn(two)).toEqual(['Delta · Two (planned)']);
   });
 
-  it('blocked storage starts on the first page without an error', () => {
+  it('blocked storage throws nothing and opens no page: the wheel stands on the middle page of the first area', () => {
     const blocked: NodeStorage = {
       getItem: () => {
         throw new Error('SecurityError');
@@ -48,7 +65,9 @@ describe('WheelNav rememberKey', () => {
         throw new Error('SecurityError');
       },
     };
-    expect(render({ rememberKey: 'last', rememberStorage: blocked })).toContain('>One<');
+    const html = render({ rememberKey: 'last', rememberStorage: blocked });
+    expectNoPage(html);
+    expect(standsOn(html)).toEqual(['Beta · One']);
   });
 
   it('startNode wins over the remembered page', () => {

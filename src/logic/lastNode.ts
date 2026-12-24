@@ -1,6 +1,6 @@
 // Remember the page the wheels were on: only the page's node id, under a key the app chooses.
 // Pure and UI-free; the storage is passed in, never reached for here. Nothing here throws: blocked
-// or full storage just means the navigation starts on its first page.
+// or full storage just means that the navigation starts on the wheel, with no page open.
 
 /** The parts of `Storage` used here (`localStorage` fits). */
 export interface NodeStorage {

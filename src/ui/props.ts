@@ -20,10 +20,12 @@ export interface WheelTexts {
   /** Appended to the label of a planned piece (screen readers). */
   readonly planned: string;
   /**
-   * Label of the button to the page beside this one (screen readers; `name` is the page's name as the
-   * wheels show it). `direction` says which button it is: `'previous'` (left) or `'next'` (right). The
-   * default says it (`Previous page: Name`, `Next page: Name`); a text that ignores the second
-   * argument, as every `(name) => …` written before it existed does, labels both buttons alike.
+   * Label of the button to the page beside this one (screen readers; `name` is the page's name in the
+   * page table `pages`, without one the tree's `node.name`, which the rings and the path bar show).
+   * `direction` says which button it is: `'previous'` (left) or `'next'` (right; the other way round
+   * under `dir=rtl`). The default says it (`Previous page: Name`, `Next page: Name`); a text that
+   * ignores the second argument, as every `(name) => …` written before it existed does, labels both
+   * buttons alike.
    */
   readonly neighbour: (name: string, direction?: 'previous' | 'next') => string;
   /** Label of the small wheel that goes one level back. */
@@ -275,9 +277,12 @@ export interface WheelNavProps {
   readonly shortcutsStorageKey?: string | undefined;
   /**
    * Opt-in: with a key the package remembers the page that was open (only its node id) in
-   * localStorage and opens there on the next start if the page still exists in the tree, else on the
-   * first page. `startNode` wins over it when the tree has it. Only pages of the top ring are stored. Blocked or missing storage is tolerated. Without a key
-   * nothing is stored. A node id longer than 300 characters is neither stored nor read back (silently). A page is written when it changes, not on every render.
+   * localStorage and opens there on the next start if the page still exists in the tree; else no page
+   * is open and the wheel stands on the middle page of the first area (or of `startArea`).
+   * `startNode` wins over it when the tree has it. Only pages of the top ring are stored. Blocked or
+   * missing storage is tolerated. Without a key nothing is stored. A node id longer than 300
+   * characters is neither stored nor read back (silently). A page is written when it changes, not on
+   * every render.
    */
   readonly rememberKey?: string | undefined;
   /**
