@@ -139,6 +139,26 @@ test.describe('back gesture', () => {
     await expect(nav.wheel).toBeVisible();
   });
 
+  test('an entry the app pushes while a page is open, then Esc: the close takes only that entry, one dead Back (known limitation)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 182: `history.back()` of the close in the app goes one step, off the entry of the app (or its router)
+    await nav.goto('keys=1');
+    await nav.tapCurrent();
+    await nav.entryReady();
+    await page.evaluate(() => history.pushState({ router: 1 }, '', '#details'));
+    expect(await nav.entryIndex).toBe(2);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await expect.poll(() => nav.entryIndex).toBe(1);
+    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' }); // the page's entry is still there
+    await page.goBack(); // the dead Back
+    await expect.poll(() => nav.entryIndex).toBe(0);
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+  });
+
   test('reload after closing: the remembered page opens again (the wheel itself is not stored)', async ({
     nav,
     page,

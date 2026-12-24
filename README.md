@@ -15,7 +15,7 @@ Not on npm; take it by Git tag (it is built on install via `prepare`):
 npm i github:tobiasheinrichfaska/rad-navi#v0.2.0
 ```
 
-Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). The file modes inside such a tarball follow the umask of the build (`umask 077` gives `dist/` files with mode 600, `umask 022` all 644), so its hash differs between machines; nothing is published and an install by Git tag builds under your own umask. `dist/` is also built when the app installs with `--omit=dev` or `--ignore-scripts` (checked with npm: a Git dependency is built whatever the flags). Developer note: in a checkout of this repository itself `npm ci` needs the dev dependencies, `npm ci --omit=dev` fails because `prepare` runs `tsc`. npm 10 and 11 need nothing more (npm 11 (11.21.3) warns `1 package has install scripts not yet covered by allowScripts` and lists `rad-navi (prepare: npm run build)`; `dist/` is built all the same). **npm 12** (checked with 12.2.3) refuses every Git dependency by default (`allow-git=none`, error `EALLOWGIT`: `Fetching packages of type "git" have been disabled`): install with `npm i --allow-git=root github:tobiasheinrichfaska/rad-navi#v0.2.0`, or put `allow-git=root` into the `.npmrc` of the app (`root` allows the Git dependencies named in the app's own `package.json`, `all` those of other packages too). It then warns, with other words than npm 11: `1 package had install scripts blocked because they are not covered by allowScripts` (`rad-navi@0.2.0 (prepare: npm run build)`), yet `dist/` is built all the same (measured on a `git+file` install; the warning's advice to run `npm install-scripts approve` is not needed for the build). **yarn classic** (1.22.22) builds the package only with the long Git URL form, `yarn add git+https://github.com/tobiasheinrichfaska/rad-navi.git#v0.2.0`: the short form `yarn add github:tobiasheinrichfaska/rad-navi#v0.2.0` downloads the codeload tarball, `prepare` does not run, there is no `dist/` and `import` fails. If you tried the short form first, run `yarn cache clean` before the long form (otherwise: `Incorrect hash when fetching from the cache`). **yarn berry** (v4, measured with 4.9.2 and `nodeLinker: node-modules`) needs the package name in front: `yarn add rad-navi@github:tobiasheinrichfaska/rad-navi#v0.2.0` (also `rad-navi@git+https://…`); `prepare` runs and `dist/` is built, but without the name yarn stops with a Usage Error asking for `package-name@range`. Newer yarn 4 releases (measured with 4.19.0) also refuse a Git repository that the project has not approved (`YN0080 … doesn't match any of the patterns in 'approvedGitRepositories'`, the default list is empty): add `approvedGitRepositories: ["https://github.com/tobiasheinrichfaska/**"]` to the app's `.yarnrc.yml`, then the command above works. **bun** (1.4.4) is not supported: it installs the package without `dist/` (`prepare` is blocked); with `trustedDependencies` `prepare` fails (the devDependencies of a Git dependency are not installed). **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing the package under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again. pnpm 10.28.0 takes the bare name `rad-navi`; pnpm 10.34.10 takes only the full key of the resolved package that its error message prints, for the `github:` form `"rad-navi@https://codeload.github.com/tobiasheinrichfaska/rad-navi/tar.gz/<commit sha>"` (it holds the commit of the tag, so change it with every tag switch). **pnpm 12** calls the setting `allowBuilds` (`"<that key>": true`) and also wants the full key.
+Only an install by Git ref (tag, branch or commit) is supported: npm runs `prepare` (the build into `dist/`) when it installs a Git dependency, so an archive of the source without `dist/` (the GitHub archive URL of a tag, `git archive`) has no `dist/` and no build runs for it. A tarball made with `npm pack` does have `dist/` (`prepare` runs on `pack` and `publish`). The file modes inside such a tarball follow the umask of the build (`umask 077` gives `dist/` files with mode 600, `umask 022` all 644), so its hash differs between machines; nothing is published and an install by Git tag builds under your own umask. `dist/` is also built when the app installs with `--omit=dev` or `--ignore-scripts` (checked with npm: a Git dependency is built whatever the flags). Developer note: in a checkout of this repository itself `npm ci` needs the dev dependencies, `npm ci --omit=dev` fails because `prepare` runs `tsc`. npm 10 and 11 need nothing more (npm 11 (11.21.3) warns `1 package has install scripts not yet covered by allowScripts` and lists `rad-navi@0.2.0 (prepare: npm run build)`; `dist/` is built all the same). **npm 12** (checked with 12.2.3) refuses every Git dependency by default (`allow-git=none`, error `EALLOWGIT`: `Fetching packages of type "git" have been disabled`): install with `npm i --allow-git=root github:tobiasheinrichfaska/rad-navi#v0.2.0`, or put `allow-git=root` into the `.npmrc` of the app (`root` allows the Git dependencies named in the app's own `package.json`, `all` those of other packages too). It then warns, with other words than npm 11: `1 package had install scripts blocked because they are not covered by allowScripts` (`rad-navi@0.2.0 (prepare: npm run build)`), yet `dist/` is built all the same (measured on a `git+file` install; the warning's advice to run `npm install-scripts approve` is not needed for the build). **yarn classic** (1.22.22) builds the package only with the long Git URL form, `yarn add git+https://github.com/tobiasheinrichfaska/rad-navi.git#v0.2.0`: the short form `yarn add github:tobiasheinrichfaska/rad-navi#v0.2.0` downloads the codeload tarball, `prepare` does not run, there is no `dist/` and `import` fails. If you tried the short form first, run `yarn cache clean` before the long form (otherwise: `Incorrect hash when fetching from the cache`). **yarn berry** (v4, measured with 4.9.2 and `nodeLinker: node-modules`) needs the package name in front: `yarn add rad-navi@github:tobiasheinrichfaska/rad-navi#v0.2.0` (also `rad-navi@git+https://…`); `prepare` runs and `dist/` is built, but without the name yarn stops with a Usage Error asking for `package-name@range`. Newer yarn 4 releases (measured with 4.19.0) also refuse a Git repository that the project has not approved (`YN0080 … doesn't match any of the patterns in 'approvedGitRepositories'`, the default list is empty): add `approvedGitRepositories: ["https://github.com/tobiasheinrichfaska/**"]` to the app's `.yarnrc.yml`, then the command above works. **bun** (1.4.4) is not supported: it installs the package without `dist/` (`prepare` is blocked); with `trustedDependencies` `prepare` fails (the devDependencies of a Git dependency are not installed). **pnpm 10** refuses a Git install whose `prepare` script builds the package (`ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`): allow it by listing the package under `onlyBuiltDependencies` (in the `pnpm` field of your `package.json`, or in `pnpm-workspace.yaml`, depending on the pnpm 10 version), then install again. pnpm 10.28.0 takes the bare name `rad-navi`; pnpm 10.34.10 takes only the full key of the resolved package that its error message prints, for the `github:` form `"rad-navi@https://codeload.github.com/tobiasheinrichfaska/rad-navi/tar.gz/<commit sha>"` (it holds the commit of the tag, so change it with every tag switch). **pnpm 12** calls the setting `allowBuilds` (`"<that key>": true`) and also wants the full key.
 
 ### Requirements
 
@@ -46,33 +46,36 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`), and a non-finite input no longer poisons the leftover (`wheelSteps(0, NaN, 0)` is `{ steps: 0, rest: 0 }`, before `{ steps: NaN, rest: NaN }`; `wheelSteps(NaN, 10, 0)` is `{ steps: 0, rest: 10 }`, before `steps` was `NaN`).
 - Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
   Back happens meanwhile, showing it again puts the page's history entry back where the browser has
-  the Navigation API (before, the next Back or Esc left the app; an app that replaces the entry's
+  the Navigation API (in `v0.2.0` the next Back, or closing the page in the app, left the app; an app that replaces the entry's
   state, such as a router, does not get a second entry).
 - Hiding `WheelNav` with `<Activity mode="hidden">` while a page opens or closes, or while a wheel
-  glides, no longer freezes it: before, React 19.2 cleaned up the animation frame on hide and nothing
-  started it again on show, so the wheel stayed locked (a blue circle, no taps, Esc ignored). The
+  glides, no longer freezes it: in `v0.2.0` React 19.2 cleaned up the animation frame on hide and nothing
+  started it again on show, so the wheel stayed locked while a page opened or closed (no taps). The
   animation now goes on after the show and ends as it would have.
 - Hiding `WheelNav` with `<Activity mode="hidden">` and showing it again now takes over a change of
   dark mode, reduced motion or the mouse that happened meanwhile (before, the old value stayed until the
   next change: `useMedia`, `useDark` and `useReducedMotion` read the query again when they subscribe
   again).
-- Hub shortcuts and the page report survive `<Activity mode="hidden">`: hiding and showing `WheelNav`
-  again no longer drops the shortcuts set meanwhile (before, without `shortcutsStorageKey` they went
-  back to the start value at the show, silently), and `onOpenChange` is no longer called again with the
-  same page at the show (only changes are reported; it still reports the start state once on mount).
-- A `navigateTo` request that comes while `WheelNav` is still hidden from its first render (mounted
-  inside `<Activity mode="hidden">`, a later request with a new `nonce`) is carried out at the first show
-  (before, it was dropped as if it were the first render's request, which is already the start). It
-  goes through `canLeave` like any other request unless it has `force`. A page that has been open all
-  along no longer fades in again at every show of the `<Activity>` (the fade-in plays once, when the
-  page appears).
+- Hiding `WheelNav` with `<Activity mode="hidden">` and showing it again no longer calls `onOpenChange`
+  with the same page again (only changes are reported; it still reports the start state once on mount),
+  and a page that has been open all along no longer fades in again (the fade-in plays once, when the page
+  appears). Hub shortcuts set meanwhile are kept, as in `v0.2.0`.
+- A wheel that is still turning when an inner ring is left (a glide or the run-on of a throw, then the path
+  bar at once) no longer turns the ring above: that one stands where it was when the inner ring opened
+  (`v0.2.0` had this error).
+- Mouse wheel notches less than 250 ms apart add up only while nothing else moves the wheel. After a tap on
+  an area, a turn by hand, an arrow key or a change of the ring the next notch counts from where the wheel is
+  then; in `v0.2.0` it counted from where the notch before was heading, so what came in between was lost.
+- `onStep` and `onPage` are the functions of your newest render, as `onOpenChange` always was: in `v0.2.0` a
+  tap called those of the render of the tap, so `onPage={(p) => setRecent([...recent, p])}` lost what had
+  changed during the 260 ms in which a page opens.
 - The page piece at the contact point (where the two wheels meet) is marked `aria-current="true"` for screen readers (nothing else
   changes in look or behaviour).
-- Mouse wheel on a touchpad: small deltas that only add up (under one page so far) are now taken by
-  the wheel under the pointer as well, so the page behind no longer scrolls along (before, only the
-  event that completed a page was taken).
-- A long unbreakable page name no longer breaks the layout: the placeholder card wraps it and is never
-  a box that scrolls sideways (before, its swipe to the neighbour page was dead then), and each entry
+- Mouse wheel on the middle line of a wheel (6 px to each side), where nothing turns: the event is left to
+  the page (`v0.2.0` cancelled every event over a wheel). Small touchpad deltas that only add up are
+  taken, as before, so the page behind does not scroll along.
+- A long unbreakable page name no longer breaks the layout: the placeholder card wraps it (in `v0.2.0` it
+  ran out of the card and the window; the swipe worked) and each entry
   of the path bar is cut with an ellipsis at the bar's width (its accessible name stays the full name).
 - The two hubs now have different accessible names: `WheelTexts.shortcutFor(name, hub)` and
   `shortcutAssign(name, hub)` get `'lower'` or `'upper'` as an optional second argument, and
@@ -169,13 +172,12 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   focus (`:focus-visible` only, never after a tap). Keys inside a shadow root keep their field (the
   window only sees the host, so the composed path is read), and focus inside an open
   `popover="manual"` holds neither Esc nor the arrows back (as outside it).
-- `canLeave` and `<Activity mode="hidden">`: hiding and showing `WheelNav` no longer throws away an open
-  question (before, its answer was ignored and a second Esc asked again, so the app could open a second
-  dialog); the answer is honoured, also one that comes while hidden (applied at the show, before it a
+- `canLeave` (new) and `<Activity mode="hidden">`: hiding and showing `WheelNav` does not throw away an open
+  question; its answer is honoured, also one that comes while hidden (applied at the show, before it a
   `navigateTo` made while hidden runs: `force` drops that answer, without `force` the app is asked anew
   about the page that is still open).
-- `canLeave`: a `force` request that leaves the page now also ends the wait for a still open question,
-  so Esc, the small wheel or back on the new page are asked at once instead of being dropped.
+- `canLeave`: a `force` request that leaves the page also ends the wait for a still open question,
+  so Esc, the small wheel or back on the new page are asked at once.
 - `Frame` takes a `rootRef` prop (no markup of its own); the `role="status"` element is always in the
   page, empty without `status` (a live region must exist before it has content).
 - Missing browser APIs: opening a page no longer crashes without `Element.prototype.animate` (the page
@@ -193,8 +195,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   while a page opens or closes, or while a finger or the mouse holds a wheel or a hub). Tab through the pieces therefore also moves the page at the contact,
   which is the page a hub assigns. `RingPiece` has an optional `reveal` callback for a `Ring` used
   on its own.
-- The 250 ms window of quick arrow keys is measured with `performance.now()`, so a wall clock that is
-  set back or jumps no longer makes an old key look recent.
+- The 250 ms window of quick arrow keys (new, `keyboardArrows`) is measured with `performance.now()`, so a
+  wall clock that is set back or jumps does not make an old key look recent.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
   count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter, Latin
   capitals 0.78 (`E F J L` on their own stay at the average 0.58), digits 0.68 (`1` 0.57), `%` and `@` about 1, the dashes (em dash and horizontal bar 1.02)
@@ -227,8 +229,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   about -177000 ms), and a `friction` that is non-finite or `<= 1e-9` glides the straight
   distance and stops (no `NaN`); `turnFor(i, n, turn)` with `n <= 0` gives 0 (was `NaN`); `neighbour`
   finds the page by its `id`, not by object identity (a tree built again works); `gearPath(teeth, root, tip)` gives `''` unless `teeth` is a whole number from 1 to 1000 (`v0.2.0`: `Infinity` threw `RangeError: Invalid array length` after about half a minute on one machine, `0`, negative and `NaN` gave `'Z'`); `saveLastNode` does not store an id over 300 characters (`v0.2.0` stored it, `loadLastNode` never read it back); `loadLastNode` returns only a non-empty string (`v0.2.0` returned any truthy value with a `length` of at most 300 that a non-conforming storage gave, an object or an array, and called `isValid` with it); `fontSizeForRay` never returns a negative size (`v0.2.0`: a ray shorter than 12 px gave one).
-- `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount and then by a
-  `setInterval` every 60 s), and a 60 s tick still renders to pick up a target that changed without any
+- `jumpTarget` is called during every render of `WheelNav` (`v0.2.0`: once on mount, by a
+  `setInterval` every 60 s and at every tap on the lower hub), and a 60 s tick still renders to pick up a target that changed without any
   other render. Keep it cheap and pure.
 - Hub drag over the idler gear: the 13 px hint "Remove shortcut" is drawn in a lighter red (`#ff7b72`) in
   dark mode (it was `#d1242f`, 3.61:1 on the dark ground, now 7.51:1); light mode, the red tint, ring
@@ -285,7 +287,7 @@ export default App; // the Vite react-ts template imports `import App from './Ap
 ```
 
 `WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
-mount it as the app's top-level view, not inside a box of a given size. An ancestor with e.g. `transform` (also the individual `translate`, `scale` and `rotate`), `will-change: transform`, `contain: layout`, `paint`, `strict` or `content`, `container-type`, `filter`, `backdrop-filter` or `perspective` becomes the containing block of a `position: fixed` element (the list is not complete), so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
+mount it as the app's top-level view, not inside a box of a given size. An ancestor with e.g. `transform` (also the individual `translate`, `scale` and `rotate`), `will-change: transform`, `contain: layout`, `paint`, `strict` or `content`, `content-visibility: auto`, `filter`, `backdrop-filter` or `perspective` becomes the containing block of a `position: fixed` element (the list is not complete), so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
 page's name shows.
 
@@ -304,8 +306,9 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
 - `onOpenChange`, `pageFor` (also the page component it returns, while it renders) and `jumpTarget` run
   while React renders or in an effect: a throw removes the whole `WheelNav` tree. An error boundary of
   your app above `WheelNav` catches it. When it happens while a page opens, no history entry is left
-  behind; when a page is open already (a neighbour page, the way back, any later render), its entry stays,
-  as after an unmount with a page open (see "Known limits").
+  behind; when a page is open already (a neighbour page, the way back in the app: Esc, the small wheel, the
+  path bar; any later render), its entry stays, as after an unmount with a page open (see "Known limits").
+  The system's Back without `canLeave` has taken the entry away already, so none stays.
 - `onStep` and `onPage` run where the step happens. In the event handler of a gesture (a swipe, Back,
   the neighbour buttons, a tap with reduced motion) and in the animation frame that ends the opening
   animation of a tap or of a `navigateTo` to a page of the ring shown, the navigation goes on and the
@@ -314,7 +317,8 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
   unhandled rejection; the page closes all the same). From a `navigateTo` that replaces the open page or
   changes the ring, from any `navigateTo` with reduced motion (no opening animation) and from the start
   request on the first render they run in an effect: a throw removes the whole `WheelNav` tree, like one
-  from `onOpenChange`.
+  from `onOpenChange`. So does one after a "yes" of `canLeave` that came while `WheelNav` was hidden with
+  `<Activity mode="hidden">`: that answer is applied in an effect at the show.
 - `onShortcutsChange` runs after the shortcut is set and stored: the storage is written and the hub
   works, only the error reaches the console.
 - `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
@@ -501,7 +505,8 @@ and nothing changes.
 - `keyboardArrows` moves through the pages. On an open page Left/Right show the page before or after
   in its area (like the neighbour buttons and the swipe, also asked through `canLeave`); Up/Down stay
   free, they scroll the page. On the wheels Left/Right turn one page back or forward and Up/Down move
-  to the area before or after; keys in quick succession add up, and the wheels wrap around. Where
+  to the area before or after; keys in quick succession add up (after any other movement a key counts from
+  the page that is at the contact then), and the wheels wrap around. Where
   there is no such page or area nothing happens.
 
 The keys are left alone (not even cancelled) when the key is held, when Ctrl, Meta, Alt or Shift is
@@ -558,7 +563,9 @@ export function Navigation() {
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
   are remembered (with one stored, the reload opens that earlier page instead and its entry is used), or
   when a `startNode` that is a container, or a first-render `navigateTo` request that shows the wheel, wins
-  over the stored page): the entry
+  over the stored page; also when your app or its router pushes an entry of its own while a page is open and the
+  page is then closed in the app, e.g. with Esc: the close goes one entry back, off your entry, and the page's
+  entry stays): the entry
   `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app. A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
@@ -670,8 +677,10 @@ export function Navigation() {
   decision of the owner.
 - **Other documents.** The package supports the window React runs in: keyboard keys
   (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
-  `window`. Inside an iframe or a portal into another document pointer input works, keyboard and blur
-  handling do not.
+  `window`. With a portal into another document pointer input works, keyboard and blur
+  handling do not; and into an iframe the first mouse click, which brings the focus into it, is lost (the
+  `blur` of React's window ends the hold), the second one and touch work. An app that runs inside the iframe
+  itself, React included, is not affected.
 - **Page and node ids are plain strings.** The callbacks `pageFor`, `onPage` and `fullHeight` receive
   the page id (the key in `pages`), `onOpenChange` the node id (`null` while the wheel shows), all as
   `string`. An app whose own functions take a narrow literal union (`'a' | 'b'`)

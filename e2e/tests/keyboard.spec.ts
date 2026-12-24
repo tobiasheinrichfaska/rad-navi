@@ -1,6 +1,13 @@
 import { expect, test, type Nav } from './fixtures.ts';
 import { focusColors } from '../../src/ui/colors.ts';
 
+declare global {
+  interface Window {
+    /** Was each Backspace or Delete default-prevented when it reached the window? */
+    __deleteTaken: boolean[];
+  }
+}
+
 /** `#rrggbb` as the browser writes a computed colour. */
 const rgb = (hex: string): string =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -100,6 +107,14 @@ test.describe('keyboard', () => {
     // the focus stays on the hub after the tap (else the keys below would prove nothing)
     await expect(nav.hub('bottom')).toBeFocused();
     expect(await nav.hub('bottom').evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+    // wave 182: a key that does nothing is not taken either (`preventDefault` before the question whose focus it is)
+    await page.evaluate(() => {
+      window.__deleteTaken = [];
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' || e.key === 'Delete')
+          window.__deleteTaken.push(e.defaultPrevented);
+      });
+    });
     for (const key of ['Backspace', 'Delete']) {
       await page.keyboard.press(key);
       await nav.quiet(5);
@@ -116,6 +131,7 @@ test.describe('keyboard', () => {
       'aria-label',
       'Set shortcut to Avocado (lower hub)',
     );
+    expect(await page.evaluate(() => window.__deleteTaken)).toEqual([false, false, true]);
   });
 
   // Wave 78: `hasKeyboardFocus` in `WheelNav.tsx`: a browser that does not know `:focus-visible` (its
@@ -617,6 +633,7 @@ test.describe('keyboard', () => {
     await tabToHub(nav, 'top');
     await page.keyboard.press('Enter');
     await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    const assigned = await nav.now(); // not before the assignment
     for (const combo of ['Alt+Backspace', 'Control+Delete', 'Meta+Backspace']) {
       await page.keyboard.press(combo);
       await nav.quiet(5);
@@ -625,8 +642,12 @@ test.describe('keyboard', () => {
         'Shortcut to Avocado (upper hub)',
       );
     }
+    // wave 182: the assigning Enter counts from its keydown; within 500 ms of it a second tap is ignored anyway, so
+    // without this wait nothing could open whatever Alt+Enter did; then longer than the 260 ms of an opening
+    await nav.untilElapsed(assigned, 560);
+    const pressed = await nav.now();
     await page.keyboard.press('Alt+Enter'); // not a tap either: nothing opens
-    await nav.quiet(10);
+    await nav.untilElapsed(pressed, 400);
     await nav.expectOpen(false);
     await page.keyboard.press('Shift+Backspace'); // Shift alone still clears
     await expect(nav.hub('top')).toHaveAttribute(

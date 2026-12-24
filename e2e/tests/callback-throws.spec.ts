@@ -57,6 +57,25 @@ test.describe('throwing app callbacks', () => {
     }
   });
 
+  test('onOpenChange that throws when the system Back closes the page: the tree is gone, no entry of the page is left', async ({
+    nav,
+    page,
+  }) => {
+    // wave 182: the README said the entry stays on every way back; the system's Back has taken it away already
+    await nav.goto('throw=1&keys=1');
+    const base = await nav.entryIndex;
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    await throwFrom(page, 'onOpenChange');
+    await page.goBack();
+    await expect(nav.frame).toHaveCount(0);
+    await nav.quiet(10);
+    thrown(nav, 'onOpenChange', true);
+    expect(await nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state)).toBe(null);
+  });
+
   test('pageFor: the whole tree is gone, history without a leftover entry', async ({
     nav,
     page,
@@ -236,6 +255,28 @@ test.describe('throwing app callbacks', () => {
     await expect.poll(() => nav.log).toContain('rejection: Error: boom onStep');
     expect((await nav.log).filter((l) => l.startsWith('error:'))).toEqual([]);
     thrown(nav, 'onStep', false);
+  });
+
+  test('onStep after a "yes" that came while the wheel was hidden (<Activity>): it runs at the show in an effect, the whole tree is gone', async ({
+    nav,
+    page,
+  }) => {
+    // wave 182: unlike a late "yes" on a wheel that shows (above), which closes the page and only reports the error
+    await nav.goto('activity=1&leave=1&throw=1&keys=1&start=a/a2');
+    await nav.app('setLeave', 'held-yes');
+    await page.keyboard.press('Escape');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect.poll(() => page.evaluate(() => window.__activityCleanups)).toBeGreaterThan(0);
+    await throwFrom(page, 'onStep');
+    await nav.app('resolve');
+    await nav.answered(1);
+    await nav.quiet(5);
+    expect(told(await nav.log, 'onStep')).toBe(false); // kept until the show
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.frame).toHaveCount(0);
+    expect(told(await nav.log, 'onStep')).toBe(true);
+    thrown(nav, 'onStep', true);
   });
 
   test('onShortcutsChange: the storage is written and the hub works', async ({ nav, page }) => {

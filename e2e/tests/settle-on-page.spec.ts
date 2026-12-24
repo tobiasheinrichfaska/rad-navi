@@ -6,6 +6,8 @@
 // that asks for its name sees nothing; the wheel stands beside it. All three areas of the harness have four pages, so
 // the middle of an area lies halfway between two pages: 15 degrees off (12 pages, 30 degrees each).
 // The clock is the test's own (`page.clock`, paused): the second input comes after a given number of frames.
+// Wave 182 (findings of the wave 181 audit): two more gaps of that kind (a notch and a second Enter), and what a wheel
+// that is still on its way does to the ring above when its own ring is left.
 import { expect, stepFrame, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
@@ -71,6 +73,42 @@ test.describe('the wheel comes to rest on a page, not beside it', () => {
     await expectOnPage(nav, page, 'Beet');
   });
 
+  test('a mouse wheel notch 60 ms after an arrow key: the glide of the key is not over yet', async ({
+    nav,
+    page,
+  }) => {
+    // `wheel.snap(moved)` as `moved` in `onMouseWheel`: the notch counts from the place the glide has reached, so
+    // without the snap the wheel stops as far beside a page as it was at the notch
+    await atRest(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(60);
+    await stepFrame(page, 'Avocado', 1);
+    expect(Math.abs(await offContact(page)), 'on its way').toBeGreaterThan(3);
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 100);
+    await expectOnPage(nav, page, 'Beet');
+  });
+
+  test('a second Enter while the page opens changes nothing: closed again, the wheel stands on the page', async ({
+    nav,
+    page,
+  }) => {
+    // `position.stop()` before the `transition` check in `openPage`: the second Enter opens nothing, but it would
+    // stop the glide that turns the page to the contact
+    await atRest(nav, page);
+    await nav.piece('Almond').focus();
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(100);
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(1000);
+    await nav.expectOpen(true);
+    await expect(nav.sheet).toContainText('Page Almond');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await expectOnPage(nav, page, 'Almond');
+  });
+
   test('ArrowDown to an area of four pages', async ({ nav, page }) => {
     await atRest(nav, page);
     await page.keyboard.press('ArrowDown');
@@ -133,4 +171,241 @@ test.describe('the wheel comes to rest on a page, not beside it', () => {
       await expectOnPage(nav, page, 'Avocado');
     });
   }
+});
+
+/** The wheel stands on the container Box, its inner ring (Xigua, Xylo, Xenon) is open and at rest, the clock paused. */
+async function insideBox(nav: Nav, page: Page): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await nav.goto('keys=1&start=c/box');
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page.clock.runFor(3000);
+  await nav.expectCurrent('Box');
+  const g = await nav.geometry();
+  await page.mouse.click(g.midX, g.contactY - 14);
+  await nav.expectCurrent('Xigua');
+  await page.clock.runFor(1000);
+}
+
+const jumpTo = (nav: Nav, name: string) =>
+  nav.frame.getByRole('button', { name, exact: true }).click();
+
+/** One notch of the mouse wheel on the left half of the upper wheel: one page on. */
+async function notch(nav: Nav, page: Page): Promise<void> {
+  const g = await nav.geometry();
+  await page.mouse.move(g.midX - 100, g.contactY - 100);
+  await page.mouse.wheel(0, 100);
+}
+
+// Wave 182: `backTo` set the remembered place of the outer ring but left the glide of the inner ring running, and its
+// next frame overwrote that place: the outer ring then stood on another page (`position.stop()` in `backTo`).
+test.describe('an inner ring left while its wheel still moves: the outer ring stands where it was', () => {
+  test('an arrow key, 60 ms later Esc', async ({ nav, page }) => {
+    await insideBox(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(60);
+    await page.keyboard.press('Escape');
+    await expectOnPage(nav, page, 'Box');
+  });
+
+  test('an arrow key, 50 ms later the area in the path bar', async ({ nav, page }) => {
+    await insideBox(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(50);
+    await jumpTo(nav, 'Gamma');
+    await expectOnPage(nav, page, 'Box');
+  });
+
+  test('a mouse wheel notch, 60 ms later the root in the path bar', async ({ nav, page }) => {
+    await insideBox(nav, page);
+    await notch(nav, page);
+    await page.clock.runFor(60);
+    await jumpTo(nav, 'Test');
+    await expectOnPage(nav, page, 'Box');
+  });
+
+  test('a throw of the wheel, 100 ms later the root in the path bar', async ({ nav, page }) => {
+    // the run-on goes on from the place set for the outer ring: a strong throw still has about a page to go
+    await insideBox(nav, page);
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX + 120, g.contactY - 60);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) {
+      await page.clock.runFor(16);
+      await page.mouse.move(g.midX + 120 - 40 * i, g.contactY - 60);
+    }
+    await page.mouse.up();
+    await page.clock.runFor(68);
+    const place = () =>
+      page.evaluate(() => document.querySelector('svg.rn-wheel [transform]')!.outerHTML);
+    const before = await place();
+    await page.clock.runFor(32);
+    expect(await place(), 'still running on').not.toBe(before);
+    await jumpTo(nav, 'Test');
+    await expectOnPage(nav, page, 'Box');
+  });
+});
+
+// Wave 182: the place that a key or a notch was on its way to (`keyTurn`, `wheelState`) belonged to the ring it was
+// pressed on. No clock runs between the inputs, so the second one always lies in the 250 ms of a quick succession.
+test.describe('a key or a notch right after the way changed counts from the ring shown', () => {
+  test('an arrow key, Esc out of the inner ring, an arrow key: one page on', async ({
+    nav,
+    page,
+  }) => {
+    await insideBox(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await nav.expectCurrent('Box');
+    await page.keyboard.press('ArrowRight');
+    await expectOnPage(nav, page, 'Cashew'); // the page after Box, not two pages after the first of the ring
+  });
+
+  test('a notch, the path bar out of the inner ring, a notch: one page on', async ({
+    nav,
+    page,
+  }) => {
+    await insideBox(nav, page);
+    await notch(nav, page);
+    await jumpTo(nav, 'Test');
+    await nav.expectCurrent('Box');
+    await notch(nav, page);
+    await expectOnPage(nav, page, 'Cashew');
+  });
+
+  test('an arrow key, a page opened, its neighbour, Esc, an arrow key (reduced motion): one page on', async ({
+    nav,
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await atRest(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Almond');
+    const g = await nav.geometry();
+    await page.mouse.click(g.midX, g.contactY - 14);
+    await expect(nav.sheet).toContainText('Page Almond');
+    await page.keyboard.press('ArrowLeft');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await page.keyboard.press('Escape');
+    await nav.expectCurrent('Avocado');
+    await page.keyboard.press('ArrowRight');
+    await expectOnPage(nav, page, 'Almond');
+  });
+});
+
+/** The lower wheel's piece of the area `name`, tapped. */
+async function tapArea(nav: Nav, page: Page, name: string): Promise<void> {
+  const box = (await nav.piece(name).locator('text').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** The upper wheel turned back by hand (260 px) to the page `name` and let go at rest, 110 ms in all. */
+async function dragTo(nav: Nav, page: Page, name: string): Promise<void> {
+  const g = await nav.geometry();
+  await page.mouse.move(g.midX - 130, g.contactY - 30);
+  await page.mouse.down();
+  await page.mouse.move(g.midX, g.contactY - 30);
+  await page.mouse.move(g.midX + 130, g.contactY - 30);
+  await page.clock.runFor(110); // the finger rests: no throw
+  await page.mouse.up();
+  await nav.expectCurrent(name);
+}
+
+// Wave 182: the target of a key counted for 250 ms whatever moved the wheel in between, and that of a notch too: the
+// next key or notch then threw the movement in between away. Any other movement ends that memory (`withMoved`); the
+// next one counts from the page at the contact. The first and the last input lie less than 250 ms apart. The pages:
+// Apple, Apricot, Avocado, Almond, Beet, Anchors, Details, Bean, ..., the wheel stands on Avocado.
+test.describe('another movement between two keys or two notches: the second counts from where the wheel is', () => {
+  const key = (page: Page) => page.keyboard.press('ArrowRight');
+
+  test('a key, a notch, a key: three pages on', async ({ nav, page }) => {
+    await atRest(nav, page);
+    await key(page);
+    await page.clock.runFor(100);
+    await notch(nav, page);
+    await page.clock.runFor(100);
+    await key(page);
+    await expectOnPage(nav, page, 'Anchors');
+  });
+
+  test('a notch, a key, a notch: three pages on', async ({ nav, page }) => {
+    await atRest(nav, page);
+    await notch(nav, page);
+    await page.clock.runFor(100);
+    await key(page);
+    await page.clock.runFor(100);
+    await notch(nav, page);
+    await expectOnPage(nav, page, 'Anchors');
+  });
+
+  for (const [what, again] of [
+    ['key', key],
+    ['notch', undefined],
+  ] as const) {
+    const press = (nav: Nav, page: Page) => (again ? again(page) : notch(nav, page));
+
+    test(`a ${what}, a tap on an area, a ${what}: on from the area`, async ({ nav, page }) => {
+      await atRest(nav, page);
+      await press(nav, page);
+      await page.clock.runFor(30);
+      await tapArea(nav, page, 'Beta');
+      await page.clock.runFor(180);
+      const from = (await nav.current())!;
+      expect(['Anchors', 'Details']).toContain(from);
+      await press(nav, page);
+      await expectOnPage(nav, page, from === 'Anchors' ? 'Details' : 'Bean');
+    });
+
+    test(`a ${what}, a turn by hand, a ${what}: on from the page it was turned to`, async ({
+      nav,
+      page,
+    }) => {
+      await atRest(nav, page);
+      await press(nav, page);
+      await page.clock.runFor(60);
+      await dragTo(nav, page, 'Apricot');
+      await press(nav, page);
+      await expectOnPage(nav, page, 'Avocado');
+    });
+  }
+
+  test('a key between two touchpad deltas of half a page: the leftover of the first still counts', async ({
+    nav,
+    page,
+  }) => {
+    await atRest(nav, page);
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX - 100, g.contactY - 100);
+    await page.mouse.wheel(0, 60);
+    await page.clock.runFor(100);
+    await key(page);
+    await page.clock.runFor(150);
+    await nav.expectCurrent('Almond');
+    await page.mouse.wheel(0, 60);
+    await expectOnPage(nav, page, 'Beet');
+  });
+
+  test('a notch and a key in one go with reduced motion: two pages on', async ({ nav, page }) => {
+    // no render in between: the key asks for the place itself (`position.now`), not for the one last drawn
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await atRest(nav, page);
+    const g = await nav.geometry();
+    await page.evaluate(
+      ({ x, y }) => {
+        document.elementFromPoint(x, y)!.dispatchEvent(
+          new WheelEvent('wheel', {
+            deltaY: 100,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        );
+      },
+      { x: g.midX - 100, y: g.contactY - 100 },
+    );
+    await expectOnPage(nav, page, 'Beet');
+  });
 });

@@ -231,11 +231,28 @@ test.describe('own gesture: swipe', () => {
   }) => {
     // wave 85: `end >= 0` in `ownGesture`. `parentElement` ends at the shadow root, so only the composed
     // path sees the host (an ancestor outside the shadow root) matching `ownGestureSelector`.
+    // wave 182: the paragraph stands at the lower edge of the window and the page is up to 10 px lower while it fades
+    // in, so the touch could land below the window, on nothing. It is scrolled into the middle, and the test asks
+    // what lies under the finger.
     await nav.goto('shadow=1&own=1&start=a/a2');
-    const box = await page.locator('#plain').boundingBox();
-    await swipe(page, { x: box!.x + 250, y: box!.y + 15 }, { x: box!.x + 30, y: box!.y + 15 });
+    const plain = page.locator('#plain');
+    await plain.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = await plain.boundingBox();
+    const from = { x: box!.x + 250, y: box!.y + 15 };
+    expect(
+      await plain.evaluate(
+        (el, at) => (el.getRootNode() as ShadowRoot).elementFromPoint(at.x, at.y) === el,
+        from,
+      ),
+      'the finger lands on the paragraph',
+    ).toBe(true);
+    await swipe(page, from, { x: box!.x + 30, y: from.y });
     await nav.quiet(25);
     await expect(nav.sheet).toContainText('Page Apricot');
+    // the control: the same host without the class is no own gesture, the same swipe shows the next page
+    await page.getByTestId('shadow-host').evaluate((el) => el.classList.remove('own-gesture'));
+    await swipe(page, from, { x: box!.x + 30, y: from.y });
+    await expect(nav.sheet).toContainText('Page Avocado');
   });
 
   test('a swipe that starts on a canvas inside a shadow root stays its own', async ({

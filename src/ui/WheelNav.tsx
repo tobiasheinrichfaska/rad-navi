@@ -204,7 +204,7 @@ export function WheelNav({
   const initialPlan = firstWay?.plan;
   const initialFromRequest = firstWay?.fromRequest === true;
   // The first area stands whole at the pointer (the contact) on the start.
-  const position = usePosition(
+  const wheels = usePosition(
     reducedMotion,
     (() => {
       if (initialPlan?.t !== undefined) return initialPlan.t;
@@ -215,17 +215,17 @@ export function WheelNav({
       return snapToPage(groupMiddle(start, Math.max(0, i)));
     })(),
   );
-  // The hubs: the lower one jumps to the jump target when it is a page of the level shown, else it
-  // runs the extra action itself; the upper one runs the extra action only when a jump target is
-  // given too (`withJump`, wherever the target lies). A hub with no such action (the lower one without
-  // an `extraAction` and without a jump target on the level shown; the upper one without a jump target
-  // or without an `extraAction`) assigns the page at the contact as its shortcut (`hubTapAction` gives
-  // 'assign').
+  // Any movement ends the memory of where a key or a notch was heading (these two set theirs after `glide`).
+  const position = withMoved(wheels, () => {
+    keyTurn.current.at = wheelState.current.at = NO_NOTCH_YET;
+  });
+  // The lower hub jumps to the jump target when it is a page of the level shown, else it runs the extra action;
+  // the upper one runs that only when a jump target is given too (`withJump`, wherever the target lies). A hub
+  // without such an action assigns the page at the contact as its shortcut (`hubTapAction` gives 'assign').
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
-  // The target is read at every render and a tap acts on that same value (`targetId`, not a fresh
-  // `jumpTarget()` call), so the hub's label and a tap can never disagree. A minute tick re-renders
-  // to pick up a target that changed without any other render.
+  // Read at every render; a tap acts on that same value (`targetId`, no fresh `jumpTarget()` call), so the hub's
+  // label and a tap never disagree. A minute tick picks up a target that changed without any other render.
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!withJump) return;
@@ -237,8 +237,8 @@ export function WheelNav({
   const { path, here, ringIndex, layout, open, backTo, change, goTo } = useRingPath(
     tree,
     position,
-    () => onStep?.(),
-    (page) => onPage?.(page),
+    () => stepCalls.current.onStep?.(),
+    (page) => stepCalls.current.onPage?.(page),
     initialPlan ? undefined : startPage,
     initialPlan,
   );
@@ -251,10 +251,10 @@ export function WheelNav({
     if (initialPlan.page) onPage?.(initialPlan.page);
   }, []);
   const openNode = here.type === 'page' ? here.node.id : null;
-  // The callback is read through a ref: a new function on every render must not fire it again.
+  // Read through refs: a new `onOpenChange` must not fire it again, and a late step tells the newest functions.
   const openChange = useRef(onOpenChange);
-  // Only changes are told (like `announced`): `<Activity>` sets every effect up again at a show, and
-  // StrictMode does the same once; the same page must not be reported twice. undefined = nothing told yet.
+  const stepCalls = useRef({ onStep, onPage });
+  // Only changes are told, not every set-up of the effect (`<Activity>`, StrictMode). undefined = nothing yet.
   const toldOpen = useRef<string | null | undefined>(undefined);
   // Block body: an effect must not hand the app callback's return value (e.g. a Promise) to React as cleanup.
   useEffect(() => {
@@ -263,11 +263,11 @@ export function WheelNav({
     openChange.current?.(openNode);
   }, [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).
-  // The storage is read through a ref: an object made inline (a new one every render) must not write
-  // again on every render while a page is open; the page is written when it changes.
+  // The storage is read through a ref: an object made inline on every render must not write the page again.
   const storageNow = useRef(rememberStorage);
   useLayoutEffect(() => {
     storageNow.current = rememberStorage;
+    stepCalls.current = { onStep, onPage };
   });
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)
@@ -407,7 +407,7 @@ export function WheelNav({
   // left the page and another one came back to the same page) belongs to a page that is gone.
   const wayChanges = useRef(0);
   const live = useRef({ openNode, busy: !!transition, way: 0 });
-  // The refs behind `canLeave` and `onOpenChange` (the ones that decide about leaving a page) are
+  // The refs behind `canLeave`, `onOpenChange`, `onStep` and `onPage` (leaving a page, telling it) are
   // written when a render is committed (a layout effect), not while rendering: a render that React
   // starts and throws away (concurrent rendering) must not change what they read. The other "latest
   // value" refs (`onMouseWheel` here, `useKeyboardNav`, `useHubGrab`, `useShortcuts`, `position`) are
@@ -637,7 +637,7 @@ export function WheelNav({
     e.preventDefault();
     const angle = turnAngle(turn.steps, dx, pageWidth(layout));
     if (angle === 0) return; // nothing turns yet
-    // notches in quick succession add up to the place already on its way
+    // notches in quick succession add up to the place already on its way; else from where the wheel is now
     const quick = followsQuickly(w.at, e.timeStamp);
     const base = quick ? w.target : position.now.current;
     const moved =
@@ -649,9 +649,9 @@ export function WheelNav({
     // idler (ratio 1.29, 0.78 page), and it lies under the upper wheel's disc at every size (measured at
     // ten viewports from 200 x 900 to 1920 x 1080), so it is no `behind` zone. Kept for a changed train.
     if (target === wheel.snap(base)) target = wheel.snap(base) + Math.sign(moved - base);
+    position.glide(target, 140);
     w.target = target;
     w.at = e.timeStamp;
-    position.glide(target, 140);
   };
   useEffect(() => {
     const el = area.current;
@@ -684,10 +684,10 @@ export function WheelNav({
       const target = neighbourOf(action === 'next' ? 1 : -1);
       return target !== undefined && changeTo(target) !== 'dropped';
     }
-    // on the wheels: keys in quick succession add up to the place already on its way
-    // monotonic: a wall clock that jumps back or stands still must not make an old key look recent
+    // on the wheels: as the notches above (monotonic: a wall clock that jumps back must not make an old key recent)
     const at = performance.now();
-    const base = at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(t);
+    const base =
+      at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(position.now.current);
     let target: number;
     if (action === 'previous' || action === 'next') {
       if (layout.pages.length < 2) return false;
@@ -700,8 +700,8 @@ export function WheelNav({
       target = snapToPage(toGroup(layout, i, base));
       if (target === base) return false;
     }
-    keyTurn.current = { target, at };
     position.glide(target, 140);
+    keyTurn.current = { target, at };
     return true;
   };
   useKeyboardNav({
@@ -1396,4 +1396,22 @@ function Neighbours({
       {button(next, true, 'next')}
     </div>
   );
+}
+
+/**
+ * `position` with `moved` called before every new place (`glide`, `setT`). `stop` alone keeps the place, and
+ * `coast` only follows a drag, which sets places.
+ */
+function withMoved(position: ReturnType<typeof usePosition>, moved: () => void) {
+  return {
+    ...position,
+    setT: (value: number) => {
+      moved();
+      position.setT(value);
+    },
+    glide: (target: number, ms?: number) => {
+      moved();
+      position.glide(target, ms);
+    },
+  };
 }

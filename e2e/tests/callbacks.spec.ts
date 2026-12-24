@@ -134,4 +134,49 @@ test.describe('callbacks and wheel position', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
     expect(await page.evaluate(() => window.__openLabels)).toEqual(['first', 'second', 'third']);
   });
+
+  // Wave 182: `onStep` and `onPage` were the functions of the render of the tap (or of the question), not the app's
+  // newest: `onPage={(p) => setRecent([...recent, p])}` lost what had changed meanwhile.
+  test('onStep and onPage after the opening animation: the functions of the newest render are called', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto('openlabel=1');
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    const g = await nav.geometry();
+    await page.mouse.click(g.midX, g.contactY - 14);
+    await page.clock.runFor(100); // the page is opening (260 ms)
+    await page.evaluate(() => window.__app.setOpenLabel('second'));
+    await expect.poll(() => page.evaluate(() => window.__openRendered)).toBe('second');
+    expect(await page.evaluate(() => window.__stepLabels)).toEqual([]);
+    await page.clock.runFor(1000);
+    await nav.expectOpen(true);
+    expect(await nav.log).toEqual(['open:null', 'step', 'page:a3', 'open:a/a3']);
+    expect(await page.evaluate(() => window.__stepLabels)).toEqual(['step:second', 'page:second']);
+  });
+
+  test('onStep and onPage after a late "yes" of canLeave: the functions of the newest render are called', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('openlabel=1&keys=1&leave=1&start=a/a2');
+    await nav.app('setLeave', 'held-yes');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>a/a3']);
+    await page.evaluate(() => window.__app.setOpenLabel('second'));
+    await expect.poll(() => page.evaluate(() => window.__openRendered)).toBe('second');
+    expect(await page.evaluate(() => window.__stepLabels)).toEqual([]);
+    await nav.app('resolve');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    expect(await page.evaluate(() => window.__stepLabels)).toEqual(['step:second', 'page:second']);
+  });
+
+  test('a page requested on the first render: step before page before open', async ({ nav }) => {
+    // wave 182: `onStep` and `onPage` swapped in the effect that tells the first request
+    await nav.goto('nav=a/a3');
+    await nav.expectOpen(true);
+    expect(await nav.log).toEqual(['step', 'page:a3', 'open:a/a3']);
+  });
 });
