@@ -34,8 +34,9 @@
 //   status=<text>    the app's `status` line; silent=1 texts with shortcutAssigned and shortcutRemoved ''
 //                     (an empty text switches the announcement off); quietremove=1: only shortcutRemoved ''
 //   dyntexts=1        texts = { navigation: <label> }, the label changes at run time with window.__app.setNavLabel (wave 80)
-//   (dyntexts, silent and quietremove all set the one prop `texts`: combined, one object replaces the other, they are
-//    not merged; the spread that stands last in the JSX below wins: silent, then quietremove, then dyntexts)
+//   removetexts=1     texts with an own shortcutDelete ("Take it off") and shortcutRemovedFrom ("Off: <hub>") (wave 178)
+//   (dyntexts, silent, quietremove and removetexts all set the one prop `texts`: combined, one object replaces the other,
+//    they are not merged; the spread that stands last in the JSX below wins: removetexts, silent, then quietremove, then dyntexts)
 //   longname=1        page a1 gets a long unbreakable name (LONG_NAME in tree.ts)
 //   widenames=1       the pages of area a get wide names (WIDE_NAMES in tree.ts: MMMMMMMM, CJK, WWWWWWWWWWWW, flags);
 //                     widenames=emoji: names of emoji only (keycaps, faces, families, flags)
@@ -561,6 +562,14 @@ function App() {
       {...(q.get('status') ? { status: q.get('status') as string } : {})}
       {...(q.get('quietremove') ? { texts: { shortcutRemoved: '' } } : {})}
       {...(q.get('silent') ? { texts: { shortcutAssigned: () => '', shortcutRemoved: '' } } : {})}
+      {...(q.get('removetexts')
+        ? {
+            texts: {
+              shortcutDelete: 'Take it off',
+              shortcutRemovedFrom: (hub: 'lower' | 'upper') => `Off: ${hub}`,
+            },
+          }
+        : {})}
     />
   );
   const shown = q.get('activity') ? (

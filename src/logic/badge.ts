@@ -89,8 +89,8 @@ function cleanCharacter(letter: string): string {
  * 4. no space at either end (also inside the first or last character), no joiner at the very end;
  * 5. what was removed can make neighbouring characters grow together (a Hangul pair around a word
  *    joiner, two joiners around a zero-width space), so the result is cleaned again until it stays
- *    the same (at most 3 more runs over text of at most 64 code points), which makes the pipeline
- *    idempotent.
+ *    the same, at most 3 more runs (text of at most 64 code points). A second call changes nothing more,
+ *    except for artificial runs of Hangul initials, fillers and combining marks (`badge.test.ts`).
  * Linear in the length of the text. Not a string or finite number = nothing.
  */
 function badgeCharacters(raw: unknown): string[] {
@@ -144,7 +144,7 @@ function badgeRun(text: string): string[] {
 
 /**
  * The text the app gave, made safe (pipeline in `badgeCharacters`): only strings and finite numbers
- * count. Nothing left = `undefined` (no badge). Idempotent.
+ * count. Nothing left = `undefined` (no badge). Cleaned again: see step 5 there.
  *
  * What draws nothing, the canonical wording (repeated word for word in the README, CLAUDE.md and,
  * by reference, `docs/api-mapping.md`; change them together): A character (grapheme) that stands for

@@ -45,7 +45,7 @@ export interface RingPiece {
   /** Opacity of the name (0 hides it). */
   readonly labelOpacity?: number | undefined;
   readonly marked?: boolean | undefined;
-  /** Name for screen readers when the piece's name alone is ambiguous (a page in two areas). */
+  /** Name for screen readers (none: the node's name); `WheelNav` sets it for every page (`Page · Area`). */
   readonly label?: string | undefined;
   /** The app's badge text for this piece (cleaned by `cleanBadge`: at most 64 code points); the pill shows it cut, the label the cleaned text. */
   readonly badge?: string | undefined;

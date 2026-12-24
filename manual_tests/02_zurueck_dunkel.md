@@ -134,7 +134,7 @@
 
 1. Auf einer Seite zur Nachbarseite wischen, die Unterseiten hat; ebenso den Nachbar-Button nutzen.
 2. Dasselbe zu einer Nachbarseite ohne Unterseiten.
-3. Nach Schritt 1 (Ring des Containers ist offen) einen Schritt zurück zum Ring davor gehen (Pfadleiste oder Zurück-Geste).
+3. Nach Schritt 1 (Ring des Containers ist offen) einen Schritt zurück zum Ring davor gehen (Pfadleiste, oder Esc in einer App mit `keyboardEscape`; nicht die Zurück-Geste: auf einem inneren Ring ohne offene Seite verlässt sie die App, siehe MT-02).
 
 **Erwartet:**
 

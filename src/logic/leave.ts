@@ -2,11 +2,15 @@
 // One request at a time; a second one while an answer is awaited is dropped. A "no", a thrown error
 // and a rejected promise all mean: stay. The check never touches the wheels' own lock.
 
-/** What is about to change: the open page and where it goes (a node id), or `null` = back to the wheel. */
+/** What is about to change: the open page and where it goes (a node id), or `null` for a step back (see `to`). */
 export interface LeaveChange {
   /** The id of the open page (nothing is asked when no page is open, so there is always one). */
   readonly from: string;
-  /** The node that comes next (a page, or a container whose ring opens); `null` = back to the wheel. */
+  /**
+   * The node that comes next: the neighbour page (or a container whose ring opens), or the node that
+   * `navigateTo` names (also an area or the root: their own ids, although the page closes for them).
+   * `null` = a step back to the wheel by the system's back, Esc, the path bar or the small wheel.
+   */
   readonly to: string | null;
 }
 

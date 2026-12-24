@@ -306,8 +306,8 @@ export interface WheelNavProps {
    * (the app is never told about another page first, nothing else is stored). For such a first-render
    * request `onStep`/`onPage` fire once from a mount effect only when a PAGE is requested (a container
    * fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and
-   * `onOpenChange` reports the target. A valid first-render request whose plan is "none" (the root ring
-   * or an area) opens neither `startNode` nor the remembered page. While a `canLeave` answer is awaited a request is
+   * `onOpenChange` reports the target. A valid first-render request for the root ring or an area (it only
+   * turns the wheel, or nothing is to do) opens neither `startNode` nor the remembered page. While a `canLeave` answer is awaited a request is
    * dropped like any other way off the page, and its nonce is used up: send it again with a new
    * nonce when the answer is in (`force` goes through). With reduced motion everything is immediate.
    * Without the prop nothing changes.
@@ -332,9 +332,10 @@ export interface WheelNavProps {
    * "May I leave this page?" (unsaved input, a running upload): asked whenever an open page would be
    * left for something else: the system's back gesture or button (Android back, iPhone swipe), the
    * path bar, the small wheel, a neighbour button or swipe, and `navigateTo` (unless `force`). It
-   * gets `{ from, to }`: `from` the open page's node id, `to` the node that comes next (a page, or a
-   * container whose ring opens) or `null` when it goes back to the wheel. Answer `true` to leave;
-   * `false` stays; a `Promise<boolean>` lets the app ask first (its own dialog). A throw, a rejected
+   * gets `{ from, to }`: `from` the open page's node id, `to` the node that comes next (a page, a
+   * container whose ring opens, or the area or root that `navigateTo` names) or `null` when the system's
+   * back, Esc (`keyboardEscape`), the path bar or the small wheel goes back to the wheel. Answer `true` to
+   * leave; `false` stays; a `Promise<boolean>` lets the app ask first (its own dialog). A throw, a rejected
    * promise or any answer other than `true` stays. Not asked: opening a page from the wheel, turning
    * the wheels, closing a view inside the page (`useInnerLevel`), a `navigateTo` that changes nothing.
    *

@@ -60,6 +60,7 @@ describe('non-primary mouse buttons', () => {
       expect(m.held()).toBe(false);
       expect(log).toEqual([]);
     }
+    expect(machine().m.down(grab('pen', 0))).toBe(true);
   });
   it('a mouse press with Ctrl is no tap or grab (macOS Ctrl+click is a secondary click); touch and pen are not affected', () => {
     const { m, log } = machine();
