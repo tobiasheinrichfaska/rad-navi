@@ -1,15 +1,19 @@
 // innerLevels: the stack of views open inside a page. React's hooks are replaced by a tiny runner
 // (as in back-gesture-hook.test.ts) so useInnerLevel can run without a DOM. Hand-checked mutants,
-// each of which turns a test red: `unshift` instead of `push`, `open.at(0)` instead of `at(-1)`,
-// `i >= 0` removed (a second unregister takes the last level), the effect that refreshes
-// `current.current` removed (a stale `back`). No clocks, no randomness.
+// each of which turns a test red: `<` instead of `>` in `closeInnerLevel` (the view opened first), `++openings`
+// without the `++` in `registerLevel`, `i >= 0` removed (a second unregister takes the last level), the effect
+// that refreshes `current.current` removed (a stale `back`). No clocks, no randomness.
+// Wave 184: the order is the order of the openings, not of the effects (React runs a child's effects before its
+// parent's, and an `<Activity>` shown again runs them once more); real React: e2e/tests/inner-levels.spec.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Ref = { current: unknown };
 const runner = {
   refs: [] as Ref[],
   effects: [] as Array<{ deps?: unknown[] | undefined; cleanup?: (() => void) | void | undefined }>,
+  memos: [] as Array<{ deps: unknown[]; value: unknown }>,
   ri: 0,
+  mi: 0,
   ei: 0,
   pending: [] as Array<() => void>,
 };
@@ -18,6 +22,13 @@ vi.mock('react', () => ({
   useRef: (initial: unknown) => {
     const i = runner.ri++;
     return (runner.refs[i] ??= { current: initial });
+  },
+  useMemo: (fn: () => unknown, deps: unknown[]) => {
+    const i = runner.mi++;
+    const prev = runner.memos[i];
+    if (!prev || !deps.every((d, k) => Object.is(d, prev.deps[k])))
+      runner.memos[i] = { deps, value: fn() };
+    return runner.memos[i]!.value;
   },
   useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
     const i = runner.ei++;
@@ -42,7 +53,11 @@ import { closeInnerLevel, registerLevel, useInnerLevel } from '../../src/ui/inne
 function render(isOpen: boolean, back: () => void) {
   runner.ri = 0;
   runner.ei = 0;
+  runner.mi = 0;
   useInnerLevel(isOpen, back);
+  flush();
+}
+function flush() {
   const run = runner.pending;
   runner.pending = [];
   run.forEach((f) => f());
@@ -51,6 +66,7 @@ function unmount() {
   runner.effects.forEach((e) => typeof e.cleanup === 'function' && e.cleanup());
   runner.effects = [];
   runner.refs = [];
+  runner.memos = [];
 }
 
 const undo: Array<() => void> = [];
@@ -63,6 +79,7 @@ const reg = (back: () => void) => {
 beforeEach(() => {
   runner.refs = [];
   runner.effects = [];
+  runner.memos = [];
   runner.pending = [];
 });
 afterEach(() => {
@@ -176,5 +193,52 @@ describe('innerLevels: useInnerLevel', () => {
     unmount();
     closeInnerLevel();
     expect(calls).toEqual(['hook', 'manual']);
+  });
+
+  it('the number of a view is given while it renders, not when its effect runs (wave 184)', () => {
+    // a parent and a child open in one commit: the parent renders first, its effect runs last
+    const calls: string[] = [];
+    runner.ri = runner.ei = runner.mi = 0;
+    useInnerLevel(true, () => calls.push('parent'));
+    const child = reg(() => calls.push('child')); // opened after the parent's render, before its effect
+    flush();
+    closeInnerLevel();
+    expect(calls).toEqual(['child']);
+    child();
+    closeInnerLevel();
+    expect(calls).toEqual(['child', 'parent']);
+  });
+
+  it('effects that run again (an `<Activity>` shown again) keep the place, a new opening is the last one (wave 184)', () => {
+    const calls: string[] = [];
+    const back = () => calls.push('hook');
+    render(true, back);
+    reg(() => calls.push('later'));
+    // hide and show: every effect is cleaned up and set up again, memos and refs stay
+    runner.effects.forEach((e) => typeof e.cleanup === 'function' && e.cleanup());
+    runner.effects = [];
+    render(true, back);
+    closeInnerLevel();
+    expect(calls).toEqual(['later']);
+    render(false, back);
+    render(true, back);
+    closeInnerLevel();
+    expect(calls).toEqual(['later', 'hook']);
+  });
+
+  it('a render that React throws away gives no number: the view counts from the render that is shown (wave 184)', () => {
+    // a number kept in a ref would stay from the thrown-away render, before the view opened meanwhile
+    const calls: string[] = [];
+    const back = () => calls.push('hook');
+    render(false, back);
+    const kept = [...runner.memos];
+    runner.ri = runner.ei = runner.mi = 0;
+    useInnerLevel(true, back); // rendered, never committed: its memos and effects are dropped, refs are not
+    runner.memos = kept;
+    runner.pending = [];
+    reg(() => calls.push('meanwhile'));
+    render(true, back);
+    closeInnerLevel();
+    expect(calls).toEqual(['hook']);
   });
 });

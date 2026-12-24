@@ -17,7 +17,7 @@ async function recordPrevented(nav: Nav): Promise<void> {
 
 test.describe('mouse wheel', () => {
   test('the very first notch after the load turns exactly one page', async ({ nav, page }) => {
-    // regression: a notch within 250 ms of the load used to count as a follow-up of an earlier one
+    // regression: a notch right after the load used to count as a follow-up of an earlier one, from a place nobody set
     await page.goto('http://harness.test/');
     await nav.frame.waitFor();
     const g = await nav.geometry();
@@ -252,9 +252,8 @@ test.describe('mouse wheel', () => {
     nav,
     page,
   }) => {
-    // wave 72: `w.at = e.timeStamp` in `onMouseWheel`. Two notches dispatched in one go (their time
-    // stamps lie microseconds apart, well within the 250 ms of `followsQuickly`): the second starts
-    // from the first one's target, so two pages turn. Without `w.at` the second starts from the
+    // wave 72: `heading` in `WheelNav.tsx`. Two notches dispatched in one go: the second starts
+    // from the first one's target, so two pages turn. Without that memory the second starts from the
     // place the wheel stands on (the glide has not moved it yet) and only one page turns.
     await nav.goto();
     const g = await nav.geometry();
@@ -283,11 +282,10 @@ test.describe('mouse wheel', () => {
     nav,
     page,
   }) => {
-    // wave 72: the other side of `w.at`: a notch that comes later than 250 ms after the previous one
-    // is no follow-up and counts from where the wheel stands, not from an old target.
+    // wave 72: the other side: a later notch counts from where the wheel stands, not from an old target.
     // Wave 73: between the two notches the wheel is turned on by another way (an arrow key), so the
-    // place the first notch aimed at (Almond) is not where the wheel stands (Beet): without the
-    // 250 ms limit the second notch would count from Almond and land on Beet instead of Anchors.
+    // place the first notch aimed at (Almond) is not where the wheel stands (Beet): a memory that the
+    // key did not change would count the second notch from Almond and land on Beet instead of Anchors.
     await nav.goto('keys=1');
     const g = await nav.geometry();
     await page.mouse.move(g.midX - 100, g.contactY - 100);
@@ -297,9 +295,6 @@ test.describe('mouse wheel', () => {
     await page.keyboard.press('ArrowRight');
     await nav.expectCurrent('Beet');
     await nav.settled();
-    // Wave 74: the real gap since the first notch is more than a second here (the glides settle first), so
-    // this test only rules out a memory that never expires or lasts for seconds; the 250 ms limit itself is
-    // pinned by the reduced-motion test below.
     await nav.untilElapsed(await nav.now(), 300);
     await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Anchors');
@@ -307,15 +302,14 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Anchors');
   });
 
-  test('a notch 300 ms after the first one is no follow-up: the limit is well under 400 ms (reduced motion)', async ({
+  test('a notch 300 ms after the first one, a key in between: it counts from the key (reduced motion)', async ({
     nav,
     page,
   }) => {
     // wave 74: with reduced motion every move is instant, so the gap is the test's own: 300 ms from the
-    // first notch (`untilElapsed` waits at least that long, so the original 250 ms limit has run out in any
-    // case). An arrow key turns the wheel on in between (the notch memory knows nothing of it), so the
-    // place the first notch aimed at (Almond) is not where the wheel stands (Beet). A limit of 400, 600 or
-    // 1000 ms in `followsQuickly` would count the second notch from Almond and land on Beet, not Anchors.
+    // first notch. An arrow key turns the wheel on in between, so the place the first notch aimed at (Almond)
+    // is not where the wheel stands (Beet). A memory of the notches alone would count the second notch from
+    // Almond and land on Beet, not Anchors (until wave 182 it lasted 250 ms).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await nav.goto('keys=1');
     const g = await nav.geometry();

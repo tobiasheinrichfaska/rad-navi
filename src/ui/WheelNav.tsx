@@ -37,8 +37,6 @@ import {
   hasChildren,
 } from '../logic/ring.ts';
 import {
-  NO_NOTCH_YET,
-  followsQuickly,
   restAfter,
   turnAngle,
   wheelIsSideways,
@@ -215,10 +213,16 @@ export function WheelNav({
       return snapToPage(groupMiddle(start, Math.max(0, i)));
     })(),
   );
-  // Any movement ends the memory of where a key or a notch was heading (these two set theirs after `glide`).
+  // Where an arrow key or a mouse wheel notch has sent the wheel: the next one counts from there, however little
+  // of the glide has been drawn (a slow device), so none is lost. Any other movement, and a stop, ends it.
+  const heading = useRef<number | undefined>(undefined);
   const position = withMoved(wheels, () => {
-    keyTurn.current.at = wheelState.current.at = NO_NOTCH_YET;
+    heading.current = undefined;
   });
+  const sendTo = (target: number) => {
+    position.glide(target, 140);
+    heading.current = target;
+  };
   // The lower hub jumps to the jump target when it is a page of the level shown, else it runs the extra action;
   // the upper one runs that only when a jump target is given too (`withJump`, wherever the target lies). A hub
   // without such an action assigns the page at the contact as its shortcut (`hubTapAction` gives 'assign').
@@ -605,16 +609,18 @@ export function WheelNav({
   // lets a request that waited for it run.
   const [, gestureEnded] = useReducer((n: number) => n + 1, 0);
   // The pointer-up of a gesture cannot reach a wheel that is gone (the view changed under the finger,
-  // e.g. by the system's back): its hold would stay and keep the keys and the mouse wheel dead.
+  // e.g. by the system's back): its hold would stay and keep the keys and the mouse wheel dead. From a
+  // ring to a ring the wheel stays, but the hold belongs to the ring that was left: its tap would open a
+  // page of that ring.
   useEffect(() => {
     const gripHeld = grip.release();
     const hubHeld = hubs.release();
     if (gripHeld || hubHeld) gestureEnded();
-  }, [here.type]);
+  }, [path]);
 
   // The mouse wheel turns the wheel under the pointer (or a gear), as a roller laid on from above:
   // scrolling down on a wheel's right half turns it anticlockwise. Not on the vertical middle line.
-  const wheelState = useRef({ rest: 0, target: 0, at: NO_NOTCH_YET, seen: 0 });
+  const wheelState = useRef({ rest: 0, seen: 0 });
   const onMouseWheel = useRef<(e: WheelEvent) => void>(() => undefined);
   onMouseWheel.current = (e) => {
     const el = area.current;
@@ -637,9 +643,8 @@ export function WheelNav({
     e.preventDefault();
     const angle = turnAngle(turn.steps, dx, pageWidth(layout));
     if (angle === 0) return; // nothing turns yet
-    // notches in quick succession add up to the place already on its way; else from where the wheel is now
-    const quick = followsQuickly(w.at, e.timeStamp);
-    const base = quick ? w.target : position.now.current;
+    // notches (and keys) add up to the place already on its way; else from where the wheel is now
+    const base = heading.current ?? position.now.current;
     const moved =
       base + (wheel.dt ? wheel.dt(angle) : positionForTurn(layout, angle, wheel.placement));
     let target = wheel.snap(moved);
@@ -649,9 +654,7 @@ export function WheelNav({
     // idler (ratio 1.29, 0.78 page), and it lies under the upper wheel's disc at every size (measured at
     // ten viewports from 200 x 900 to 1920 x 1080), so it is no `behind` zone. Kept for a changed train.
     if (target === wheel.snap(base)) target = wheel.snap(base) + Math.sign(moved - base);
-    position.glide(target, 140);
-    w.target = target;
-    w.at = e.timeStamp;
+    sendTo(target);
   };
   useEffect(() => {
     const el = area.current;
@@ -666,7 +669,6 @@ export function WheelNav({
   // `useKeyboardNav`; what a key means is decided by `keyboardAction`. A key counts as handled (and
   // loses its own effect) when something happened or the leave check was asked.
   const root = useRef<HTMLDivElement>(null);
-  const keyTurn = useRef({ target: 0, at: -Infinity });
   const neighbourOf = (direction: -1 | 1): NavNode | undefined =>
     here.type === 'page'
       ? neighbour(path[ringIndex + 1]?.node ?? here.node, here.node, direction)
@@ -684,10 +686,8 @@ export function WheelNav({
       const target = neighbourOf(action === 'next' ? 1 : -1);
       return target !== undefined && changeTo(target) !== 'dropped';
     }
-    // on the wheels: as the notches above (monotonic: a wall clock that jumps back must not make an old key recent)
-    const at = performance.now();
-    const base =
-      at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(position.now.current);
+    // on the wheels: as the notches above
+    const base = heading.current ?? snapToPage(position.now.current);
     let target: number;
     if (action === 'previous' || action === 'next') {
       if (layout.pages.length < 2) return false;
@@ -700,8 +700,7 @@ export function WheelNav({
       target = snapToPage(toGroup(layout, i, base));
       if (target === base) return false;
     }
-    position.glide(target, 140);
-    keyTurn.current = { target, at };
+    sendTo(target);
     return true;
   };
   useKeyboardNav({
@@ -1399,19 +1398,20 @@ function Neighbours({
 }
 
 /**
- * `position` with `moved` called before every new place (`glide`, `setT`). `stop` alone keeps the place, and
- * `coast` only follows a drag, which sets places.
+ * `position` with `moved` called before every `glide` and every `stop`: any other movement than a key or a notch
+ * begins with one of the two (a press, a page or a ring opened, a way back to an outer ring). From an open page to its
+ * neighbour there is only a `setT`, and nothing left to forget: the page was opened with a glide or a stop.
  */
 function withMoved(position: ReturnType<typeof usePosition>, moved: () => void) {
   return {
     ...position,
-    setT: (value: number) => {
-      moved();
-      position.setT(value);
-    },
     glide: (target: number, ms?: number) => {
       moved();
       position.glide(target, ms);
+    },
+    stop: () => {
+      moved();
+      position.stop();
     },
   };
 }

@@ -1,13 +1,14 @@
 // Views opened inside a page of the wheel (a child from a list, a chat from a chat list): the
 // system's back gesture closes the innermost of them first — the same as its own "Back" — and the
 // page only when none is open. The page's one history entry stays meanwhile.
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
-const open: Array<{ back: () => void }> = [];
+/** The open views; `order` counts the openings, the largest one was opened last. */
+const open: Array<{ readonly back: () => void; readonly order: number }> = [];
+let openings = 0;
 
-/** Marks a view as open; the returned function takes it off again. */
-export function registerLevel(back: () => void): () => void {
-  const level = { back };
+function add(back: () => void, order: number): () => void {
+  const level = { back, order };
   open.push(level);
   return () => {
     const i = open.indexOf(level);
@@ -15,11 +16,15 @@ export function registerLevel(back: () => void): () => void {
   };
 }
 
+/** Marks a view as open; the returned function takes it off again. */
+export function registerLevel(back: () => void): () => void {
+  return add(back, ++openings);
+}
+
 /** Closes the view opened last; false when no view inside the page is open. */
 export function closeInnerLevel(): boolean {
-  const top = open.at(-1);
-  if (!top) return false;
-  top.back();
+  if (open.length === 0) return false;
+  open.reduce((last, level) => (level.order > last.order ? level : last)).back();
   return true;
 }
 
@@ -29,5 +34,10 @@ export function useInnerLevel(isOpen: boolean, back: () => void): void {
   useEffect(() => {
     current.current = back;
   });
-  useEffect(() => (isOpen ? registerLevel(() => current.current()) : undefined), [isOpen]);
+  // The number is given while rendering (a parent renders before its children) and kept while the view stays
+  // open. The effects cannot give it: React runs a child's before its parent's, so two views that are open at
+  // the mount, or shown again by an `<Activity>`, would register the wrong way round. A render that React
+  // throws away only leaves a gap in the numbers.
+  const order = useMemo(() => (isOpen ? ++openings : 0), [isOpen]);
+  useEffect(() => (isOpen ? add(() => current.current(), order) : undefined), [isOpen, order]);
 }

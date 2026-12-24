@@ -176,6 +176,65 @@ test.describe('nested container ring', () => {
 // Audit wave 58 (mutants of `areaNode = path[ringIndex + 1]?.node ?? here.node` in `WheelNav.tsx`, `+ 1`
 // as `- 1` or `+ 2`): the small wheel on an open page marks the field of the level the page came from
 // (the area, or the container) that holds the page, not the first one.
+// Wave 184: every test had two rings at most, so "the ring above" was always the root ring. `tiny=nested`: Test ›
+// Gamma › Box › Qoppa › Deep, three rings; the two outer ones stand on the container that was opened, Box and Deep.
+test.describe('three rings, one inside the other', () => {
+  const way = (nav: Nav) => nav.frame.getByRole('navigation').innerText();
+  const inDeep = async (nav: Nav, page: Page) => {
+    await nav.goto('keys=1&tiny=nested&start=c/box');
+    await nav.expectCurrent('Box');
+    await nav.tapCurrent();
+    await nav.expectCurrent('Xylo');
+    for (const name of ['Xenon', 'Deep']) {
+      await page.keyboard.press('ArrowRight');
+      await nav.expectCurrent(name);
+    }
+    await nav.tapCurrent();
+    await nav.expectCurrent('Beet');
+    await nav.settled();
+    expect((await way(nav)).replace(/\s+/g, '')).toBe('Test›Gamma›Box›Qoppa›Deep');
+  };
+
+  test('Esc goes back ring by ring, each ring stands where it stood', async ({ nav, page }) => {
+    await inDeep(nav, page);
+    await page.keyboard.press('ArrowRight');
+    await nav.expectCurrent('Bean');
+    await nav.tapCurrent();
+    await expect(nav.sheet).toContainText('Page Bean');
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.expectCurrent('Bean');
+    await page.keyboard.press('Escape');
+    await nav.expectCurrent('Deep');
+    await nav.settled();
+    await nav.expectCurrent('Deep');
+    await page.keyboard.press('Escape');
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await nav.expectCurrent('Box');
+  });
+
+  test('the path bar from the innermost ring: to the middle ring, and straight to the root ring', async ({
+    nav,
+    page,
+  }) => {
+    const jump = (name: string) => nav.frame.getByRole('button', { name, exact: true }).click();
+    await inDeep(nav, page);
+    await jump('Box');
+    await nav.expectCurrent('Deep');
+    await nav.settled();
+    await nav.expectCurrent('Deep');
+    await nav.tapCurrent();
+    await nav.expectCurrent('Beet');
+    await nav.settled();
+    await jump('Test');
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await nav.expectCurrent('Box');
+  });
+});
+
 test.describe('the small wheel on a page marks the field the page belongs to', () => {
   const cases: ReadonlyArray<readonly [string, string, number, number]> = [
     ['b/b3', 'Back to Test', 3, 1], // second of three areas

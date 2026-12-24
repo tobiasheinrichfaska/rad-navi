@@ -63,9 +63,17 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - A wheel that is still turning when an inner ring is left (a glide or the run-on of a throw, then the path
   bar at once) no longer turns the ring above: that one stands where it was when the inner ring opened
   (`v0.2.0` had this error).
-- Mouse wheel notches less than 250 ms apart add up only while nothing else moves the wheel. After a tap on
-  an area, a turn by hand, an arrow key or a change of the ring the next notch counts from where the wheel is
-  then; in `v0.2.0` it counted from where the notch before was heading, so what came in between was lost.
+- Mouse wheel notches add up: each one counts from the page the one before is heading for, however slowly the
+  page is drawn (`v0.2.0` did so for 250 ms only, so on a busy page notches were lost). Only another movement
+  ends that: after a tap on an area, a turn by hand or a change of the ring the next notch counts from where
+  the wheel is then (in `v0.2.0`, within the 250 ms, it did not, so what came in between was lost). The arrow
+  keys (new, `keyboardArrows`) count with the notches.
+- Several views open inside a page (`useInnerLevel`) close in the order of their opening, the last one first,
+  also when they are open from the moment the page appears, or are shown again by an `<Activity>` (in `v0.2.0`
+  the outer one closed first then, and took the inner one with it).
+- The mouse button or finger that holds a piece or a hub while the keyboard opens a ring (Enter on a container)
+  no longer acts on it when it is lifted (in `v0.2.0` it opened a page of the ring that was left, or gave the
+  hub another shortcut).
 - `onStep` and `onPage` are the functions of your newest render, as `onOpenChange` always was: in `v0.2.0` a
   tap called those of the render of the tap, so `onPage={(p) => setRecent([...recent, p])}` lost what had
   changed during the 260 ms in which a page opens.
@@ -86,7 +94,9 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   assigned and then opened the page).
 - Open pages: the page scroller stops scroll chaining (`overscroll-behavior: contain`: scrolling to
   its end no longer scrolls the app behind), the placeholder of a page without app content does the
-  same, and the page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
+  same (both only where the browser contains a scroller that has nothing to scroll: measured in Chromium 159
+  and WebKit 27.2, not in Chromium 112 and 127 and not in Firefox 159, where the app behind scrolls along with a
+  placeholder or a page shorter than the screen; Chrome from 144 on according to MDN), and the page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
   full Chromium no longer takes a rightward swipe for its history swipe and closes the page. The
   wheel's size is measured before the first paint (no flash of the wrong size).
 - `npm run build` removes `dist/` first, so no file of a renamed source stays behind.
@@ -95,6 +105,9 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - Optional fields of the public types (`NavNode`, `PageInfo`, `HubShortcuts`, `Route`, `Plan`, the
   props of `Ring`, `Frame`, `MiniWheel`, `GearTrain`) accept an explicit `undefined` under
   `exactOptionalPropertyTypes`; the optional text fields (strings and functions) of `WheelTexts` are excluded.
+  The other way round, what the package hands to you has that `| undefined` too (`onShortcutsChange` gives a
+  `HubShortcuts`, a `NavNode` has `children`): with that compiler option a type of your own that takes it needs
+  `top?: string | undefined` instead of `top?: string`, or it no longer compiles (TS2379, TS2375).
 - A page id such as `constructor` or `toString` shows the node's own name (own-property lookup in the
   page table, no inherited `Object.prototype` member).
 - At most 100 pages per wheel event (a very large delta no longer spins the wheel for ages).
@@ -195,8 +208,6 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   while a page opens or closes, or while a finger or the mouse holds a wheel or a hub). Tab through the pieces therefore also moves the page at the contact,
   which is the page a hub assigns. `RingPiece` has an optional `reveal` callback for a `Ring` used
   on its own.
-- The 250 ms window of quick arrow keys (new, `keyboardArrows`) is measured with `performance.now()`, so a
-  wall clock that is set back or jumps does not make an old key look recent.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
   count about 1 em, emoji, flags and keycaps 1.25 em, `M` and `W` more than the average letter, Latin
   capitals 0.78 (`E F J L` on their own stay at the average 0.58), digits 0.68 (`1` 0.57), `%` and `@` about 1, the dashes (em dash and horizontal bar 1.02)
@@ -287,9 +298,11 @@ export default App; // the Vite react-ts template imports `import App from './Ap
 ```
 
 `WheelNav` fills the whole viewport (`position: fixed; inset: 0`, with safe-area padding), so
-mount it as the app's top-level view, not inside a box of a given size. An ancestor with e.g. `transform` (also the individual `translate`, `scale` and `rotate`), `will-change: transform`, `contain: layout`, `paint`, `strict` or `content`, `content-visibility: auto`, `filter`, `backdrop-filter` or `perspective` becomes the containing block of a `position: fixed` element (the list is not complete), so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
+mount it as the app's top-level view, not inside a box of a given size. An ancestor with e.g. `transform` (also the individual `translate`, `scale` and `rotate`), `will-change: transform`, `contain: layout`, `paint`, `strict` or `content`, `content-visibility: auto`, `filter`, `backdrop-filter` or `perspective`, in older browsers also `container-type: size` or `inline-size` (before Chrome 129, Firefox 133 and Safari 18.4 according to MDN; measured: yes in Chromium 112 and 127, no in Chromium 159, Firefox 159 and WebKit 27.2), becomes the containing block of a `position: fixed` element (the list is not complete), so the wheel would fill that ancestor instead of the viewport (with a height of 0 it is invisible, and nothing is logged): keep such styles off every ancestor of `WheelNav`. `pageFor` returns the real
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
-page's name shows.
+page's name shows. A page that loads later (`React.lazy`) needs a `<Suspense>` of its own in what `pageFor`
+returns: without it the fallback of a `<Suspense>` further up replaces the whole navigation until the page is
+there, and until then the page has no history entry, so the system's Back leaves the app.
 
 **Node ids.** The tree runs root, then areas, then pages. `distributor(id, name, children)` makes the
 root (or any distributing node), `areaNode(pages, id, name, pageIds)` an area with its pages. Every
@@ -505,8 +518,8 @@ and nothing changes.
 - `keyboardArrows` moves through the pages. On an open page Left/Right show the page before or after
   in its area (like the neighbour buttons and the swipe, also asked through `canLeave`); Up/Down stay
   free, they scroll the page. On the wheels Left/Right turn one page back or forward and Up/Down move
-  to the area before or after; keys in quick succession add up (after any other movement a key counts from
-  the page that is at the contact then), and the wheels wrap around. Where
+  to the area before or after; keys (and mouse wheel notches) in quick succession add up (after any other movement
+  a key counts from the page that is at the contact then), and the wheels wrap around. Where
   there is no such page or area nothing happens.
 
 The keys are left alone (not even cancelled) when the key is held, when Ctrl, Meta, Alt or Shift is
