@@ -1,6 +1,33 @@
 // A navigateTo request that comes while a pointer gesture is running waits for its end (like for a
 // transition), and a gesture that loses its view cannot leave a hold behind that kills the keys.
-import { expect, finger, test } from './fixtures.ts';
+import { expect, finger, stampStart, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+
+/**
+ * A mouse press held at a point; `up` lets go 100 ms later as the page sees it (the events carry their own time
+ * stamps, as a `stamped` finger's do), so it is a tap for the wheel however slow the machine is (`TAP_MS`, 500 ms).
+ */
+async function hold(page: Page, x: number, y: number): Promise<{ up: () => Promise<void> }> {
+  const cdp = await page.context().newCDPSession(page);
+  const start = await stampStart(page);
+  const send = (type: 'mousePressed' | 'mouseReleased', at: number) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: 'left',
+      clickCount: 1,
+      timestamp: at / 1000,
+    });
+  await page.mouse.move(x, y);
+  await send('mousePressed', start);
+  return {
+    up: async () => {
+      await send('mouseReleased', start + 100);
+      await cdp.detach();
+    },
+  };
+}
 
 test.describe('navigateTo during a pointer gesture', () => {
   test('a mouse held on a piece: the request waits, then wins over the tap; Esc still works', async ({
@@ -125,6 +152,88 @@ test.describe('navigateTo during a pointer gesture', () => {
     // the wheel is gone, its hold is released and that render lets the request run, the mouse is still down
     await expect(nav.sheet).toContainText('Page Cashew');
     await page.mouse.up();
+  });
+});
+
+// Wave 184: a hold whose way changes under it (the keyboard goes on while the mouse is down). From a page to the wheel the
+// svg is gone; from a ring to a ring it stays, and the release came to it: the tap belonged to the ring that was left.
+test.describe('a hold while the keyboard changes the way', () => {
+  test('a hub held while Enter opens its page: after the release Esc and navigateTo still work', async ({
+    nav,
+    page,
+  }) => {
+    // the twin of "a hold whose wheel is gone" above: `hubs.release()` in the same effect
+    await nav.goto('keys=1');
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // the empty hub takes Avocado
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', /Avocado/);
+    await nav.untilElapsed(await nav.now(), 560); // the double-tap guard of the assigning tap is over
+    await page.mouse.down();
+    const t = await nav.now();
+    await page.keyboard.press('Enter');
+    await expect(nav.sheet).toContainText('Page Avocado');
+    await page.mouse.up(); // lands on the page: the hub never sees it
+    await nav.untilElapsed(t, 700); // the opening (`OPEN_MS`, 260 ms) is over
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await nav.settled();
+    await nav.app('navigate', 'c/c3');
+    await expect(nav.sheet).toContainText('Page Cashew');
+  });
+
+  test('a container held while Enter opens its ring: the release opens nothing', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=c/box');
+    await nav.settled();
+    const g = await nav.geometry();
+    const mouse = await hold(page, g.midX, g.contactY - 14); // on Box, and Box has the focus
+    await page.keyboard.press('Enter');
+    await nav.expectCurrent('Xigua');
+    await mouse.up();
+    await nav.quiet();
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Xigua');
+    expect((await nav.log).filter((l) => l.startsWith('page:'))).toEqual([]);
+    await page.keyboard.press('ArrowRight'); // no hold is left behind
+    await nav.expectCurrent('Xylo');
+  });
+
+  test('a container held while Enter opens its ring: a request does not wait for the release', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=c/box');
+    await nav.settled();
+    const g = await nav.geometry();
+    await page.mouse.move(g.midX, g.contactY - 14);
+    await page.mouse.down();
+    await page.keyboard.press('Enter');
+    await nav.expectCurrent('Xigua');
+    await nav.app('navigate', 'a/a1');
+    await expect(nav.sheet).toContainText('Page Apple'); // the mouse is still down
+    await page.mouse.up();
+  });
+
+  test('a hub held while Enter opens the ring of its shortcut: the release does not assign the hub anew', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=c/box');
+    await nav.settled();
+    const at = await nav.gearCentre('bottom');
+    await page.mouse.click(at.x, at.y); // the empty hub takes Box
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', /Shortcut to Box/);
+    await nav.untilElapsed(await nav.now(), 560);
+    const mouse = await hold(page, at.x, at.y);
+    await page.keyboard.press('Enter');
+    await nav.expectCurrent('Xigua');
+    await mouse.up();
+    await nav.quiet();
+    await page.keyboard.press('Escape');
+    await nav.expectCurrent('Box');
+    await expect(nav.hub('bottom')).toHaveAttribute('aria-label', /Shortcut to Box/);
   });
 });
 

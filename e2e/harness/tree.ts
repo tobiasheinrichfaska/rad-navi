@@ -98,6 +98,8 @@ export const PAGES: PageTable = big ? BIG_PAGES : FIXED_PAGES;
  * first page of the first group (area `c`, then area `a`), so the wheel stands on it at t = 0 (wave 73:
  * the remembered place 0 must count, not fall back to the middle of the group). `?tiny=ringareas`: the
  * container `c/box` holds two areas, `p` (x1, x2) and `q` (x3), so its inner ring has areas too (wave 180).
+ * `?tiny=nested`: the same, and `q` also holds a container `c/box/deep` ("Deep") with the pages b1, b4 and c3, so
+ * there are three rings one inside the other (wave 184).
  */
 const tiny = params?.get('tiny') ?? undefined;
 
@@ -136,13 +138,18 @@ export function buildTree(): NavNode {
       areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2', 'a3', 'a4']),
     ]);
   }
-  if (tiny === 'ringareas')
+  if (tiny === 'ringareas' || tiny === 'nested')
     return distributor('root', 'Test', [
       areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2', 'a3', 'a4']),
       distributor('c', 'Gamma', [
         distributor('c/box', 'Box', [
           areaNode(PAGES, 'p', 'Pi', ['x1', 'x2']),
-          areaNode(PAGES, 'q', 'Qoppa', ['x3']),
+          distributor('q', 'Qoppa', [
+            ...(areaNode(PAGES, 'q', 'Qoppa', ['x3']).children ?? []),
+            ...(tiny === 'nested'
+              ? [areaNode(PAGES, 'c/box/deep', 'Deep', ['b1', 'b4', 'c3'])]
+              : []),
+          ]),
         ]),
         ...(areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2']).children ?? []),
       ]),

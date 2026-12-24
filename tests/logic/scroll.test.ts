@@ -159,13 +159,14 @@ describe('followsQuickly (first notch after the page load)', () => {
     expect(followsQuickly(1000, 1249)).toBe(true);
     expect(followsQuickly(1000, 1250)).toBe(false);
   });
-  it('the wheel state starts with NO_NOTCH_YET (source guard)', () => {
+  it('WheelNav starts without a place on its way: the first notch counts from the page shown (source guard)', () => {
     const src = readFileSync(
       fileURLToPath(new URL('../../src/ui/WheelNav.tsx', import.meta.url)),
       'utf8',
     );
-    expect(src).toMatch(/at: NO_NOTCH_YET/);
-    expect(src).not.toMatch(/rest: 0, target: 0, at: 0/);
+    // wave 184: one memory for notches and arrow keys without a time; a number here would be a target nobody set
+    expect(src).toMatch(/const heading = useRef<number \| undefined>\(undefined\);/);
+    expect(src).not.toMatch(/followsQuickly|NO_NOTCH_YET/);
   });
 });
 

@@ -163,6 +163,38 @@ describe('useRingPath', () => {
       );
     });
 
+    it('three rings: back to the middle one stands on ITS place, and on to the root ring (wave 184)', () => {
+      // `toRing < ringIndex` as `… && toRing === 0`: the middle ring keeps the place of the innermost one;
+      // `tStack.current[toRing]` as `[0]`: it gets the place of the root ring; `path.slice(0, toRing + 1)` as
+      // `slice(0, 1)`: the way ends on the root ring
+      const deep = distributor('deep', 'Deep', [page('d1'), page('d2'), page('d3')]);
+      const areaP = distributor('P', 'P', [page('m1'), page('m2'), deep]);
+      const middle = distributor('middle', 'Middle', [areaP]);
+      const areaM = distributor('M', 'M', [page('n1'), middle]);
+      const nested = distributor('root', 'Root', [areaM, areaB]);
+      const t = setup(undefined, undefined, nested);
+      t.position.now.current = 1; // the container `middle`
+      t.render().open(1);
+      t.position.now.current = 2; // the container `deep` in it
+      t.render().open(2);
+      expect(names(t.path())).toEqual([
+        'ring:root',
+        'group:M',
+        'ring:middle',
+        'group:P',
+        'ring:deep',
+      ]);
+      t.position.now.current = 0; // d1 at the contact
+      t.position.setT.mockClear();
+      t.render().backTo(2);
+      expect(names(t.path())).toEqual(['ring:root', 'group:M', 'ring:middle']);
+      expect(t.position.setT.mock.calls).toEqual([[2]]);
+      expect(t.position.stop).toHaveBeenCalledTimes(1);
+      t.render().backTo(0);
+      expect(names(t.path())).toEqual(['ring:root']);
+      expect(t.position.setT.mock.calls).toEqual([[2], [1]]);
+    });
+
     it('the glide lands on a page, also for an area of an even number of pages (middle at x.5; wave 83)', () => {
       // area B has two pages (3 and 4): its middle is 3.5, and the nearest whole turn from 0 is -1.5
       const t = setup(3);

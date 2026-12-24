@@ -77,8 +77,7 @@ test.describe('the wheel comes to rest on a page, not beside it', () => {
     nav,
     page,
   }) => {
-    // `wheel.snap(moved)` as `moved` in `onMouseWheel`: the notch counts from the place the glide has reached, so
-    // without the snap the wheel stops as far beside a page as it was at the notch
+    // wave 184: the notch counts from the page the key is on its way to, one page on from Almond
     await atRest(nav, page);
     await page.keyboard.press('ArrowRight');
     await page.clock.runFor(60);
@@ -89,6 +88,26 @@ test.describe('the wheel comes to rest on a page, not beside it', () => {
     await page.mouse.wheel(0, 100);
     await expectOnPage(nav, page, 'Beet');
   });
+
+  // Wave 184: a key and a notch count from the place that an earlier one is on its way to, and that place is a page. The
+  // place the wheel has reached counts after any other movement, here the glide to a tapped area: without the snap
+  // (`snapToPage` of the key, `wheel.snap(moved)` as `moved` of the notch) the wheel stops as far beside a page as it was.
+  for (const what of ['key', 'notch'] as const) {
+    test(`a ${what} while the wheel glides to a tapped area: one page on from the nearest page`, async ({
+      nav,
+      page,
+    }) => {
+      await atRest(nav, page);
+      await tapArea(nav, page, 'Beta');
+      for (let i = 0; i < 20 && (await nav.current()) !== 'Beet'; i++)
+        await stepFrame(page, 'Avocado');
+      expect(await nav.current()).toBe('Beet');
+      expect(Math.abs(await offContact(page)), 'on its way').toBeGreaterThan(3);
+      if (what === 'key') await page.keyboard.press('ArrowRight');
+      else await notch(nav, page);
+      await expectOnPage(nav, page, 'Anchors');
+    });
+  }
 
   test('a second Enter while the page opens changes nothing: closed again, the wheel stands on the page', async ({
     nav,
@@ -245,8 +264,8 @@ test.describe('an inner ring left while its wheel still moves: the outer ring st
   });
 });
 
-// Wave 182: the place that a key or a notch was on its way to (`keyTurn`, `wheelState`) belonged to the ring it was
-// pressed on. No clock runs between the inputs, so the second one always lies in the 250 ms of a quick succession.
+// Wave 182: the place that a key or a notch was on its way to belonged to the ring it was pressed on. No clock runs
+// between the inputs, so the wheel has not come any nearer to that place.
 test.describe('a key or a notch right after the way changed counts from the ring shown', () => {
   test('an arrow key, Esc out of the inner ring, an arrow key: one page on', async ({
     nav,
@@ -312,8 +331,8 @@ async function dragTo(nav: Nav, page: Page, name: string): Promise<void> {
 
 // Wave 182: the target of a key counted for 250 ms whatever moved the wheel in between, and that of a notch too: the
 // next key or notch then threw the movement in between away. Any other movement ends that memory (`withMoved`); the
-// next one counts from the page at the contact. The first and the last input lie less than 250 ms apart. The pages:
-// Apple, Apricot, Avocado, Almond, Beet, Anchors, Details, Bean, ..., the wheel stands on Avocado.
+// next one counts from the page at the contact. Wave 184: keys and notches share one memory (`heading`), and it lasts
+// until another movement ends it, not for a time. The pages: Apple, Apricot, Avocado, Almond, Beet, Anchors, Details, Bean, ..., the wheel stands on Avocado.
 test.describe('another movement between two keys or two notches: the second counts from where the wheel is', () => {
   const key = (page: Page) => page.keyboard.press('ArrowRight');
 
@@ -368,6 +387,20 @@ test.describe('another movement between two keys or two notches: the second coun
     });
   }
 
+  test('a key, Enter on the piece of an area, a key: on from the area (no press stops the wheel)', async ({
+    nav,
+    page,
+  }) => {
+    await atRest(nav, page);
+    await key(page);
+    await nav.piece('Beta').focus();
+    await page.keyboard.press('Enter');
+    await page.clock.runFor(300);
+    await nav.expectCurrent('Details');
+    await key(page);
+    await expectOnPage(nav, page, 'Bean');
+  });
+
   test('a key between two touchpad deltas of half a page: the leftover of the first still counts', async ({
     nav,
     page,
@@ -408,4 +441,61 @@ test.describe('another movement between two keys or two notches: the second coun
     );
     await expectOnPage(nav, page, 'Beet');
   });
+});
+
+type Input = 'key' | 'notch' | number;
+
+/** Key presses and notches in one task of the page: no frame is drawn in between. A number blocks the page for so many ms. */
+async function inOneTask(nav: Nav, page: Page, inputs: readonly Input[]): Promise<void> {
+  const g = await nav.geometry();
+  await page.evaluate(
+    ({ x, y, list }) => {
+      for (const input of list) {
+        if (typeof input === 'number') {
+          const end = performance.now() + input;
+          while (performance.now() < end);
+        } else if (input === 'key')
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+          );
+        else
+          document.elementFromPoint(x, y)!.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: 100,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+      }
+    },
+    { x: g.midX - 100, y: g.contactY - 100, list: [...inputs] },
+  );
+}
+
+// Wave 184: the place a key or a notch was on its way to counted for 250 ms only. On a page that draws slowly the glide
+// (140 ms) had not moved the wheel by then, and the next input counted from the page the wheel still stood on: it was
+// lost. A key and a notch also had a memory each, so one right after the other was lost. The wheel stands on Avocado,
+// then come Almond, Beet, Anchors, Details.
+test.describe('keys and notches while no frame is drawn: none is lost', () => {
+  const rows: ReadonlyArray<readonly [string, readonly Input[], string]> = [
+    ['three keys, 300 ms apart', ['key', 300, 'key', 300, 'key'], 'Anchors'],
+    ['three notches, 300 ms apart', ['notch', 300, 'notch', 300, 'notch'], 'Anchors'],
+    ['a key, 300 ms later a notch', ['key', 300, 'notch'], 'Beet'],
+    ['a notch and a key', ['notch', 'key'], 'Beet'],
+    ['a key and a notch', ['key', 'notch'], 'Beet'],
+    ['a notch, two keys and a notch', ['notch', 'key', 'key', 'notch'], 'Details'],
+  ];
+  for (const [what, inputs, name] of rows) {
+    test(`${what}: on to ${name}`, async ({ nav, page }) => {
+      await nav.goto('keys=1');
+      await nav.expectCurrent('Avocado');
+      await nav.settled();
+      await inOneTask(nav, page, inputs);
+      await nav.expectCurrent(name);
+      await nav.settled();
+      expect(await nav.current()).toBe(name);
+    });
+  }
 });

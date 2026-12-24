@@ -126,12 +126,12 @@ test.describe('keyboardArrows', () => {
     expect(caret).toBe(2); // the caret moved: the field got the key
   });
 
-  test('on the wheels keys in quick succession add up, a key after a pause counts from where the wheel stands', async ({
+  test('on the wheels keys in quick succession add up, a key after another movement counts from where the wheel stands', async ({
     nav,
     page,
   }) => {
-    // wave 72 (pause part: wave 73): `keyTurn.current = { target, at }` in `performKey`. Two arrow keys dispatched in one go
-    // (within the 250 ms window, the glide of the first has not moved the wheel yet) turn two pages:
+    // wave 72 (second part: wave 73): `heading` in `WheelNav.tsx`. Two arrow keys dispatched in one go
+    // (the glide of the first has not moved the wheel yet) turn two pages:
     // the second adds to the first one's target. Without the memory both would count from the page
     // the wheel stands on and only one page would turn.
     await nav.goto('keys=1');
@@ -147,16 +147,13 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Beet'); // Avocado, Almond, Beet
     await nav.settled();
     // Wave 73: the wheel is moved on by another way (one mouse-wheel notch, left half, down = forward), so
-    // the place of the last key's target (Beet) is no longer where the wheel stands (Anchors). A key after
-    // the pause must count from where it stands; a memory that never expired would count from Beet.
+    // the place of the last key's target (Beet) is no longer where the wheel stands (Anchors). The next key
+    // must count from where it stands; a memory that the notch did not change would count from Beet.
     const g = await nav.geometry();
     await page.mouse.move(g.midX - 100, g.contactY - 100);
     await page.mouse.wheel(0, 100);
     await nav.expectCurrent('Anchors');
     await nav.settled();
-    // Wave 74: the real gap since the first keys is more than a second here (two glides and their settling
-    // come first), so this test only rules out a memory that never expires or lasts for seconds; the 250 ms
-    // window itself is pinned by the reduced-motion test below.
     await nav.untilElapsed(await nav.now(), 300);
     await press(1);
     await nav.expectCurrent('Details'); // from where the wheel stands: one page
@@ -164,16 +161,14 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Details');
   });
 
-  test('a key 300 ms after the last keys is no follow-up: the window is well under 400 ms (reduced motion)', async ({
+  test('a key 300 ms after the last keys, a notch in between: it counts from the notch (reduced motion)', async ({
     nav,
     page,
   }) => {
     // wave 74: with reduced motion every move is instant, so the gap between the first keys and the late
-    // key is the test's own: 300 ms from the first keys (`untilElapsed` waits at least that long, so the
-    // original 250 ms window has run out in any case and the test cannot fail on a slow machine). The wheel is
-    // turned on by a mouse-wheel notch in between (the key memory knows nothing of it), so the old target
-    // (Beet) is not where the wheel stands (Anchors). A window of 400, 600 or 1000 ms in `performKey`
-    // (`at - keyTurn.current.at < 250`) would count the late key from Beet and land on Anchors, not Details.
+    // key is the test's own: 300 ms from the first keys. The wheel is turned on by a mouse-wheel notch in
+    // between, so the old target (Beet) is not where the wheel stands (Anchors). A memory of the keys alone
+    // would count the late key from Beet and land on Anchors, not Details (until wave 182 it lasted 250 ms).
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');
@@ -216,16 +211,11 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Box');
   });
 
-  test('keys 12, 120 and 249 ms apart still add up (the 250 ms window is pinned from below)', async ({
-    nav,
-    page,
-  }) => {
-    // wave 75: `at - keyTurn.current.at < 250` in `performKey`. The test owns the clock the key reads
-    // (`performance.now`, replaced for the four synchronous key events and restored), so the gaps are exact and
-    // no load can change them. Four ArrowRight at 0, 12, 132 and 381 ms: each gap is under 250, so they
-    // add up (Avocado + 4 = Details). A window of 1, 10, 100, 200 or 249 ms would count one of the later keys
-    // from the page the wheel has not left yet (the glides have not moved it in this synchronous run). The
-    // upper edge (a gap of exactly 250 ms does not add up) is the next test.
+  test('keys 12, 120 and 249 ms apart add up', async ({ nav, page }) => {
+    // wave 75: the test owns the clock a key could read (`performance.now`, replaced for the four synchronous key
+    // events and restored), so the gaps are exact and no load can change them. Four ArrowRight at 0, 12, 132 and
+    // 381 ms add up (Avocado + 4 = Details). A window of 1, 10, 100, 200 or 249 ms would count one of the later
+    // keys from the page the wheel has not left yet (the glides have not moved it in this synchronous run).
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');
     await page.evaluate(() => {
@@ -248,13 +238,13 @@ test.describe('keyboardArrows', () => {
     await nav.expectCurrent('Details');
   });
 
-  test('two keys exactly 250 ms apart do not add up (the 250 ms window is pinned from above)', async ({
+  test('keys 250 ms, a second and a minute apart add up as long as no frame has moved the wheel', async ({
     nav,
     page,
   }) => {
-    // wave 76: the same fake clock as above. `at - keyTurn.current.at < 250` is false at a gap of 250, so the
-    // second key is counted from the page the wheel stands on (the glide of the first has not moved it in this
-    // synchronous run): one page on, not two. Windows of 251 ms and more (or `<=`) would give two pages.
+    // wave 184: the same fake clock as above. Until then a key 250 ms after the last one counted from the page the
+    // wheel stands on, and this test (wave 76) held it to that: on a page that draws slowly the wheel has not
+    // moved by then, and the key was lost. Avocado + 4 = Details, whatever the clock says.
     await nav.goto('keys=1');
     await nav.expectCurrent('Avocado');
     await page.evaluate(() => {
@@ -262,7 +252,7 @@ test.describe('keyboardArrows', () => {
       let fake = real();
       performance.now = () => fake;
       try {
-        for (const gap of [0, 250]) {
+        for (const gap of [0, 250, 1000, 60_000]) {
           fake += gap;
           document.body.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
@@ -272,9 +262,9 @@ test.describe('keyboardArrows', () => {
         performance.now = real;
       }
     });
-    await nav.expectCurrent('Almond');
+    await nav.expectCurrent('Details');
     await nav.settled();
-    await nav.expectCurrent('Almond');
+    await nav.expectCurrent('Details');
   });
 
   test('on the wheels Left/Right turn by a page, Up/Down by an area', async ({ nav, page }) => {
@@ -481,7 +471,7 @@ test.describe('keys on the wheels and the wall clock', () => {
     await turnBack(nav); // the wheel moves on by another way than the keys
     await nav.expectCurrent('Avocado');
     await nav.settled();
-    // an hour back (a clock change, or a mocked Date): with Date.now the 250 ms window would hold
+    // an hour back (a clock change, or a mocked Date): a window measured with Date.now would hold
     await page.evaluate(() => {
       const real = Date.now.bind(Date);
       Date.now = () => real() - 3_600_000;

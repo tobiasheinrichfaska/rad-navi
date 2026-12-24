@@ -46,11 +46,14 @@
 //                     (wave 57: the width table does not depend on what system-ui resolves to)
 //   tall=1           the document behind the wheels is 3000 px tall (page scroll chaining tests)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
-//   tiny=pages|areas|one|flat|boxfirst|ringareas  the smallest trees: one area with two pages, two areas with one page each, one page,
+//   tiny=pages|areas|one|flat|boxfirst|ringareas|nested  the smallest trees: one area with two pages, two areas with one page each, one page,
 //                     flat: three pages directly in the root ring, no area (wave 70); boxfirst: the container c/box is the
 //                     first page of the first group, the wheel stands on it at t = 0 (wave 73); ringareas: the inner ring
-//                     of the container c/box has areas of its own, p and q (wave 180)
+//                     of the container c/box has areas of its own, p and q (wave 180); nested: that inner ring also holds
+//                     a container of its own, c/box/deep (wave 184)
 //   big=1             a tree of 6 areas with 40 pages each (BIG_PAGES in tree.ts: node ids g1/p000 to g6/p239, names P000 to P239; wave 74)
+//   levels=1          page b3 (Details) holds two inner levels, one inside the other (buttons "Open list" and "Open chat",
+//                     data-testid list / chat); levels=open: both are open when the page mounts (wave 184)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   hidden0=1         with activity=1: the Activity is hidden from the first render (wave 63: WheelNav is mounted hidden,
@@ -133,6 +136,28 @@ function Detail() {
           <button type="button" onClick={() => setOpen(false)}>
             Close detail
           </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** `levels=...`: a view that opens a view inside it; the parent (list) registers its level itself, the child (chat) too. */
+function Levels({ names }: { names: readonly string[] }) {
+  const [name, ...inner] = names;
+  const [open, setOpen] = useState(q.get('levels') === 'open');
+  useInnerLevel(open, () => {
+    log(`close ${name}`);
+    setOpen(false);
+  });
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open {name}
+      </button>
+      {open && (
+        <section data-testid={name}>
+          {inner.length > 0 ? <Levels names={inner} /> : 'the end'}
         </section>
       )}
     </div>
@@ -257,7 +282,7 @@ function pageFor(page: string) {
   boom('pageFor');
   if (q.get('throw')) return <PageBody>Page {PAGES[page]?.name}</PageBody>;
   if (q.get('noreal')) return undefined; // the app has no content for any page: the placeholder
-  if (page === 'b3') return <Detail />;
+  if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (
     <div>

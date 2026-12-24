@@ -99,10 +99,13 @@ export function wheelIsSideways(e: {
   return e.shiftKey === true || Math.abs(e.deltaX) > Math.abs(e.deltaY);
 }
 
-/** Notches closer together than this (ms) add up to the place already on its way. */
+/**
+ * Notches closer together than this (ms) follow each other quickly (`followsQuickly`). `WheelNav` does not ask it:
+ * its notches and arrow keys add up for as long as nothing else moves the wheel, however slowly it is drawn.
+ */
 export const QUICK_MS = 250;
 
-/** `wheelState.at` before the first notch: no earlier notch, so the first one is never "quick". */
+/** The time of the previous notch before the first one: no earlier notch, so the first one is never "quick". */
 export const NO_NOTCH_YET = -Infinity;
 
 /**
