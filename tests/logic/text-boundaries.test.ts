@@ -68,7 +68,7 @@ const SCRIPT_EDGES: ReadonlyArray<readonly [number, number]> = [
   [0x05ff, 60],
   [0x0600, 58], // Arabic number sign (not zero width)
   // Georgian 77 (three blocks)
-  [0x109f, 72], // Myanmar Extended-A
+  [0x109f, 72], // Myanmar
   [0x10a0, 77],
   [0x1c8f, 58],
   [0x1c90, 77],

@@ -412,6 +412,35 @@ test.describe('touch', () => {
     await expect(nav.sheet).toContainText('Page Apricot');
   });
 
+  // wave 180: `swipe(dx, dy, ms)` in `SwipeArea` with the last two arguments exchanged. The touches of the tests above
+  // last less than half as many ms as they are long, so the duration passed for a small `dy`. The stamps are the
+  // test's own (`quick`): 10 ms per event, `restMs` on top.
+  test('a swipe of 200 px that takes 300 ms changes the page', async ({ nav, page }) => {
+    await nav.goto('start=a/a2');
+    await nav.expectOpen(true);
+    await touchDrag(
+      page,
+      { x: 300, y: 300 },
+      { x: 100, y: 300 },
+      { steps: 8, quick: true, restMs: 210 }, // 9 events after the first: 90 ms, and 210 ms at rest
+    );
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('a quick slanted drag, 100 px sideways and 200 px down, is no swipe', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a2');
+    await nav.expectOpen(true);
+    await touchDrag(page, { x: 250, y: 200 }, { x: 150, y: 400 }, { steps: 2, quick: true }); // 30 ms
+    await nav.quiet(19);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // the same touch without the way down is one
+    await touchDrag(page, { x: 250, y: 200 }, { x: 150, y: 200 }, { steps: 2, quick: true });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
   test('the neighbour buttons beside the open page change it too', async ({ nav, page }) => {
     await nav.goto('start=a/a2');
     await page.getByRole('button', { name: 'Next page: Avocado' }).click();

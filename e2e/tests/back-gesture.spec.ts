@@ -263,6 +263,39 @@ test.describe('back gesture, WheelNav hidden in <Activity>', () => {
     expect(await nav.entryIndex).toBe(base);
   });
 
+  test("a Back while hidden onto an entry that holds a router's own state: the page entry is brought back all the same", async ({
+    nav,
+    page,
+  }) => {
+    // wave 180: `!isEntryState(history.state)` as `!history.state`, here in the effect that repairs the entry at the
+    // show and where an opening page pushes its entry: any state of the app would count as the page's own
+    await nav.goto('activity=1&keys=1');
+    await nav.settled();
+    await page.evaluate(() => history.replaceState({ router: 1 }, ''));
+    const base = await nav.entryIndex;
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    expect(await nav.entryIndex).toBe(base + 1);
+
+    await page.evaluate(() => window.__app.setHidden(true));
+    await expect(nav.sheet).toBeHidden();
+    await nav.quiet(5);
+    await page.evaluate(() => history.back()); // nobody listens
+    await expect.poll(() => nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state)).toEqual({ router: 1 });
+
+    await page.evaluate(() => window.__app.setHidden(false));
+    await expect(nav.sheet).toBeVisible();
+    await expect.poll(() => nav.entryIndex).toBe(base + 1);
+    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+    await page.goBack(); // the page closes, the app and its router entry stay
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+    expect(await nav.entryIndex).toBe(base);
+    expect(await page.evaluate(() => history.state)).toEqual({ router: 1 });
+  });
+
   test('two rounds of hide, Back and show: the entry is brought back both times', async ({
     nav,
     page,

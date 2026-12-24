@@ -112,6 +112,41 @@ describe('useRingPath', () => {
       expect(t.position.glide).toHaveBeenCalledWith(1); // the middle of area A, 0.4 of a turn away
     });
 
+    it('from a page of an area inside an inner ring to that area: the inner ring stays, not the root ring (wave 180)', () => {
+      // `i - 1` → `1 - i`: the same step for the area of the top ring (i = 1), but here (i = 3) there is no step
+      // -2: the way would end on the area P instead of the inner ring
+      const p2 = page('p2');
+      const areaP = distributor('P', 'P', [page('p1'), p2]);
+      const inner = distributor('inner', 'Inner', [areaP, distributor('Q', 'Q', [page('q1')])]);
+      const areaN = distributor('N', 'N', [inner, page('n2')]);
+      const deep = distributor('root', 'Root', [areaN, areaB]);
+      const plan = {
+        type: 'set',
+        path: [
+          { node: deep, type: 'ring' },
+          { node: areaN, type: 'group' },
+          { node: inner, type: 'ring' },
+          { node: areaP, type: 'group' },
+          { node: p2, type: 'page' },
+        ],
+        stack: [{ index: 0, t: 0 }],
+        t: 1,
+        glide: false,
+        step: true,
+      } as const;
+      const t = setup(undefined, plan, deep);
+      t.position.now.current = 1; // p2 at the contact
+      expect(t.render().backTo(3)).toBe(1); // the page's index in the inner ring
+      expect(names(t.path())).toEqual(['ring:root', 'group:N', 'ring:inner']);
+      expect(t.position.setT).not.toHaveBeenCalled(); // the same ring, the wheel stays
+      expect(t.position.glide).not.toHaveBeenCalled(); // it stands on area P already
+      expect(t.onStep).toHaveBeenCalledTimes(1);
+      // and on to the area of the top ring that holds the container: the root ring, on the container
+      expect(t.render().backTo(1)).toBeUndefined();
+      expect(names(t.path())).toEqual(['ring:root']);
+      expect(t.position.setT.mock.calls).toEqual([[0]]);
+    });
+
     it('the glide lands on a page, also for an area of an even number of pages (middle at x.5; wave 83)', () => {
       // area B has two pages (3 and 4): its middle is 3.5, and the nearest whole turn from 0 is -1.5
       const t = setup(3);

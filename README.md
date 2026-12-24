@@ -108,8 +108,9 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   text of only such characters is no badge and a run of them does not use up the length limit. The
   minus of an `ar`/`fa`/`he` number stays visible. A character keeps at most 4 combining marks and 12
   code points; at most 64 code points are kept, cut between characters; the result is cleaned until
-  it stays the same, at most three more times (`cleanBadge` of its own result changes nothing; only
-  artificial runs of Hangul initial consonants, fillers and combining marks can change once more).
+  it stays the same, at most three more times (`cleanBadge` of its own result changes nothing for
+  everyday texts; artificial ones, e.g. runs of Hangul initial consonants or broken emoji sequences, can
+  change again).
   Spaces at the ends are trimmed, also inside the first or last character. Without `Intl.Segmenter`
   the stand-in counts Devanagari, Thai and Hangul finer (no conjuncts, no initial consonant runs);
   everyday texts, emoji, flags and the Arabic number signs are the same.
@@ -302,14 +303,18 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
 
 - `onOpenChange`, `pageFor` (also the page component it returns, while it renders) and `jumpTarget` run
   while React renders or in an effect: a throw removes the whole `WheelNav` tree. An error boundary of
-  your app above `WheelNav` catches it. No history entry is left behind.
+  your app above `WheelNav` catches it. When it happens while a page opens, no history entry is left
+  behind; when a page is open already (a neighbour page, the way back, any later render), its entry stays,
+  as after an unmount with a page open (see "Known limits").
 - `onStep` and `onPage` run where the step happens. In the event handler of a gesture (a swipe, Back,
   the neighbour buttons, a tap with reduced motion) and in the animation frame that ends the opening
   animation of a tap or of a `navigateTo` to a page of the ring shown, the navigation goes on and the
   page opens, but a throw in `onStep` skips the `onPage` that follows it in the same step, and the
-  error goes to the console / `window.onerror`. From a `navigateTo` that replaces the open page or
-  changes the ring (in an effect) and from the start request on the first render (a mount
-  effect) they run in an effect: a throw removes the whole `WheelNav` tree, like one from `onOpenChange`.
+  error goes to the console / `window.onerror` (after a late "yes" of an async `canLeave` it is an
+  unhandled rejection; the page closes all the same). From a `navigateTo` that replaces the open page or
+  changes the ring, from any `navigateTo` with reduced motion (no opening animation) and from the start
+  request on the first render they run in an effect: a throw removes the whole `WheelNav` tree, like one
+  from `onOpenChange`.
 - `onShortcutsChange` runs after the shortcut is set and stored: the storage is written and the hub
   works, only the error reaches the console.
 - `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
@@ -343,10 +348,12 @@ page at most; the pointer's side of the middle line sets the direction. The even
 (`preventDefault`) whenever the wheel under the pointer takes it: when it turns and also when it only
 adds to the leftover of a touchpad's small deltas (so the page behind does not scroll along with an
 event that turns nothing yet). It is left alone, so the page may scroll or zoom, when it is
-Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheels and
-gears, and also while an open/close animation runs or a
+Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheel view
+(on the path bar) and on an open page, and also while an open/close animation runs or a
 finger, the mouse or a carried hub gear holds a wheel (such an event is dropped early, it neither
-turns nor is cancelled).
+turns nor is cancelled). The free area beside the wheels and gears belongs to the wheel view: there the
+wheel of that height turns, as it does for a finger (above the point where the wheels touch the upper one,
+below it the lower one).
 
 **Remember the last page (optional):** pass `rememberKey="my-app-page"` and the package stores the
 last open page (its node id only) in localStorage and reopens it on the next start if the page still
@@ -364,7 +371,7 @@ container opens its ring. A request acts when its `nonce` differs from the last 
 animation, and while a finger or the mouse holds a wheel, a gear or a hub, the request waits (the last
 one wins; also when that gesture itself opens a page, the request is carried out after it). One that is there on the first render is the start itself (told by its `nonce`, so a later request with another nonce is a new one, also when the first effects only run at the first show of a hidden `<Activity>`): it wins over `startNode` and
 the remembered page, and no other page is open or stored for a moment first. For a request on the first
-render `onStep`/`onPage` fire once only when a page is requested (a container fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and a valid request that opens no page (the root or an area) opens neither `startNode` nor the remembered page. While a `canLeave`
+render `onStep`/`onPage` fire once only when a page is requested (a container fires `onStep`; the root or an area of the top ring fires neither, only `onOpenChange` with `null`; an area inside a container's ring fires `onStep` like the container), and a valid request that opens no page (the root or an area) opens neither `startNode` nor the remembered page. While a `canLeave`
 answer is awaited a request without `force` is dropped like any other way off the page, and its
 nonce is used up: send it again with a new one. A page that is open already stays; page to page adds
 no history entry, the first open from the wheel adds one like a tap. `force: true` skips the
@@ -630,7 +637,7 @@ export function Navigation() {
   CLAUDE.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CLAUDE.md).
 - **Colours.** The colours are not a setting: there is no prop for them. The areas take a fixed
   palette of nine colours (`areaColor`, `colorOf`) in the order of the areas in the tree, and the
-  fields below an area its colour a little darker each. The names on the rings are white text on
+  fields below an area its colour at 100, 84 and 70 % in turn (the fourth field is as light as the first). The names on the rings are white text on
   them (fill opacity 0.84, a "planned" piece at half opacity), and that is below WCAG 4.5:1 for
   several colours. Light mode: 3.39 to 7.58:1 for ordinary pieces (8 of the 27 fills below 4.5:1), a
   planned piece 1.82 to 2.40:1. Dark mode: 5.34 to 12.90:1 for ordinary pieces, but a planned piece
@@ -650,7 +657,7 @@ export function Navigation() {
   limitation, left as it is.
 - **Scrolling and corners.** On an open page the scroll wheel over the neighbour button row, the path
   bar and the small wheel scrolls the document behind (only the page scroller contains it; the
-  navigation takes the wheel only on the wheels and the gears that show behind them). On a `fullHeight` page the small wheel
+  navigation takes the wheel only on the wheel view: wheels, gears and the free area beside them). On a `fullHeight` page the small wheel
   (84 × 84 px, 14 px from the right and bottom edges) lies on top of the page and no room is reserved
   for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
   blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page

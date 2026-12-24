@@ -191,7 +191,7 @@ export function fontSizeForRay(name: string, length: number, base = 16): number 
 
 /**
  * A swipe on a page: +1 = the next page of the area (finger to the left), -1 = the one before,
- * 0 = no swipe (too short, too slow, or more up/down than sideways).
+ * 0 = no swipe (too short, too slow, or less than twice as far sideways as up/down).
  */
 export function swipe(dx: number, dy: number, ms: number): -1 | 0 | 1 {
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(ms) || ms < 0) return 0;

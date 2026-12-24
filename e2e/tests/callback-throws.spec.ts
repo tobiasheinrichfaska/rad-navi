@@ -35,6 +35,28 @@ test.describe('throwing app callbacks', () => {
     ).not.toBe('page');
   });
 
+  test('onOpenChange that throws while a page is open (a neighbour, or the close): the tree is gone, the entry of the page stays', async ({
+    nav,
+    page,
+  }) => {
+    // wave 180: the README said "no history entry is left behind" for every case; that holds while a page opens
+    for (const key of ['ArrowRight', 'Escape']) {
+      await page.goto('about:blank');
+      await nav.goto('throw=1&keys=1');
+      const base = await nav.entryIndex;
+      await nav.tapCurrent();
+      await nav.expectOpen(true);
+      await nav.entryReady();
+      await throwFrom(page, 'onOpenChange');
+      await page.keyboard.press(key);
+      await expect(nav.frame).toHaveCount(0);
+      await nav.quiet(10);
+      thrown(nav, 'onOpenChange', true);
+      expect(await nav.entryIndex, key).toBe(base + 1);
+      expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+    }
+  });
+
   test('pageFor: the whole tree is gone, history without a leftover entry', async ({
     nav,
     page,
@@ -156,6 +178,20 @@ test.describe('throwing app callbacks', () => {
       thrown(nav, callback, true);
     });
 
+    // wave 180: without the animation the step of a `navigateTo` to a page of the ring shown runs in the effect as well
+    test(`${callback} from a navigateTo to a page of the ring shown, reduced motion: the whole tree is gone`, async ({
+      nav,
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await nav.goto('throw=1');
+      await throwFrom(page, callback);
+      await page.evaluate(() => window.__app.navigate('a/a3'));
+      await expect(nav.frame).toHaveCount(0);
+      expect(told(await nav.log, callback)).toBe(true);
+      thrown(nav, callback, true);
+    });
+
     test(`${callback} from the start request (a mount effect): the whole tree is gone`, async ({
       nav,
       page,
@@ -182,6 +218,24 @@ test.describe('throwing app callbacks', () => {
     expect(told(await nav.log, 'onStep')).toBe(true);
     thrown(nav, 'onStep', false);
     expect(await nav.log).toContain('open:a/a3');
+  });
+
+  test('onStep after a late "yes" of canLeave: the page still closes, the error is an unhandled rejection', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('leave=1&throw=1&start=a/a2');
+    await nav.app('setLeave', 'held-yes');
+    await nav.entryReady();
+    await page.goBack();
+    await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
+    await throwFrom(page, 'onStep');
+    await nav.app('resolve');
+    await nav.expectOpen(false);
+    await expect(nav.wheel).toBeVisible();
+    await expect.poll(() => nav.log).toContain('rejection: Error: boom onStep');
+    expect((await nav.log).filter((l) => l.startsWith('error:'))).toEqual([]);
+    thrown(nav, 'onStep', false);
   });
 
   test('onShortcutsChange: the storage is written and the hub works', async ({ nav, page }) => {

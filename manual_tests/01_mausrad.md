@@ -12,7 +12,7 @@
 4. Mauszeiger genau auf die senkrechte Mittellinie eines Rads setzen und das Mausrad drehen.
 5. Mauszeiger auf das untere Rad (Bereiche; es ist mit dem oberen gekoppelt), rechte Hälfte, setzen und Schritt 2 wiederholen.
 6. Mauszeiger auf ein sichtbares Zahnrad zwischen den Rädern setzen (rechts und links der Mitte) und das Mausrad drehen.
-7. Mauszeiger auf eine freie Fläche ohne Rad und Zahnrad setzen und das Mausrad drehen.
+7. Mauszeiger auf eine freie Fläche der Radansicht ohne Rad und Zahnrad setzen (z. B. unten in der Ecke, nicht auf der Mittellinie) und das Mausrad drehen; danach dasselbe auf der Pfadleiste.
 8. Eine Seite öffnen, Mauszeiger darauf setzen, Mausrad drehen.
 9. Mauszeiger auf ein Rad setzen, Strg (Mac: Cmd) halten und das Mausrad drehen (Touchpad: Pinch-Zoom).
 10. Mauszeiger auf ein Rad setzen, Umschalt halten und das Mausrad drehen.
@@ -29,7 +29,8 @@
 - Schritt 4: nichts dreht sich (die Mittellinie ist ein toter Streifen von wenigen Pixeln).
 - Schritt 5: wie Schritt 2, also eine Raste nach unten auf der rechten Hälfte des unteren Rads: das Rad dreht sich um eine Seite **gegen den Uhrzeigersinn** (eine Raste ist auch am unteren Rad eine Seite, nicht ein ganzer Bereich). Zusätzlich (nicht Teil der Schritte): eine Raste nach oben auf derselben Hälfte kehrt die Richtung um (im Uhrzeigersinn). Mehrere schnelle Rasten hintereinander springen entsprechend viele Seiten weiter (siehe Schritt 14, hier genügt die einzelne Raste).
 - Schritt 6: das Zahnrad dreht sich mit seinem Übersetzungsverhältnis, die Räder laufen mit und rasten auf einer Seite ein. Eine Raste sind hier zwei Seiten (das Zahnrad dreht sich um eine Seitenbreite, die Räder doppelt so weit).
-- Schritt 7 und 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
+- Schritt 7: auf der freien Fläche dreht sich das Rad derselben Höhe (über dem Berührpunkt der Räder das obere, darunter das untere) um eine Seite, wie bei einer Berührung dort; die Seite dahinter scrollt nicht mit. Auf der Pfadleiste scrollt das Mausrad wie gewohnt, die Räder bleiben unberührt.
+- Schritt 8: das Mausrad scrollt wie gewohnt, die Räder bleiben unberührt.
 - Auf einem reinen Touch-Gerät (ohne Maus) ändert sich nichts.
 - Schritt 9 (Strg+Mausrad): der Browser zoomt weiter, das Rad dreht sich nicht.
 - Schritt 10 (Umschalt+Mausrad): das Rad dreht sich nicht und das Ereignis wird nicht abgefangen (`preventDefault` bleibt aus), der Browser macht daraus sein seitliches Scrollen oder gar nichts. `wheelIsSideways` prüft dafür `shiftKey`, denn Chromium unter Linux und Windows meldet Umschalt+Mausrad als `deltaX` 0 und `deltaY` 120; unter macOS kommt es als `deltaX`.

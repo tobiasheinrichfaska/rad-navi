@@ -345,6 +345,22 @@ test.describe('keyboardArrows', () => {
     });
   }
 
+  test('Up on the first area goes round to the last one, Down on the last one to the first', async ({
+    nav,
+    page,
+  }) => {
+    // wave 180: `groups - 1` as `1 - groups`: an index below 0, no area; with two areas (the test of the smallest
+    // wheels below) both are an odd step and give the same area
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado'); // the first of three areas
+    await nav.settled();
+    await page.keyboard.press('ArrowUp');
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await page.keyboard.press('ArrowDown');
+    await nav.expectCurrent('Avocado');
+  });
+
   test('with canLeave a neighbour by key is asked', async ({ nav, page }) => {
     await nav.goto('keys=1&leave=1&start=a/a2');
     await nav.app('setLeave', 'no');
@@ -393,6 +409,29 @@ test.describe('keys in a shadow root', () => {
     await nav.quiet(13);
     await expect(nav.sheet).toContainText('Page Apricot');
     // outside the canvas the same key works
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('ArrowRight');
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
+
+  test('an arrow on plain text inside a shadow root whose host is an own-gesture box is left alone (the composed path)', async ({
+    nav,
+    page,
+  }) => {
+    // wave 180: the argument `path` of `ownGesture(...)` in the keys' `ownGesture` (`WheelNav.tsx`): without it the way
+    // up from the paragraph ends at the shadow root and never reaches the host that `ownGestureSelector` names
+    await nav.goto('keys=1&own=1&shadow=1&start=a/a2');
+    const focused = await page.locator('[data-testid="shadow-host"]').evaluate((host) => {
+      const plain = host.shadowRoot!.querySelector<HTMLElement>('#plain')!;
+      plain.tabIndex = 0;
+      plain.focus();
+      return host.shadowRoot!.activeElement === plain && document.activeElement === host;
+    });
+    expect(focused).toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await nav.quiet(13);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // without that focus the same key works
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press('ArrowRight');
     await expect(nav.sheet).toContainText('Page Avocado');

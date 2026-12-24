@@ -213,6 +213,31 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
   }
 });
 
+// Wave 180: the window's own end of a hold (`onIdle` of `useGrip` in `WheelNav.tsx`, the counterpart of the hub tests
+// "hub held, window ..."): nothing has moved, the wheel stands on its page, so nothing else renders and only
+// `gestureEnded()` lets the request run. The events go to the window, the svg never sees them.
+test.describe('a wheel held without a move whose hold the window ends', () => {
+  for (const type of ['blur', 'pointercancel'] as const) {
+    test(`wheel held, window ${type}: the waiting request runs`, async ({ nav, page }) => {
+      await nav.goto('keys=1');
+      await nav.settled();
+      const g = await nav.geometry();
+      await page.mouse.move(g.midX, g.contactY - 14);
+      await page.mouse.down();
+      await nav.app('navigate', 'b/b1');
+      await nav.quiet(20);
+      await nav.expectOpen(false); // still held
+      await page.evaluate((t) => {
+        window.dispatchEvent(
+          t === 'blur' ? new Event('blur') : new PointerEvent('pointercancel', { pointerId: 1 }),
+        );
+      }, type);
+      await expect(nav.sheet).toContainText('Page Beet'); // no mouse-up was needed
+      await page.mouse.up();
+    });
+  }
+});
+
 // Wave 72: `gestureEnded()` in each of the svg's three end handlers. A real mouse-up fires `pointerup`
 // and then `lostpointercapture`, so either call alone is covered by the other; here each event comes
 // alone (synthetic, on the svg) and ends a hold that moved nothing (a press on a turn zone with the page

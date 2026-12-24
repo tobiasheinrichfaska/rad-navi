@@ -96,7 +96,8 @@ export const PAGES: PageTable = big ? BIG_PAGES : FIXED_PAGES;
  * `?tiny=flat`: no area at all, three pages (node ids `a1`, `a2`, `a3`) directly in the root ring: an
  * open page has a way of two steps (ring, page) (wave 70). `?tiny=boxfirst`: the container `c/box` is the
  * first page of the first group (area `c`, then area `a`), so the wheel stands on it at t = 0 (wave 73:
- * the remembered place 0 must count, not fall back to the middle of the group).
+ * the remembered place 0 must count, not fall back to the middle of the group). `?tiny=ringareas`: the
+ * container `c/box` holds two areas, `p` (x1, x2) and `q` (x3), so its inner ring has areas too (wave 180).
  */
 const tiny = params?.get('tiny') ?? undefined;
 
@@ -135,6 +136,17 @@ export function buildTree(): NavNode {
       areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2', 'a3', 'a4']),
     ]);
   }
+  if (tiny === 'ringareas')
+    return distributor('root', 'Test', [
+      areaNode(PAGES, 'a', 'Alpha', ['a1', 'a2', 'a3', 'a4']),
+      distributor('c', 'Gamma', [
+        distributor('c/box', 'Box', [
+          areaNode(PAGES, 'p', 'Pi', ['x1', 'x2']),
+          areaNode(PAGES, 'q', 'Qoppa', ['x3']),
+        ]),
+        ...(areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2']).children ?? []),
+      ]),
+    ]);
   if (tiny === 'one') return distributor('root', 'Test', [areaNode(PAGES, 'a', 'Alpha', ['a1'])]);
   const c = areaNode(PAGES, 'c', 'Gamma', ['c1', 'c2', 'c3']).children ?? [];
   const box = { ...areaNode(PAGES, 'box', 'Box', ['x1', 'x2', 'x3']), id: 'c/box' };

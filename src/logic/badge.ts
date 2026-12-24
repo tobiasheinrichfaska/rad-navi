@@ -89,8 +89,8 @@ function cleanCharacter(letter: string): string {
  * 4. no space at either end (also inside the first or last character), no joiner at the very end;
  * 5. what was removed can make neighbouring characters grow together (a Hangul pair around a word
  *    joiner, two joiners around a zero-width space), so the result is cleaned again until it stays
- *    the same, at most 3 more runs (text of at most 64 code points). A second call changes nothing more,
- *    except for artificial runs of Hangul initials, fillers and combining marks (`badge.test.ts`).
+ *    the same, at most 3 more runs (text of at most 64 code points). A second call changes no everyday
+ *    text; artificial ones (e.g. runs of Hangul initials, broken emoji sequences) can change again.
  * Linear in the length of the text. Not a string or finite number = nothing.
  */
 function badgeCharacters(raw: unknown): string[] {

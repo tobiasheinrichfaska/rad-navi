@@ -62,7 +62,7 @@ export function areaColor(index: number, count?: number): string {
   return AREAS[((index % AREAS.length) + AREAS.length) % AREAS.length] ?? AREAS[0];
 }
 
-/** Fields below an area: the area's colour, a little darker for each further field. */
+/** Fields below an area: the area's colour at 100, 84 and 70 % in turn (the fourth field is as light as the first). */
 export function fieldColor(color: string, index: number): string {
   const share = [100, 84, 70][index % 3] ?? 100;
   return share === 100 ? color : `color-mix(in srgb, ${color} ${share}%, black)`;
@@ -97,7 +97,7 @@ export function surfaces(dark: boolean): Surfaces {
       };
 }
 
-/** Colour of a node: its area's colour, fields below the start a little darker each. */
+/** Colour of a node: its area's colour, the fields below it in the shades of `fieldColor`. */
 export function colorOf(tree: NavNode, node: NavNode): string {
   const area = areaOf(tree, node.id);
   const areas = tree.children ?? [];

@@ -286,8 +286,8 @@ test.describe('navigateTo', () => {
     });
   }
 
-  // wave 82: `if (initialPlan.step) onStep?.()` in `WheelNav.tsx` (props.ts: "the root or an area fires neither
-  // onStep nor onPage"); as `if (true)` an area request would tell a step that no tap chain made
+  // wave 82: `if (initialPlan.step) onStep?.()` in `WheelNav.tsx` (props.ts: the root or an area of the top ring
+  // fires neither onStep nor onPage); as `if (true)` an area request would tell a step that no tap chain made
   for (const area of ['a', 'b']) {
     test(`a first request for the area ${area} tells neither a step nor a page`, async ({
       nav,
@@ -296,6 +296,24 @@ test.describe('navigateTo', () => {
       await nav.expectOpen(false);
       await nav.quiet(10);
       expect(await nav.log).toEqual(['open:null']);
+    });
+  }
+
+  // wave 180: the area of the test above lies on the top ring; to reach one of an inner ring the way changes, which
+  // is a step like opening its container (README and props.ts said "an area" without the ring)
+  for (const [area, name] of [
+    ['p', 'Xylo'],
+    ['q', 'Xenon'],
+  ] as const) {
+    test(`a first request for the area ${area} of an inner ring tells the step, but no page`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`tiny=ringareas&nav=${area}`);
+      await nav.expectCurrent(name); // the inner ring, turned to that area
+      await expect(page.locator('nav')).toHaveText('Test›Gamma›Box');
+      await nav.quiet(10);
+      expect(await nav.log).toEqual(['step', 'open:null']);
     });
   }
 

@@ -435,6 +435,58 @@ test.describe('mouse wheel', () => {
     await nav.expectCurrent('Apricot'); // the upper wheel: down on the right half = the page before
   });
 
+  test('on the free area beside the wheels a notch turns the wheel of that height and is taken, on the path bar it is left alone', async ({
+    nav,
+    page,
+  }) => {
+    // wave 180: the documents said that the event is left alone outside the wheels and gears; the free area belongs
+    // to the zone `turn` (`zoneAt`), as for a finger: above the contact the upper wheel's, below it the lower one's
+    await page.setViewportSize({ width: 900, height: 700 }); // wide enough for free area at every height
+    await nav.goto('tall=1');
+    await recordPrevented(nav);
+    await nav.settled();
+    const g = await nav.geometry();
+    const free = [
+      { x: g.left + 40, y: g.contactY - 20, page: 'Almond' }, // the upper wheel, left half: one page on
+      { x: g.left + 40, y: g.contactY + 60, page: 'Avocado' }, // the lower wheel turns the other way
+      { x: g.left + g.width - 40, y: g.contactY + 60, page: 'Almond' },
+    ];
+    for (const at of free) {
+      // over the svg, outside both discs and outside the circle around every gear
+      const outside = await nav.wheel.evaluate((svg, { x, y }) => {
+        const n = (k: string) => Number(svg.getAttribute(k));
+        const box = svg.getBoundingClientRect();
+        const middle = box.left + box.width / 2;
+        const circles = [
+          { x: middle, y: box.top + n('data-top-y'), r: n('data-top-r') },
+          { x: middle, y: box.top + n('data-bottom-y'), r: n('data-bottom-r') },
+          ...[...document.querySelectorAll('[data-gear]')].map((gear) => {
+            const b = gear.getBoundingClientRect();
+            return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, r: b.width / 2 };
+          }),
+        ];
+        return (
+          document.elementFromPoint(x, y) === svg &&
+          circles.length > 3 &&
+          circles.every((c) => Math.hypot(x - c.x, y - c.y) > c.r + 4)
+        );
+      }, at);
+      expect(outside, `(${at.x}, ${at.y}) is free`).toBe(true);
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.wheel(0, 100);
+      await nav.expectCurrent(at.page);
+      await nav.settled();
+    }
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([true, true, true]);
+    expect(await page.evaluate(() => scrollY)).toBe(0); // the document behind did not move
+    await page.mouse.move(g.midX, g.top - 20); // the path bar
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__wheelPrevented)).toEqual([true, true, true, false]);
+    await nav.settled();
+    await nav.expectCurrent('Almond');
+  });
+
   test('on the middle line nothing turns and the event is not taken', async ({ nav, page }) => {
     await nav.goto();
     await recordPrevented(nav);

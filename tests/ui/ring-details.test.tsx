@@ -124,6 +124,34 @@ describe('the badge pill', () => {
   });
 });
 
+describe('a pill that would make the name too small (wave 180)', () => {
+  // `fitBadge` is told the name and its base size only by `Ring`; without them the pill was drawn all the same and
+  // the name shrank below 11 px
+  const hasPill = (name: string, label?: string) =>
+    renderToString(
+      createElement(
+        'svg',
+        null,
+        createElement(Ring, {
+          pieces: [piece('a', 0, { node: { id: 'a', name }, label, badge: '7' })],
+          cx: 0,
+          cy: 0,
+          inner: INNER,
+          outer: OUTER,
+          baseFont: BASE,
+          surfaces: surfaces(false),
+        }),
+      ),
+    ).includes('data-badge="a"');
+
+  it('a short name has its pill, a long one keeps its size and has none', () => {
+    expect(hasPill('Alpha')).toBe(true);
+    expect(hasPill('Household expenses')).toBe(false);
+    // the name as drawn counts, not the longer label for screen readers
+    expect(hasPill('Alpha', 'Alpha · Household expenses')).toBe(true);
+  });
+});
+
 describe('a planned piece is dimmed', () => {
   const pieces = [
     piece('a', 0, { badge: '7' }),
