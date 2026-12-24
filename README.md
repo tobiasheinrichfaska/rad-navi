@@ -120,8 +120,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - The two neighbour buttons next to an open page now say their direction to a screen reader:
   `WheelTexts.neighbour(name, direction)` gets `'previous'` or `'next'` as a second argument and the
   default reads `Previous page: Name` / `Next page: Name` (before: `Next to: Name` for both). A text of
-  your own that ignores the argument keeps labelling both alike. The name is the one the wheels show
-  (`pages[...].name` before the tree's).
+  your own that ignores the argument keeps labelling both alike. The name is the one of the page table
+  (`pages[...].name`), without one the tree's; the rings and the path bar always show the tree's.
 - Hub shortcuts are announced: `WheelTexts.shortcutAssigned(name)` / `shortcutRemovedFrom(hub)`
   (`'lower'`/`'upper'`; or the fixed `shortcutRemoved`; optional, English defaults) go to the top
   bar's `role="status"` region for a few seconds (they replace the app's `status` line meanwhile) when
@@ -347,7 +347,8 @@ turns nor is cancelled).
 
 **Remember the last page (optional):** pass `rememberKey="my-app-page"` and the package stores the
 last open page (its node id only) in localStorage and reopens it on the next start if the page still
-exists in the tree, otherwise on the first page. `startNode` takes precedence (a page of the top ring or a deeper one, unreleased: a ring in a ring; a
+exists in the tree; otherwise no page is open and the wheel stands on the middle page of the first area
+(or of `startArea`). `startNode` takes precedence (a page of the top ring or a deeper one, unreleased: a ring in a ring; a
 container of the top ring opens no page, the wheel only turns to it); only
 pages of the top ring are stored and reopened. `rememberStorage` replaces localStorage for this
 remembered page only (the shortcuts use `shortcutsStorageKey`, i.e. localStorage, or your own store). Blocked storage is tolerated silently; without a key nothing is stored. Without
@@ -501,7 +502,7 @@ something that uses these keys itself: `input`, `textarea`, `select`, `contented
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
 something matching the `WheelNav` prop `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
-order of the tree, not the writing direction (see "Known limits": right-to-left is not mirrored); screen readers in browse
+order of the tree, not the writing direction (see "Known limits", right-to-left); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
 Focus is not moved by the keys (see the [known limitations in CLAUDE.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/CLAUDE.md)).
@@ -649,8 +650,12 @@ export function Navigation() {
   for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
   blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page
   allows it.
-- **Right-to-left: not mirrored.** The frame's inner padding and the small wheel's offset are physical
-  (left/right), not logical, so only the look differs; the keys follow the order of the tree.
+- **Right-to-left: only partly mirrored.** Under `dir=rtl` the browser mirrors the rows of text: the
+  path bar runs from right to left, "Next" stands on the left and "Previous" on the right, with their
+  arrows turned round. Not mirrored are the wheels, the small wheel (bottom right), the frame's inner
+  padding, the arrow keys and the swipe: the Right key and a swipe to the left still show the next page,
+  although its button then stands on the left. Whether the direction gets fixed, and how, is an open
+  decision of the owner.
 - **Other documents.** The package supports the window React runs in: keyboard keys
   (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
   `window`. Inside an iframe or a portal into another document pointer input works, keyboard and blur

@@ -296,6 +296,22 @@ test.describe('layout', () => {
     expect(m.around.scrollHeight).toBe(m.around.height);
   });
 
+  test('the names and arrows of the two neighbour buttons are painted in the text colour of the frame', async ({
+    nav,
+    page,
+  }) => {
+    // wave 176: `color: node ? f.text : 'transparent'` in `Neighbours` as always `'transparent'` was green:
+    // every other test finds the buttons by their label or measures their boxes
+    await nav.goto('start=a/a2');
+    const colours = await page.evaluate(() =>
+      [...document.querySelectorAll('button.rn-neighbour span')].map(
+        (s) => `${s.textContent} ${getComputedStyle(s).color}`,
+      ),
+    );
+    const text = 'rgb(29, 35, 42)'; // #1d232a, the light text colour
+    expect(colours).toEqual([`‹ ${text}`, `Apple ${text}`, `Avocado ${text}`, `› ${text}`]);
+  });
+
   test('the two neighbour buttons each take half of the row, hold their content to the outer edge and centre it vertically', async ({
     nav,
     page,

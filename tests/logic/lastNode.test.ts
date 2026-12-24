@@ -20,7 +20,7 @@ describe('remembered page', () => {
     expect(loadLastNode(storage, 'k', known)).toBe('two/beta');
   });
 
-  it('an id the tree no longer has gives none (the navigation starts on the first page)', () => {
+  it('an id the tree no longer has gives none (the navigation then opens no page)', () => {
     const { map, storage } = memory();
     map.set('k', 'gone/page');
     expect(loadLastNode(storage, 'k', known)).toBeUndefined();

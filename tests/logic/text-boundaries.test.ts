@@ -307,6 +307,25 @@ describe('graphemes without Intl.Segmenter: the boundary code points of the stan
     expect([...graphemes('a')]).toEqual(['a']);
   });
 
+  it('a line or paragraph separator stands alone: no mark sticks to it, and a prepended number sign does not take it along', async () => {
+    // wave 176: `CONTROL` without `\p{Zl}` and `\p{Zp}` was green; `Intl.Segmenter` gives the same pieces
+    const graphemes = await fallbackGraphemes();
+    const real = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    for (const separator of [one(0x2028), one(0x2029)]) {
+      for (const [first, second] of [
+        [separator, one(0x0301)], // a combining acute accent after it
+        [one(0x0600), separator], // an Arabic number sign before it
+      ] as const) {
+        const name = `${hex(first.codePointAt(0)!)} ${hex(second.codePointAt(0)!)}`;
+        expect([...graphemes(first + second)], name).toEqual([first, second]);
+        expect(
+          [...real.segment(first + second)].map((s) => s.segment),
+          `Intl.Segmenter: ${name}`,
+        ).toEqual([first, second]);
+      }
+    }
+  });
+
   it('a pictograph sticks after a zero-width joiner, a letter does not', async () => {
     const graphemes = await fallbackGraphemes();
     expect([...graphemes('\u{1F468}\u200D\u{1F469}')]).toHaveLength(1);

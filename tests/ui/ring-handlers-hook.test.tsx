@@ -292,6 +292,19 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
     }
   });
 
+  // Wave 176: `Math.max(a.top, 0)` as `0` (and `a.left` alike) was green: the area of every test above began at 0
+  // or outside the window. In the app the path bar lies above the svg, so its top is not 0.
+  it('the area begins at the edge of the svg where that lies inside the window: a name in the path bar above it is out of sight', () => {
+    const out = (name: ReturnType<typeof rect>, area: ReturnType<typeof rect>) =>
+      outOfSight(target(true, name, area) as unknown as Element);
+    const below = rect(0, 40, 390, 700); // 40 px of path bar above the svg
+    expect(out(rect(100, 10, 140, 30), below), 'y = 20, above the svg').toBe(true);
+    expect(out(rect(100, 30, 140, 50), below), 'y = 40, on its top edge').toBe(false);
+    const beside = rect(40, 0, 390, 700); // 40 px of something else on the left of the svg
+    expect(out(rect(10, 100, 30, 120), beside), 'x = 20, left of the svg').toBe(true);
+    expect(out(rect(30, 100, 50, 120), beside), 'x = 40, on its left edge').toBe(false);
+  });
+
   it('the name decides, not the box of the whole piece', () => {
     const asked: boolean[] = [];
     const t = target(true, rect(100, 100, 140, 120)); // the name is in sight ...

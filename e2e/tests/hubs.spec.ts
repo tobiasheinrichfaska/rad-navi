@@ -1057,6 +1057,7 @@ test.describe('hub jump target and extra action', () => {
 
   test('without a jump target an extra action does not change the upper hub: it still assigns, and says so', async ({
     nav,
+    page,
   }) => {
     // wave 97: `withJump && extraAction ? empty : assignAria` in `hubLook`: the extra action belongs to the
     // upper hub only together with a jump target, so here a tap on it assigns the page at the contact and the
@@ -1069,6 +1070,22 @@ test.describe('hub jump target and extra action', () => {
     );
     // the lower hub of the same page runs the extra action (the test below this one taps it and checks the action)
     await expect(nav.hub('bottom')).toHaveAttribute('aria-label', 'Extra');
+    // wave 176: the tap and Enter do what the name says; `withJump && !!extraAction` in `tapHub` as
+    // `!!extraAction` ran the extra action instead of assigning, and only the name was checked here
+    const top = await nav.gearCentre('top');
+    await page.mouse.click(top.x, top.y);
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    expect(await nav.log, 'after the tap').not.toContain('extra');
+    await nav.goto('extra=1'); // a fresh page: the shortcut is gone
+    await expect(nav.hub('top')).toHaveAttribute(
+      'aria-label',
+      'Set shortcut to Avocado (upper hub)',
+    );
+    await nav.hub('top').focus();
+    await page.keyboard.press('Enter');
+    await expect(nav.hub('top')).toHaveAttribute('aria-label', 'Shortcut to Avocado (upper hub)');
+    expect(await nav.log, 'after Enter').not.toContain('extra');
+    await nav.expectOpen(false);
   });
 
   test('without a jump target the lower hub runs the extra action itself', async ({
