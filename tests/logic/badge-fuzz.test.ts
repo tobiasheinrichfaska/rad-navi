@@ -135,8 +135,9 @@ function check(
   if (!points.some((c) => !NOT_DRAWN.test(c))) return 'only invisible';
   if (NEVER.test(cleaned)) return 'control, unassigned, private use or surrogate left';
   if (/^\s|\s$|\u200D$|\u200C$/.test(cleaned)) return 'space or joiner at an end';
-  // idempotent, and the pill does not change when it is fed the cleaned text
-  if (api.cleanBadge(cleaned) !== cleaned) return 'cleanBadge is not idempotent';
+  // cleaning again changes nothing (true for these texts, not for every text: see `badge.test.ts`), and the pill
+  // does not change when it is fed the cleaned text
+  if (api.cleanBadge(cleaned) !== cleaned) return 'cleanBadge changes its own result';
   if (api.clipBadge(cleaned) !== clipped) return 'clipBadge of the cleaned text differs';
   return undefined;
 }

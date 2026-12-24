@@ -165,6 +165,14 @@ describe('planGoTo', () => {
     expect(plan.t).toBe(snapToPage(groupMiddle(layoutOf(route('c').path[2]!.node), 1)));
   });
 
+  it('an area of two pages on another ring than the one shown: a whole page, not the middle between the two', () => {
+    // wave 178: `snapToPage(groupMiddle(layout, gi))` without `snapToPage` was green: z above has one page
+    const plan = planGoTo(route('y'), rootRing, 0);
+    if (plan.type !== 'set') throw new Error('set expected');
+    expect(groupMiddle(layoutOf(route('c').path[2]!.node), 0)).toBe(0.5);
+    expect(plan.t).toBe(1);
+  });
+
   it('the root while deeper: set with no place of its own (the ring remembers it)', () => {
     const plan = planGoTo(route('root'), route('q1').path, 0);
     expect(plan).toMatchObject({ type: 'set', step: true });

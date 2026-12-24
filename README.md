@@ -108,10 +108,11 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   text of only such characters is no badge and a run of them does not use up the length limit. The
   minus of an `ar`/`fa`/`he` number stays visible. A character keeps at most 4 combining marks and 12
   code points; at most 64 code points are kept, cut between characters; the result is cleaned until
-  it stays the same (`cleanBadge` is
-  idempotent). Spaces at the ends are trimmed, also inside the first or last character. Without
-  `Intl.Segmenter` the stand-in counts Devanagari, Thai and Hangul finer (no conjuncts, no initial
-  consonant runs); everyday texts, emoji, flags and the Arabic number signs are the same.
+  it stays the same, at most three more times (`cleanBadge` of its own result changes nothing; only
+  artificial runs of Hangul initial consonants, fillers and combining marks can change once more).
+  Spaces at the ends are trimmed, also inside the first or last character. Without `Intl.Segmenter`
+  the stand-in counts Devanagari, Thai and Hangul finer (no conjuncts, no initial consonant runs);
+  everyday texts, emoji, flags and the Arabic number signs are the same.
 - `cleanShortcuts` / `parseShortcuts` read own properties only: an inherited `top` / `bottom` is no
   shortcut.
 - `WheelTexts.badged` (optional label of a piece with a badge, `Name, 7`) and `DEFAULT_TEXTS` typed as
@@ -332,16 +333,18 @@ of the other level (one stored page per hub, not per level; a drag onto a hub do
 kept as is; an app with nested trees can give the lower hub an `extraAction` (or the upper hub a `jumpTarget` and an `extraAction`), so that a tap
 runs that instead of assigning.
 
-**Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer. One
-notch is one page: a single event of 100 px or more counts its whole pages and drops the leftover (a
-120 px notch is 1 page, 300 px are 3, at most 100 per event; a Firefox notch of 3 lines is 1 page),
-smaller touchpad deltas add up until they reach a page, and a pause of 400 ms starts a fresh count
-(`restAfter`); an event in page mode, `deltaMode` 2, is one page at most; the pointer's side of
-the middle line sets the direction. The event is cancelled (`preventDefault`) whenever the wheel under
-the pointer takes it: when it turns and also when it only adds to the leftover of a touchpad's small
-deltas (so the page behind does not scroll along with an event that turns nothing yet). It is left
-alone, so the page may scroll or zoom, when it is Ctrl/Meta+wheel, Shift+wheel or a mostly sideways
-swipe, on the middle line, outside the wheels, and also while an open/close animation runs or a
+**Mouse wheel:** with a mouse (or a touchpad) the scroll wheel turns the wheel under the pointer, or
+the gear where one shows behind the wheels (there one notch is two pages: the gear turns by one page
+width, the wheels twice as far). On a wheel one notch is one page: a single event of 100 px or more
+counts its whole pages and drops the leftover (a 120 px notch is 1 page, 300 px are 3, at most 100 per
+event; a Firefox notch of 3 lines is 1 page), smaller touchpad deltas add up until they reach a page,
+and a pause of 400 ms starts a fresh count (`restAfter`); an event in page mode, `deltaMode` 2, is one
+page at most; the pointer's side of the middle line sets the direction. The event is cancelled
+(`preventDefault`) whenever the wheel under the pointer takes it: when it turns and also when it only
+adds to the leftover of a touchpad's small deltas (so the page behind does not scroll along with an
+event that turns nothing yet). It is left alone, so the page may scroll or zoom, when it is
+Ctrl/Meta+wheel, Shift+wheel or a mostly sideways swipe, on the middle line, outside the wheels and
+gears, and also while an open/close animation runs or a
 finger, the mouse or a carried hub gear holds a wheel (such an event is dropped early, it neither
 turns nor is cancelled).
 
@@ -398,10 +401,12 @@ render sees nothing change. To show a new tree, remount `WheelNav` with a new `k
 be asked whenever an open page would be left for something else: the system's back (Android back,
 iPhone swipe, the browser's back button), the path bar, the small wheel, a neighbour button or swipe,
 and `navigateTo` (unless it says `force: true`). `change` is `{ from, to }`: `from` the open page's
-node id, `to` the node that comes next (a page, or a container whose ring opens), or `null` when it
-goes back to the wheel. Answer `true` to leave. `false` stays; so does a throw, a rejected promise
-or any answer other than `true`. An answer may come later (`Promise<boolean>`, your own dialog); the
-page stays until then. Not asked: opening a page from the wheel, turning the wheels, closing a view
+node id, `to` the node that comes next: a page, a container whose ring opens, or the area or root that
+`navigateTo` names (their own ids, although the page closes for them). `to` is `null` when the
+system's back, Esc (`keyboardEscape`), the path bar or the small wheel goes back to the wheel. Answer
+`true` to leave. `false` stays; so does a throw, a rejected promise or any answer other than `true`.
+An answer may come later (`Promise<boolean>`, your own dialog); the page stays until then. Not asked:
+opening a page from the wheel, turning the wheels, closing a view
 inside the page (`useInnerLevel`) or a `navigateTo` that changes nothing. While an answer is awaited
 another request to leave is dropped (the first dialog decides), and an answer that arrives after
 the page changed (a `force` request) or after the component unmounted is ignored. Hiding `WheelNav` with
@@ -586,8 +591,8 @@ export function Navigation() {
 - **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the page's
   history entry (one state, one `popstate` handling each): not supported.
 - **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
-  with no page open it leaves the app instead of going one level up (the app's own back, path bar or
-  small wheel, still works).
+  with no page open it leaves the app instead of going one level up (the path bar, and Esc with
+  `keyboardEscape`, still do; the small wheel is only on open pages).
 - **Back gesture during the opening animation:** the history entry of an open page is pushed when the
   260 ms opening animation of a page ends, not at the tap. A system Back within about a quarter of a
   second after the tap on a page therefore leaves the app instead of closing the page (measured in
@@ -645,7 +650,7 @@ export function Navigation() {
   limitation, left as it is.
 - **Scrolling and corners.** On an open page the scroll wheel over the neighbour button row, the path
   bar and the small wheel scrolls the document behind (only the page scroller contains it; the
-  navigation takes the wheel only on the wheels themselves). On a `fullHeight` page the small wheel
+  navigation takes the wheel only on the wheels and the gears that show behind them). On a `fullHeight` page the small wheel
   (84 × 84 px, 14 px from the right and bottom edges) lies on top of the page and no room is reserved
   for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
   blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page

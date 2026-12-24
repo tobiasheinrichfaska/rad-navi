@@ -139,6 +139,7 @@ describe('shortcuts: the text form (restart survival)', () => {
     expect(cleanShortcuts({ top: 'a', other: 1 })).toEqual({});
     expect(cleanShortcuts({ top: 3 })).toEqual({});
     expect(cleanShortcuts(null)).toEqual({});
+    expect(cleanShortcuts(undefined)).toEqual({}); // wave 178: the `typeof` check, without it a throw
     expect(cleanShortcuts('x')).toEqual({});
     expect(cleanShortcuts([])).toEqual({});
   });

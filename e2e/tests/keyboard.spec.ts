@@ -721,6 +721,7 @@ test.describe('keyboard', () => {
       'Meta+Enter',
       'Control+Space',
       'Alt+Space',
+      'Meta+Space',
     ]) {
       const prevented = await page.evaluate(
         (c) =>

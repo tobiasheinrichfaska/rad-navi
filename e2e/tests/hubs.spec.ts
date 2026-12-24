@@ -273,6 +273,29 @@ test.describe('hub shortcuts', () => {
     await expect(page.getByRole('status')).toHaveText('');
   });
 
+  // Wave 178: the open page has its own `Frame`; `status={status}` there would cut the announcement off.
+  test('an announcement is still said on a page that opens within its 4000 ms', async ({
+    nav,
+    page,
+  }) => {
+    await page.clock.install({ time: 0 });
+    await nav.goto();
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    const g = await nav.geometry();
+    const hub = await nav.gearCentre('bottom');
+    await page.mouse.click(hub.x, hub.y);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    await page.mouse.click(g.midX, g.contactY - 14);
+    await expect(async () => {
+      await page.clock.runFor(100);
+      expect(await nav.isOpen()).toBe(true);
+    }).toPass({ intervals: [20] });
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    await page.clock.runFor(4000);
+    await expect(page.getByRole('status')).toHaveText('');
+    await nav.expectOpen(true);
+  });
+
   // Wave 128: `flip` in `announce` (`WheelNav.tsx`): the same text said again gets a trailing no-break space, so a
   // live region reads it as a change. Both hubs say "Shortcut set to Avocado" for the same page: the lower hub's tap
   // is the first announcement (no space), the upper hub's tap 300 ms later (inside the 4000 ms, the clock paused) the
@@ -857,6 +880,25 @@ test.describe('hub shortcuts', () => {
     await page.mouse.click(g.x, g.y);
     await nav.dragHubTo('bottom', await nav.gearCentre('idler'));
     await expect(page.getByRole('status')).toHaveText('Shortcut removed from the lower hub');
+  });
+
+  // Wave 178: with the default texts a `DEFAULT_TEXTS.shortcutDelete` in place of `texts.shortcutDelete` under the
+  // idler (`WheelNav.tsx`) cannot be seen. The announcement comes along (`shortcutRemovedFrom` instead of the fallback).
+  test("the app's own texts stand under the idler and in the announcement of a removal", async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('removetexts=1');
+    const from = await nav.gearCentre('bottom');
+    await page.mouse.click(from.x, from.y);
+    await expect(page.getByRole('status')).toHaveText('Shortcut set to Avocado');
+    const idler = await nav.gearCentre('idler');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(idler.x, idler.y, { steps: 14 });
+    await expect(page.locator('g[data-drop="idler"] > text')).toHaveText(['×', 'Take it off']);
+    await page.mouse.up();
+    await expect(page.getByRole('status')).toHaveText('Off: lower');
   });
 
   test('shortcuts survive a reload (localStorage) and a removal does too', async ({

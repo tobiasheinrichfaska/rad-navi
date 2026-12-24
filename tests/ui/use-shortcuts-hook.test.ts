@@ -168,18 +168,20 @@ describe('useShortcuts: two tabs share one storage', () => {
     expect(storage.data.get('k')).toContain('"bottom":"y"');
   });
 
-  it('without a key or with nothing stored the state itself is written', () => {
+  it('with nothing stored the state itself is written; without a key only the state changes', () => {
     const storage = fakeStorage();
     const a = tab(storage);
     a.setKey('k');
     a.set({ top: 'x' });
+    storage.data.clear(); // nothing stored any more, but the state still has `top`
     a.set({ top: 'x', bottom: 'y' });
     expect(a.shortcuts).toEqual({ top: 'x', bottom: 'y' });
+    expect([...storage.data]).toEqual([['k', '{"v":1,"top":"x","bottom":"y"}']]);
     const n = tab(storage);
     n.setKey(undefined);
     n.set({ top: 'q' });
     expect(n.shortcuts).toEqual({ top: 'q' });
-    expect(storage.data.get('k')).not.toContain('"q"');
+    expect([...storage.data]).toEqual([['k', '{"v":1,"top":"x","bottom":"y"}']]);
   });
 
   it('a storage that throws on read does not break a change', () => {

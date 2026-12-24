@@ -66,6 +66,32 @@ describe('WheelNav server render', () => {
     expect(html).toContain('Coming later.');
   });
 
+  it.each([
+    ['the wheels', {}, 0],
+    ['an open page', { startNode: 'one/alpha', pageFor: () => undefined }, 1],
+  ] as const)(
+    "%s: the frame, the path bar and the small wheel take the app's texts, no default is left",
+    (_, view, smallWheels) => {
+      // wave 178: `texts={texts}` left out at the `Frame` or the `MiniWheel` of an open page was green everywhere
+      const html = render({
+        ...view,
+        texts: { navigation: 'Own area', path: 'Own path', backTo: (name) => `Own way to ${name}` },
+      });
+      expect(html).toMatch(/<div role="region" aria-label="Own area"/);
+      expect(html).toMatch(/<nav aria-label="Own path"/);
+      // the small wheel is only there on an open page: label and tooltip
+      expect(
+        html.match(/aria-label="Own way to Root" title="Own way to Root"/g) ?? [],
+      ).toHaveLength(smallWheels);
+      for (const own of [
+        DEFAULT_TEXTS.navigation,
+        DEFAULT_TEXTS.path,
+        DEFAULT_TEXTS.backTo('Root'),
+      ])
+        expect(html).not.toContain(`"${own}"`);
+    },
+  );
+
   it('shows the placeholder for a page without a renderer result', () => {
     const html = render({ startNode: 'one/beta', pageFor: () => undefined });
     expect(html).toContain('The page “Beta” will go here.');
@@ -135,6 +161,24 @@ describe('WheelNav server render', () => {
     // wave 128: it is the lower hub that carries it, the upper one does not
     expect(html).toMatch(/aria-label="Extra" data-hub="bottom"/);
     expect(html).not.toMatch(/aria-label="Extra" data-hub="top"/);
+  });
+
+  it('an empty upper hub draws no disc and no text, the lower one always has its disc (README, wave 178)', () => {
+    /** What a hub draws: its circles that are filled (the focus contours are not) and its text. */
+    const drawn = (html: string, hub: 'top' | 'bottom') => {
+      const g = html.split(`data-hub="${hub}"`)[1]!.split('</g>')[0]!;
+      return {
+        discs: (g.match(/<circle [^>]*>/g) ?? []).filter((c) => !c.includes('fill="none"')).length,
+        texts: (g.match(/<text /g) ?? []).length,
+      };
+    };
+    const empty = render();
+    expect(drawn(empty, 'top')).toEqual({ discs: 0, texts: 0 });
+    expect(drawn(empty, 'bottom')).toEqual({ discs: 1, texts: 0 });
+    // control: with something to show both have a disc and a text
+    const full = render({ shortcuts: { top: 'one/alpha', bottom: 'one/beta' } });
+    expect(drawn(full, 'top')).toEqual({ discs: 1, texts: 1 });
+    expect(drawn(full, 'bottom')).toEqual({ discs: 1, texts: 1 });
   });
 
   it('gives every page of the fixture tree a piece', () => {

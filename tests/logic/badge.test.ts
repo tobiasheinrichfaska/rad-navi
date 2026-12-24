@@ -345,7 +345,7 @@ describe('cleanBadge: what draws nothing is defined once', () => {
     expect(cleanBadge('\u0600  a')).toBe('\u0600 a');
     expect(clipBadge(' \u{1F3FD}x')).toBe('\u{1F3FD}x');
   });
-  it('is idempotent where removing characters lets the rest grow together', () => {
+  it('gives the same text again where removing characters lets the rest grow together (five samples)', () => {
     for (const t of [
       '\u1100\u2060\u1161',
       '\u200D\u2060\u200D',
@@ -358,6 +358,18 @@ describe('cleanBadge: what draws nothing is defined once', () => {
       expect(clipBadge(once ?? '')).toBe(clipBadge(t));
     }
     expect(cleanBadge('\u1100\u2060\u1161')).toBe('\u1100\u1161');
+  });
+  it('is not idempotent for every text: an artificial run of Hangul initials, fillers and marks changes once more', () => {
+    // wave 178: the first run is followed by at most three more, this text needs a fourth
+    const text = String.fromCodePoint(
+      ...[0x115f, 0x1100, 0x115f, 0x1100, 0x1100, 0x200b, 0x115f, 0x1100, 0x1100, 0x115f, 0x1100],
+      ...[0x1100, 0x115f, 0x301, 0x1100, 0x301, 0x1100, 0x301, 0x1100],
+    );
+    const once = cleanBadge(text)!;
+    const twice = cleanBadge(once)!;
+    expect([...once]).toHaveLength(13);
+    expect([...twice]).toHaveLength(12);
+    expect(cleanBadge(twice)).toBe(twice);
   });
   it('counts spaces as characters of the pill', () => {
     expect(clipBadge(' a b c d')).toBe('a …');

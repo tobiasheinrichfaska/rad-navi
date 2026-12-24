@@ -176,7 +176,9 @@ describe('createLeaveGate', () => {
     expect(gate.pending).toBe(false);
   });
 
-  it('an answer after the unmount is never applied, not even by a later connect', async () => {
+  it('an answer after the unmount is not applied: no connect follows', async () => {
+    // after an unmount nothing connects the gate again; after a hide something does, and then the answer is
+    // applied on purpose (next tests)
     const gate = createLeaveGate();
     const disconnect = gate.connect();
     const d = deferred();

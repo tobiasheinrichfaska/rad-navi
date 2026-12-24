@@ -135,6 +135,22 @@ test.describe('canLeave', () => {
     expect(await nav.leaveCalls).toEqual(['a/a2>a/a4']);
   });
 
+  // wave 178: `to` is `null` only for a step back (system back, Esc, path bar, small wheel: the tests above and
+  // `keys.spec.ts`), not for every way that closes the page
+  test('navigateTo an area, a container or the root is asked with that id, not with null', async ({
+    nav,
+  }) => {
+    await nav.goto('leave=1&start=a/a2');
+    await nav.app('setLeave', 'no');
+    const asked: string[] = [];
+    for (const id of ['a', 'b', 'c/box', 'root']) {
+      await nav.app('navigate', id);
+      asked.push(`a/a2>${id}`);
+      await expect.poll(() => nav.leaveCalls).toEqual(asked);
+    }
+    await expect(nav.sheet).toContainText('Page Apricot');
+  });
+
   test('opening a page from the wheel and turning the wheels are not asked', async ({
     nav,
     page,

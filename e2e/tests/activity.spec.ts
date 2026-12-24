@@ -112,7 +112,7 @@ test.describe('<Activity> hidden in the middle of a glide', () => {
 
     await nav.goto('activity=1&keys=1');
     await nav.settled();
-    // the notch and the hide in one task: the glide (200 ms) cannot have ended before the cleanup
+    // the notch and the hide in one task: the glide (140 ms) cannot have ended before the cleanup
     await page.evaluate(
       ([x, y]) => {
         const svg = document.querySelector('svg.rn-wheel')!;
