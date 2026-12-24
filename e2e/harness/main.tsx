@@ -45,9 +45,10 @@
 //                     (wave 57: the width table does not depend on what system-ui resolves to)
 //   tall=1           the document behind the wheels is 3000 px tall (page scroll chaining tests)
 //   strict=1         the app inside <StrictMode> (effects run twice in the development bundle)
-//   tiny=pages|areas|one|flat|boxfirst  the smallest trees: one area with two pages, two areas with one page each, one page,
+//   tiny=pages|areas|one|flat|boxfirst|ringareas  the smallest trees: one area with two pages, two areas with one page each, one page,
 //                     flat: three pages directly in the root ring, no area (wave 70); boxfirst: the container c/box is the
-//                     first page of the first group, the wheel stands on it at t = 0 (wave 73)
+//                     first page of the first group, the wheel stands on it at t = 0 (wave 73); ringareas: the inner ring
+//                     of the container c/box has areas of its own, p and q (wave 180)
 //   big=1             a tree of 6 areas with 40 pages each (BIG_PAGES in tree.ts: node ids g1/p000 to g6/p239, names P000 to P239; wave 74)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)

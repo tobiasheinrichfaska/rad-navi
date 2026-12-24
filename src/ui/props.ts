@@ -305,7 +305,7 @@ export interface WheelNavProps {
    * itself: it wins over `startNode` and the remembered page, the way and the wheels begin there
    * (the app is never told about another page first, nothing else is stored). For such a first-render
    * request `onStep`/`onPage` fire once from a mount effect only when a PAGE is requested (a container
-   * fires `onStep`; the root or an area fires neither, only `onOpenChange` with `null`), and
+   * fires `onStep`; the root or an area of the top ring fires neither, only `onOpenChange` with `null`; an area inside a container's ring fires `onStep`), and
    * `onOpenChange` reports the target. A valid first-render request for the root ring or an area (it only
    * turns the wheel, or nothing is to do) opens neither `startNode` nor the remembered page. While a `canLeave` answer is awaited a request is
    * dropped like any other way off the page, and its nonce is used up: send it again with a new

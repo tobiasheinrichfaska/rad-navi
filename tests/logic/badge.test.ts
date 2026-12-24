@@ -371,6 +371,19 @@ describe('cleanBadge: what draws nothing is defined once', () => {
     expect([...twice]).toHaveLength(12);
     expect(cleanBadge(twice)).toBe(twice);
   });
+  it('is not idempotent for every text: a broken emoji sequence changes once more, too', () => {
+    // wave 180: no Hangul in it (people, skin tones, joiners, a keycap mark, both variation selectors); every run
+    // cuts the last sequence differently, so no list of scripts names all the texts that need another run
+    const text = String.fromCodePoint(
+      ...[0x1f469, 0xfe0f, 0x1f3fb, 0xfe0f, 0xfe0f, 0x200d, 0x1f468, 0x20e3, 0xfe0f, 0x1f3fb],
+      ...[0xfe0e, 0x200d, 0x1f467, 0x2764, 0x2764, 0x1f468, 0x1f469],
+    );
+    const once = cleanBadge(text)!;
+    const twice = cleanBadge(once)!;
+    expect([...once]).toHaveLength(13);
+    expect([...twice]).toHaveLength(11);
+    expect(cleanBadge(twice)).toBe(twice);
+  });
   it('counts spaces as characters of the pill', () => {
     expect(clipBadge(' a b c d')).toBe('a …');
     expect(clipBadge('a b')).toBe('a b');

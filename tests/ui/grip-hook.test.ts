@@ -32,10 +32,10 @@ import { smallTree } from '../logic/fixtures.ts';
 
 const fakeWindow = new EventTarget();
 
-function setup() {
+function setup(now = 3) {
   const position = {
     t: 0,
-    now: { current: 3 },
+    now: { current: now },
     setT: vi.fn(),
     stop: vi.fn(),
     glide: vi.fn(),
@@ -257,5 +257,30 @@ describe('useGrip: capture, position and the end of a hold', () => {
     expect(t.position.glide).toHaveBeenCalledWith(3, 160);
     t.grip.onLostPointerCapture(t.event(1));
     expect(t.position.glide).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Wave 180: `g.wheel.snap(...)` left out where the window (blur, pointercancel), the svg's cancel or a lost capture
+// ends a hold: the wheels of these tests stood on a page already (3), so nothing was red and the wheel would have
+// stayed between two pages. The two ends of an ordinary lift are held by other tests too.
+describe('useGrip: a hold that ends between two pages settles on the nearest page', () => {
+  type Held = ReturnType<typeof setup>;
+  const ends: Array<[string, (t: Held) => void]> = [
+    ['the window losing the focus', () => void fakeWindow.dispatchEvent(new Event('blur'))],
+    [
+      'a pointer cancel of the window',
+      () =>
+        void fakeWindow.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 })),
+    ],
+    ['a pointer cancel of the svg', (t) => t.grip.onPointerCancel(t.event(1))],
+    ['a lost pointer capture', (t) => t.grip.onLostPointerCapture(t.event(1))],
+    ['a lift after a long rest', (t) => t.grip.onPointerUp(t.event(1, 100, 40, 2000))],
+  ];
+  it.each(ends)('%s', (_, end) => {
+    const t = setup(3.4);
+    t.grip.onPointerDown(t.event(1));
+    end(t);
+    expect(t.grip.busy()).toBe(false);
+    expect(t.position.glide.mock.calls).toEqual([[3, 160]]); // 3, not 3.4
   });
 });

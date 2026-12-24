@@ -88,6 +88,18 @@ describe('wheel geometry', () => {
     expect(momentum(1, 0.5, 16, 0.004, Number.NaN)).toEqual({ turn: 1, v: 0 });
   });
 
+  it('momentum: an infinite speed, duration or stop speed gives the turn unchanged and speed 0', () => {
+    // wave 180: `!Number.isFinite(v)` as `Number.isNaN(v)` (the turn became infinite), and `!Number.isFinite(stop)` as
+    // `!(stop > 0)` (a stop speed of 0 is a finite one: such a wheel slows down and is never stopped)
+    for (const x of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN]) {
+      expect(momentum(1, x, 16)).toEqual({ turn: 1, v: 0 });
+      expect(momentum(1, 0.5, x)).toEqual({ turn: 1, v: 0 });
+      expect(momentum(1, 0.5, 16, 0.004, x)).toEqual({ turn: 1, v: 0 });
+    }
+    expect(momentum(1, 1e-9, 16, 0.004, 0).v).toBeCloseTo(1e-9 * Math.exp(-0.064), 20);
+    expect(momentum(1, 1e-9, 16, 0.004, -1).v).toBeCloseTo(1e-9 * Math.exp(-0.064), 20);
+  });
+
   it('momentum: a negative duration counts as 0, it cannot overflow to Infinity or NaN', () => {
     // exp(-friction * ms) alone overflows for ms below about -177000 (friction 0.004), turning the turn into
     // -Infinity (+Infinity for a negative speed; NaN for a speed of 0: 0 * Infinity); time never runs
@@ -557,5 +569,11 @@ describe('momentum without friction', () => {
   it('glides straight, stops and never divides by zero', () => {
     expect(momentum(1, 0.01, 100, 0)).toEqual({ turn: 2, v: 0 });
     expect(momentum(1, 0.01, 100, -1)).toEqual({ turn: 2, v: 0 });
+  });
+
+  it('a friction that is not a finite number glides the same straight distance', () => {
+    // wave 180: `!Number.isFinite(friction)` as `Number.isNaN(friction)`: an infinite friction stopped at once (turn 1)
+    for (const friction of [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN])
+      expect(momentum(1, 0.01, 100, friction)).toEqual({ turn: 2, v: 0 });
   });
 });

@@ -88,8 +88,8 @@ Auf dem Gerät prüfen (Touch und, wo vorhanden, Maus). Vorher: App mit `shortcu
       dort; sofort Rücktaste: löscht). Der e2e-Test deckt nur den Rechtsklick direkt auf die Nabe ab; seine
       Strg+Klick-Variante ist ein synthetisches `pointerdown` mit `ctrlKey` auf dem SVG-Wurzelelement
       (der Fokus bleibt unberührt), das echte Strg+Klick auf die fokussierte Nabe ist nur von Hand zu
-      prüfen. Ein Rechtsklick woanders auf dem Rad (freie Fläche)
-      verschiebt den Fokus auf ein Stück, dann tut die Rücktaste nichts: nur von Hand, der e2e-Test deckt das nicht ab.
+      prüfen. Ein Rechtsklick woanders auf dem Rad verschiebt
+      den Fokus (auf ein Stück: dorthin; auf eine freie Fläche: auf `body`), dann tut die Rücktaste nichts: nur von Hand, der e2e-Test deckt das nicht ab.
    8. Eine reine Umschalt-, AltGr- oder Feststelltaste zählt nicht als Tastaturbenutzung (Nabe antippen,
       Umschalt drücken, Rücktaste löscht nicht).
    9. Kombinationen mit Strg, Alt oder Cmd (Strg+C, Cmd+R, Strg+Rücktaste, Alt+Rücktaste) zählen nicht

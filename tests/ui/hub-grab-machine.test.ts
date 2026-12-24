@@ -223,6 +223,16 @@ describe('hub grab machine: return values, tap window, lost capture (audit wave 
     expect(drags).toHaveLength(1); // the copy did not follow the other finger
   });
 
+  it("another finger's far move does not turn the tap of the first one into a drop", () => {
+    // wave 180: the check of the pointer id behind the line that sets `grabbed` (instead of before it) calls no
+    // `setDrag` for the other finger, so the test above stays green, but the first finger's up drops the gear
+    const { m, log } = setup();
+    m.down(ev(1, 10, 10, 0));
+    expect(m.move(ev(2, 200, 200, 20))).toBe(true);
+    m.up(ev(1, 10, 10, 50));
+    expect(log).toEqual(['nodrag', 'tap bottom']);
+  });
+
   it('the carried copy follows the grabbing pointer: touch lifted, mouse not', () => {
     const drags: Array<{ hub: Hub; x: number; y: number } | null> = [];
     const mk = () =>
