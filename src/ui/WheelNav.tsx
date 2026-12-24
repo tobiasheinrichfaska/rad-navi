@@ -204,7 +204,7 @@ export function WheelNav({
   const initialPlan = firstWay?.plan;
   const initialFromRequest = firstWay?.fromRequest === true;
   // The first area stands whole at the pointer (the contact) on the start.
-  const position = usePosition(
+  const wheels = usePosition(
     reducedMotion,
     (() => {
       if (initialPlan?.t !== undefined) return initialPlan.t;
@@ -215,17 +215,17 @@ export function WheelNav({
       return snapToPage(groupMiddle(start, Math.max(0, i)));
     })(),
   );
-  // The hubs: the lower one jumps to the jump target when it is a page of the level shown, else it
-  // runs the extra action itself; the upper one runs the extra action only when a jump target is
-  // given too (`withJump`, wherever the target lies). A hub with no such action (the lower one without
-  // an `extraAction` and without a jump target on the level shown; the upper one without a jump target
-  // or without an `extraAction`) assigns the page at the contact as its shortcut (`hubTapAction` gives
-  // 'assign').
+  // Any movement ends the memory of where a key or a notch was heading (these two set theirs after `glide`).
+  const position = withMoved(wheels, () => {
+    keyTurn.current.at = wheelState.current.at = NO_NOTCH_YET;
+  });
+  // The lower hub jumps to the jump target when it is a page of the level shown, else it runs the extra action;
+  // the upper one runs that only when a jump target is given too (`withJump`, wherever the target lies). A hub
+  // without such an action assigns the page at the contact as its shortcut (`hubTapAction` gives 'assign').
   const withJump = !!jumpTarget;
   const runExtra = () => extraAction?.onActivate();
-  // The target is read at every render and a tap acts on that same value (`targetId`, not a fresh
-  // `jumpTarget()` call), so the hub's label and a tap can never disagree. A minute tick re-renders
-  // to pick up a target that changed without any other render.
+  // Read at every render; a tap acts on that same value (`targetId`, no fresh `jumpTarget()` call), so the hub's
+  // label and a tap never disagree. A minute tick picks up a target that changed without any other render.
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!withJump) return;
@@ -420,8 +420,8 @@ export function WheelNav({
     if (seenPath.current === path) return;
     seenPath.current = path;
     wayChanges.current++;
-    // what belongs to the way that was left is stale: the place a key or a notch aimed at, an open question
-    keyTurn.current.at = wheelState.current.at = NO_NOTCH_YET;
+    // a question about the page that was left is stale: its answer is ignored, and the gate is free
+    // for the next question (Esc, the small wheel, back on the page that is open now)
     gate.invalidate();
   }, [path, gate]);
   useLayoutEffect(() => {
@@ -637,7 +637,7 @@ export function WheelNav({
     e.preventDefault();
     const angle = turnAngle(turn.steps, dx, pageWidth(layout));
     if (angle === 0) return; // nothing turns yet
-    // notches in quick succession add up to the place already on its way
+    // notches in quick succession add up to the place already on its way; else from where the wheel is now
     const quick = followsQuickly(w.at, e.timeStamp);
     const base = quick ? w.target : position.now.current;
     const moved =
@@ -649,9 +649,9 @@ export function WheelNav({
     // idler (ratio 1.29, 0.78 page), and it lies under the upper wheel's disc at every size (measured at
     // ten viewports from 200 x 900 to 1920 x 1080), so it is no `behind` zone. Kept for a changed train.
     if (target === wheel.snap(base)) target = wheel.snap(base) + Math.sign(moved - base);
+    position.glide(target, 140);
     w.target = target;
     w.at = e.timeStamp;
-    position.glide(target, 140);
   };
   useEffect(() => {
     const el = area.current;
@@ -684,10 +684,10 @@ export function WheelNav({
       const target = neighbourOf(action === 'next' ? 1 : -1);
       return target !== undefined && changeTo(target) !== 'dropped';
     }
-    // on the wheels: keys in quick succession add up to the place already on its way
-    // monotonic: a wall clock that jumps back or stands still must not make an old key look recent
+    // on the wheels: as the notches above (monotonic: a wall clock that jumps back must not make an old key recent)
     const at = performance.now();
-    const base = at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(t);
+    const base =
+      at - keyTurn.current.at < 250 ? keyTurn.current.target : snapToPage(position.now.current);
     let target: number;
     if (action === 'previous' || action === 'next') {
       if (layout.pages.length < 2) return false;
@@ -700,8 +700,8 @@ export function WheelNav({
       target = snapToPage(toGroup(layout, i, base));
       if (target === base) return false;
     }
-    keyTurn.current = { target, at };
     position.glide(target, 140);
+    keyTurn.current = { target, at };
     return true;
   };
   useKeyboardNav({
@@ -1396,4 +1396,22 @@ function Neighbours({
       {button(next, true, 'next')}
     </div>
   );
+}
+
+/**
+ * `position` with `moved` called before every new place (`glide`, `setT`). `stop` alone keeps the place, and
+ * `coast` only follows a drag, which sets places.
+ */
+function withMoved(position: ReturnType<typeof usePosition>, moved: () => void) {
+  return {
+    ...position,
+    setT: (value: number) => {
+      moved();
+      position.setT(value);
+    },
+    glide: (target: number, ms?: number) => {
+      moved();
+      position.glide(target, ms);
+    },
+  };
 }

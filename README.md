@@ -61,9 +61,11 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   and a page that has been open all along no longer fades in again (the fade-in plays once, when the page
   appears). Hub shortcuts set meanwhile are kept, as in `v0.2.0`.
 - A wheel that is still turning when an inner ring is left (a glide or the run-on of a throw, then the path
-  bar at once) no longer turns the ring above: that one stands where it was when the inner ring opened. And
-  a mouse wheel notch within 250 ms of one on the ring that was left counts from the page the new ring
-  stands on, not from the place the earlier notch aimed at (`v0.2.0` had both errors).
+  bar at once) no longer turns the ring above: that one stands where it was when the inner ring opened
+  (`v0.2.0` had this error).
+- Mouse wheel notches less than 250 ms apart add up only while nothing else moves the wheel. After a tap on
+  an area, a turn by hand, an arrow key or a change of the ring the next notch counts from where the wheel is
+  then; in `v0.2.0` it counted from where the notch before was heading, so what came in between was lost.
 - `onStep` and `onPage` are the functions of your newest render, as `onOpenChange` always was: in `v0.2.0` a
   tap called those of the render of the tap, so `onPage={(p) => setRecent([...recent, p])}` lost what had
   changed during the 260 ms in which a page opens.
@@ -503,7 +505,8 @@ and nothing changes.
 - `keyboardArrows` moves through the pages. On an open page Left/Right show the page before or after
   in its area (like the neighbour buttons and the swipe, also asked through `canLeave`); Up/Down stay
   free, they scroll the page. On the wheels Left/Right turn one page back or forward and Up/Down move
-  to the area before or after; keys in quick succession add up, and the wheels wrap around. Where
+  to the area before or after; keys in quick succession add up (after any other movement a key counts from
+  the page that is at the contact then), and the wheels wrap around. Where
   there is no such page or area nothing happens.
 
 The keys are left alone (not even cancelled) when the key is held, when Ctrl, Meta, Alt or Shift is
