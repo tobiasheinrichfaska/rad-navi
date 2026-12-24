@@ -60,7 +60,7 @@ const ownName = (id: string): string | undefined =>
  * `?big=1` (wave 74): six areas (`g1` to `g6`, "Area 1" to "Area 6") of 40 pages each, 240 pages in all: the
  * page ids are `p000` to `p239` (node ids `g1/p000` and so on), the names `P000` to `P239`, so a name
  * identifies exactly one piece. For the path of the glide when a page opens (`open-glide.spec.ts`): with
- * 14 pages half a turn is 7 pages and a wrong way round is hard to tell from the right one.
+ * the 12 pieces of the fixed tree's top ring half a turn is 6 pages and a wrong way round is hard to tell from the right one.
  */
 const big = params?.has('big') ?? false;
 const BIG_AREAS = 6;

@@ -5,7 +5,8 @@
 //                changes the `rememberKey` prop at run time, the key starts as 'e2e-last')      shortcuts=1   shortcutsStorageKey set
 //                wave 91: window.__app.setShortcutsKey(key | undefined) changes `shortcutsStorageKey` at run time
 //   openlabel=1   onOpenChange records the label it closed over (window.__openLabels; window.__app.setOpenLabel(label)
-//                gives the app a new onOpenChange function, window.__openRendered is the label of the last commit; wave 91)
+//                gives the app a new onOpenChange function, window.__openRendered is the label of the last commit; wave 91;
+//                wave 182: onStep and onPage close over it as well, window.__stepLabels)
 //   badge=1 badge texts (window.__app.setBadges)   leave=1 canLeave (window.__app.setLeave, window.__leaveCalls;
 //                wave 109: window.__app.setLeaveEnabled(false) takes the `canLeave` prop away at run time, true gives it back;
 //                window.__leaveRendered reads 'off' while it is away; wave 162: window.__leaveStates holds `history.state` as JSON at
@@ -373,6 +374,8 @@ declare global {
     __leaveRendered: string;
     /** `openlabel=1`: the label the asked `onOpenChange` function closed over, per call (wave 91: which render's function was called). */
     __openLabels: string[];
+    /** `openlabel=1`: the same for `onStep` (`step:<label>`) and `onPage` (`page:<label>`; wave 182). */
+    __stepLabels: string[];
     /** The `openLabel` of the last commit of App (wave 91: a test waits until WheelNav has the new onOpenChange). */
     __openRendered: string;
     /** Unmounts the app (the root is gone, the page stays). */
@@ -392,6 +395,7 @@ window.__leaveStates = [];
 window.__leaveLabels = [];
 window.__leaveRendered = '';
 window.__openLabels = [];
+window.__stepLabels = [];
 window.__openRendered = '';
 window.__storeWrites = 0;
 window.__stores = [{}, {}];
@@ -494,10 +498,12 @@ function App() {
       }}
       onStep={() => {
         log('step');
+        if (q.get('openlabel')) window.__stepLabels.push(`step:${openLabel}`);
         boom('onStep');
       }}
       onPage={(p) => {
         log(`page:${p}`);
+        if (q.get('openlabel')) window.__stepLabels.push(`page:${openLabel}`);
         boom('onPage');
       }}
       {...(q.get('throw')

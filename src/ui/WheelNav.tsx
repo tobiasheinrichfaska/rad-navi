@@ -237,8 +237,8 @@ export function WheelNav({
   const { path, here, ringIndex, layout, open, backTo, change, goTo } = useRingPath(
     tree,
     position,
-    () => onStep?.(),
-    (page) => onPage?.(page),
+    () => stepCalls.current.onStep?.(),
+    (page) => stepCalls.current.onPage?.(page),
     initialPlan ? undefined : startPage,
     initialPlan,
   );
@@ -251,10 +251,10 @@ export function WheelNav({
     if (initialPlan.page) onPage?.(initialPlan.page);
   }, []);
   const openNode = here.type === 'page' ? here.node.id : null;
-  // The callback is read through a ref: a new function on every render must not fire it again.
+  // Read through refs: a new `onOpenChange` must not fire it again, and a late step tells the newest functions.
   const openChange = useRef(onOpenChange);
-  // Only changes are told (like `announced`): `<Activity>` sets every effect up again at a show, and
-  // StrictMode does the same once; the same page must not be reported twice. undefined = nothing told yet.
+  const stepCalls = useRef({ onStep, onPage });
+  // Only changes are told, not every set-up of the effect (`<Activity>`, StrictMode). undefined = nothing yet.
   const toldOpen = useRef<string | null | undefined>(undefined);
   // Block body: an effect must not hand the app callback's return value (e.g. a Promise) to React as cleanup.
   useEffect(() => {
@@ -263,11 +263,11 @@ export function WheelNav({
     openChange.current?.(openNode);
   }, [openNode]);
   // Opt-in memory of the open page (the wheel, null, is not stored).
-  // The storage is read through a ref: an object made inline (a new one every render) must not write
-  // again on every render while a page is open; the page is written when it changes.
+  // The storage is read through a ref: an object made inline on every render must not write the page again.
   const storageNow = useRef(rememberStorage);
   useLayoutEffect(() => {
     storageNow.current = rememberStorage;
+    stepCalls.current = { onStep, onPage };
   });
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)
@@ -407,7 +407,7 @@ export function WheelNav({
   // left the page and another one came back to the same page) belongs to a page that is gone.
   const wayChanges = useRef(0);
   const live = useRef({ openNode, busy: !!transition, way: 0 });
-  // The refs behind `canLeave` and `onOpenChange` (the ones that decide about leaving a page) are
+  // The refs behind `canLeave`, `onOpenChange`, `onStep` and `onPage` (leaving a page, telling it) are
   // written when a render is committed (a layout effect), not while rendering: a render that React
   // starts and throws away (concurrent rendering) must not change what they read. The other "latest
   // value" refs (`onMouseWheel` here, `useKeyboardNav`, `useHubGrab`, `useShortcuts`, `position`) are
@@ -420,8 +420,8 @@ export function WheelNav({
     if (seenPath.current === path) return;
     seenPath.current = path;
     wayChanges.current++;
-    // a question about the page that was left is stale: its answer is ignored, and the gate is free
-    // for the next question (Esc, the small wheel, back on the page that is open now)
+    // what belongs to the way that was left is stale: the place a key or a notch aimed at, an open question
+    keyTurn.current.at = wheelState.current.at = NO_NOTCH_YET;
     gate.invalidate();
   }, [path, gate]);
   useLayoutEffect(() => {

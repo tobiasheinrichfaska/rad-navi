@@ -147,6 +147,22 @@ describe('useRingPath', () => {
       expect(t.position.setT.mock.calls).toEqual([[0]]);
     });
 
+    it('to an outer ring: a wheel still on its way is stopped before the remembered place is set (wave 182)', () => {
+      const t = setup();
+      t.position.now.current = 0;
+      t.render().open(0); // the container Box: its inner ring
+      expect(names(t.path())).toEqual(['ring:root', 'group:A', 'ring:box']);
+      t.position.setT.mockClear();
+      expect(t.position.stop).not.toHaveBeenCalled();
+      t.position.now.current = 0.6; // the inner ring glides
+      t.render().backTo(0);
+      expect(t.position.stop).toHaveBeenCalledTimes(1);
+      expect(t.position.setT.mock.calls).toEqual([[0]]);
+      expect(t.position.stop.mock.invocationCallOrder[0]!).toBeLessThan(
+        t.position.setT.mock.invocationCallOrder[0]!,
+      );
+    });
+
     it('the glide lands on a page, also for an area of an even number of pages (middle at x.5; wave 83)', () => {
       // area B has two pages (3 and 4): its middle is 3.5, and the nearest whole turn from 0 is -1.5
       const t = setup(3);
