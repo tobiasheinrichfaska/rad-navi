@@ -1,6 +1,6 @@
 // Gaps found by the mutation test of audit wave 74 in the pure functions of `wheel.ts` and
 // `gears.ts`: every test passes on the original and fails on a hand-applied mutant of the rule
-// named in its title (the mutant is listed in the wave 74 note of CLAUDE.md). No clocks, no randomness.
+// named in its title (the mutant is listed in the wave 74 note of docs/audit-history.md). No clocks, no randomness.
 import { describe, expect, it } from 'vitest';
 import { momentum, throwOff, wedgePath } from '../../src/logic/wheel.ts';
 import { gearTrain, type Gear } from '../../src/logic/gears.ts';
