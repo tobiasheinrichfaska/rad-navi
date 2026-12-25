@@ -26,6 +26,10 @@ export interface OwnEntry {
   href: string;
   /** The entry below it is one of ours, too. */
   onOwn: boolean;
+  /** Its place in the history: it was the newest entry when it was added (undefined: it has survived a reload). */
+  place?: number;
+  /** Its view was closed in the app; the entry has stayed and is there for the next one. */
+  spare?: boolean;
 }
 
 function withoutHash(href: string): string {
@@ -33,15 +37,11 @@ function withoutHash(href: string): string {
   return i < 0 ? href : href.slice(0, i);
 }
 
-/** The part of the Navigation API the back gesture reads (Chromium, recent Safari and Firefox; not everywhere). */
+/** The part of the Navigation API the back gesture uses (Chromium, recent Safari and Firefox; not everywhere). */
 export interface NavigationLike {
   currentEntry: { key: string; index: number } | null;
   entries(): Array<{ key: string; index: number }>;
-}
-
-/** The Navigation API of this window, or undefined where the browser has none. */
-export function browserNavigation(): NavigationLike | undefined {
-  return (globalThis as { navigation?: NavigationLike }).navigation;
+  traverseTo(key: string): { committed: Promise<unknown>; finished: Promise<unknown> };
 }
 
 /** Reads the Navigation API; undefined where it is missing or throws (a document that is not fully active). */
@@ -57,13 +57,72 @@ function read<T>(
   }
 }
 
-/** The place of the current entry in the history. */
-export const indexNow = (nav: NavigationLike | undefined): number | undefined =>
-  read(nav, (_, index) => index);
+/** The Navigation API of this window; undefined where there is none, or it tells nothing (a sandboxed document). */
+export const browserNavigation = (): NavigationLike | undefined =>
+  read((globalThis as { navigation?: NavigationLike }).navigation, (nav) => nav);
 
 /** The key of the entry `below` places below the current one (0: its own). */
 export const keyBelow = (nav: NavigationLike | undefined, below = 0): string | undefined =>
   read(nav, (n, index) => n.entries().find((e) => e.index === index - below)?.key);
+
+/** The key of the entry just below the one with this key; undefined when the history does not stand at or above that one. */
+export const keyUnder = (
+  nav: NavigationLike | undefined,
+  key: string | undefined,
+): string | undefined =>
+  read(nav, (n, index) => {
+    const entry = n.entries().find((e) => e.key === key);
+    return entry && entry.index <= index ? n.entries()[entry.index - 1]?.key : undefined;
+  });
+
+/** Does the history stand on the topmost of our entries, and not on one that the app or a link has added since? */
+export const onTop = (own: readonly OwnEntry[], nav: NavigationLike | undefined): boolean =>
+  own.length > 0 &&
+  (nav ? keyBelow(nav) === own.at(-1)!.key : depthOf(history.state) === own.length);
+
+/**
+ * How many steps back it takes to undo the entry that the app or a link has added inside the page, when nothing but spare
+ * entries lies above it; 0 when there is none. The history stands on the entry of this depth or on such a one above it.
+ */
+export function stepsToUndo(
+  own: readonly OwnEntry[],
+  depth: number,
+  nav: NavigationLike | undefined,
+): number {
+  for (let i = depth, steps = 1; i > 0; i--, steps++) {
+    const [below, above] = [own[i - 1]!, own[i]!];
+    const between = nav ? keyBelow(nav, steps - 1) !== below.key : above.place! > below.place! + 1;
+    if (between) return steps;
+    if (!below.spare) return 0;
+  }
+  return 0;
+}
+
+/**
+ * Did a popstate that is not our own come from a step back or forward? A fragment link fires one, too, but it stands on
+ * the newest entry of all, and that has no state yet.
+ */
+export const isStep = (nav: NavigationLike | undefined, state: unknown): boolean =>
+  state !== null || read(nav, (n, index) => index < n.entries().length - 1) === true;
+
+const NO_TOUCH = 'Escape Shift Control Alt AltGraph Meta CapsLock NumLock ScrollLock'.split(' ');
+
+/**
+ * Does the browser count this event as an input of the user? The HTML standard's list (a key, a mouse button pressed, a
+ * finger or a pen lifted, not one that scrolls) without the keys that Chromium leaves out, and a click, which can come
+ * without any of them (a screen reader); that of a mouse always comes after its button. Measured with Chromium's Back
+ * button.
+ */
+export const isTouch = (e: {
+  type: string;
+  isTrusted: boolean;
+  key?: string;
+  pointerType?: string;
+}): boolean => {
+  if (!e.isTrusted) return false;
+  if (e.type === 'keydown') return !NO_TOUCH.includes(e.key!);
+  return (e.type === 'pointerdown') === (e.pointerType === 'mouse');
+};
 
 /**
  * How many entries the current one lies after the one with this key (negative: before it). Undefined without the

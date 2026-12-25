@@ -63,7 +63,7 @@ interface Entry {
   key: string;
 }
 
-type Listener = (e: { key?: string | undefined }) => void;
+type Listener = (e: Record<string, unknown>) => void;
 
 class FakeBrowser {
   entries: Entry[] = [];
@@ -73,6 +73,19 @@ class FakeBrowser {
   /** `document.prerendering`: the browser renders ahead of a visit and takes every `pushState` for a `replaceState`. */
   prerendering = false;
   onVisit: Array<() => void> = [];
+  /** The types whose listeners come before those of the app (`capture`). */
+  captured: string[] = [];
+  /** Listeners that go with their first event (`once`). */
+  once: Listener[] = [];
+  /** The app cancels every step (a router that blocks, `navigate` with `preventDefault()`). */
+  blocked = false;
+  /** A step takes a while. */
+  slow = false;
+  /** The popstate comes a few microtasks after the promises are settled, in the same task. */
+  later = async () => {
+    for (let i = 0; i < 5; i++) await undefined;
+    this.pop();
+  };
   constructor(public withNavigation: boolean) {
     this.entries.push({ href: 'https://app.example/?r=prev', state: null, key: 'k' + this.n++ });
     this.idx = 0;
@@ -81,9 +94,17 @@ class FakeBrowser {
     return this.entries[this.idx]!;
   }
   of = (type: string) => (this.listeners[type] ??= []);
-  pop = () => this.of('popstate').forEach((l) => l({}));
+  pop = () => {
+    const now = [...this.of('popstate')];
+    this.listeners['popstate'] = now.filter((l) => !this.once.includes(l));
+    now.forEach((l) => l({ isTrusted: true }));
+  };
+  /** An event of the user's. */
+  send = (type: string, e: Record<string, unknown> = {}) =>
+    this.of(type).forEach((l) => l({ type, isTrusted: true, ...e }));
   /** The user clicks somewhere or presses a key. */
-  touch = (key?: string) => this.of(key ? 'keydown' : 'click').forEach((l) => l({ key }));
+  touch = (key?: string) =>
+    key ? this.send('keydown', { key }) : this.send('pointerdown', { pointerType: 'mouse' });
   api() {
     const b = this;
     const history = {
@@ -131,6 +152,19 @@ class FakeBrowser {
             return { key: b.cur.key, index: b.idx };
           },
           entries: () => b.entries.map((e, i) => ({ key: e.key, index: i, url: e.href })),
+          // to that very entry, wherever the history stands by then; the promises are settled before the popstate
+          traverseTo(key: string) {
+            const step = async () => {
+              await (b.slow ? tick() : Promise.resolve());
+              const to = b.entries.findIndex((e) => e.key === key);
+              if (to < 0 || b.blocked) throw new Error('AbortError');
+              const moved = to !== b.idx;
+              b.idx = to;
+              if (moved) void b.later();
+            };
+            const committed = step();
+            return { committed, finished: committed.then(() => {}) };
+          },
         }
       : undefined;
     return {
@@ -138,8 +172,13 @@ class FakeBrowser {
       location,
       navigation,
       window: {
-        addEventListener: (type: string, l: Listener) => b.of(type).push(l),
-        removeEventListener: (type: string, l: Listener) => {
+        addEventListener: (type: string, l: Listener, how?: unknown) => {
+          b.of(type).push(l);
+          if (how === true) b.captured.push(type);
+          else if ((how as { once?: boolean } | undefined)?.once) b.once.push(l);
+        },
+        removeEventListener: (type: string, l: Listener, how?: unknown) => {
+          if (b.captured.includes(type) && how !== true) return; // another listener for the browser
           b.listeners[type] = b.of(type).filter((x) => x !== l);
         },
       },
@@ -304,6 +343,7 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     setOpen(null);
     await tick();
     expect(b.idx).toBe(idx);
+    expect(b.of('popstate').length).toBe(1);
     expect(back).not.toHaveBeenCalled();
   });
 
@@ -592,7 +632,7 @@ describe.each([true, false])(
       const { b, setOpen, hide, show } = setup(nav);
       setOpen('a');
       setOpen(null);
-      setOpen('b'); // opened before the close's popstate: pushWhenBack
+      setOpen('b'); // opened before the popstate of the close
       const len = b.entries.length;
       hide();
       show();
@@ -1065,36 +1105,76 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     expect(depth()).toBe(2);
   });
 
-  it('closed in the app: exactly its entry goes, the next step back closes the next level', async () => {
+  it('closed in the app: the history is not touched; its entry stays and is there for the next view', async () => {
+    const { b, back, show, gone, closed, goBack, depth } = await views();
+    show('list');
+    show('chat');
+    await tick();
+    const keys = b.entries.map((e) => e.key);
+    let steps = 0;
+    b.pop = ((pop) => () => (steps++, pop()))(b.pop);
+    for (const name of ['chat', 'another', 'a third']) {
+      gone(name === 'chat' ? 'chat' : name);
+      await tick();
+      show(name + ' again');
+      await tick();
+      gone(name + ' again');
+    }
+    await tick();
+    expect([steps, depth()]).toEqual([0, 3]);
+    expect(b.entries.map((e) => e.key)).toEqual(keys);
+    await goBack(); // the entry left over goes, and the list with it: no step back does nothing
+    expect(closed).toEqual(['list']);
+    expect(back).not.toHaveBeenCalled();
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  it('all views closed in the app: one step back closes the page, and the entries left over go with it', async () => {
     const { back, show, gone, closed, goBack, depth } = await views();
+    for (const name of ['one', 'two', 'three']) show(name);
+    await tick();
+    gone('one');
+    await tick();
+    gone('two');
+    gone('three');
+    await tick();
+    expect(depth()).toBe(4);
+    await goBack();
+    expect(closed).toEqual([]);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  it('two steps back at once over an entry left over: one level closes, not the page', async () => {
+    const { b, back, show, gone, closed, goBack, depth } = await views();
     show('list');
     show('chat');
     await tick();
     gone('chat');
     await tick();
-    expect(depth()).toBe(2);
-    expect(closed).toEqual([]); // its popstate is our own
-    await goBack();
+    await goBack(2);
     expect(closed).toEqual(['list']);
     expect(back).not.toHaveBeenCalled();
     expect(depth()).toBe(1);
+    b.touch();
+    expect(depth()).toBe(1);
   });
 
-  it('not the last one closed, and two at once: as many entries go', async () => {
-    const { show, gone, closed, goBack, depth } = await views();
-    for (const name of ['one', 'two', 'three']) show(name);
+  it('a view opened over several entries left over takes the lowest: two steps back at once close it alone', async () => {
+    const { back, show, gone, closed, goBack, depth } = await views();
+    for (const name of ['one', 'two']) show(name);
     await tick();
-    gone('one');
+    for (const name of ['one', 'two']) gone(name);
+    await tick();
+    show('three');
     await tick();
     expect(depth()).toBe(3);
-    show('four');
-    await tick();
-    gone('two');
-    gone('three');
-    await tick();
-    expect(depth()).toBe(2);
-    await goBack();
-    expect(closed).toEqual(['four']);
+    await goBack(2);
+    expect(closed).toEqual(['three']);
+    expect(back).not.toHaveBeenCalled();
+    expect(depth()).toBe(1);
   });
 
   it('a view replaced by another one in the same commit touches the history not at all', async () => {
@@ -1113,53 +1193,52 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     expect(closed).toEqual(['two']);
   });
 
-  it('opened, closed and opened faster than our own step back arrives: one entry each in the end', async () => {
-    const { show, gone, closed, goBack, depth } = await views();
+  it('the page closed and opened with views faster than our own step back arrives: one entry each in the end', async () => {
+    const { b, setOpen, show, gone, closed, goBack, depth } = await views();
     show('one');
     await tick();
     gone('one');
-    await Promise.resolve(); // the step back is on its way
+    setOpen(null); // the step back is on its way
+    setOpen('b');
     show('two');
     show('three');
-    await tick();
-    expect(depth()).toBe(3);
-    expect(closed).toEqual([]);
-    gone('two');
-    await Promise.resolve();
     gone('three');
     await tick();
-    expect(depth()).toBe(1);
+    expect(depth()).toBe(2);
+    expect(b.cur.state).toEqual(stateAt(2));
+    expect(closed).toEqual([]);
     await goBack();
-    expect(depth()).toBe(0);
+    expect(closed).toEqual(['two']);
+    expect(depth()).toBe(1);
   });
 
-  it('a step back of the user that arrives together with our own: the next level closes, too', async () => {
+  it('a view closed in the app and a step back of the user in the same task: the next level closes', async () => {
     const { b, back, show, gone, closed, depth } = await views();
     show('list');
     show('chat');
     await tick();
-    gone('chat');
-    await Promise.resolve();
     b.api().history.back();
+    gone('chat');
     await tick();
     expect(closed).toEqual(['list']);
     expect(back).not.toHaveBeenCalled();
-    expect(depth()).toBe(1);
+    expect(depth()).toBe(2);
   });
 
-  it('the page left with views open: all their entries go with it; to another page: only theirs', async () => {
-    const { setOpen, show, gone, back, goBack, depth } = await views();
+  it('the page left with views open: all their entries go with it; to another page: they stay for its views', async () => {
+    const { b, setOpen, show, gone, back, goBack, depth } = await views();
     show('list');
     show('chat');
     await tick();
+    const len = b.entries.length;
     gone('chat');
     gone('list');
     setOpen('b');
     await tick();
-    expect(depth()).toBe(1);
+    expect(depth()).toBe(3);
     show('other');
     await tick();
-    expect(depth()).toBe(2);
+    expect([depth(), b.entries.length]).toEqual([3, len]);
     gone('other');
     setOpen(null);
     await tick();
@@ -1216,19 +1295,77 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     expect(depth()).toBe(0);
   });
 
-  it.runIf(nav)('closed in the app above a hash entry: all of it goes', async () => {
-    const { b, show, gone, setOpen, depth } = await views();
-    show('list');
-    await tick();
-    b.hash('x');
-    gone('list');
-    await tick();
-    expect(depth()).toBe(1); // the entry of the link in the view, too
-    b.hash('y');
-    setOpen(null);
-    await tick();
-    expect(depth()).toBe(0);
-  });
+  it.runIf(nav)(
+    'a view closed in the app above a hash entry: the step of the link stays; closing the page takes all of it',
+    async () => {
+      const { b, show, gone, setOpen, depth } = await views();
+      show('list');
+      await tick();
+      b.hash('x');
+      gone('list');
+      await tick();
+      expect(depth()).toBe(3);
+      expect(b.cur.href).toContain('#x');
+      b.hash('y');
+      setOpen(null);
+      await tick();
+      expect(depth()).toBe(0);
+    },
+  );
+
+  it.runIf(nav)(
+    'an entry left over above that of a link: one step back undoes the link, the page and the view below stay',
+    async () => {
+      const { b, back, show, gone, closed, goBack, depth } = await views();
+      show('list');
+      await tick();
+      b.hash('x');
+      show('one');
+      show('two');
+      await tick();
+      gone('one');
+      gone('two');
+      await tick();
+      expect(depth()).toBe(5);
+      await goBack(); // over the two that were left over and the one of the link
+      expect(depth()).toBe(2);
+      expect(b.cur.href).not.toContain('#x');
+      expect(closed).toEqual([]);
+      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(closed).toEqual(['list']);
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    },
+  );
+
+  it.runIf(nav)(
+    'the same with a view that has no entry yet: that view closes, the link stays',
+    async () => {
+      const { b, back, show, gone, closed, goBack, depth } = await views();
+      b.hash('x');
+      show('one');
+      await tick();
+      b.hash('y');
+      show('two');
+      await tick();
+      gone('one');
+      gone('two');
+      await goBack(); // off the entry left over by 'two', and on over '#y'
+      expect(depth()).toBe(3);
+      b.push(b.cur.href); // an entry of the app's: the one left over below it is not taken over
+      show('by itself');
+      await tick();
+      expect(depth()).toBe(4);
+      await goBack();
+      expect(closed).toEqual([]);
+      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(closed).toEqual(['by itself']);
+      expect(depth()).toBe(2);
+    },
+  );
 
   it.runIf(nav)('a router that replaces the state of our entries does not matter', async () => {
     const { b, back, show, closed, goBack, depth } = await views();
@@ -1268,9 +1405,9 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
       expect(depth()).toBe(3);
       gone('question');
       gone('editor');
-      await tick();
-      expect(depth()).toBe(1);
-      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
     });
 
     it('a step back off the entry of a fragment link counts, too; following the link and our own steps do not', async () => {
@@ -1281,13 +1418,12 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
       expect(depth()).toBe(3);
       gone('by the link');
       await tick();
-      expect(depth()).toBe(2);
       show('later');
       await tick();
       expect(depth()).toBe(3);
       gone('later');
       await tick();
-      await goBack(); // off '#x', onto the entry of the page
+      await goBack(); // over the entry left over and off '#x', onto the entry of the page
       show('by itself');
       await tick();
       expect(depth()).toBe(1);
@@ -1405,17 +1541,19 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
   );
 
   it.runIf(nav)(
-    'the user goes back while our own two steps are on their way, and a page opens: it has its entry when both have arrived',
+    'the user goes back while our own step is on its way, and a page opens: its entry lies right above that of the app',
     async () => {
-      const { b, base, setOpen, show, gone } = await views(undefined, ['https://app.example/?r=0']);
+      const { b, setOpen, show, gone, depth } = await views(undefined, [
+        'https://app.example/?r=0',
+      ]);
       show('list');
       await tick();
       b.api().history.back();
       gone('list');
-      setOpen(null); // closed in the app: two steps back, after the user's
+      setOpen(null); // closed in the app: our step, after the user's
       setOpen('b');
       await tick();
-      expect(b.idx).toBe(base);
+      expect(depth()).toBe(1);
       expect(b.cur.state).toEqual(ENTRY);
     },
   );
@@ -1423,7 +1561,8 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
   it('unmounted: nothing listens any more, not to the browser and not to the views', async () => {
     const { b, hide, show } = await views();
     hide();
-    for (const type of ['popstate', 'click', 'keydown']) expect(b.of(type)).toHaveLength(0);
+    for (const type of ['popstate', 'pointerdown', 'pointerup', 'click', 'keydown'])
+      expect(b.of(type)).toHaveLength(0);
     const tasks = vi.spyOn(globalThis, 'queueMicrotask');
     show('elsewhere');
     expect(tasks).toHaveBeenCalledTimes(1); // the one of the view itself
@@ -1440,21 +1579,24 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     expect(depth()).toBe(2);
   });
 
-  it.runIf(nav)(
-    'our own step back arrives while hidden: a view opened after the show has its entry',
-    async () => {
-      const { show, gone, hide, showAgain, depth } = await views();
+  it.each([1, 2])(
+    'our own step back arrives while hidden: the page opened after the show has its entry (%i entries of the app added meanwhile)',
+    async (more) => {
+      const { b, base, setOpen, hide, showAgain, show, goBack, back, depth } = await views();
       show('list');
       await tick();
-      gone('list');
-      await Promise.resolve(); // the step is on its way
+      setOpen(null); // the step is on its way
       hide();
       await tick();
-      expect(depth()).toBe(1);
+      expect(depth()).toBe(0);
+      for (let i = 0; i < more; i++) b.push('https://app.example/?r=' + i);
       showAgain();
-      show('chat');
       await tick();
-      expect(depth()).toBe(2);
+      setOpen('b');
+      expect(b.idx).toBe(base + more + 2); // the page and the view, still open
+      await goBack(2);
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base + more);
     },
   );
 
@@ -1468,6 +1610,384 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     show('elsewhere');
     await tick();
     expect(depth()).toBe(2);
+  });
+
+  describe('wave 194: closing a view leaves the history alone, and what the browser counts as an input', () => {
+    it('the state of the page entry replaced by a router: a view opened and closed in the app leaves the page open', async () => {
+      const { b, back, show, gone, goBack, depth } = await views();
+      b.api().history.replaceState({ router: 1 }, '');
+      show('list');
+      await tick();
+      gone('list');
+      await tick();
+      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    });
+
+    it('the app moves on as it closes a view: its entry stays, before and after', async () => {
+      const { b, show, gone, goBack, closed, back, depth } = await views();
+      const push = (q: string) =>
+        b.api().history.pushState({ router: q }, '', `https://app.example/?r=${q}`);
+      show('list');
+      await tick();
+      gone('list');
+      push('one');
+      await tick();
+      expect(b.cur.href).toContain('r=one');
+      b.touch();
+      show('list');
+      await tick();
+      push('two');
+      gone('list');
+      await tick();
+      expect(b.cur.href).toContain('r=two');
+      expect(depth()).toBe(5);
+      expect([closed, back.mock.calls]).toEqual([[], []]);
+      await goBack(); // undoes 'two'
+      expect(b.cur.href).toContain('r=one');
+      expect([closed, back.mock.calls]).toEqual([[], []]);
+      if (!nav) return;
+      await goBack(); // over the entry left over, undoes 'one'
+      expect(b.cur.href).toContain('r=app');
+      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    });
+
+    it('after a step back a view that opens by itself takes an entry left over, without a touch', async () => {
+      const { b, show, gone, goBack, closed, depth } = await views();
+      show('list');
+      show('chat');
+      await tick();
+      gone('chat');
+      await goBack();
+      expect(closed).toEqual(['list']);
+      const len = b.entries.length;
+      show('by itself');
+      await tick();
+      expect([depth(), b.entries.length]).toEqual([2, len]);
+      await goBack();
+      expect(closed).toEqual(['list', 'by itself']);
+      expect(depth()).toBe(1);
+    });
+
+    it('with a guard: over an entry left over the page keeps its own, nothing is added', async () => {
+      let go = () => {};
+      const { b, back, show, gone, goBack, depth } = await views((g) => (go = g));
+      show('list');
+      await tick();
+      gone('list');
+      await tick();
+      const { key } = b.entries[b.idx - 1]!;
+      const pushed = b.n;
+      await goBack();
+      expect([depth(), b.cur.key, b.n]).toEqual([1, key, pushed]);
+      go();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    });
+
+    it.runIf(nav)(
+      'a step back onto an entry of the app or of a link: a view that opens then waits',
+      async () => {
+        const { b, show, goBack, depth } = await views();
+        b.hash('x');
+        b.hash('y');
+        await goBack(); // onto '#x', which has no state
+        show('by itself');
+        await tick();
+        expect(depth()).toBe(2);
+        b.touch();
+        expect(depth()).toBe(3);
+      },
+    );
+
+    it('a step onto an entry of a router: the same, but not for a popstate that the router dispatches', async () => {
+      const { b, show, goBack, depth } = await views();
+      for (const router of [1, 2]) {
+        b.push(b.cur.href + '#' + router);
+        b.cur.state = { router };
+      }
+      b.of('popstate').forEach((l) => l({ isTrusted: false }));
+      show('one');
+      await tick();
+      expect(depth()).toBe(4);
+      await goBack(2);
+      show('two');
+      await tick();
+      expect(depth()).toBe(2);
+    });
+
+    it('the listeners come before those of the app, and all go with the wheel', () => {
+      const { b, hide } = setup(nav);
+      const types = ['click', 'keydown', 'pointerdown', 'pointerup'];
+      expect(b.captured.sort()).toEqual(types);
+      expect(types.map((type) => b.of(type).length)).toEqual([1, 1, 1, 1]);
+      hide();
+      expect(types.map((type) => b.of(type).length)).toEqual([0, 0, 0, 0]);
+    });
+
+    it('a view opened in the very task in which the wheel goes: nothing is added after it', async () => {
+      const { b, show, hide } = await views();
+      const len = b.entries.length;
+      show('list');
+      hide();
+      await tick();
+      expect(b.entries.length).toBe(len);
+    });
+
+    it('two entries left over: two views that open one after the other take both', async () => {
+      const { b, show, gone, goBack, closed, depth } = await views();
+      const len = b.entries.length;
+      for (let round = 0; round < 2; round++) {
+        show('list');
+        await tick();
+        show('chat');
+        await tick();
+        expect([depth(), b.entries.length]).toEqual([3, len + 2]);
+        gone('chat');
+        gone('list');
+        await tick();
+      }
+      show('list');
+      await tick();
+      await goBack();
+      expect(closed).toEqual(['list']);
+    });
+
+    it('left over on either side of a link: a view that opens takes the upper one, and Back closes it before the link', async () => {
+      const { b, back, show, gone, goBack, closed, depth } = await views();
+      show('list');
+      await tick();
+      gone('list');
+      await tick();
+      b.hash('x');
+      for (let round = 0; round < 2; round++) {
+        show('chat');
+        await tick();
+        expect(depth()).toBe(4);
+        if (round === 0) gone('chat');
+        await tick();
+      }
+      await goBack();
+      expect([closed, b.cur.href.endsWith('#x')]).toEqual([['chat'], true]);
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('two left over above a link: one Back undoes the link, the next closes the page', async () => {
+      const { b, back, show, gone, goBack, depth } = await views();
+      if (nav) b.api().history.replaceState({ router: 1 }, '');
+      b.hash('x');
+      show('list');
+      show('chat');
+      await tick();
+      gone('chat');
+      gone('list');
+      await tick();
+      expect(depth()).toBe(4);
+      await goBack();
+      expect([depth(), b.cur.href]).toEqual([1, 'https://app.example/?r=app']);
+      expect(back).not.toHaveBeenCalled();
+      b.touch();
+      show('list');
+      await tick();
+      expect(b.cur.state).toEqual(stateAt(2)); // counted anew
+      gone('list');
+      await tick();
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    });
+
+    it.runIf(nav)(
+      'two steps back at once, over an entry left over, onto a link: a view that has no entry yet closes',
+      async () => {
+        const { b, back, show, gone, goBack, closed, depth } = await views();
+        b.hash('x');
+        show('list');
+        await tick();
+        gone('list');
+        await tick();
+        b.hash('y');
+        b.hash('z');
+        await goBack();
+        show('by itself');
+        await tick();
+        expect(depth()).toBe(4); // it waits
+        await goBack(2);
+        expect([closed, depth()]).toEqual([['by itself'], 2]);
+        expect(back).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a step forward onto the entry of a view that Back has closed: the next Back closes the page, none does nothing', async () => {
+      const { b, back, show, goBack, closed, depth } = await views();
+      show('list');
+      await tick();
+      await goBack();
+      expect(closed).toEqual(['list']);
+      b.api().history.go(1);
+      await tick();
+      expect(depth()).toBe(2);
+      expect(back).not.toHaveBeenCalled();
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(depth()).toBe(0);
+    });
+
+    it('the page closed and another one opened with a view in it, all after one touch: both get their entry', async () => {
+      const { b, setOpen, show, depth } = await views();
+      b.touch();
+      setOpen(null);
+      await tick();
+      setOpen('b');
+      show('list');
+      await tick();
+      expect(depth()).toBe(2);
+    });
+
+    it.runIf(nav)(
+      'three pages quickly one after the other, the steps slow: the last one has its entry',
+      async () => {
+        const { b, setOpen, depth } = await views();
+        const { length } = b.entries;
+        setOpen(null);
+        for (let i = 0; i < 20; i++) await undefined; // our step is done, its timer is not
+        expect(depth()).toBe(0);
+        b.slow = true;
+        setOpen('b');
+        setOpen(null);
+        setOpen('c');
+        for (let i = 0; i < 5; i++) await tick();
+        expect([depth(), b.entries.length]).toEqual([1, length]);
+      },
+    );
+
+    it.runIf(nav)('a step back by the user while ours is under way: the page stays', async () => {
+      const { b, back, show, gone, depth } = await views();
+      const wheel = b.idx - 1;
+      b.hash('x');
+      show('list');
+      await tick();
+      gone('list');
+      await tick();
+      const faster = () => {
+        b.listeners['popstate'] = b.of('popstate').filter((l) => l !== faster);
+        b.idx = wheel;
+        b.pop();
+      };
+      b.of('popstate').push(faster); // comes right after the hook has begun its own
+      b.api().history.go(-1);
+      await tick();
+      expect([back.mock.calls.length, depth()]).toEqual([0, 1]);
+    });
+
+    /** The page after a step back, with a view that has no entry yet. */
+    async function waiting() {
+      const v = await views();
+      v.show('list');
+      await tick();
+      await v.goBack();
+      v.show('by itself');
+      await tick();
+      expect(v.depth()).toBe(1);
+      return v;
+    }
+
+    it.each([
+      ['pointerdown', { pointerType: 'mouse', button: 2 }],
+      ['pointerup', { pointerType: 'touch' }],
+      ['click', {}],
+      ['keydown', { key: 'a' }],
+    ] as const)('%s of the user: the entry is added', async (type, e) => {
+      const { b, depth } = await waiting();
+      b.of(type).forEach((l) => l({ type, isTrusted: false, ...e }));
+      expect(depth()).toBe(1);
+      b.send(type, e);
+      expect(depth()).toBe(2);
+    });
+
+    it('Shift, Esc and a finger that touches down do not count', async () => {
+      const { b, depth } = await waiting();
+      b.touch('Shift');
+      b.touch('Escape');
+      b.send('pointerdown', { pointerType: 'touch' });
+      expect(depth()).toBe(1);
+    });
+
+    it.each(['altKey', 'metaKey'])(
+      'a key with %s may be the step back itself: the entry waits for the next change',
+      async (modifier) => {
+        const { b, show, depth } = await waiting();
+        b.send('keydown', { key: 'ArrowLeft', [modifier]: true });
+        expect(depth()).toBe(1);
+        show('another');
+        await tick();
+        expect(depth()).toBe(3);
+      },
+    );
+
+    it('a touch in an iframe sends no event: the activation tells of it, once that of before the step is over', async () => {
+      const userActivation = { isActive: true };
+      vi.stubGlobal('navigator', { userActivation });
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const { show, depth } = await waiting(); // the step back came within the 5 s of an input before it
+      now.mockReturnValue(5999);
+      show('two');
+      await tick();
+      expect(depth()).toBe(1);
+      now.mockReturnValue(6000);
+      show('three');
+      await tick();
+      expect(depth()).toBe(4);
+      now.mockRestore();
+    });
+
+    it('a browser that tells nothing of an activation: only the events count', async () => {
+      vi.stubGlobal('navigator', {});
+      const { show, depth } = await waiting();
+      const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 6000);
+      show('two');
+      await tick();
+      expect(depth()).toBe(1);
+      now.mockRestore();
+    });
+
+    it('the same with no input before the step: any activation is a new one', async () => {
+      const userActivation = { isActive: false };
+      vi.stubGlobal('navigator', { userActivation });
+      const { show, depth } = await waiting();
+      show('two');
+      await tick();
+      expect(depth()).toBe(1);
+      userActivation.isActive = true;
+      show('three');
+      await tick();
+      expect(depth()).toBe(4);
+    });
+
+    it.runIf(nav)(
+      'our step cancelled by the app: the entry stays, and the next page takes it over',
+      async () => {
+        const { b, setOpen, back, goBack, depth } = await views();
+        b.blocked = true;
+        setOpen(null);
+        await tick();
+        expect(depth()).toBe(1);
+        b.blocked = false;
+        const len = b.entries.length;
+        setOpen('b');
+        await tick();
+        expect([depth(), b.entries.length]).toEqual([1, len]);
+        await goBack();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(depth()).toBe(0);
+      },
+    );
   });
 });
 
@@ -1502,12 +2022,12 @@ describe.each([true, false])(
       return { ...s, base };
     };
 
-    it('the page is open again without the view: one step to the entry of the page, one Back closes it', async () => {
+    it('the page is open again without the view: the entry of the view is left over, one Back closes the page and takes both', async () => {
       const { b, base, back, setOpen } = reloaded();
       const len = b.entries.length;
       setOpen('a');
       await tick();
-      expect(b.idx).toBe(base + 1);
+      expect(b.idx).toBe(base + 2);
       expect(b.entries.length).toBe(len);
       expect(back).not.toHaveBeenCalled();
       b.api().history.back();
@@ -1516,13 +2036,17 @@ describe.each([true, false])(
       expect(b.idx).toBe(base);
     });
 
-    it('the effects run twice (StrictMode): the same one step', async () => {
-      const { b, base, setOpen, hide, show } = reloaded();
+    it('the effects run twice (StrictMode): the same', async () => {
+      const { b, base, back, setOpen, hide, show } = reloaded();
       setOpen('a');
       hide();
       show();
       await tick();
-      expect(b.idx).toBe(base + 1);
+      expect(b.idx).toBe(base + 2);
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base);
     });
 
     it('the page is open again with the view: both entries are taken over, two Backs close them', async () => {
@@ -1555,19 +2079,22 @@ describe.each([true, false])(
       expect(b.idx).toBe(base);
     });
 
-    it('a view that opens while the step to the entry of the page is still on its way stays open (StrictMode)', async () => {
+    it('a view that opens takes the entry left over (StrictMode)', async () => {
       const { b, base, setOpen, hide, show } = reloaded();
       setOpen('a');
       hide();
       show();
-      const closed = vi.fn();
+      const len = b.entries.length;
+      const closed = vi.fn(() => off());
       const off = registerLevel(closed);
       hide();
-      show(); // the hook looks again before the step has arrived
+      show();
       await tick();
-      expect(closed).not.toHaveBeenCalled();
-      expect(b.idx).toBe(base + 2);
-      off();
+      expect([b.idx, b.entries.length]).toEqual([base + 2, len]);
+      b.api().history.back();
+      await tick();
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base + 1);
     });
 
     it('no page open again: nothing is touched', async () => {
@@ -1589,6 +2116,7 @@ it('a page and a view open from the start of a prerendered document: both get th
   b.visit();
   expect(b.entries.map((e) => e.state)).toEqual([null, stateAt(1), stateAt(2)]);
   off();
+  setOpen(null);
   await tick();
-  expect(b.idx).toBe(1);
+  expect(b.idx).toBe(0);
 });

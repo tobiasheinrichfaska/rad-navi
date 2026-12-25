@@ -45,15 +45,15 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`), and a non-finite input no longer poisons the leftover (`wheelSteps(0, NaN, 0)` is `{ steps: 0, rest: 0 }`, before `{ steps: NaN, rest: NaN }`; `wheelSteps(NaN, 10, 0)` is `{ steps: 0, rest: 10 }`, before `steps` was `NaN`).
 - Back gesture: **every view open inside a page (`useInnerLevel`, `registerLevel`) now has a history entry of its
-  own**, added when it opens and taken away when it closes, so a page with a list and a chat in it has three
-  entries, not one. In `v0.2.0` the page's one entry was added again after each Back that had closed a view, and
+  own**, added when it opens, so a page with a list and a chat in it has three
+  entries, not one. A view closed in your app leaves its entry for the next one; all go when the page closes. In `v0.2.0` the page's one entry was added again after each Back that had closed a view, and
   Chromium's Back button then left the app at the next press unless the user had touched the page in between
   (measured with the button in Chromium 159). Now every press closes one level. For your app that means: more
-  entries while views are open (`history.length`), a `popstate` also when a view closes in the app, and a jump of
+  entries (`history.length`), more dead steps when a route change takes the wheel away with a page open (see "Known limits"), and a jump of
   several entries (`history.go(-2)`, the list of the Back button) closes as many levels. The state of a view's
   entry is `{ radNavi: 'page', level: 1 }` (2, 3, … for the views after it); that of the page is unchanged.
-- Closing a page in the app takes the entries along that a `#fragment` link or your router has added while the
-  page was open, where the browser has the Navigation API (in `v0.2.0` it went back one entry only, and one Back
+- Closing a page in the app takes the entries along that a `#fragment` link, your router or an iframe in
+  the page has added while the page was open, where the browser has the Navigation API (in `v0.2.0` it went back one entry only, and one Back
   after that did nothing visible).
 - Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
   Back happens meanwhile, showing it again puts the page's history entry back where the browser has
@@ -470,10 +470,11 @@ with `force` the page changes and the kept answer is dropped; without `force` yo
 the page that is still open (`from` is that page) and the kept answer is dropped, so you see a second
 question and must answer it. The wheels are
 never locked by the question, but there is **no timeout**: a promise that never settles blocks
-leaving, so your dialog must always end. For the system's back the page's history entry is put back
+leaving, so your dialog must always end. When the system's back has taken the page's history entry, it is put back
 first and then you are asked, so after a "no" the page has its entry as before. **But a second press of
-Chromium's Back button without a click or a key in the page in between leaves the app without asking**: the
-browser does not let a page hold the user that way (see "Known limits"). A click in your own dialog counts.
+Chromium's Back button without an input in the page in between leaves the app without asking**: the
+browser does not let a page hold the user that way (see "Known limits"). A click in a dialog of your page counts, the
+answer to `window.confirm()` does not: after a "Cancel" there the next press leaves the app, so use a dialog of your own.
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -602,30 +603,42 @@ export function Navigation() {
   `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
-- **Unmounting with a page open** leaves its history entry and one for every view open in it (as many extra
-  Back presses do nothing).
+- **Unmounting with a page open** (a route change) leaves its history entry and those of the views that are or were
+  open in it, as many as were open at once (as many extra Back presses do nothing). Close the page first.
 - **Chromium's Back button and an untouched page.** The button skips all entries of a document that has added one
-  although the user had not clicked in it or pressed a key (Esc does not count) since it was loaded or since the
-  last Back, and so leaves the app (measured in Chromium 159 with the button itself; `history.back()`, the
-  `goBack()` of test tools and Alt+Left with the focus in the page do not show it; Android, Firefox and Safari
-  were not measured). The package avoids adding entries at such a moment; where it cannot, a Back leaves the
+  without an input of the user since it was loaded or since the
+  last Back, and so leaves the app (measured in Chromium 159 with the button itself, `history.back()` and the
+  `goBack()` of test tools do not show it; Android, Firefox and Safari
+  were not measured). An input is a mouse button, a tap or a swipe that the page handles, or a key, also in an iframe
+  of the page; not Esc, a lone Shift, Ctrl, Alt, Meta or lock key, moving the mouse, scrolling, or an answer to
+  `window.confirm()`. Alt+Left skips the entries too when the focus is not in the page. The package avoids adding entries at such a moment; where it cannot, a Back leaves the
   app: with a page open from the start (`startNode`, `rememberKey`, a first `navigateTo`) until the user has
   touched the app once, when the app was opened from another origin, by its address, or prerendered (after a
-  click on a link in a page of the same origin, not prerendered, the first Back closes the page); and at the
-  second Back in a row after a "no" of `canLeave`. A view that opens, or refuses to close, by the Back itself (a
-  question "discard the changes?") gets its entry with the next click or key; a Back before that closes the
-  view opened last all the same, and once that has used up the page's own entry, the next one can leave the app.
+  click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
+  second Back in a row after a "no" of `canLeave`; and when a Back has closed the page and your app opens another one
+  by itself. A view that opens, or refuses to close, by the Back itself (a
+  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free; a Back
+  before that closes the view opened last all the same (or first undoes the last step of a link or of your router
+  inside the page), and once that has used up the page's own entry, the next one can leave the app.
+- **Views closed in the app and the address.** The entry of a view closed in the app stays for the next one, because a
+  step back would undo what your app does in the same click (a route change, `?tab=2`). So a Back can
+  land on such an entry; it closes the level opened last all the same. A new address
+  that your app sets with `replaceState` while a view is open belongs to that view's entry: the Back that
+  closes the view brings the old address back; one set with `pushState` is undone by a Back of its own, above
+  the views that were open before it. When a view below others is closed while such an entry lies between
+  them, that Back can come before the one that closes the last view. The steps of an iframe in the page are not visible to
+  the package: a Back that lands on a left entry above one closes the page before the iframe goes back.
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
   are remembered (with one stored, the reload opens that earlier page instead and its entry is used), or
   when a `startNode` that is a container, or a first-render `navigateTo` request that shows the wheel, wins
-  over the stored page; also, without the Navigation API, when your app or its router pushes an entry of its own
-  while a page is open and the page is then closed in the app, e.g. with Esc: the close goes one entry back, off
-  your entry, and the page's entry stays): the entry
+  over the stored page; also, without the Navigation API, when your app, its router or an iframe adds an entry
+  while a page is open and the page is then closed in the app, e.g. with Esc: the close goes back only as many entries
+  as are its own, off yours, and the page's entry stays): the entry
   `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app (with
-  views open at the reload one press more for each of them). A
+  entries of views above it at the reload one press more for each of them). A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
   changed (the entry cannot be removed safely); hand-test steps in MT-02 (the additional steps on
   reloading, with and without `rememberKey`, and on forward).
@@ -640,7 +653,7 @@ export function Navigation() {
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
   unnoticed (with a view open inside the page, that of the view). When `WheelNav` is shown again the package puts
-  the entry back (only if it is missing and the URL is unchanged; that of a view with the next click or key); `onOpenChange` does not report the same page again then (only a change
+  the entry back (only if it is missing and the URL is unchanged; that of a view with the next input); `onOpenChange` does not report the same page again then (only a change
   is reported). This needs the Navigation API (Chromium, recent Safari and Firefox): only with it can a missing entry
   be told from an entry whose state the app replaced (a router's `history.replaceState`, which causes
   no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
@@ -675,7 +688,9 @@ export function Navigation() {
   user had not saved is gone (React Router 7.18.8, `createBrowserRouter`; closing a view inside the page does not do it).
   The router does so after every `history.pushState` that is not its own, also without this package. Give `useBlocker` a
   function that compares the paths, e.g. `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname`
-  (checked: nothing is loaded anew), and use `canLeave` for the pages of the wheel.
+  (checked: nothing is loaded anew), and use `canLeave` for the pages of the wheel. **Close the page before a route change
+  away from the wheel**: over the entry of an open page the router cannot tell the direction of a step, so the
+  `useBlocker` of the next route does not hold the Back that leads there (the same in `v0.2.0`).
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with
   `keyboardEscape`, still do; the small wheel is only on open pages).
