@@ -55,7 +55,7 @@ vi.mock('react', () => {
 
 import { useBackGesture } from '../../src/ui/useBackGesture.ts';
 import { registerLevel } from '../../src/ui/innerLevels.ts';
-import { ENTRY } from '../../src/ui/backEntry.ts';
+import { ENTRY, stateAt } from '../../src/ui/backEntry.ts';
 
 interface Entry {
   href: string;
@@ -63,10 +63,12 @@ interface Entry {
   key: string;
 }
 
+type Listener = (e: { key?: string | undefined }) => void;
+
 class FakeBrowser {
   entries: Entry[] = [];
   idx = -1;
-  listeners: Array<() => void> = [];
+  listeners: Record<string, Listener[]> = {};
   n = 0;
   /** `document.prerendering`: the browser renders ahead of a visit and takes every `pushState` for a `replaceState`. */
   prerendering = false;
@@ -78,7 +80,10 @@ class FakeBrowser {
   get cur() {
     return this.entries[this.idx]!;
   }
-  pop = () => this.listeners.forEach((l) => l());
+  of = (type: string) => (this.listeners[type] ??= []);
+  pop = () => this.of('popstate').forEach((l) => l({}));
+  /** The user clicks somewhere or presses a key. */
+  touch = (key?: string) => this.of(key ? 'keydown' : 'click').forEach((l) => l({ key }));
   api() {
     const b = this;
     const history = {
@@ -133,9 +138,9 @@ class FakeBrowser {
       location,
       navigation,
       window: {
-        addEventListener: (_: string, l: () => void) => b.listeners.push(l),
-        removeEventListener: (_: string, l: () => void) => {
-          b.listeners = b.listeners.filter((x) => x !== l);
+        addEventListener: (type: string, l: Listener) => b.of(type).push(l),
+        removeEventListener: (type: string, l: Listener) => {
+          b.listeners[type] = b.of(type).filter((x) => x !== l);
         },
       },
     };
@@ -233,7 +238,11 @@ beforeEach(() => {
   runner.refs = [];
   runner.effects = [];
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // unmount: a hook of an earlier test must not hear of the views of a later one
+  for (const e of runner.effects) if (typeof e?.cleanup === 'function') e.cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
   it('opens with one entry, a real back closes the page', async () => {
@@ -348,7 +357,7 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     expect(b.cur.state).toEqual(ENTRY);
   });
 
-  it('page to page does not add an entry; an inner level closes first and keeps the entry', async () => {
+  it('page to page does not add an entry; a view that does not close takes the step, the page stays', async () => {
     const { b, back, setOpen } = setup(nav);
     setOpen('a');
     const len = b.entries.length;
@@ -365,19 +374,21 @@ describe.each([true, false])('useBackGesture (Navigation API: %s)', (nav) => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
-  it('F1: a surviving entry is reused and closing leads to the app entry, not further back', async () => {
+  it('F1: closed in the app after a hash step: down to the app entry where the browser can tell the way, else one step; the entry that survives is reused', async () => {
     const { b, setOpen } = setup(nav);
     const appIdx = b.idx;
     setOpen('a');
     b.hash('x');
-    setOpen(null); // in-app close after a hash step: back onto the page entry
-    await tick();
-    expect(b.cur.state).toEqual(ENTRY);
-    const len = b.entries.length;
-    setOpen('a'); // reuse, no push
-    expect(b.entries.length).toBe(len);
     setOpen(null);
     await tick();
+    if (!nav) {
+      expect(b.cur.state).toEqual(ENTRY); // back onto the page entry, a dead one now
+      const len = b.entries.length;
+      setOpen('a'); // reuse, no push
+      expect(b.entries.length).toBe(len);
+      setOpen(null);
+      await tick();
+    }
     expect(b.idx).toBe(appIdx);
     expect(b.cur.href).toBe('https://app.example/?r=app');
   });
@@ -474,6 +485,9 @@ describe.each([true, false])(
       expect(b.entries.length).toBe(len);
       expect(b.idx).toBe(0);
       expect(b.cur.state).toBeNull();
+      setOpen(null); // closed in the app: its entry is not below, there is nothing to go back over
+      await tick();
+      expect(b.idx).toBe(0);
     });
 
     it('the app replaced the entry state (router) while hidden: showing pushes no second entry', async () => {
@@ -717,30 +731,20 @@ describe.each([true, false])('useBackGesture with a guard (Navigation API: %s)',
   });
 });
 
-describe('useBackGesture without a guard', () => {
-  it('the source keeps the unguarded path as it was (entry flag cleared, back called)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const text = readFileSync(new URL('../../src/ui/useBackGesture.ts', import.meta.url), 'utf8');
-    expect(text).toMatch(/if \(ask\) \{/);
-    expect(text).toMatch(/entry\.current = false;\s+current\.current\(\);/);
-  });
-});
-
-// Wave 60: the page's entry key is read again after every push of the hook (mutants of the
-// `entryKey.current = ...` lines survived). A stale key makes the Navigation API forget where the page's
-// entry is, so a jump back onto an earlier entry that differs from the page's url by the hash only
+// Wave 60: the page's entry key is read again after every push of the hook. A stale key makes the Navigation API forget
+// where the page's entry is, so a jump back onto an earlier entry that differs from the page's url by the hash only
 // (F2: `history.go(-2)`) would be taken for a fragment step and the page would not close.
 describe('useBackGesture: the entry key follows every push of the hook (Navigation API)', () => {
   const BELOW = ['https://app.example/?r=app#a', 'https://app.example/?r=app#b'];
 
-  it('after an inner level closed and its entry was pushed again', async () => {
+  it('after a view inside the page has closed (its own entry went, the page kept its one)', async () => {
     const { b, back, setOpen } = setup(true, undefined, BELOW);
     setOpen('a');
-    const off = registerLevel(() => undefined);
+    const off = registerLevel(() => off());
+    await tick();
     b.api().history.back();
     await tick();
-    expect(back).not.toHaveBeenCalled(); // the inner level closed, the page stays
-    off();
+    expect(back).not.toHaveBeenCalled(); // the view closed, the page stays
     expect(b.cur.state).toEqual(ENTRY);
     b.api().history.go(-2); // onto the entry '#a' below the page's entry
     await tick();
@@ -839,8 +843,7 @@ describe('useBackGesture: later renders replace the guard and the back function'
 });
 
 describe('useBackGesture: the entry a page gets after our own back arrived (wave 75)', () => {
-  // mutant (`useBackGesture.ts`, `onBack`, branch `pushWhenBack`): removing `entryHref.current = location.href`
-  // leaves the url of the page that was open before. Without the Navigation API only that url tells a
+  // The url of the entry (`OwnEntry.href`) is that of the moment it is added, not that of the page open before. Without the Navigation API only that url tells a
   // hash step in the page from a real Back. The landing entry gets another url than the earlier page entry
   // had (modelled here by setting the fake entry's href: the app moved the wheel's own entry to another
   // url, e.g. a router rewriting the query, before the pending Back was processed), so the stale url would
@@ -862,8 +865,8 @@ describe('useBackGesture: the entry a page gets after our own back arrived (wave
 
 // Wave 190: Chromium renders a page ahead of the visit (speculation rules) and takes every `pushState` for a
 // `replaceState` until then. A page open from the start (`rememberKey`, `startNode`) got no entry of its own, and Back or
-// closing it in the app left the app. Checked with real prerendering outside the repository (it is off under DevTools, so
-// under Playwright, too); e2e/tests/back-gesture.spec.ts imitates it.
+// closing it in the app left the app. Checked with real prerendering outside the repository (a client of the DevTools
+// protocol at the page, such as Playwright, turns it off); e2e/tests/back-gesture.spec.ts imitates it.
 describe.each([true, false])(
   'useBackGesture while the browser prerenders (Navigation API: %s)',
   (nav) => {
@@ -974,4 +977,618 @@ it('useBackGesture in a document that is not prerendered listens to nothing', ()
   const { b, setOpen } = setup(true);
   setOpen('a');
   expect(b.onVisit).toHaveLength(0);
+});
+
+// Wave 192: every view open inside the page has a history entry of its own, added when it opens. Before, the page's one
+// entry was added again in the popstate of a step that had closed a view, without any input of the user, and Chromium's
+// Back button then skips every entry of the document: the second Back in a row left the app.
+describe.each([true, false])('views inside the page (Navigation API: %s)', (nav) => {
+  const undo: Array<() => void> = [];
+  afterEach(() => undo.splice(0).forEach((off) => off()));
+
+  /** The page 'a' with a list of views that the test opens and closes as an app does. */
+  async function views(guard?: (go: () => void) => void, below: string[] = []) {
+    const s = setup(nav, guard, below);
+    const base = s.b.idx;
+    const shown = new Map<string, () => void>();
+    const closed: string[] = [];
+    /** What Back calls: the app closes the view. */
+    const close = (name: string) => {
+      closed.push(name);
+      gone(name);
+    };
+    const gone = (name: string) => {
+      shown.get(name)?.();
+      shown.delete(name);
+    };
+    const show = (name: string, back = () => close(name)) => {
+      const off = registerLevel(back);
+      shown.set(name, off);
+      undo.push(off);
+    };
+    const back = async (steps = 1) => {
+      s.b.api().history.go(-steps);
+      await tick();
+    };
+    s.back.mockImplementation(() => {
+      for (const name of [...shown.keys()]) gone(name); // React unmounts the page with all its views
+      s.setOpen(null);
+    });
+    s.setOpen('a');
+    return {
+      ...s,
+      showAgain: s.show,
+      base,
+      shown,
+      closed,
+      show,
+      gone,
+      goBack: back,
+      depth: () => s.b.idx - base,
+    };
+  }
+
+  it('the page, a view, a view inside it: three steps back close one level each, and the history is where it began', async () => {
+    const { b, back, base, show, closed, goBack, depth } = await views();
+    show('list');
+    await tick();
+    show('chat');
+    await tick();
+    expect(depth()).toBe(3);
+    expect(b.entries.slice(base + 1).map((e) => e.state)).toEqual([1, 2, 3].map(stateAt));
+    const len = b.entries.length;
+    await goBack();
+    expect(closed).toEqual(['chat']);
+    await goBack();
+    expect(closed).toEqual(['chat', 'list']);
+    expect(back).not.toHaveBeenCalled();
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+    expect(b.entries.length).toBe(len); // nothing was added on the way
+    expect(b.cur.state).toBeNull();
+    b.api().history.go(1); // the browser's Forward: nothing opens and nothing is added
+    b.api().history.go(1);
+    await tick();
+    expect(depth()).toBe(2);
+    expect(b.entries.length).toBe(len);
+  });
+
+  it('two views opened in one commit: an entry each', async () => {
+    const { show, closed, goBack, depth } = await views();
+    show('list');
+    show('chat');
+    await tick();
+    expect(depth()).toBe(3);
+    await goBack();
+    expect(closed).toEqual(['chat']);
+    expect(depth()).toBe(2);
+  });
+
+  it('closed in the app: exactly its entry goes, the next step back closes the next level', async () => {
+    const { back, show, gone, closed, goBack, depth } = await views();
+    show('list');
+    show('chat');
+    await tick();
+    gone('chat');
+    await tick();
+    expect(depth()).toBe(2);
+    expect(closed).toEqual([]); // its popstate is our own
+    await goBack();
+    expect(closed).toEqual(['list']);
+    expect(back).not.toHaveBeenCalled();
+    expect(depth()).toBe(1);
+  });
+
+  it('not the last one closed, and two at once: as many entries go', async () => {
+    const { show, gone, closed, goBack, depth } = await views();
+    for (const name of ['one', 'two', 'three']) show(name);
+    await tick();
+    gone('one');
+    await tick();
+    expect(depth()).toBe(3);
+    show('four');
+    await tick();
+    gone('two');
+    gone('three');
+    await tick();
+    expect(depth()).toBe(2);
+    await goBack();
+    expect(closed).toEqual(['four']);
+  });
+
+  it('a view replaced by another one in the same commit touches the history not at all', async () => {
+    const { b, show, gone, closed, goBack } = await views();
+    show('one');
+    await tick();
+    const { idx } = b;
+    const { key } = b.cur;
+    let steps = 0;
+    b.pop = ((pop) => () => (steps++, pop()))(b.pop);
+    gone('one');
+    show('two');
+    await tick();
+    expect([b.idx, b.cur.key, steps]).toEqual([idx, key, 0]);
+    await goBack();
+    expect(closed).toEqual(['two']);
+  });
+
+  it('opened, closed and opened faster than our own step back arrives: one entry each in the end', async () => {
+    const { show, gone, closed, goBack, depth } = await views();
+    show('one');
+    await tick();
+    gone('one');
+    await Promise.resolve(); // the step back is on its way
+    show('two');
+    show('three');
+    await tick();
+    expect(depth()).toBe(3);
+    expect(closed).toEqual([]);
+    gone('two');
+    await Promise.resolve();
+    gone('three');
+    await tick();
+    expect(depth()).toBe(1);
+    await goBack();
+    expect(depth()).toBe(0);
+  });
+
+  it('a step back of the user that arrives together with our own: the next level closes, too', async () => {
+    const { b, back, show, gone, closed, depth } = await views();
+    show('list');
+    show('chat');
+    await tick();
+    gone('chat');
+    await Promise.resolve();
+    b.api().history.back();
+    await tick();
+    expect(closed).toEqual(['list']);
+    expect(back).not.toHaveBeenCalled();
+    expect(depth()).toBe(1);
+  });
+
+  it('the page left with views open: all their entries go with it; to another page: only theirs', async () => {
+    const { setOpen, show, gone, back, goBack, depth } = await views();
+    show('list');
+    show('chat');
+    await tick();
+    gone('chat');
+    gone('list');
+    setOpen('b');
+    await tick();
+    expect(depth()).toBe(1);
+    show('other');
+    await tick();
+    expect(depth()).toBe(2);
+    gone('other');
+    setOpen(null);
+    await tick();
+    expect(depth()).toBe(0);
+    setOpen('c');
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('several steps back at once close as many levels, the page last', async () => {
+    const { back, show, closed, goBack, depth } = await views();
+    for (const name of ['one', 'two', 'three']) show(name);
+    await tick();
+    await goBack(2);
+    expect(closed).toEqual(['three', 'two']);
+    expect(back).not.toHaveBeenCalled();
+    expect(depth()).toBe(2);
+    await goBack(2);
+    expect(closed).toEqual(['three', 'two', 'one']);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  it('a view that has closed the one below it as well: that one is not asked again', async () => {
+    const { show, shown, gone, closed, goBack } = await views();
+    show('one');
+    show('two', () => {
+      closed.push('two');
+      gone('two');
+      gone('one');
+    });
+    await tick();
+    await goBack(2);
+    expect(closed).toEqual(['two']);
+    expect(shown.size).toBe(0);
+  });
+
+  it('a hash link in the page and one in the view are no steps back', async () => {
+    const { b, back, show, closed, goBack, depth } = await views();
+    b.hash('x');
+    show('list');
+    await tick();
+    b.hash('y');
+    expect(depth()).toBe(4);
+    await goBack(); // off '#y'
+    expect(closed).toEqual([]);
+    await goBack(); // off the view, onto '#x'
+    expect(closed).toEqual(['list']);
+    expect(b.cur.href).toContain('#x');
+    await goBack(); // onto the page's entry
+    expect(back).not.toHaveBeenCalled();
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  it.runIf(nav)('closed in the app above a hash entry: all of it goes', async () => {
+    const { b, show, gone, setOpen, depth } = await views();
+    show('list');
+    await tick();
+    b.hash('x');
+    gone('list');
+    await tick();
+    expect(depth()).toBe(1); // the entry of the link in the view, too
+    b.hash('y');
+    setOpen(null);
+    await tick();
+    expect(depth()).toBe(0);
+  });
+
+  it.runIf(nav)('a router that replaces the state of our entries does not matter', async () => {
+    const { b, back, show, closed, goBack, depth } = await views();
+    b.api().history.replaceState({ router: 1 }, '');
+    show('list');
+    await tick();
+    b.api().history.replaceState({ router: 2 }, '');
+    show('chat');
+    await tick();
+    b.api().history.replaceState({ router: 3 }, '');
+    await goBack();
+    expect(closed).toEqual(['chat']);
+    await goBack();
+    expect(closed).toEqual(['chat', 'list']);
+    expect(back).not.toHaveBeenCalled();
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  describe('after a step back nothing is added before the user has touched the page', () => {
+    it('a view that asks before it closes: the entries wait for the click', async () => {
+      const { b, back, show, gone, closed, goBack, depth } = await views();
+      show('editor', () => {
+        closed.push('asked');
+        show('question');
+      });
+      await tick();
+      const len = b.entries.length;
+      await goBack();
+      expect(closed).toEqual(['asked']);
+      expect(depth()).toBe(1); // the page, the editor and the question are open, on the page's entry
+      expect(b.entries.length).toBe(len);
+      b.touch('Escape'); // does not count for the browser
+      expect(depth()).toBe(1);
+      b.touch();
+      expect(depth()).toBe(3);
+      gone('question');
+      gone('editor');
+      await tick();
+      expect(depth()).toBe(1);
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('a step back off the entry of a fragment link counts, too; following the link and our own steps do not', async () => {
+      const { b, show, gone, goBack, depth } = await views();
+      b.hash('x');
+      show('by the link'); // opened by the app as it hears of the new fragment
+      await tick();
+      expect(depth()).toBe(3);
+      gone('by the link');
+      await tick();
+      expect(depth()).toBe(2);
+      show('later');
+      await tick();
+      expect(depth()).toBe(3);
+      gone('later');
+      await tick();
+      await goBack(); // off '#x', onto the entry of the page
+      show('by itself');
+      await tick();
+      expect(depth()).toBe(1);
+      b.touch();
+      expect(depth()).toBe(2);
+    });
+
+    it('a key counts like a click, and only the first one', async () => {
+      const { b, show, goBack, depth } = await views();
+      show('stubborn', () => undefined);
+      await tick();
+      await goBack();
+      b.touch('a');
+      expect(depth()).toBe(2);
+      const { key } = b.cur;
+      b.touch('b');
+      expect(b.cur.key).toBe(key);
+    });
+
+    it('a second step back meanwhile closes the view opened last; the page stays open and keeps one entry', async () => {
+      const { b, back, show, closed, goBack, depth } = await views();
+      show('editor', () => show('question'));
+      await tick();
+      await goBack();
+      await goBack();
+      expect(closed).toEqual(['question']);
+      expect(back).not.toHaveBeenCalled();
+      expect(depth()).toBe(1); // none was left, so one is added all the same
+      expect(b.cur.state).toEqual(ENTRY);
+      b.touch();
+      expect(depth()).toBe(2);
+    });
+
+    it('a view whose `back` throws: it and the page stay open, and the page keeps its entry', async () => {
+      const { b, back, show, depth } = await views();
+      show('broken', () => {
+        throw new Error('broken');
+      });
+      await tick();
+      for (let i = 0; i < 3; i++) {
+        b.idx--; // the step itself: here the error shall reach the test and not the runner
+        expect(() => b.pop()).toThrow('broken');
+        await tick();
+        expect(depth()).toBe(1);
+        expect(back).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  it('with a guard: several steps back close the views without asking, then the page is asked about, on its entry', async () => {
+    const states: unknown[] = [];
+    let go = () => {};
+    const { b, back, show, closed, goBack, depth } = await views((g) => {
+      go = g;
+      states.push(b.cur.state);
+    });
+    show('list');
+    await tick();
+    await goBack();
+    expect(states).toEqual([]);
+    show('list');
+    b.touch();
+    await tick();
+    expect(depth()).toBe(2);
+    await goBack(2);
+    expect(closed).toEqual(['list', 'list']);
+    expect(states).toEqual([ENTRY]);
+    expect(depth()).toBe(1);
+    expect(back).not.toHaveBeenCalled();
+    go();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(depth()).toBe(0);
+  });
+
+  it('hidden and shown again with a view open: nothing is added', async () => {
+    const { b, show, gone, hide, showAgain, depth, closed, goBack } = await views();
+    show('list');
+    await tick();
+    const len = b.entries.length;
+    hide(); // the effects of the view are cleaned up with those of the hook
+    gone('list');
+    await tick();
+    expect(depth()).toBe(2);
+    show('list');
+    showAgain();
+    await tick();
+    expect(depth()).toBe(2);
+    expect(b.entries.length).toBe(len);
+    await goBack();
+    expect(closed).toEqual(['list']);
+  });
+
+  it.runIf(nav)(
+    'a step back while hidden, with a view open: nothing closes, its entry waits for the click',
+    async () => {
+      const { b, show, gone, hide, showAgain, depth, closed, goBack, back } = await views();
+      show('list');
+      await tick();
+      hide();
+      gone('list');
+      await goBack();
+      expect(depth()).toBe(1);
+      show('list');
+      showAgain();
+      await tick();
+      expect(depth()).toBe(1);
+      b.touch();
+      expect(depth()).toBe(2);
+      await goBack();
+      expect(closed).toEqual(['list']);
+      await goBack();
+      expect(back).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.runIf(nav)(
+    'the user goes back while our own two steps are on their way, and a page opens: it has its entry when both have arrived',
+    async () => {
+      const { b, base, setOpen, show, gone } = await views(undefined, ['https://app.example/?r=0']);
+      show('list');
+      await tick();
+      b.api().history.back();
+      gone('list');
+      setOpen(null); // closed in the app: two steps back, after the user's
+      setOpen('b');
+      await tick();
+      expect(b.idx).toBe(base);
+      expect(b.cur.state).toEqual(ENTRY);
+    },
+  );
+
+  it('unmounted: nothing listens any more, not to the browser and not to the views', async () => {
+    const { b, hide, show } = await views();
+    hide();
+    for (const type of ['popstate', 'click', 'keydown']) expect(b.of(type)).toHaveLength(0);
+    const tasks = vi.spyOn(globalThis, 'queueMicrotask');
+    show('elsewhere');
+    expect(tasks).toHaveBeenCalledTimes(1); // the one of the view itself
+    tasks.mockRestore();
+  });
+
+  it('unmounted, the views before the hook: what they have told is not acted on any more', async () => {
+    const { show, gone, hide, depth } = await views();
+    show('list');
+    await tick();
+    gone('list');
+    hide();
+    await tick();
+    expect(depth()).toBe(2);
+  });
+
+  it.runIf(nav)(
+    'our own step back arrives while hidden: a view opened after the show has its entry',
+    async () => {
+      const { show, gone, hide, showAgain, depth } = await views();
+      show('list');
+      await tick();
+      gone('list');
+      await Promise.resolve(); // the step is on its way
+      hide();
+      await tick();
+      expect(depth()).toBe(1);
+      showAgain();
+      show('chat');
+      await tick();
+      expect(depth()).toBe(2);
+    },
+  );
+
+  it('unmounted with a view open: the history is left alone, and later views do not move it', async () => {
+    const { show, gone, hide, depth } = await views();
+    show('list');
+    await tick();
+    hide();
+    gone('list');
+    await tick();
+    show('elsewhere');
+    await tick();
+    expect(depth()).toBe(2);
+  });
+});
+
+describe('views without a page of the wheel (wave 192)', () => {
+  it('no page open: no entry; one that opens then gets one for itself and for each of them', async () => {
+    const { b, setOpen } = setup(true);
+    const { idx } = b;
+    const offs = [registerLevel(() => undefined), registerLevel(() => undefined)];
+    await tick();
+    expect(b.idx).toBe(idx);
+    setOpen('a');
+    expect(b.idx).toBe(idx + 3);
+    offs.forEach((off) => off());
+    setOpen(null);
+    await tick();
+    expect(b.idx).toBe(idx);
+  });
+});
+
+// A reload keeps the entries and forgets the page: what is left of them is taken over when a page is open again.
+describe.each([true, false])(
+  'entries that have survived a reload (wave 192, Navigation API: %s)',
+  (nav) => {
+    /** The app's entry, then the page's and that of a view; the document has just been loaded on the last one. */
+    const reloaded = () => {
+      const s = setup(nav);
+      const base = s.b.idx;
+      s.b.push(s.b.cur.href);
+      s.b.cur.state = stateAt(1);
+      s.b.push(s.b.cur.href);
+      s.b.cur.state = stateAt(2);
+      return { ...s, base };
+    };
+
+    it('the page is open again without the view: one step to the entry of the page, one Back closes it', async () => {
+      const { b, base, back, setOpen } = reloaded();
+      const len = b.entries.length;
+      setOpen('a');
+      await tick();
+      expect(b.idx).toBe(base + 1);
+      expect(b.entries.length).toBe(len);
+      expect(back).not.toHaveBeenCalled();
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base);
+    });
+
+    it('the effects run twice (StrictMode): the same one step', async () => {
+      const { b, base, setOpen, hide, show } = reloaded();
+      setOpen('a');
+      hide();
+      show();
+      await tick();
+      expect(b.idx).toBe(base + 1);
+    });
+
+    it('the page is open again with the view: both entries are taken over, two Backs close them', async () => {
+      const { b, base, back, setOpen } = reloaded();
+      const closed = vi.fn(() => off());
+      const off = registerLevel(closed);
+      setOpen('a');
+      await tick();
+      expect(b.idx).toBe(base + 2);
+      b.api().history.back();
+      await tick();
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base);
+    });
+
+    it('both taken over, two steps back at once: both close', async () => {
+      const { b, base, back, setOpen } = reloaded();
+      const closed = vi.fn(() => off());
+      const off = registerLevel(closed);
+      setOpen('a');
+      await tick();
+      b.api().history.go(-2);
+      await tick();
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(base);
+    });
+
+    it('a view that opens while the step to the entry of the page is still on its way stays open (StrictMode)', async () => {
+      const { b, base, setOpen, hide, show } = reloaded();
+      setOpen('a');
+      hide();
+      show();
+      const closed = vi.fn();
+      const off = registerLevel(closed);
+      hide();
+      show(); // the hook looks again before the step has arrived
+      await tick();
+      expect(closed).not.toHaveBeenCalled();
+      expect(b.idx).toBe(base + 2);
+      off();
+    });
+
+    it('no page open again: nothing is touched', async () => {
+      const { b, base } = reloaded();
+      b.pop();
+      await tick();
+      expect(b.idx).toBe(base + 2);
+    });
+  },
+);
+
+it('a page and a view open from the start of a prerendered document: both get their entry when the visit begins (wave 192)', async () => {
+  const { b, setOpen } = setup(true, undefined, [], true);
+  const off = registerLevel(() => off());
+  setOpen('a');
+  await tick();
+  expect(b.entries.length).toBe(1);
+  expect(b.cur.state).toBeNull();
+  b.visit();
+  expect(b.entries.map((e) => e.state)).toEqual([null, stateAt(1), stateAt(2)]);
+  off();
+  await tick();
+  expect(b.idx).toBe(1);
 });

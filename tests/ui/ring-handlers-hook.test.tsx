@@ -484,12 +484,15 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
     describe('the window comes back without giving the focus to the piece', () => {
       const setUpWindow = () => {
         const listeners = new Set<() => void>();
+        const leaving = new Set<() => void>();
+        const of = (type: string) =>
+          type === 'focus' ? listeners : type === 'blur' ? leaving : undefined;
         const timers = new Map<number, () => void>();
+        let last = 0;
         const view = {
-          addEventListener: (type: string, l: () => void) => type === 'focus' && listeners.add(l),
-          removeEventListener: (type: string, l: () => void) =>
-            type === 'focus' && listeners.delete(l),
-          setTimeout: (run: () => void) => (timers.set(timers.size + 1, run), timers.size),
+          addEventListener: (type: string, l: () => void) => of(type)!.add(l),
+          removeEventListener: (type: string, l: () => void) => of(type)!.delete(l),
+          setTimeout: (run: () => void) => (timers.set(++last, run), last),
           clearTimeout: (id: number) => timers.delete(id),
         };
         const s = setUp(view);
@@ -497,7 +500,10 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
         return {
           ...s,
           listeners,
+          leaving,
           timers,
+          /** The window loses the focus: first the piece, if it has it, then the window. */
+          windowGone: () => (s.blur(s.el), leaving.forEach((l) => l())),
           /** The window gets the focus back; the element's own focus event, if any, follows in the same task. */
           windowBack: () => listeners.forEach((l) => l()),
           nextTask: () => [...timers].forEach(([id, run]) => (timers.delete(id), run())),
@@ -527,8 +533,33 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
         }
       });
 
-      it('an unmount takes the listener and the timer off and forgets the piece', () => {
-        const { asked, el, focus, blur, windowBack, listeners, timers, unmount } = setUpWindow();
+      // Wave 192: the timer of a return ran only after the window had gone again (a page busy in its own `focus` handler)
+      // and forgot the piece that had just kept the focus, so the next return turned the wheel to it.
+      it('gone again before the timer of the return has run: the piece is still the one that kept the focus', () => {
+        const { asked, focus, windowGone, windowBack, nextTask, timers } = setUpWindow();
+        focus();
+        windowGone();
+        windowBack();
+        focus();
+        windowGone();
+        nextTask();
+        windowBack();
+        focus();
+        expect(asked).toEqual([true]);
+        expect(timers.size).toBe(1);
+      });
+
+      it('two focus events of the window in a row: one timer', () => {
+        const { windowBack, timers } = setUpWindow();
+        windowBack();
+        windowBack();
+        expect(timers.size).toBe(1);
+      });
+
+      it('an unmount takes the listeners and the timer off and forgets the piece', () => {
+        const { asked, el, focus, blur, windowBack, listeners, leaving, timers, unmount } =
+          setUpWindow();
+        expect(leaving.size).toBe(1);
         expect(listeners.size).toBe(1);
         focus();
         blur(el);
@@ -536,6 +567,7 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
         expect(timers.size).toBe(1);
         unmount();
         expect(listeners.size).toBe(0);
+        expect(leaving.size).toBe(0);
         expect(timers.size).toBe(0);
         focus(); // an `<Activity>` shows the ring again, and the piece is focused
         expect(asked).toEqual([true, true]);

@@ -590,6 +590,25 @@ describe('innerLevels: useInnerLevel', () => {
       hide(news);
     });
 
+    it('a chat that was open and hidden on its own, then shown in the update that opens a list before it: the chat closes first (wave 192)', async () => {
+      // hidden alone it has no order to keep; as if it had been hidden together with others (`a.hidden > 0` for `kept` in
+      // `settle`, a mutant that survived everything) it would go below the list
+      draw(list, false, 'list');
+      draw(chat, true, 'chat');
+      flush(list, chat);
+      await nextTask();
+      hide(chat);
+      await nextTask();
+      draw(list, true, 'list');
+      draw(chat, true, 'chat');
+      effects([list, chat], (e) => e.due || e.kind !== 'insertion', true, true);
+      closeInnerLevel();
+      expect(calls).toEqual(['chat']);
+      hide(chat);
+      closeInnerLevel();
+      expect(calls).toEqual(['chat', 'list']);
+    });
+
     describe('opened, hidden and shown again, all in one task: shown as anew, not at its old place (wave 190)', () => {
       it('the chat opened in the list, then both hidden and shown: the chat closes first', async () => {
         both(true, false);

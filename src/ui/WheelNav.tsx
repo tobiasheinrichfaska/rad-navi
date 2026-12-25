@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useBackGesture } from './useBackGesture.ts';
+import { useBackGesture, usePrerendering } from './useBackGesture.ts';
 import { useNavigateTo } from './useNavigateTo.ts';
 import { useKeyboardNav } from './useKeyboardNav.ts';
 import { closeInnerLevel } from './innerLevels.ts';
@@ -273,11 +273,12 @@ export function WheelNav({
     storageNow.current = rememberStorage;
     stepCalls.current = { onStep, onPage };
   });
+  const prerendering = usePrerendering(); // never visited, it must not replace the page remembered by a visit
   useEffect(() => {
     // a page of an inner ring is not stored: the start could not open it (the last top page stays)
-    if (rememberKey)
+    if (rememberKey && !prerendering)
       saveLastNode(storageNow.current ?? browserStorage(), rememberKey, openNode, isStartPage);
-  }, [openNode, rememberKey, isStartPage]);
+  }, [openNode, rememberKey, isStartPage, prerendering]);
   const area = useRef<HTMLDivElement>(null);
   // The first server/render value is the default; the layout effect measures the element before the
   // first paint, so the wheel is never painted at the wrong size (the observer follows later changes).

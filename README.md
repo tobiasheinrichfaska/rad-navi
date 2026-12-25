@@ -44,6 +44,17 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   is a page deeper in the tree (a ring in a ring) now opens there.
 - Mouse wheel: Ctrl/Meta+wheel (browser zoom) and a sideways swipe or Shift+wheel are left to the
   browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`), and a non-finite input no longer poisons the leftover (`wheelSteps(0, NaN, 0)` is `{ steps: 0, rest: 0 }`, before `{ steps: NaN, rest: NaN }`; `wheelSteps(NaN, 10, 0)` is `{ steps: 0, rest: 10 }`, before `steps` was `NaN`).
+- Back gesture: **every view open inside a page (`useInnerLevel`, `registerLevel`) now has a history entry of its
+  own**, added when it opens and taken away when it closes, so a page with a list and a chat in it has three
+  entries, not one. In `v0.2.0` the page's one entry was added again after each Back that had closed a view, and
+  Chromium's Back button then left the app at the next press unless the user had touched the page in between
+  (measured with the button in Chromium 159). Now every press closes one level. For your app that means: more
+  entries while views are open (`history.length`), a `popstate` also when a view closes in the app, and a jump of
+  several entries (`history.go(-2)`, the list of the Back button) closes as many levels. The state of a view's
+  entry is `{ radNavi: 'page', level: 1 }` (2, 3, … for the views after it); that of the page is unchanged.
+- Closing a page in the app takes the entries along that a `#fragment` link or your router has added while the
+  page was open, where the browser has the Navigation API (in `v0.2.0` it went back one entry only, and one Back
+  after that did nothing visible).
 - Back gesture: when `WheelNav` is hidden with `<Activity mode="hidden">` while a page is open and a
   Back happens meanwhile, showing it again puts the page's history entry back where the browser has
   the Navigation API (in `v0.2.0` the next Back, or closing the page in the app, left the app; an app that replaces the entry's
@@ -71,7 +82,10 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - An app that the browser renders ahead of the visit (prerendering, e.g. by speculation rules) with a page
   open from the start (`rememberKey`, `startNode`): Back, or closing the page in the app, closes the page. In
   `v0.2.0` it left the app, because the browser gives a prerendered page no history entry of its own; the
-  package now adds the entry when the visit begins.
+  package now adds the entry when the visit begins (what the browser's own button still asks for: "Known
+  limits", Chromium's Back button). Nor does an app that is rendered ahead and never visited replace the page
+  that `rememberKey` has stored: the page open from the start is stored when the visit begins (in `v0.2.0` at
+  once).
 - Several views open inside a page (`useInnerLevel`) close in the order of their opening, the last one first;
   of views that open in one update the inner one closes first, and of two side by side the later one in the
   page. What an `<Activity>` hid together keeps its order when it is shown again, also inside a panel that
@@ -333,7 +347,8 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
   while React renders or in an effect: a throw removes the whole `WheelNav` tree. An error boundary of
   your app above `WheelNav` catches it. When it happens while a page opens, no history entry is left
   behind; when a page is open already (a neighbour page, the way back in the app: Esc, the small wheel, the
-  path bar; any later render), its entry stays, as after an unmount with a page open (see "Known limits").
+  path bar; any later render), its entry stays (and those of the views in it), as after an unmount with a page
+  open (see "Known limits").
   The system's Back without `canLeave` has taken the entry away already, so none stays.
 - `onStep` and `onPage` run where the step happens. In the event handler of a gesture (a swipe, Back,
   the neighbour buttons, a tap with reduced motion) and in the animation frame that ends the opening
@@ -350,10 +365,10 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
 - `canLeave` that throws, or returns a promise that rejects, counts as "no": the page stays, and no
   unhandled rejection is raised.
 - The `back` callback of an inner level (`useInnerLevel`, `registerLevel`) runs in the system Back
-  handler and must not throw: if it throws, the history entry the gesture removed is not put back, so
-  the page and the view stay open but the history is one entry short (the next Back can leave the
-  app). The package does not guard it; an app that wants this handled needs a change in the package
-  (owner decision, not made).
+  handler and must not throw: if it throws, the error goes to the console, and the view and the page stay
+  open. An entry in the history stays with them, so the next Back runs the callback again and does not leave the
+  app (Chromium's Back button pressed again and again without a click in the page does so in the end, see "Known
+  limits").
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no old action (below) takes the page at the contact (the page piece where the
@@ -456,9 +471,13 @@ the page that is still open (`from` is that page) and the kept answer is dropped
 question and must answer it. The wheels are
 never locked by the question, but there is **no timeout**: a promise that never settles blocks
 leaving, so your dialog must always end. For the system's back the page's history entry is put back
-first and then you are asked, so a "no" leaves the history as it was. Not covered: closing the tab
+first and then you are asked, so after a "no" the page has its entry as before. **But a second press of
+Chromium's Back button without a click or a key in the page in between leaves the app without asking**: the
+browser does not let a page hold the user that way (see "Known limits"). A click in your own dialog counts.
+Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
-long-press back menu) is asked too, and a "yes" lands on the entry that was chosen; after a "no" the
+long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
+and a "yes" lands on the entry that was chosen; after a "no" the
 page stays but its entry now sits after the entry jumped to (the address shows that entry's url, the
 entries after it are gone). Without the prop nothing changes.
 
@@ -521,8 +540,8 @@ export function Navigation() {
 }
 ```
 
-**Keyboard (optional, unreleased; two props):** both are off by default; without them no key listener is registered
-and nothing changes.
+**Keyboard (optional, unreleased; two props):** both are off by default; without them no key does
+anything here (the back gesture only notices that one was pressed, see "Known limits", Chromium's Back button).
 
 - `keyboardEscape` makes Esc go back like the back gesture: it closes a view open inside the page
   first (`useInnerLevel`), then leaves the open page for the wheel (or an inner ring for the ring above
@@ -583,17 +602,30 @@ export function Navigation() {
   `rememberKey`, the storage. There is no SSR hydration support: render `WheelNav` on the client only.
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
-- **Unmounting with a page open** leaves one history entry (one extra Back press does nothing).
+- **Unmounting with a page open** leaves its history entry and one for every view open in it (as many extra
+  Back presses do nothing).
+- **Chromium's Back button and an untouched page.** The button skips all entries of a document that has added one
+  although the user had not clicked in it or pressed a key (Esc does not count) since it was loaded or since the
+  last Back, and so leaves the app (measured in Chromium 159 with the button itself; `history.back()`, the
+  `goBack()` of test tools and Alt+Left with the focus in the page do not show it; Android, Firefox and Safari
+  were not measured). The package avoids adding entries at such a moment; where it cannot, a Back leaves the
+  app: with a page open from the start (`startNode`, `rememberKey`, a first `navigateTo`) until the user has
+  touched the app once, when the app was opened from another origin, by its address, or prerendered (after a
+  click on a link in a page of the same origin, not prerendered, the first Back closes the page); and at the
+  second Back in a row after a "no" of `canLeave`. A view that opens, or refuses to close, by the Back itself (a
+  question "discard the changes?") gets its entry with the next click or key; a Back before that closes the
+  view opened last all the same, and once that has used up the page's own entry, the next one can leave the app.
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
   are remembered (with one stored, the reload opens that earlier page instead and its entry is used), or
   when a `startNode` that is a container, or a first-render `navigateTo` request that shows the wheel, wins
-  over the stored page; also when your app or its router pushes an entry of its own while a page is open and the
-  page is then closed in the app, e.g. with Esc: the close goes one entry back, off your entry, and the page's
-  entry stays): the entry
+  over the stored page; also, without the Navigation API, when your app or its router pushes an entry of its own
+  while a page is open and the page is then closed in the app, e.g. with Esc: the close goes one entry back, off
+  your entry, and the page's entry stays): the entry
   `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
-  then goes to the entry before it and shows the same view (nothing visible); the second leaves the app. A
+  then goes to the entry before it and shows the same view (nothing visible); the second leaves the app (with
+  views open at the reload one press more for each of them). A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
   changed (the entry cannot be removed safely); hand-test steps in MT-02 (the additional steps on
   reloading, with and without `rememberKey`, and on forward).
@@ -607,9 +639,9 @@ export function Navigation() {
   Not changed (the label is the owner's decision); give areas and pages distinct names.
 - **Hiding with `<Activity mode="hidden">`** (React 19.2+) while a page is open: the back-gesture
   listener is removed while hidden, so a Back during that time takes the page's history entry away
-  unnoticed. When `WheelNav` is shown again the package puts the entry back (one entry, only if it is
-  missing and the URL is unchanged); `onOpenChange` does not report the same page again then (only a change
-  is reported). This needs the Navigation API (Chromium, recent Safari): only with it can a missing entry
+  unnoticed (with a view open inside the page, that of the view). When `WheelNav` is shown again the package puts
+  the entry back (only if it is missing and the URL is unchanged; that of a view with the next click or key); `onOpenChange` does not report the same page again then (only a change
+  is reported). This needs the Navigation API (Chromium, recent Safari and Firefox): only with it can a missing entry
   be told from an entry whose state the app replaced (a router's `history.replaceState`, which causes
   no second entry). Without it nothing is pushed: after a Back during the hide the next Back or Esc
   can still leave the app. Unmounting or hiding while a page is open is still best done after closing
@@ -634,11 +666,17 @@ export function Navigation() {
   the one kept closes first, not the later one; with three or more such views the others can change places,
   too. Render the kept view when it is shown (give it a prop that changes) and the order is right. In
   development only: under `<StrictMode>` the views inside a `<Suspense>` whose content comes back after it
-  was suspended again count as opened last; and after a Fast Refresh the open views of the file you saved do,
+  was suspended again count as opened last, and so do views in a list with `key`s that is put into another order
+  (seen with React 19.2.6, not with 19.3.1); and after a Fast Refresh the open views of the file you saved do,
   so the outer one can close first until it is opened again.
-- **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the page's
-  history entry (one state, one `popstate` handling each): not supported.
-- **Back gesture:** the system Back gesture only has a history entry for open pages: on an inner ring
+- **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the
+  history entries (one state, one `popstate` handling each): not supported.
+- **React Router's `useBlocker(true)`** loads the document anew when a page of the wheel closes (Back, Esc), and what the
+  user had not saved is gone (React Router 7.18.8, `createBrowserRouter`; closing a view inside the page does not do it).
+  The router does so after every `history.pushState` that is not its own, also without this package. Give `useBlocker` a
+  function that compares the paths, e.g. `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname`
+  (checked: nothing is loaded anew), and use `canLeave` for the pages of the wheel.
+- **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with
   `keyboardEscape`, still do; the small wheel is only on open pages).
 - **Back gesture during the opening animation:** the history entry of an open page is pushed when the
@@ -727,7 +765,7 @@ export function Navigation() {
 
 ### Privacy
 
-The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with the state `{ radNavi: 'page' }` while a page is open, sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
+The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with the state `{ radNavi: 'page' }` while a page is open and one with `{ radNavi: 'page', level: 1 }` (2, 3, …) for each view open inside it, sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
 equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a

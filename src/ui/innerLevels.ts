@@ -1,6 +1,6 @@
 // Views opened inside a page of the wheel (a child from a list, a chat from a chat list): the
 // system's back gesture closes the innermost of them first — the same as its own "Back" — and the
-// page only when none is open. The page's one history entry stays meanwhile.
+// page only when none is open. Each has a history entry of its own (useBackGesture counts them).
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 interface Level {
@@ -30,6 +30,18 @@ let arriving: Level[] = [];
 let renders = 0;
 let places = 0;
 let commits = 0;
+/** Who is told that a view has appeared or gone. */
+const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((l) => l());
+
+/** Calls `change` whenever a view has appeared or gone; the returned function ends that. */
+export function onLevels(change: () => void): () => void {
+  listeners.add(change);
+  return () => void listeners.delete(change);
+}
+
+/** How many views are open. */
+export const openLevels = (): number => open.length + arriving.length;
 
 /** A commit begins: its layout effects run before the others, and by then all effects of the commit before have run. */
 function nextCommit(): void {
@@ -76,11 +88,13 @@ function add(level: Level): () => void {
     level.fresh = true;
     queueMicrotask(() => (level.fresh = false));
   }
+  tell();
   return () => {
     level.hidden = commits;
     level.hiddenAt = renders;
     open = open.filter((l) => l !== level);
     arriving = arriving.filter((l) => l !== level);
+    tell();
   };
 }
 
@@ -89,13 +103,18 @@ export function registerLevel(back: () => void): () => void {
   return add({ ...NEW, back, mounted: ++renders });
 }
 
+/** Closes the views opened last, `count` of them at most, the last one first; how many there were. */
+export function closeInnerLevels(count: number): number {
+  settle();
+  const last = open.slice(-count).reverse();
+  // one that a view before it has closed as well is not asked again
+  for (const level of last) if (open.includes(level)) level.back();
+  return last.length;
+}
+
 /** Closes the view opened last; false when no view inside the page is open. */
 export function closeInnerLevel(): boolean {
-  settle();
-  const last = open.at(-1);
-  if (!last) return false;
-  last.back();
-  return true;
+  return closeInnerLevels(1) > 0;
 }
 
 /** While `isOpen`, the system's back gesture calls `back`. */
