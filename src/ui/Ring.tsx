@@ -54,7 +54,7 @@ export interface RingPiece {
   /**
    * The keyboard (`:focus-visible`) focused the piece: the argument says whether its name lies outside the
    * wheel area, where no focus contour can be seen. The app may turn the wheel until the piece shows. Not called
-   * for a mouse or touch focus.
+   * for a mouse or touch focus, nor when the window gets the focus back that the piece had kept.
    */
   readonly reveal?: ((outOfSight: boolean) => void) | undefined;
 }
@@ -123,6 +123,8 @@ export function Ring({
     const active = root.activeElement;
     if (!(active && g.contains(active))) setFocusedId(undefined);
   });
+  // The piece that kept the focus when the whole window lost it: the focus event of the return is no new focus.
+  const left = useRef<EventTarget | null>(null);
   const badged = badgedLabel ?? DEFAULT_TEXTS.badged;
   // where each badge pill sits (none: no badge, or no room); the name makes room for it
   const pills = new Map(
@@ -158,6 +160,8 @@ export function Ring({
                 }
               },
               onFocus: (e: FocusEvent) => {
+                const returned = left.current === e.currentTarget && !e.relatedTarget;
+                left.current = null;
                 let visible = true;
                 try {
                   visible = (e.currentTarget as Element).matches(':focus-visible');
@@ -166,10 +170,14 @@ export function Ring({
                 }
                 if (visible) {
                   setFocusedId(s.id);
-                  s.reveal?.(outOfSight(e.currentTarget as Element));
+                  if (!returned) s.reveal?.(outOfSight(e.currentTarget as Element));
                 }
               },
-              onBlur: () => setFocusedId((id) => (id === s.id ? undefined : id)),
+              onBlur: (e: FocusEvent) => {
+                const root = (e.currentTarget as Element).getRootNode() as Document | ShadowRoot;
+                left.current = root.activeElement === e.currentTarget ? e.currentTarget : null;
+                setFocusedId((id) => (id === s.id ? undefined : id));
+              },
               onClick: (e: { detail: number }) => {
                 if (e.detail === 0) s.choose?.();
               },

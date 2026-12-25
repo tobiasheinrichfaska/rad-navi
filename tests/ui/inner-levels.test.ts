@@ -1,93 +1,99 @@
 // innerLevels: the stack of views open inside a page. React's hooks are replaced by a tiny runner
-// (as in back-gesture-hook.test.ts) so useInnerLevel can run without a DOM. Hand-checked mutants,
-// each of which turns a test red: `open.at(0)` instead of `open.at(-1)` in `closeInnerLevel` (the view opened first),
-// `++renders` without the `++` in `registerLevel` or in the hook, `if (i < 0) return` removed (a second unregister takes
-// the last level), the effect that refreshes `level.back` removed (a stale `back`), `[]` for the
-// deps of `useMemo`, and in `settle` each of the comparisons turned round, `kept` left empty or filled with every view that
-// was hidden before. No clocks, no randomness.
+// (as in back-gesture-hook.test.ts) so useInnerLevel can run without a DOM. No clocks, no randomness.
 // Wave 184: the order is the order of the openings, not of the effects (React runs a child's effects before its
 // parent's, and an `<Activity>` shown again runs them once more); real React: e2e/tests/inner-levels.spec.ts.
 // Wave 186: nor is it the order of the rendering alone (a view in a hidden `<Activity>` is rendered before it opens).
+// Wave 188: one commit is what lies between two runs of the layout effects, not one task; the runner keeps React's order:
+// of a commit first all layout effects, then all others, each time the cleanups before the new runs, a child's before its
+// parent's. Every line of `innerLevels.ts` was changed or left out by hand, each change turns a test here or there red.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Ref = { current: unknown };
-const runner = {
-  refs: [] as Ref[],
-  effects: [] as Array<{
-    deps?: unknown[] | undefined;
-    cleanup?: (() => void) | void | undefined;
-    /** The effect of the last render, which React runs at a show, also when its deps had not changed. */
-    run?: () => void | (() => void);
-  }>,
-  memos: [] as Array<{ deps: unknown[]; value: unknown }>,
-  ri: 0,
-  mi: 0,
-  ei: 0,
-  pending: [] as Array<() => void>,
-};
+interface Effect {
+  layout: boolean;
+  deps?: unknown[] | undefined;
+  cleanup?: (() => void) | void | undefined;
+  /** The effect of the last render, which React runs at a show, also when its deps had not changed. */
+  run: () => void | (() => void);
+  /** The last render gave new deps (or none): the effect runs in the next commit. */
+  due: boolean;
+}
+/** One component: its hooks by their place in the calls. */
+interface Component {
+  states: unknown[];
+  memos: Array<{ deps: unknown[]; value: unknown }>;
+  effects: Effect[];
+  next: { state: number; memo: number; effect: number };
+}
+const component = (): Component => ({
+  states: [],
+  memos: [],
+  effects: [],
+  next: { state: 0, memo: 0, effect: 0 },
+});
+let runner = component();
 
-vi.mock('react', () => ({
-  useRef: (initial: unknown) => {
-    const i = runner.ri++;
-    return (runner.refs[i] ??= { current: initial });
-  },
-  useMemo: (fn: () => unknown, deps: unknown[]) => {
-    const i = runner.mi++;
-    const prev = runner.memos[i];
-    if (!prev || !deps.every((d, k) => Object.is(d, prev.deps[k])))
-      runner.memos[i] = { deps, value: fn() };
-    return runner.memos[i]!.value;
-  },
-  useEffect: (fn: () => void | (() => void), deps?: unknown[]) => {
-    const i = runner.ei++;
+const sameDeps = (a?: unknown[], b?: unknown[]) =>
+  !!a && !!b && a.length === b.length && a.every((d, k) => Object.is(d, b[k]));
+
+vi.mock('react', () => {
+  const effect = (layout: boolean) => (run: Effect['run'], deps?: unknown[]) => {
+    const i = runner.next.effect++;
     const prev = runner.effects[i];
-    const same =
-      prev &&
-      deps &&
-      prev.deps &&
-      deps.length === prev.deps.length &&
-      deps.every((d, k) => Object.is(d, prev.deps![k]));
-    if (same) {
-      prev.run = fn;
-      return;
-    }
-    runner.pending.push(() => {
-      if (prev && typeof prev.cleanup === 'function') prev.cleanup();
-      runner.effects[i] = { deps, cleanup: fn(), run: fn };
-    });
-  },
-}));
+    runner.effects[i] = {
+      layout,
+      deps,
+      run,
+      cleanup: prev?.cleanup,
+      due: prev?.due || !sameDeps(deps, prev?.deps),
+    };
+  };
+  return {
+    useState: (init: () => unknown) => {
+      const i = runner.next.state++;
+      if (!(i in runner.states)) runner.states[i] = init();
+      return [runner.states[i]];
+    },
+    useMemo: (fn: () => unknown, deps: unknown[]) => {
+      const i = runner.next.memo++;
+      if (!sameDeps(deps, runner.memos[i]?.deps)) runner.memos[i] = { deps, value: fn() };
+      return runner.memos[i]!.value;
+    },
+    useLayoutEffect: effect(true),
+    useEffect: effect(false),
+  };
+});
 
 import { closeInnerLevel, registerLevel, useInnerLevel } from '../../src/ui/innerLevels.ts';
 
-/** One render of the hook, then its effects in call order (like React after a commit). */
+/** A render of the component that `runner` is; `views` in the order of their hooks. */
+function renderHooks(...views: ReadonlyArray<readonly [isOpen: boolean, back: () => void]>): void {
+  runner.next = { state: 0, memo: 0, effect: 0 };
+  for (const [isOpen, back] of views) useInnerLevel(isOpen, back);
+}
+/** Cleans up and runs again what `which` picks, first for the layout effects, then for the others. */
+function effects(of: Component[], which: (e: Effect) => boolean, cleanup: boolean, run: boolean) {
+  for (const layout of [true, false]) {
+    const now = of.flatMap((c) => c.effects.filter((e) => e.layout === layout && which(e)));
+    if (cleanup) now.forEach((e) => (e.cleanup?.(), (e.cleanup = undefined)));
+    if (run) now.forEach((e) => ((e.cleanup = e.run()), (e.due = false)));
+  }
+}
+/** The commit after a render, of several components in the order of their effects (a child before its parent). */
+const flush = (...of: Component[]) => effects(of.length ? of : [runner], (e) => e.due, true, true);
+/** One render of the hook and its commit. */
 function render(isOpen: boolean, back: () => void) {
-  runner.ri = 0;
-  runner.ei = 0;
-  runner.mi = 0;
-  useInnerLevel(isOpen, back);
+  renderHooks([isOpen, back]);
   flush();
 }
-function flush() {
-  const run = runner.pending;
-  runner.pending = [];
-  run.forEach((f) => f());
-}
 function unmount() {
-  runner.effects.forEach((e) => typeof e.cleanup === 'function' && e.cleanup());
-  runner.effects = [];
-  runner.refs = [];
-  runner.memos = [];
+  effects([runner], () => true, true, false);
+  runner = component();
 }
 
-/** What an `<Activity>` does: every effect is cleaned up at the hide and set up again at the show, memos and refs stay. */
-function hide() {
-  runner.effects.forEach((e) => typeof e.cleanup === 'function' && e.cleanup());
-}
-function show() {
-  runner.effects.forEach((e) => (e.cleanup = e.run?.()));
-}
-/** Another task of the browser: what runs in one task belongs to one commit. */
+/** What an `<Activity>` does: every effect is cleaned up at the hide and set up again at the show, memos and states stay. */
+const hide = (...of: Component[]) => effects(of.length ? of : [runner], () => true, true, false);
+const show = (...of: Component[]) => effects(of.length ? of : [runner], () => true, false, true);
+/** Another task of the browser. */
 const nextTask = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const undo: Array<() => void> = [];
@@ -98,10 +104,7 @@ const reg = (back: () => void) => {
 };
 
 beforeEach(() => {
-  runner.refs = [];
-  runner.effects = [];
-  runner.memos = [];
-  runner.pending = [];
+  runner = component();
 });
 afterEach(() => {
   unmount();
@@ -201,11 +204,13 @@ describe('innerLevels: useInnerLevel', () => {
   it('the registered function reads the latest `back` at call time, not at registration', () => {
     const first = vi.fn();
     const second = vi.fn();
+    const third = vi.fn();
     render(true, first);
     render(true, second);
-    render(true, first);
+    render(true, third); // neither the first nor the one before the last (wave 188: it ended with `first` again)
     closeInnerLevel();
-    expect(first).toHaveBeenCalledTimes(1);
+    expect(third).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
     expect(second).not.toHaveBeenCalled();
   });
 
@@ -223,10 +228,11 @@ describe('innerLevels: useInnerLevel', () => {
   it('the number of a view is given while it renders, not when its effect runs (wave 184)', () => {
     // a parent and a child open in one commit: the parent renders first, its effect runs last
     const calls: string[] = [];
-    runner.ri = runner.ei = runner.mi = 0;
-    useInnerLevel(true, () => calls.push('parent'));
+    renderHooks([true, () => calls.push('parent')]);
+    const [layout, passive] = runner.effects;
+    layout!.cleanup = layout!.run();
     const child = reg(() => calls.push('child')); // opened after the parent's render, before its effect
-    flush();
+    passive!.cleanup = passive!.run();
     closeInnerLevel();
     expect(calls).toEqual(['child']);
     child();
@@ -255,36 +261,58 @@ describe('innerLevels: useInnerLevel', () => {
     expect(calls).toEqual(['later', 'hook', 'hook']);
   });
 
-  describe('two views of one page, the effects in the order of React (the later view first)', () => {
-    /** Both hooks render, `list` before `chat`; their effects wait. */
-    function renderBoth(calls: string[], list: boolean, chat: boolean) {
-      runner.ri = runner.ei = runner.mi = 0;
-      useInnerLevel(list, () => calls.push('list'));
-      useInnerLevel(chat, () => calls.push('chat'));
-      runner.pending.reverse();
+  describe('two views of one page, the chat inside the list, the effects in the order of React (the chat first)', () => {
+    let calls: string[];
+    let list: Component;
+    let chat: Component;
+    const back = (name: string) => () => calls.push(name);
+    beforeEach(() => {
+      calls = [];
+      list = component();
+      chat = component();
+    });
+    afterEach(() => hide(chat, list));
+
+    /** A component renders its hook. */
+    function draw(of: Component, isOpen: boolean, name: string) {
+      runner = of;
+      renderHooks([isOpen, back(name)]);
+    }
+    /** Both render, the list before the chat. */
+    function renderBoth(listOpen: boolean, chatOpen: boolean) {
+      draw(list, listOpen, 'list');
+      draw(chat, chatOpen, 'chat');
+    }
+    /** ... and are committed. */
+    function both(listOpen: boolean, chatOpen: boolean) {
+      renderBoth(listOpen, chatOpen);
+      flush(chat, list);
     }
 
     it('opened in one commit: the one rendered later closes first', () => {
-      const calls: string[] = [];
-      renderBoth(calls, true, true);
-      flush();
+      both(true, true);
       closeInnerLevel();
       expect(calls).toEqual(['chat']);
     });
 
+    it('opened in two commits of one task: the one opened last closes first (wave 188)', () => {
+      both(false, false);
+      both(false, true);
+      both(true, true);
+      closeInnerLevel();
+      expect(calls).toEqual(['list']);
+    });
+
     it('opened one after the other, hidden and shown together, also twice: the order stays', async () => {
-      const calls: string[] = [];
-      renderBoth(calls, false, true);
-      flush();
+      both(false, true);
       await nextTask();
-      renderBoth(calls, true, true); // the list, opened last, closes first
-      flush();
+      both(true, true); // the list, opened last, closes first
       await nextTask();
       for (let i = 1; i <= 2; i++) {
-        hide();
+        hide(chat, list);
         await nextTask();
         expect(closeInnerLevel()).toBe(false);
-        show();
+        show(chat, list);
         await nextTask();
         closeInnerLevel();
         expect(calls).toEqual(Array(i).fill('list'));
@@ -292,54 +320,187 @@ describe('innerLevels: useInnerLevel', () => {
     });
 
     it('hidden together and shown with a view opened meanwhile: that one is the last', async () => {
-      const calls: string[] = [];
-      renderBoth(calls, false, true);
-      flush();
+      const news = component(); // stands before both, so neither the rendering nor the effects put it above them
+      draw(news, false, 'meanwhile');
+      flush(news);
+      both(false, true);
       await nextTask();
-      renderBoth(calls, true, true);
-      flush();
+      both(true, true);
       await nextTask();
-      hide();
+      hide(chat, list);
       await nextTask();
-      const off = reg(() => calls.push('meanwhile'));
-      show();
+      draw(news, true, 'meanwhile');
+      show(news, chat, list);
       closeInnerLevel();
-      off();
+      hide(news);
       closeInnerLevel();
       expect(calls).toEqual(['meanwhile', 'list']);
     });
 
     it('closed and opened again, both in one commit: the order of the rendering, not that of the opening before', async () => {
-      const calls: string[] = [];
-      for (const [list, chat] of [
+      for (const [l, c] of [
         [false, true],
         [true, true],
         [false, false],
         [true, true],
       ] as const) {
-        renderBoth(calls, list, chat);
-        flush();
+        both(l, c);
         await nextTask();
       }
       closeInnerLevel();
       expect(calls).toEqual(['chat']);
     });
 
-    it('hidden one after the other and shown together: as opened anew, in the order of the rendering', async () => {
-      const calls: string[] = [];
-      renderBoth(calls, false, true);
-      flush();
-      await nextTask();
-      renderBoth(calls, true, true);
-      flush();
-      await nextTask();
-      for (const e of runner.effects) {
-        if (typeof e.cleanup === 'function') e.cleanup();
+    it.each([true, false])(
+      'hidden one after the other (in one task: %s) and shown together: as opened anew, in the order of the rendering',
+      async (inOneTask) => {
+        both(false, true);
         await nextTask();
-      }
-      show();
+        both(true, true);
+        await nextTask();
+        for (const c of [list, chat]) {
+          hide(c);
+          if (!inOneTask) await nextTask();
+        }
+        await nextTask();
+        show(chat, list);
+        closeInnerLevel();
+        expect(calls).toEqual(['chat']);
+      },
+    );
+
+    it('one of them hidden and shown again before both are hidden: the place it had last counts (wave 188)', async () => {
+      both(false, true);
+      both(true, true);
+      hide(chat);
+      await nextTask();
+      show(chat); // now the chat lies above the list
+      await nextTask();
+      hide(chat, list);
+      await nextTask();
+      show(chat, list);
       closeInnerLevel();
       expect(calls).toEqual(['chat']);
+    });
+
+    it('a chat that is not rendered again when it is shown, opened with the list: the chat closes first (wave 188)', async () => {
+      both(false, true);
+      hide(chat); // rendered, but not shown
+      await nextTask();
+      draw(list, true, 'list'); // rendered after the chat's last rendering, but its component is the older one
+      effects([chat, list], (e) => e.due || chat.effects.includes(e), false, true);
+      closeInnerLevel();
+      expect(calls).toEqual(['chat']);
+    });
+
+    it.each([false, true])(
+      'both hidden with the panel around them and shown when it opens again: it is the last to close (the list opened last: %s; wave 188)',
+      async (listLast) => {
+        const panel = component();
+        draw(panel, true, 'panel');
+        renderBoth(!listLast, listLast);
+        flush(chat, list, panel);
+        both(true, true);
+        await nextTask();
+        const close = () => {
+          draw(panel, false, 'panel');
+          hide(chat, list);
+          flush(panel);
+        };
+        close();
+        await nextTask();
+        draw(panel, true, 'panel');
+        show(chat, list, panel);
+        const order = listLast ? ['list', 'chat'] : ['chat', 'list'];
+        for (const name of [...order, 'panel']) {
+          closeInnerLevel();
+          expect(calls.splice(0)).toEqual([name]);
+          hide({ list, chat, panel }[name]!);
+        }
+        expect(closeInnerLevel()).toBe(false);
+      },
+    );
+
+    it('StrictMode takes each of two views off and puts it back on its own: the order stays (wave 188)', async () => {
+      both(true, false);
+      both(true, true); // the chat closes first, but its effects run first, too
+      await nextTask();
+      hide(chat, list);
+      await nextTask();
+      show(chat, list);
+      for (const c of [chat, list]) {
+        hide(c);
+        show(c);
+      }
+      closeInnerLevel();
+      expect(calls).toEqual(['chat']);
+      hide(chat);
+      closeInnerLevel();
+      expect(calls).toEqual(['chat', 'list']);
+      hide(list);
+      expect(closeInnerLevel()).toBe(false); // each stood there once
+    });
+
+    it('a view that was there closed and opened again in one task: it is the last now (wave 188)', async () => {
+      both(false, true);
+      both(true, true);
+      await nextTask();
+      hide(chat);
+      show(chat);
+      closeInnerLevel();
+      expect(calls).toEqual(['chat']);
+    });
+
+    it('a view opened inside the list while both are hidden, the chat beside it opened before the list: shown, it closes first (wave 188)', async () => {
+      // the numbers alone say "the list, the new one, the chat", the order kept says "the chat, the list"
+      const news = component();
+      draw(list, false, 'list');
+      draw(news, false, 'new');
+      draw(chat, true, 'chat');
+      flush(chat, news, list);
+      await nextTask();
+      draw(list, true, 'list');
+      flush(list);
+      await nextTask();
+      hide(chat, news, list);
+      draw(news, true, 'new');
+      await nextTask();
+      show(chat, news, list);
+      for (const [name, c] of Object.entries({ new: news, list, chat })) {
+        closeInnerLevel();
+        expect(calls.splice(0)).toEqual([name]);
+        hide(c);
+      }
+    });
+
+    it('a view beside them all opened as they are shown, the rules contradict each other: the kept order stays (wave 188)', async () => {
+      // the new view was rendered before the panel and the chat and has its effect after them, as if it were around them
+      const news = component();
+      const panel = component();
+      draw(list, false, 'list');
+      draw(news, false, 'new');
+      draw(panel, true, 'panel');
+      draw(chat, true, 'chat');
+      flush(chat, panel, news, list);
+      draw(list, true, 'list'); // around all of them, but opened last
+      flush(list);
+      await nextTask();
+      hide(chat, panel, news, list);
+      await nextTask();
+      draw(news, true, 'new');
+      show(chat, panel, news, list);
+      for (const [name, c] of Object.entries({ new: news, list, chat, panel })) {
+        closeInnerLevel();
+        expect(calls.splice(0)).toEqual([name]);
+        hide(c);
+      }
+    });
+
+    it('unmounted right after the opening, before anything has put it in its place: nothing is left (wave 188)', () => {
+      both(true, true);
+      hide(chat, list);
+      expect(closeInnerLevel()).toBe(false);
+      expect(calls).toEqual([]);
     });
   });
 
@@ -348,11 +509,11 @@ describe('innerLevels: useInnerLevel', () => {
     const calls: string[] = [];
     const back = () => calls.push('hook');
     render(false, back);
-    const kept = [...runner.memos];
-    runner.ri = runner.ei = runner.mi = 0;
-    useInnerLevel(true, back); // rendered, never committed: its memos and effects are dropped, refs are not
-    runner.memos = kept;
-    runner.pending = [];
+    const { memos, effects } = runner;
+    runner.memos = [...memos];
+    runner.effects = [...effects];
+    renderHooks([true, back]); // rendered, never committed: its memos and effects are dropped
+    Object.assign(runner, { memos, effects });
     reg(() => calls.push('meanwhile'));
     render(true, back);
     closeInnerLevel();

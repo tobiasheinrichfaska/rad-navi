@@ -55,7 +55,14 @@
 //   levels=1          page b3 (Details) holds two inner levels, one inside the other (buttons "Open list" and "Open chat",
 //                     data-testid list / chat); levels=open: both are open when the page mounts (wave 184);
 //                     levels=kept: the chat is kept in an <Activity>, rendered hidden before it is opened (wave 186; also a
-//                     button "Open both": the list and the chat in one update)
+//                     button "Open both": the list and the chat in one update); with memo=1 the chat is not rendered again
+//                     when it is shown (wave 188);
+//                     levels=panel: a panel that keeps its content (list and chat) in an <Activity>, buttons "Open panel"
+//                     and "Close panel" (wave 188);
+//                     levels=panes: list and chat, each in an <Activity> of its own; window.__setPanes(true/false) shows
+//                     and hides both in one update (wave 188);
+//                     levels=quick&by=flush|layout|mount|host: the list opens the chat at once, in a commit of its own, and
+//                     the chat's hook stands before the list's (wave 188, see `QuickChat`)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   inshadow=1        the whole app inside an open shadow root (wave 186)
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
@@ -82,8 +89,18 @@
 //   (wave 84: no new option; `leaks.spec.ts` counts timers and observers with its own init script)
 //   window.__unmount() unmounts the whole app (wave 60: answers that come after an unmount)
 // Everything the app sees (open page changes, steps, pages) is logged on window.__log.
-import { Activity, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import {
+  Activity,
+  StrictMode,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { WheelNav, useInnerLevel, type NavNode, type NavigateTo } from '../../src/index.ts';
 import { PAGES, buildTree } from './tree.ts';
@@ -172,6 +189,7 @@ function ChatBody({ back }: { back: () => void }) {
   useInnerLevel(true, back);
   return <section data-testid="chat">the end</section>;
 }
+const ChatBodyMemo = memo(ChatBody);
 
 /** `levels=kept`: a list and a chat that keeps its state in an `<Activity>`: React renders it before it is opened. */
 function KeptChat() {
@@ -181,10 +199,12 @@ function KeptChat() {
     log('close list');
     setList(false);
   });
-  const closeChat = () => {
+  const closeChat = useCallback(() => {
     log('close chat');
     setChat(false);
-  };
+  }, []);
+  window.__closeChat = () => setChat(false); // the app's own way, not Back or Esc (wave 188)
+  const Chat = q.get('memo') ? ChatBodyMemo : ChatBody;
   return (
     <div>
       <button type="button" onClick={() => setList(true)}>
@@ -204,8 +224,98 @@ function KeptChat() {
       </button>
       {list && <section data-testid="list">the list</section>}
       <Activity mode={chat ? 'visible' : 'hidden'}>
-        <ChatBody back={closeChat} />
+        <Chat back={closeChat} />
       </Activity>
+    </div>
+  );
+}
+
+/** `levels=panel`: what is open inside the panel stays open while the panel is closed. */
+function Panel() {
+  const [open, setOpen] = useState(false);
+  useInnerLevel(open, () => {
+    log('close panel');
+    setOpen(false);
+  });
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open panel
+      </button>
+      <button type="button" onClick={() => setOpen(false)}>
+        Close panel
+      </button>
+      <Activity mode={open ? 'visible' : 'hidden'}>
+        <Levels names={['list', 'chat']} />
+      </Activity>
+    </div>
+  );
+}
+
+/** `levels=panes`: two views side by side that are hidden and shown together. */
+function Panes() {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    window.__setPanes = (to) => flushSync(() => setShown(to)); // with all effects
+  }, []);
+  return ['list', 'chat'].map((name) => (
+    <Activity key={name} mode={shown ? 'visible' : 'hidden'}>
+      <Levels names={[name]} />
+    </Activity>
+  ));
+}
+
+/** A view that is only told whether it is open. */
+function Told({ name, open, close }: { name: string; open: boolean; close: () => void }) {
+  useInnerLevel(open, () => {
+    log(`close ${name}`);
+    close();
+  });
+  return open && <section data-testid={name}>{name}</section>;
+}
+
+/**
+ * `levels=quick`: the button "Open list" opens the list and at once the chat, each in a commit of its own, both in one
+ * task: by `flushSync` or by a layout effect of the list (mount: the list is open from the start). The chat's hook runs
+ * before the list's, in the same component or (host) in one that is rendered before the list, like a dialog host.
+ */
+function QuickChat() {
+  const by = q.get('by');
+  const [list, setList] = useState(by === 'mount');
+  const [chat, setChat] = useState(false);
+  const own = by !== 'host';
+  useInnerLevel(own && chat, () => {
+    log('close chat');
+    setChat(false);
+  });
+  useInnerLevel(own && list, () => {
+    log('close list');
+    setList(false);
+  });
+  useLayoutEffect(() => {
+    if (list && by !== 'flush') setChat(true);
+  }, [list, by]);
+  const openList = () => {
+    if (by !== 'flush') return setList(true);
+    flushSync(() => setList(true));
+    flushSync(() => setChat(true));
+  };
+  return (
+    <div>
+      <button type="button" onClick={openList}>
+        Open list
+      </button>
+      {own ? (
+        <>
+          {list && <section data-testid="list">the list</section>}
+          {chat && <section data-testid="chat">the end</section>}
+        </>
+      ) : (
+        <>
+          <Told name="chat" open={chat} close={() => setChat(false)} />
+          <Told name="list" open={list} close={() => setList(false)} />
+        </>
+      )}
     </div>
   );
 }
@@ -329,6 +439,9 @@ function pageFor(page: string) {
   if (q.get('throw')) return <PageBody>Page {PAGES[page]?.name}</PageBody>;
   if (q.get('noreal')) return undefined; // the app has no content for any page: the placeholder
   if (page === 'b3' && q.get('levels') === 'kept') return <KeptChat />;
+  if (page === 'b3' && q.get('levels') === 'panel') return <Panel />;
+  if (page === 'b3' && q.get('levels') === 'panes') return <Panes />;
+  if (page === 'b3' && q.get('levels') === 'quick') return <QuickChat />;
   if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (
@@ -454,6 +567,12 @@ declare global {
     __unmount: () => void;
     /** `activity=1`: how often the effects of a probe inside the Activity were cleaned up (hides, StrictMode). */
     __activityCleanups: number;
+    /** ... and how often they were set up (the mount counts, StrictMode twice; wave 188). */
+    __activitySetups: number;
+    /** `levels=kept`: the app closes the chat itself (wave 188). */
+    __closeChat: () => void;
+    /** `levels=panes`: shows (true) or hides (false) the two panes in one update (wave 188). */
+    __setPanes: (shown: boolean) => void;
     /** How many slow (async) canLeave answers have been given. */
     __leaveAnswers: number;
     /** `remember=swap`: the two stores (plain objects, key to value). */
@@ -473,15 +592,16 @@ window.__storeWrites = 0;
 window.__stores = [{}, {}];
 window.__leaveAnswers = 0;
 window.__activityCleanups = 0;
+window.__activitySetups = 0;
 
-/** Renders nothing; its cleanup is a signal that a hide has run the passive cleanups of its Activity. */
+/** Renders nothing; its cleanup says that a hide has run the passive cleanups of its Activity, its effect that a show has run the effects. */
 function ActivityProbe() {
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    window.__activitySetups++;
+    return () => {
       window.__activityCleanups++;
-    },
-    [],
-  );
+    };
+  }, []);
   return null;
 }
 

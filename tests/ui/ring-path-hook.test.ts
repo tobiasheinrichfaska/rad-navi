@@ -104,7 +104,7 @@ describe('useRingPath', () => {
 
     it('to an area the wheel does not stand on, it glides to the area (also area 0)', () => {
       // from a page not reachable in the UI (the wheel keeps standing on its area), the contract of the hook; from an
-      // inner ring it is: `settle-on-page.spec.ts`, "a container opened by a hub while the wheel stands in another area"
+      // inner ring it is: `settle-on-page.spec.ts`, "a container opened by a hub while the wheel stands in another area: …"
       const t = setup(1);
       t.position.now.current = 3; // b1 at the contact: area B
       t.render().backTo(1);

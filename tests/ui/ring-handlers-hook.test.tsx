@@ -21,7 +21,7 @@ interface Props {
   role?: string;
   onKeyDown?: (e: unknown) => void;
   onFocus?: (e: unknown) => void;
-  onBlur?: () => void;
+  onBlur?: (e: unknown) => void;
   onClick?: (e: unknown) => void;
   children?: unknown;
 }
@@ -183,6 +183,8 @@ describe('Ring pieces: the contour follows the focus from one piece to the next'
   };
   const keyboard = { currentTarget: { matches: () => true } };
   const mouse = { currentTarget: { matches: () => false } };
+  /** The focus goes elsewhere in the page: during the blur nothing has it. */
+  const blur = { currentTarget: { getRootNode: () => ({ activeElement: null }) } };
 
   // mutants: `id === s.id ? undefined : id` as `id !== s.id ? ...` or as `() => undefined`
   it('Tab to A, then a mouse press on B: no contour is left standing', () => {
@@ -190,7 +192,7 @@ describe('Ring pieces: the contour follows the focus from one piece to the next'
     const { a, b } = two();
     a.onFocus!(keyboard);
     expect(settle(undefined)).toBe('A');
-    a.onBlur!(); // the press moves the focus away from A ...
+    a.onBlur!(blur); // the press moves the focus away from A ...
     b.onFocus!(mouse); // ... to B, which is not keyboard focus: no contour of its own
     expect(settle(undefined)).toBeUndefined();
   });
@@ -199,7 +201,7 @@ describe('Ring pieces: the contour follows the focus from one piece to the next'
     focusSets.length = 0;
     const { a, b } = two();
     b.onFocus!(keyboard); // the focus event of the new piece comes first in some browsers
-    a.onBlur!();
+    a.onBlur!(blur);
     expect(settle(undefined)).toBe('B');
   });
 
@@ -207,7 +209,7 @@ describe('Ring pieces: the contour follows the focus from one piece to the next'
     focusSets.length = 0;
     const { a, b } = two();
     a.onFocus!(keyboard);
-    a.onBlur!();
+    a.onBlur!(blur);
     b.onFocus!(keyboard);
     expect(settle(undefined)).toBe('B');
   });
@@ -399,5 +401,103 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
     focusSets.length = 0;
     piece(() => undefined).onFocus!({ currentTarget: target(true, rect(100, -200, 140, -180)) });
     expect(focusSets).toEqual(['p']);
+  });
+
+  // Wave 188: the window that comes back gives its focus to the piece that had it, `:focus-visible` as before; the wheel
+  // may have been turned by a key or the mouse wheel since the piece was focused, and it turned back by itself.
+  describe('the window loses the focus and gets it back', () => {
+    /** A piece and what it asked for; `active` is what the root names as focused while the blur runs. */
+    const setUp = () => {
+      const asked: boolean[] = [];
+      const p = piece(
+        () => undefined,
+        (o) => asked.push(o),
+      );
+      const root = { activeElement: null as unknown };
+      const el = { ...target(true, rect(100, -200, 140, -180)), getRootNode: () => root };
+      const focus = (relatedTarget: unknown = null) =>
+        p.onFocus!({ currentTarget: el, relatedTarget });
+      const blur = (active: unknown) => {
+        root.activeElement = active;
+        p.onBlur!({ currentTarget: el });
+      };
+      return { asked, el, focus, blur };
+    };
+
+    it('the return is no new focus: the wheel is not asked to turn, the contour is drawn again', () => {
+      const { asked, el, focus, blur } = setUp();
+      focus();
+      expect(asked).toEqual([true]);
+      blur(el);
+      focusSets.length = 0;
+      focus();
+      expect(asked).toEqual([true]);
+      expect(focusSets).toEqual(['p']);
+      blur(el); // and once more
+      focus();
+      expect(asked).toEqual([true]);
+    });
+
+    it('a new focus after such a return turns the wheel again', () => {
+      const { asked, el, focus, blur } = setUp();
+      focus();
+      blur(el);
+      focus();
+      blur(null); // Tab to something else
+      focus();
+      expect(asked).toEqual([true, true]);
+    });
+
+    it('a blur within the page is forgotten: the next focus is a new one', () => {
+      const { asked, focus, blur } = setUp();
+      focus();
+      blur(null);
+      focus();
+      expect(asked).toEqual([true, true]);
+    });
+
+    it('the focus moved on while the window was away (no blur tells it): a focus that comes from there is a new one', () => {
+      const { asked, el, focus, blur } = setUp();
+      focus();
+      blur(el);
+      focus({}); // Shift+Tab from the other element, which the event names
+      expect(asked).toEqual([true, true]);
+    });
+
+    it('the focus came to another piece first: it is a new one there and, after that, here', () => {
+      const asked: string[] = [];
+      const pieces: RingPiece[] = ['A', 'B'].map((id, i) => ({
+        id,
+        node: { id, name: id },
+        wedge: fieldWedge(i, 0, 2),
+        color: '#123456',
+        choose: () => undefined,
+        reveal: () => asked.push(id),
+      }));
+      const tree = Ring({
+        pieces,
+        cx: 0,
+        cy: 0,
+        inner: 40,
+        outer: 100,
+        baseFont: 14,
+        surfaces: surfaces(false),
+      });
+      const [a, b] = walk(tree)
+        .filter((el) => el.props.role === 'button')
+        .map((el) => el.props);
+      const root = { activeElement: null as unknown };
+      const [elA, elB] = [0, 1].map(() => ({
+        ...target(true, rect(100, 100, 140, 120)),
+        getRootNode: () => root,
+      }));
+      a!.onFocus!({ currentTarget: elA });
+      root.activeElement = elA;
+      a!.onBlur!({ currentTarget: elA }); // the window goes
+      b!.onFocus!({ currentTarget: elB }); // it comes back with the focus on B
+      expect(asked).toEqual(['A', 'B']);
+      a!.onFocus!({ currentTarget: elA });
+      expect(asked).toEqual(['A', 'B', 'A']);
+    });
   });
 });

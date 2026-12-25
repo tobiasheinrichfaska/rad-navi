@@ -66,8 +66,11 @@ async function hideAndShow(page: Page): Promise<void> {
   const before = await page.evaluate(() => window.__activityCleanups);
   await page.evaluate(() => window.__app.setHidden(true));
   await expect.poll(() => page.evaluate(() => window.__activityCleanups)).toBe(before + 1);
+  const setups = await page.evaluate(() => window.__activitySetups);
   await page.evaluate(() => window.__app.setHidden(false));
   await expect(page.getByTestId('chat')).toBeVisible();
+  // visible is not enough: the keys and the views are listened to from the effects on (wave 188, one red run in a full suite)
+  await expect.poll(() => page.evaluate(() => window.__activitySetups)).toBeGreaterThan(setups);
 }
 
 test.describe('a chat kept in an <Activity>, rendered before the list is opened: the view shown last closes first', () => {
@@ -137,6 +140,129 @@ test.describe('a chat kept in an <Activity>, rendered before the list is opened:
       await page.evaluate(() => (window.__log.length = 1));
       await open(page, 'both').click();
       await expectInnerFirst(nav, page, how, true);
+    });
+  }
+});
+
+// Wave 188: one rule for all of these: a later commit lies above an earlier one, in one commit a view lies above those
+// it is inside of, and what was hidden together keeps its order. What each group found is named at its head.
+test.describe('the order of the openings, whatever opens, hides or shows the views', () => {
+  const press = (page: Page, name: string) => page.getByRole('button', { name }).click();
+  /** Only what is closed from now on counts. */
+  const forget = (page: Page) => page.evaluate(() => void (window.__log.length = 1));
+
+  for (const strict of ['', '&strict=1']) {
+    const mode = strict && ' (StrictMode)';
+
+    // In wave 186 what was hidden together came first, so the panel around it closed first.
+    test(`a panel closed and opened again with a list and a chat in it: the chat closes first, the panel last${mode}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1&start=b/b3&levels=panel&activity=1${strict}`);
+      for (const name of ['Open panel', 'Open list', 'Open chat', 'Close panel', 'Open panel'])
+        await press(page, name);
+      const order = ['close chat', 'close list', 'close panel'];
+      for (let i = 1; i <= order.length; i++) {
+        await nav.entryReady();
+        await page.goBack();
+        await expect.poll(() => closed(nav)).toEqual(order.slice(0, i));
+      }
+      await nav.expectOpen(true);
+      // the same once more, and the whole page hidden and shown after that
+      await forget(page);
+      for (const name of ['Open panel', 'Open list', 'Open chat', 'Close panel', 'Open panel'])
+        await press(page, name);
+      await hideAndShow(page);
+      for (let i = 1; i <= order.length; i++) {
+        await page.keyboard.press('Escape');
+        await expect.poll(() => closed(nav)).toEqual(order.slice(0, i));
+      }
+    });
+
+    // Wave 186 took the two commits of one task for one (right in v0.2.0).
+    for (const by of ['flush', 'layout', 'mount', 'host'])
+      test(`the list opens the chat at once in a commit of its own (${by}): the chat closes first${mode}`, async ({
+        nav,
+        page,
+      }) => {
+        await nav.goto(`keys=1&start=b/b3&levels=quick&by=${by}${strict}`);
+        if (by !== 'mount') await press(page, 'Open list');
+        await expect(page.getByTestId('chat')).toBeVisible();
+        await nav.entryReady();
+        await page.goBack();
+        await expect.poll(() => closed(nav)).toEqual(['close chat']);
+        await expect(page.getByTestId('list')).toBeVisible();
+        await nav.entryReady();
+        await page.goBack();
+        await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
+        await nav.expectOpen(true);
+      });
+
+    // The order by the last rendering (waves 184 and 186) failed for a chat that is shown without being rendered again.
+    test(`a chat that is not rendered again when it is shown, opened together with the list${mode}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1&start=b/b3&levels=kept&memo=1${strict}`);
+      await press(page, 'Open both');
+      await expectInnerFirst(nav, page, 'Back', true);
+    });
+
+    // Wave 187: `level.place = ++places` as `||=` survived every test of wave 186.
+    test(`the chat, the list, the chat closed and opened again, the whole page hidden and shown: the chat closes first${mode}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1&start=b/b3&levels=kept&activity=1${strict}`);
+      await press(page, 'Open chat');
+      await press(page, 'Open list');
+      await page.evaluate(() => window.__closeChat());
+      await expect(page.getByTestId('chat')).toBeHidden();
+      await forget(page);
+      await press(page, 'Open chat');
+      await hideAndShow(page);
+      await expectInnerFirst(nav, page, 'Back', true);
+    });
+
+    // StrictMode takes the views of each pane off and puts them back on their own, one pane after the other.
+    test(`two panes hidden and shown together: the view opened last closes first, against their order in the page${mode}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1&start=b/b3&levels=panes${strict}`);
+      await press(page, 'Open chat');
+      await press(page, 'Open list');
+      await page.evaluate(() => window.__setPanes(false));
+      await expect(page.getByTestId('chat')).toBeHidden();
+      await page.evaluate(() => window.__setPanes(true));
+      await expect(page.getByTestId('chat')).toBeVisible();
+      await nav.entryReady();
+      await page.goBack();
+      await expect.poll(() => closed(nav)).toEqual(['close list']);
+      await expect(page.getByTestId('chat')).toBeVisible();
+    });
+
+    test(`Esc in the same task as the opening closes the chat, not the list${mode}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1&start=b/b3&levels=quick&by=flush${strict}`);
+      await nav.entryReady();
+      await page.evaluate(() => {
+        const open = [...document.querySelectorAll('button')].find(
+          (b) => b.textContent === 'Open list',
+        )!;
+        open.click();
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        );
+      });
+      await expect.poll(() => closed(nav)).toEqual(['close chat']);
+      await expect(page.getByTestId('list')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
+      await nav.expectOpen(true);
     });
   }
 });

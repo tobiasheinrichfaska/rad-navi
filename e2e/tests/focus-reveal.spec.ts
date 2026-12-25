@@ -512,6 +512,63 @@ test('in an open shadow root the focused piece keeps its contour', async ({ nav,
   await expect(page.locator('path.rn-focus-on')).toHaveCount(2);
 });
 
+// Wave 188: when the window gets the focus back (Alt+Tab), the browser sends a new focus event to the element that had it,
+// `:focus-visible` as before, and the wheel turned back to that piece although an arrow key or the mouse wheel had turned it
+// on. A headless page never loses the focus of its window, so the test sends the two events as the browser does then: the
+// piece stays `activeElement` all the time (checked by hand in a Chromium with windows).
+test.describe('the window loses the focus and gets it back while a piece has the focus', () => {
+  /** What the browser does when the window goes and comes back. */
+  const awayAndBack = (page: Page) =>
+    page.evaluate(() => {
+      let el = document.activeElement!;
+      el = el.shadowRoot?.activeElement ?? el;
+      const send = (type: string) =>
+        el.dispatchEvent(new FocusEvent(type, { bubbles: true, composed: true }));
+      send('blur');
+      send('focusout');
+      send('focus');
+      send('focusin');
+      return el.matches(':focus-visible');
+    });
+
+  for (const [where, option] of [
+    ['', ''],
+    [' (in an open shadow root)', '&inshadow=1'],
+  ] as const)
+    test(`the wheel, turned on since then, stays; a real new focus turns it${where}`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`keys=1${option}`);
+      await nav.expectCurrent('Avocado');
+      await nav.settled();
+      await page.keyboard.press('Shift'); // the last input is the keyboard: the focus is `:focus-visible`
+      await nav.piece('Apricot').focus();
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+      const turned = 'Box'; // five pages on from Avocado
+      await expect.poll(() => nav.current()).toBe(turned);
+      await nav.settled();
+      for (let i = 0; i < 2; i++) {
+        expect(await awayAndBack(page), ':focus-visible').toBe(true);
+        await nav.quiet(5); // the glide has begun, or it never does
+        await nav.settled();
+        expect(await nav.current()).toBe(turned);
+      }
+      await expect(page.locator('path.rn-focus-on')).toHaveCount(2);
+      // Tab away and back: that is a new focus
+      await page.keyboard.press('Tab');
+      await expect.poll(() => nav.current()).toBe('Avocado');
+      await nav.settled();
+      // turned on once more: beside a wheel at rest on Avocado, Apricot is in sight and nothing would have to turn
+      // (`settled` does not see into a shadow root, so whether the wheel rests must not matter here)
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+      await expect.poll(() => nav.current()).toBe(turned);
+      await nav.settled();
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => nav.current()).toBe('Apricot');
+    });
+});
+
 // Wave 116: the AREA pieces' `reveal` (`WheelNav.tsx`). The areas are always in sight, so the Tab tests above never
 // need it; but `reveal` also turns the wheel when it is not at rest (`position.moving()`): an area that the
 // keyboard focuses while the wheel still runs on after a flick gets the wheel's turn to its place, and without the
