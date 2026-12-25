@@ -3,7 +3,7 @@
 // browser's history; closing it by the app's own "Back" takes that entry away again. A view open
 // inside the page (innerLevels) closes first. With a `guard` (prop `canLeave`) the entry is pushed
 // back first and the page only closes when the guard lets it.
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { closeInnerLevel } from './innerLevels.ts';
 import {
   ENTRY,
@@ -13,6 +13,18 @@ import {
   isFragmentStep,
   locateEntry,
 } from './backEntry.ts';
+
+/** The browser renders the document ahead of a visit (prerendering; Chromium): it may never be shown. */
+const isPrerendering = (): boolean =>
+  typeof document !== 'undefined' &&
+  (document as Document & { prerendering?: boolean }).prerendering === true;
+
+/** Calls `change` when the visit begins. A document that is shown is never prerendered again. */
+function onVisit(change: () => void): () => void {
+  if (!isPrerendering()) return () => {};
+  document.addEventListener('prerenderingchange', change);
+  return () => document.removeEventListener('prerenderingchange', change);
+}
 
 export function useBackGesture(
   open: string | null,
@@ -25,6 +37,11 @@ export function useBackGesture(
    */
   guard?: (go: () => void) => void,
 ): void {
+  // While it prerenders, the browser takes a `pushState` for a `replaceState`: a page open from the start would have no
+  // entry of its own, and Back or Esc would leave the app. So until the visit begins no page counts as open here; the
+  // one that is open then gets its entry.
+  const prerendering = useSyncExternalStore(onVisit, isPrerendering, () => false);
+  const page = prerendering ? null : open;
   const entry = useRef(false);
   const ownBack = useRef(false);
   // a page opened while our own `history.back()` (from the close before) is still on its way: its
@@ -42,7 +59,7 @@ export function useBackGesture(
     guarding.current = guard;
   });
   useEffect(() => {
-    if (open && !entry.current) {
+    if (page && !entry.current) {
       if (ownBack.current) {
         // The page before was closed in the app and its `history.back()` has not arrived yet, so
         // the browser still stands on that old entry (state ENTRY): reusing it would let the
@@ -57,7 +74,7 @@ export function useBackGesture(
       entryHref.current = location.href;
       entryKey.current = currentEntryKey(browserNavigation());
       entry.current = true;
-    } else if (!open && entry.current) {
+    } else if (!page && entry.current) {
       entry.current = false;
       if (pushWhenBack.current) {
         // opened and closed again before our pending back arrived: nothing was pushed, that
@@ -69,7 +86,7 @@ export function useBackGesture(
       ownBack.current = true;
       history.back();
     }
-  }, [open]);
+  }, [page]);
   useEffect(() => {
     // Set up again with a page open (React 19.2 `<Activity mode="hidden">` cleans the effects
     // up and runs them again on show; the state stays): a back that came while the listener was

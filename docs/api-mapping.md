@@ -161,7 +161,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `useZurueckGeste`                                  | `useBackGesture` (`useBackGesture.ts`)         | System back goes one level back; history entry state is `{ radNavi: 'page' }`                                                                            |
 | `ebeneAnmelden`                                    | `registerLevel` (`innerLevels.ts`)             | Marks an inner view as open                                                                                                                              |
 | `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                                                                        |
-| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view                                                                                                       |
+| `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view (order of several: README, "Known limits")                                                            |
 
 `backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `isEntryState`, `isFragmentStep`, `locateEntry`, `currentEntryKey`, `browserNavigation`, `NavigationLike`); apps do not use it.
 

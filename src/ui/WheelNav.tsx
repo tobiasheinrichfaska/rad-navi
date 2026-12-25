@@ -816,8 +816,8 @@ export function WheelNav({
   const cover = transition ? (transition.move.type === 'open' ? 1 - q : q) : 1;
   // The keyboard focused a piece (`:focus-visible`, `Ring` asks) that lies outside the wheel area, or the wheel is
   // still on its way (then the place of the piece cannot be judged): the wheel turns until the piece shows at the
-  // contact, so the focus contour is seen (WCAG 2.4.7). A mouse or touch focus never gets here (no
-  // `:focus-visible`); nothing turns while a page opens or closes, a hub is carried or a finger holds a wheel.
+  // contact, so the focus contour is seen (WCAG 2.4.7). A mouse or touch focus never gets here (no `:focus-visible`), nor
+  // the return of the window's focus; nothing turns while a page opens or closes, a hub is carried or a finger holds a wheel.
   const reveal = (target: number, outOfSight: boolean) => {
     if (transition || hubs.held() || grip.busy()) return;
     // `moving`, not the place drawn: a wheel that was just sent on its way stands on a page until the next frame is

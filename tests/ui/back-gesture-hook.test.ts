@@ -14,6 +14,8 @@ const runner = {
   ri: 0,
   ei: 0,
   pending: [] as Array<() => void>,
+  /** The last render once more (the store of `useSyncExternalStore` has changed). */
+  rerender: () => {},
 };
 
 vi.mock('react', () => {
@@ -39,6 +41,15 @@ vi.mock('react', () => {
     },
     useEffect,
     useLayoutEffect: useEffect, // the runner runs both kinds after a render, in call order
+    useSyncExternalStore: (subscribe: (change: () => void) => () => void, read: () => unknown) => {
+      const value = read();
+      useEffect(() => {
+        // like React: a change before the subscription (or while hidden) counts, too
+        if (read() !== value) runner.rerender();
+        return subscribe(() => runner.rerender());
+      }, [subscribe]);
+      return value;
+    },
   };
 });
 
@@ -57,6 +68,9 @@ class FakeBrowser {
   idx = -1;
   listeners: Array<() => void> = [];
   n = 0;
+  /** `document.prerendering`: the browser renders ahead of a visit and takes every `pushState` for a `replaceState`. */
+  prerendering = false;
+  onVisit: Array<() => void> = [];
   constructor(public withNavigation: boolean) {
     this.entries.push({ href: 'https://app.example/?r=prev', state: null, key: 'k' + this.n++ });
     this.idx = 0;
@@ -75,6 +89,7 @@ class FakeBrowser {
         return b.entries.length;
       },
       pushState(state: unknown, _t: string, url?: string) {
+        if (b.prerendering) return history.replaceState(state, _t, url);
         b.entries.splice(b.idx + 1);
         b.entries.push({ href: url ?? b.cur.href, state, key: 'k' + b.n++ });
         b.idx++;
@@ -125,6 +140,24 @@ class FakeBrowser {
       },
     };
   }
+  /** The user visits the prerendered document. */
+  visit() {
+    this.prerendering = false;
+    this.onVisit.forEach((l) => l());
+  }
+  document() {
+    const b = this;
+    return {
+      get prerendering() {
+        return b.prerendering;
+      },
+      addEventListener: (type: string, l: () => void) =>
+        type === 'prerenderingchange' && b.onVisit.push(l),
+      removeEventListener: (type: string, l: () => void) => {
+        if (type === 'prerenderingchange') b.onVisit = b.onVisit.filter((x) => x !== l);
+      },
+    };
+  }
   /** a fragment link / `location.hash = …`: new entry, state null, popstate fires. */
   hash(h: string) {
     const base = this.cur.href.split('#')[0];
@@ -147,15 +180,20 @@ function setup(
   guard?: (go: () => void) => void,
   /** More entries of the same document below the page (urls that differ by the hash only). */
   below: string[] = [],
+  /** The document is prerendered: the user has not visited it yet. */
+  prerendering = false,
 ) {
   const b = new FakeBrowser(withNavigation);
-  b.push('https://app.example/?r=app');
+  b.prerendering = prerendering;
+  if (prerendering) b.cur.href = 'https://app.example/?r=app';
+  else b.push('https://app.example/?r=app');
   for (const href of below) b.push(href);
   const api = b.api();
   vi.stubGlobal('history', api.history);
   vi.stubGlobal('location', api.location);
   vi.stubGlobal('window', api.window);
   vi.stubGlobal('navigation', api.navigation);
+  vi.stubGlobal('document', b.document());
   const back = vi.fn();
   let backFn: () => void = back;
   let open: string | null = null;
@@ -166,6 +204,7 @@ function setup(
     useBackGesture(open, backFn, guard);
     runner.pending.forEach((f) => f());
   };
+  runner.rerender = render;
   const setOpen = (o: string | null) => {
     open = o;
     render();
@@ -819,4 +858,120 @@ describe('useBackGesture: the entry a page gets after our own back arrived (wave
     b.hash('x'); // `<a href="#x">` inside the open page
     expect(back).not.toHaveBeenCalled();
   });
+});
+
+// Wave 190: Chromium renders a page ahead of the visit (speculation rules) and takes every `pushState` for a
+// `replaceState` until then. A page open from the start (`rememberKey`, `startNode`) got no entry of its own, and Back or
+// closing it in the app left the app. Checked with real prerendering outside the repository (it is off under DevTools, so
+// under Playwright, too); e2e/tests/back-gesture.spec.ts imitates it.
+describe.each([true, false])(
+  'useBackGesture while the browser prerenders (Navigation API: %s)',
+  (nav) => {
+    const prerendered = () => {
+      const s = setup(nav, undefined, [], true);
+      const start = s.b.idx;
+      /** Nothing has touched the history so far. */
+      const untouched = () => {
+        expect(s.b.idx).toBe(start);
+        expect(s.b.entries.length).toBe(1);
+        expect(s.b.cur.state).toBeNull();
+      };
+      return { ...s, start, untouched };
+    };
+
+    it('a page open from the start gets its entry when the visit begins, and one Back closes it', async () => {
+      const { b, back, setOpen, start, untouched } = prerendered();
+      setOpen('a');
+      untouched();
+      b.visit();
+      expect(b.idx).toBe(start + 1);
+      expect(b.cur.state).toEqual(ENTRY);
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(b.idx).toBe(start);
+    });
+
+    it('closed in the app after the visit has begun: its entry goes, not that of the app', async () => {
+      const { b, back, setOpen, start } = prerendered();
+      setOpen('a');
+      b.visit();
+      setOpen(null);
+      await tick();
+      expect(b.idx).toBe(start);
+      expect(b.cur.state).toBeNull();
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('closed before the visit: no step back, no entry; the next page gets one', async () => {
+      const { b, setOpen, start, untouched } = prerendered();
+      setOpen('a');
+      setOpen(null);
+      await tick();
+      untouched();
+      b.visit();
+      await tick();
+      untouched();
+      setOpen('b');
+      expect(b.idx).toBe(start + 1);
+      expect(b.cur.state).toEqual(ENTRY);
+    });
+
+    it('another page opened before the visit: one entry, for the page open then', async () => {
+      const { b, back, setOpen, start, untouched } = prerendered();
+      setOpen('a');
+      setOpen(null);
+      setOpen('b');
+      setOpen('c');
+      untouched();
+      b.visit();
+      expect(b.idx).toBe(start + 1);
+      expect(b.entries.length).toBe(2);
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('unmounted before the visit: nothing listens and nothing is pushed', () => {
+      const { b, setOpen, hide, untouched } = prerendered();
+      setOpen('a');
+      expect(b.onVisit).toHaveLength(1);
+      hide();
+      expect(b.onVisit).toHaveLength(0);
+      b.visit();
+      untouched();
+    });
+
+    it('hidden in an <Activity> when the visit begins: the entry comes with the show', async () => {
+      const { b, back, setOpen, hide, show, start, untouched } = prerendered();
+      setOpen('a');
+      hide();
+      b.visit();
+      untouched();
+      show();
+      expect(b.idx).toBe(start + 1);
+      expect(b.entries.length).toBe(2);
+      expect(b.cur.state).toEqual(ENTRY);
+      b.api().history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('the effects run twice (StrictMode): one listener, one entry', () => {
+      const { b, setOpen, hide, show, start } = prerendered();
+      setOpen('a');
+      hide();
+      show();
+      expect(b.onVisit).toHaveLength(1);
+      b.visit();
+      expect(b.idx).toBe(start + 1);
+      expect(b.entries.length).toBe(2);
+    });
+  },
+);
+
+it('useBackGesture in a document that is not prerendered listens to nothing', () => {
+  const { b, setOpen } = setup(true);
+  setOpen('a');
+  expect(b.onVisit).toHaveLength(0);
 });

@@ -1,4 +1,12 @@
-import { expect, test } from './fixtures.ts';
+import { expect, ORIGIN, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+
+declare global {
+  interface Window {
+    /** Set by the init script that imitates prerendering: the user visits the document. */
+    __visit: () => void;
+  }
+}
 
 test.describe('back gesture', () => {
   test('a hash link in the open page does not close it; two Backs close it', async ({
@@ -428,5 +436,80 @@ test.describe('back gesture, WheelNav hidden in <Activity>', () => {
     await nav.quiet(10);
     expect(await nav.entryIndex).toBe(base);
     expect(await page.evaluate(() => history.state?.radNavi)).toBeUndefined();
+  });
+});
+
+// Wave 190: Chromium can render a page ahead of the visit (speculation rules) and takes every `pushState` for a
+// `replaceState` until then. A page open from the start had no entry of its own then: Back and Esc left the app. Real
+// prerendering is off as soon as DevTools or Playwright is attached, so it is imitated here.
+test.describe('a page open from the start of a prerendered document', () => {
+  /** From now on every document starts as a prerendered one; `visit` is what the browser does when the user comes. */
+  async function prerender(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      let ahead = true;
+      Object.defineProperty(document, 'prerendering', { get: () => ahead });
+      const push = history.pushState.bind(history);
+      history.pushState = (...args: Parameters<typeof push>) =>
+        ahead ? history.replaceState(...args) : push(...args);
+      const back = history.back.bind(history);
+      history.back = () => {
+        if (ahead) throw new Error('history.back() in a prerendered document');
+        back();
+      };
+      window.__visit = () => {
+        ahead = false;
+        document.dispatchEvent(new Event('prerenderingchange'));
+      };
+    });
+  }
+  const start = async (page: Page, query: string): Promise<number> => {
+    await prerender(page);
+    await page.goto(`${ORIGIN}/?${query}`);
+    await expect(page.locator('[data-sheet="light"]')).toBeVisible();
+    return page.evaluate(() => navigation.currentEntry!.index);
+  };
+
+  for (const [from, query] of [
+    ['startNode', 'start=a/a3'],
+    ['rememberKey', 'remember=1'],
+  ] as const)
+    for (const how of ['Esc', 'Back'] as const)
+      for (const strict of ['', '&strict=1'])
+        test(`${from}, ${how}${strict && ' (StrictMode)'}: the page closes and the app stays`, async ({
+          nav,
+          page,
+        }) => {
+          await page.goto(`${ORIGIN}/`);
+          await page.evaluate(() => localStorage.setItem('e2e-last', 'a/a3'));
+          const base = await start(page, `keys=1&${query}${strict}`);
+          await nav.quiet(5);
+          expect(await page.evaluate(() => history.state as unknown)).toBeNull();
+          await page.evaluate(() => window.__visit());
+          await nav.entryReady();
+          expect(await nav.entryIndex).toBe(base + 1);
+          if (how === 'Esc') await page.keyboard.press('Escape');
+          else await page.goBack();
+          await nav.expectOpen(false);
+          await expect.poll(() => nav.entryIndex).toBe(base);
+          expect(await nav.href).toContain('keys=1'); // still the app, not the page before it
+        });
+
+  test('closed by the app before the visit: no step back; the next page gets its entry', async ({
+    nav,
+    page,
+  }) => {
+    const base = await start(page, 'keys=1&start=a/a3');
+    await nav.app('navigate', 'b'); // an area: the open page closes
+    await nav.expectOpen(false);
+    await nav.quiet(5);
+    await page.evaluate(() => window.__visit());
+    await nav.quiet(5);
+    expect(await nav.entryIndex).toBe(base);
+    await nav.app('navigate', 'a/a2');
+    await nav.expectOpen(true);
+    await nav.entryReady();
+    expect(await nav.entryIndex).toBe(base + 1);
+    await page.goBack();
+    await nav.expectOpen(false);
   });
 });
