@@ -75,10 +75,19 @@ export const keyUnder = (
     return entry && entry.index <= index ? n.entries()[entry.index - 1]?.key : undefined;
   });
 
-/** Does the history stand on the topmost of our entries, and not on one that the app or a link has added since? */
-export const onTop = (own: readonly OwnEntry[], nav: NavigationLike | undefined): boolean =>
-  own.length > 0 &&
-  (nav ? keyBelow(nav) === own.at(-1)!.key : depthOf(history.state) === own.length);
+/**
+ * Does the history stand on the topmost of our entries, and not on one that the app or a link has added since? The state
+ * alone does not tell: an app may copy ours to an entry of its own (`{ ...history.state, … }`). The Navigation API knows
+ * by the key; without it the url must be that of our entry or, where the app has replaced it, ours must still be the newest.
+ */
+export function onTop(own: readonly OwnEntry[], nav: NavigationLike | undefined): boolean {
+  const top = own.at(-1);
+  if (nav || !top) return top !== undefined && keyBelow(nav) === top.key;
+  return (
+    depthOf(history.state) === own.length &&
+    (top.href === location.href || top.place === history.length)
+  );
+}
 
 /**
  * How many steps back it takes to undo the entry that the app or a link has added inside the page, when nothing but spare

@@ -604,7 +604,17 @@ export function Navigation() {
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
 - **Unmounting with a page open** (a route change) leaves its history entry and those of the views that are or were
-  open in it, as many as were open at once (as many extra Back presses do nothing). Close the page first.
+  open in it, as many as were open at once (as many extra Back presses do nothing). Close the page first, and change the
+  route only when that is over: the package closes the page with a step back, which the browser makes a moment later, and
+  that step would undo a route change in the same click or in `onOpenChange(null)`. So wait for its `popstate`
+  (tried with React Router 7.18.8, `BrowserRouter` and `createBrowserRouter`, also with a view open):
+
+  ```ts
+  // only while a page is open: on the wheel there is no step to wait for
+  window.addEventListener('popstate', () => navigate('/other'), { once: true });
+  setNav({ node: 'root', nonce: Date.now(), force: true }); // the prop `navigateTo`; without a question of `canLeave`
+  ```
+
 - **Chromium's Back button and an untouched page.** The button skips all entries of a document that has added one
   without an input of the user since it was loaded or since the
   last Back, and so leaves the app (measured in Chromium 159 with the button itself, `history.back()` and the
@@ -617,7 +627,9 @@ export function Navigation() {
   click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
   second Back in a row after a "no" of `canLeave`; and when a Back has closed the page and your app opens another one
   by itself. A view that opens, or refuses to close, by the Back itself (a
-  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free; a Back
+  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free (a click in an
+  iframe of the page sends the package no event: there the entry comes when the next view opens or closes; Alt+Left
+  and the keyboard's own Back and Forward keys are steps themselves and add none); a Back
   before that closes the view opened last all the same (or first undoes the last step of a link or of your router
   inside the page), and once that has used up the page's own entry, the next one can leave the app.
 - **Views closed in the app and the address.** The entry of a view closed in the app stays for the next one, because a
@@ -628,6 +640,12 @@ export function Navigation() {
   the views that were open before it. When a view below others is closed while such an entry lies between
   them, that Back can come before the one that closes the last view. The steps of an iframe in the page are not visible to
   the package: a Back that lands on a left entry above one closes the page before the iframe goes back.
+- **An app that copies `history.state` into its own entries** (`pushState({ ...history.state, … })`, as nuqs does with
+  `history: 'push'`) copies the package's mark `radNavi` along. The package tells such an entry from its own by its key,
+  without the Navigation API by its address; two cases stay: a **reload** on such an entry with a page that opens again
+  (`rememberKey`, `startNode`) takes it for the page's, so the Back that closes the page or a view undoes your step as well;
+  and without the Navigation API a copy with the **same address** is taken for ours, so a Back can undo it before it closes the
+  view. Leave `radNavi` and `level` out of what you copy and neither happens.
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
@@ -689,7 +707,8 @@ export function Navigation() {
   The router does so after every `history.pushState` that is not its own, also without this package. Give `useBlocker` a
   function that compares the paths, e.g. `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname`
   (checked: nothing is loaded anew), and use `canLeave` for the pages of the wheel. **Close the page before a route change
-  away from the wheel**: over the entry of an open page the router cannot tell the direction of a step, so the
+  away from the wheel**, and wait for the `popstate` of the closing (see "Unmounting with a page open"): over the entry of
+  an open page the router cannot tell the direction of a step, so the
   `useBlocker` of the next route does not hold the Back that leads there (the same in `v0.2.0`).
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with

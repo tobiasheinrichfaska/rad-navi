@@ -229,12 +229,22 @@ describe('entries left over by views that were closed in the app (wave 194)', ()
     expect(onTop(at([1, 3]), nav(3))).toBe(true);
     expect(onTop(at([1, 3]), nav(4))).toBe(false);
     expect(onTop([], nav(3))).toBe(false);
-    vi.stubGlobal('history', { state: stateAt(2) });
-    expect(onTop(at([1, 3]), undefined)).toBe(true);
-    expect(onTop(at([1]), undefined)).toBe(false);
-    vi.stubGlobal('history', { state: null });
-    expect(onTop(at([1, 3]), undefined)).toBe(false);
     expect(onTop([], undefined)).toBe(false);
+  });
+  it('onTop without the Navigation API: the state, and the url or nothing newer', () => {
+    const own = [...page(), { key: undefined, href: `${BASE}#v`, onOwn: true, place: 4 }];
+    const on = (state: unknown, href: string, length: number) => {
+      vi.stubGlobal('history', { state, length });
+      vi.stubGlobal('location', { href });
+      return onTop(own, undefined);
+    };
+    expect(on(stateAt(2), `${BASE}#v`, 4)).toBe(true);
+    expect(on(stateAt(2), `${BASE}#v`, 5)).toBe(true); // an entry of a link lies ahead: the user has gone back
+    expect(on(stateAt(2), `${BASE}#other`, 4)).toBe(true); // the app has replaced the url
+    expect(on(stateAt(2), `${BASE}#other`, 5)).toBe(false); // an entry of the app with a copy of our state
+    expect(on(stateAt(1), `${BASE}#v`, 4)).toBe(false);
+    expect(on(stateAt(3), `${BASE}#v`, 4)).toBe(false);
+    expect(on(null, `${BASE}#v`, 4)).toBe(false);
   });
 });
 

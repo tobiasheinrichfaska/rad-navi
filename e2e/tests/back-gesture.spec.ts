@@ -1005,6 +1005,22 @@ test.describe('a history entry for every view inside the page', () => {
       await f.done();
     });
 
+    // a key sent by the test makes no step: only what the package does with it is tested here
+    test("the keyboard's own Back and Forward keys: it is not added, the step is on its way", async ({
+      nav,
+      page,
+    }) => {
+      const base = await waiting(nav, page);
+      const cdp = await page.context().newCDPSession(page); // Playwright's keyboard has no such keys
+      for (const key of ['BrowserBack', 'BrowserForward'])
+        for (const type of ['keyDown', 'keyUp'] as const)
+          await cdp.send('Input.dispatchKeyEvent', { type, key, code: key });
+      await nav.quiet(10);
+      expect(await nav.entryIndex).toBe(base);
+      await page.keyboard.press('a');
+      await at(nav, base + 2);
+    });
+
     test('Shift, Esc, the mouse moving and its wheel: it is not added', async ({ nav, page }) => {
       const base = await waiting(nav, page);
       await page.keyboard.press('Shift');
@@ -1015,6 +1031,45 @@ test.describe('a history entry for every view inside the page', () => {
       expect(await nav.entryIndex).toBe(base);
     });
   });
+
+  for (const api of [true, false])
+    test(`an entry of the app that carries a copy of our state${api ? '' : ', without the Navigation API'}: Back closes the view above it first, then undoes it`, async ({
+      nav,
+      page,
+    }) => {
+      await page.addInitScript((api) => {
+        const real = navigation;
+        window.__index = () => real.currentEntry!.index;
+        if (!api) Object.defineProperty(window, 'navigation', { value: undefined });
+      }, api);
+      const index = (to: number) =>
+        expect.poll(() => page.evaluate(() => window.__index())).toBe(to);
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await page.evaluate(() => window.__index())) - 1;
+      const openAndClose = async (at: number) => {
+        await press(page, 'Open list');
+        await index(base + at);
+        await page.keyboard.press('Escape');
+        await views(page);
+      };
+      await openAndClose(2);
+      await page.evaluate(() =>
+        history.pushState({ ...history.state, app: 1 }, '', `${location.pathname}?tab=2`),
+      );
+      await openAndClose(4);
+      await press(page, 'Open list');
+      await page.goBack();
+      await views(page);
+      await index(base + 3);
+      expect(await nav.href).toContain('?tab=2');
+      await page.goBack();
+      await expect.poll(() => nav.href).not.toContain('tab');
+      await nav.quiet(5);
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
+      await index(base);
+    });
 
   test('reload with a view open and rememberKey: the page is open again without the view, one Back closes it', async ({
     nav,

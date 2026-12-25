@@ -1988,6 +1988,48 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         expect(depth()).toBe(0);
       },
     );
+
+    // Wave 196: `{ ...history.state, … }` in the app's own `pushState` (nuqs does it)
+    it.each([['another address', '&tab=2'], ...(nav ? [['the same address', '']] : [])])(
+      'an entry of the app with a copy of our state (%s) is not taken for one of ours',
+      async (_what, tab) => {
+        const { b, back, show, gone, goBack, closed, depth } = await views();
+        show('list');
+        await tick();
+        gone('list');
+        await tick();
+        const { history } = b.api();
+        history.pushState({ ...stateAt(2), app: 1 }, '', b.cur.href + tab);
+        const { key } = b.cur;
+        for (let round = 0; round < 2; round++) {
+          show('chat');
+          await tick();
+          expect(depth()).toBe(4);
+          if (round === 0) gone('chat');
+          await tick();
+        }
+        await goBack();
+        expect([closed, b.cur.key]).toEqual([['chat'], key]);
+        await goBack(); // undoes that of the app
+        expect(depth()).toBe(2);
+        expect(back).not.toHaveBeenCalled();
+        await goBack();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(depth()).toBe(0);
+      },
+    );
+
+    it.each(['BrowserBack', 'BrowserForward'])(
+      'the key %s is itself a step in the history: the entry waits for the next change',
+      async (key) => {
+        const { b, show, depth } = await waiting();
+        b.touch(key);
+        expect(depth()).toBe(1);
+        show('another');
+        await tick();
+        expect(depth()).toBe(3);
+      },
+    );
   });
 });
 
