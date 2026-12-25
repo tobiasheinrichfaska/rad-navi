@@ -100,7 +100,7 @@ export function useBackGesture(
   /** Adds an entry. */
   const push = () => {
     const onOwn = onTop(own, browserNavigation());
-    history.pushState(stateAt(own.length + 1), '');
+    history.pushState(stateAt(own.length + 1, history.state), '');
     own.push({
       key: keyBelow(browserNavigation()),
       href: location.href,

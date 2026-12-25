@@ -179,6 +179,23 @@ describe('depthOf, stateAt', () => {
     expect(stateAt(3)).toEqual({ radNavi: 'page', level: 2 });
     for (const depth of [1, 2, 3]) expect(depthOf(stateAt(depth))).toBe(depth);
   });
+  it('keeps what the current entry carries, without our number or one of the app, each time in an object of its own', () => {
+    const current = { key: 'x', idx: 3, usr: { a: 1 }, level: 7 };
+    expect(stateAt(1, current)).toEqual({ key: 'x', idx: 3, usr: { a: 1 }, radNavi: 'page' });
+    expect(stateAt(2, current)).toEqual({ ...current, radNavi: 'page', level: 1 });
+    expect(stateAt(2, stateAt(3, current))).toEqual(stateAt(2, current));
+    expect(stateAt(1, stateAt(3, current))).not.toHaveProperty('level');
+    expect(stateAt(1, { radNavi: 1 })).toEqual({ radNavi: 'page' });
+    expect(current).toEqual({ key: 'x', idx: 3, usr: { a: 1 }, level: 7 });
+    // whoever writes into the state of one entry changes no other one
+    Object.assign(stateAt(1), { route: 1 });
+    expect(stateAt(1)).toEqual({ radNavi: 'page' });
+    expect(stateAt(2)).toEqual({ radNavi: 'page', level: 1 });
+  });
+  it('a current state that has no fields of its own adds none', () => {
+    for (const current of [null, undefined, 'text', 5, true, ['a']])
+      expect(stateAt(1, current)).toEqual({ radNavi: 'page' });
+  });
   it('a level that is no number above 0 counts as the page', () => {
     for (const level of [0, -1, NaN, '2', null])
       expect(depthOf({ radNavi: 'page', level })).toBe(1);

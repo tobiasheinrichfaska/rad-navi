@@ -1795,7 +1795,7 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
       b.touch();
       show('list');
       await tick();
-      expect(b.cur.state).toEqual(stateAt(2)); // counted anew
+      expect(b.cur.state).toEqual(stateAt(2, nav && { router: 1 })); // counted anew
       gone('list');
       await tick();
       await goBack();
@@ -2030,6 +2030,54 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         expect(depth()).toBe(3);
       },
     );
+  });
+});
+
+// Routers keep their own fields in the state of an entry and read them when the history comes to it.
+describe.each([true, false])('the state of a router (wave 196, Navigation API: %s)', (nav) => {
+  it("written into the object given to pushState (Next.js): no entry of ours carries another route's", async () => {
+    const { b, setOpen } = setup(nav);
+    const { pushState } = history;
+    history.pushState = (state: { route?: unknown }, title, url) => {
+      if (state.route === undefined) state.route = history.state?.route;
+      pushState(structuredClone(state), title, url);
+    };
+    const offs: Array<() => void> = [];
+    for (const route of [1, 2]) {
+      history.pushState({ route }, '', `https://app.example/team/${route}`);
+      b.touch();
+      setOpen('a');
+      offs.push(registerLevel(() => offs.pop()!()));
+      await tick();
+      expect(b.cur.state).toEqual({ radNavi: 'page', level: 1, route });
+      history.back();
+      await tick();
+      expect(b.cur.state).toEqual({ radNavi: 'page', route });
+      setOpen(null);
+      await tick();
+      expect(b.cur.state).toEqual({ route });
+    }
+  });
+
+  it('kept by every entry of ours, also by one added again before the question of a guard', async () => {
+    let go = () => {};
+    const { b, back, setOpen } = setup(nav, (yes) => (go = yes));
+    const router = { key: 'x', idx: 3, usr: null };
+    b.cur.state = { ...router, level: 7 }; // (one of the app's own that has the name of ours)
+    const base = b.idx;
+    setOpen('a');
+    const off = registerLevel(() => off());
+    await tick();
+    const states = () => b.entries.slice(base + 1).map((e) => e.state);
+    expect(states()).toEqual([1, 2].map((depth) => stateAt(depth, router)));
+    history.back();
+    await tick();
+    history.back();
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    expect([b.idx, states()]).toEqual([base + 1, [stateAt(1, router)]]);
+    go();
+    expect(back).toHaveBeenCalledTimes(1);
   });
 });
 

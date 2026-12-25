@@ -318,7 +318,7 @@ test.describe('back gesture, WheelNav hidden in <Activity>', () => {
     await page.evaluate(() => window.__app.setHidden(false));
     await expect(nav.sheet).toBeVisible();
     await expect.poll(() => nav.entryIndex).toBe(base + 1);
-    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page' });
+    expect(await page.evaluate(() => history.state)).toEqual({ radNavi: 'page', router: 1 });
     await page.goBack(); // the page closes, the app and its router entry stay
     await nav.expectOpen(false);
     await expect(nav.wheel).toBeVisible();
@@ -1070,6 +1070,47 @@ test.describe('a history entry for every view inside the page', () => {
       await nav.expectOpen(false);
       await index(base);
     });
+
+  // Next.js writes the tree of its route into the object that it is given, and shows that route when the history comes to
+  // the entry; React Router looks there for the `key` of the scroll position.
+  test("the state of a router: our entries carry that of the route they were added on, not another one's", async ({
+    nav,
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const push = history.pushState.bind(history);
+      history.pushState = (state, ...rest) => {
+        state.route ??= history.state?.route;
+        push(state, ...rest);
+      };
+    });
+    const state = () => page.evaluate(() => history.state);
+    await nav.goto('keys=1&levels=1');
+    await nav.settled();
+    await page.evaluate(() => history.replaceState({ route: 1, key: 'a' }, ''));
+    await page.locator('svg g[role="button"][aria-label^="Details"]').press('Enter');
+    await nav.entryReady();
+    expect(await state()).toEqual({ route: 1, key: 'a', radNavi: 'page' });
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+    await expect.poll(state).toEqual({ route: 1, key: 'a' });
+
+    await nav.settled();
+    await page.evaluate(() => history.pushState({ route: 2, key: 'b' }, '', '?team=2'));
+    const base = await nav.entryIndex;
+    await page.locator('svg g[role="button"][aria-label^="Details"]').press('Enter');
+    await nav.entryReady();
+    await press(page, 'Open list');
+    await at(nav, base + 2);
+    expect(await state()).toEqual({ route: 2, key: 'b', radNavi: 'page', level: 1 });
+    await page.goBack();
+    await views(page);
+    await nav.expectOpen(true);
+    expect(await state()).toEqual({ route: 2, key: 'b', radNavi: 'page' });
+    await page.goBack();
+    await nav.expectOpen(false);
+    expect(await state()).toEqual({ route: 2, key: 'b' });
+  });
 
   test('reload with a view open and rememberKey: the page is open again without the view, one Back closes it', async ({
     nav,
