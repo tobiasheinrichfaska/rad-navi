@@ -163,7 +163,7 @@ Everything below is re-exported from `src/index.ts`, together with the logic exp
 | `innereEbeneSchliessen`                            | `closeInnerLevel` (`innerLevels.ts`)           | Closes the inner view opened last                                                                                                                                                    |
 | `useInnereEbene`                                   | `useInnerLevel` (`innerLevels.ts`)             | While open, the back gesture closes the inner view (order of several: README, "Known limits")                                                                                        |
 
-`backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `stateAt`, `depthOf`, `depthNow`, `stepsAfter`, `keyBelow`, `indexNow`, `browserNavigation`, `NavigationLike`, `OwnEntry`); apps do not use it.
+`backEntry.ts` is internal and not exported from `src/index.ts` (no old name): the pure part of `useBackGesture` (`ENTRY`, `stateAt`, `depthOf`, `depthNow`, `stepsAfter`, `keyBelow`, `keyUnder`, `onTop`, `stepsToUndo`, `isStep`, `isTouch`, `browserNavigation`, `NavigationLike`, `OwnEntry`); apps do not use it.
 
 ### Colours and drawing (colors.ts from farben.ts, wheelDrawing.ts from radZeichnung.ts)
 

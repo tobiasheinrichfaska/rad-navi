@@ -1,15 +1,21 @@
 // Back gesture: at which of its entries the history stands (pure, no DOM). Wave 192: one entry for the page and one for
 // every view open inside it; `depthNow` says how many of them lie at or below the current one, so "a step back" is a depth
-// below the number of entries, and a fragment navigation inside the page (or one of our own steps) is not.
-import { describe, expect, it } from 'vitest';
+// below the number of entries, and a fragment navigation inside the page is not. Wave 194: an entry stays when its view is
+// closed in the app (`spare`); which events count as an input of the user (`isTouch`).
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ENTRY,
+  browserNavigation,
   depthNow,
   depthOf,
-  indexNow,
+  isStep,
+  isTouch,
   keyBelow,
+  keyUnder,
+  onTop,
   stateAt,
   stepsAfter,
+  stepsToUndo,
   type NavigationLike,
   type OwnEntry,
 } from '../../src/ui/backEntry.ts';
@@ -70,10 +76,14 @@ describe('depthNow without the Navigation API: views inside the page', () => {
   });
 });
 
+const traverseTo = (): never => {
+  throw new Error('not here');
+};
 /** The history k0 to k5, standing at `idx`. */
 const nav = (idx: number): NavigationLike => ({
   currentEntry: { key: `k${idx}`, index: idx },
   entries: () => [0, 1, 2, 3, 4, 5].map((i) => ({ key: `k${i}`, index: i })),
+  traverseTo,
 });
 
 describe('depthNow with the Navigation API: the places decide', () => {
@@ -99,25 +109,33 @@ describe('depthNow with the Navigation API: the places decide', () => {
   });
 });
 
-describe('stepsAfter, keyBelow, indexNow', () => {
+afterEach(() => vi.unstubAllGlobals());
+
+describe('stepsAfter, keyBelow, keyUnder, browserNavigation', () => {
   it('says how far the current entry lies after the one with the key', () => {
     expect(stepsAfter(nav(3), 'k1')).toBe(2);
     expect(stepsAfter(nav(1), 'k1')).toBe(0);
     expect(stepsAfter(nav(0), 'k1')).toBe(-1);
   });
-  it('reads the key of the current entry and of those below it, and its place', () => {
+  it('reads the key of the current entry and of those below it', () => {
     expect(keyBelow(nav(2))).toBe('k2');
     expect(keyBelow(nav(2), 2)).toBe('k0');
     expect(keyBelow(nav(2), 3)).toBeUndefined();
-    expect(indexNow(nav(2))).toBe(2);
   });
   it('is undefined without the API, without a key or when the entry is gone', () => {
     expect(stepsAfter(undefined, 'k1')).toBeUndefined();
     expect(stepsAfter(nav(1), undefined)).toBeUndefined();
     expect(stepsAfter(nav(1), 'gone')).toBeUndefined();
     expect(keyBelow(undefined)).toBeUndefined();
-    expect(indexNow(undefined)).toBeUndefined();
-    expect(indexNow({ currentEntry: null, entries: () => [] })).toBeUndefined();
+    expect(keyBelow({ currentEntry: null, entries: () => [], traverseTo })).toBeUndefined();
+  });
+  it('the key under an entry, while the history stands on it or above it', () => {
+    expect(keyUnder(nav(4), 'k2')).toBe('k1');
+    expect(keyUnder(nav(2), 'k2')).toBe('k1');
+    expect(keyUnder(nav(1), 'k2')).toBeUndefined();
+    expect(keyUnder(nav(4), 'k0')).toBeUndefined();
+    expect(keyUnder(nav(4), 'gone')).toBeUndefined();
+    expect(keyUnder(undefined, 'k2')).toBeUndefined();
   });
   it('is undefined when reading the API throws', () => {
     const throwing = {
@@ -125,17 +143,25 @@ describe('stepsAfter, keyBelow, indexNow', () => {
         throw new Error('not fully active');
       },
       entries: () => [],
+      traverseTo,
     };
     const throwingEntries = {
       currentEntry: { key: 'k1', index: 1 },
       entries: (): never => {
         throw new Error('not fully active');
       },
+      traverseTo,
     };
     expect(stepsAfter(throwing, 'k1')).toBeUndefined();
     expect(stepsAfter(throwingEntries, 'k1')).toBeUndefined();
     expect(keyBelow(throwingEntries)).toBeUndefined();
-    expect(indexNow(throwing)).toBeUndefined();
+    vi.stubGlobal('navigation', throwing);
+    expect(browserNavigation()).toBeUndefined();
+    vi.stubGlobal('navigation', { currentEntry: null, entries: () => [], traverseTo });
+    expect(browserNavigation()).toBeUndefined();
+    const there = nav(1);
+    vi.stubGlobal('navigation', there);
+    expect(browserNavigation()).toBe(there);
   });
 });
 
@@ -156,5 +182,96 @@ describe('depthOf, stateAt', () => {
   it('a level that is no number above 0 counts as the page', () => {
     for (const level of [0, -1, NaN, '2', null])
       expect(depthOf({ radNavi: 'page', level })).toBe(1);
+  });
+});
+
+describe('entries left over by views that were closed in the app (wave 194)', () => {
+  /** Entries of ours at these places of the history k0 to k5; `spare`: which of them are left over. */
+  const at = (places: number[], spare: number[] = []): OwnEntry[] =>
+    places.map((place, i) => ({
+      key: `k${place}`,
+      href: BASE,
+      onOwn: i > 0 && places[i - 1] === place - 1,
+      place: place + 1,
+      spare: spare.includes(place),
+    }));
+
+  it.each([true, false])('stepsToUndo (Navigation API: %s)', (withNavigation) => {
+    /** The history stands on `place` after a step back; that many of our entries lie at or below it. */
+    const steps = (own: OwnEntry[], place: number) =>
+      stepsToUndo(
+        own,
+        own.filter((e) => e.place! <= place + 1).length,
+        withNavigation ? nav(place) : undefined,
+      );
+    // the page at 1, a link at 2, the entry left over at 3 has just gone
+    expect(steps(at([1, 3], [3]), 2)).toBe(1);
+    // two left over at 3 and 4: the one at 3 is still there
+    expect(steps(at([1, 3, 4], [3, 4]), 3)).toBe(2);
+    // the page at 1, one left over right above it, a link at 3
+    expect(steps(at([1, 2, 4], [2, 4]), 3)).toBe(1);
+    // nothing of the app's between them
+    expect(steps(at([1, 2], [2]), 1)).toBe(0);
+    expect(steps(at([1, 2, 3], [2, 3]), 2)).toBe(0);
+    // a link lies below an entry in use: that one closes its view first
+    expect(steps(at([1, 3, 4], [4]), 3)).toBe(0);
+    // below the page
+    expect(steps(at([1, 2], [2]), 0)).toBe(0);
+  });
+
+  it('without the Navigation API: the state of the entry below replaced by a router is no entry of its own', () => {
+    const own = at([1, 2], [2]);
+    own[1]!.onOwn = false;
+    expect(stepsToUndo(own, 1, undefined)).toBe(0);
+  });
+
+  it('onTop: only on the topmost of ours', () => {
+    expect(onTop(at([1, 3]), nav(3))).toBe(true);
+    expect(onTop(at([1, 3]), nav(4))).toBe(false);
+    expect(onTop([], nav(3))).toBe(false);
+    vi.stubGlobal('history', { state: stateAt(2) });
+    expect(onTop(at([1, 3]), undefined)).toBe(true);
+    expect(onTop(at([1]), undefined)).toBe(false);
+    vi.stubGlobal('history', { state: null });
+    expect(onTop(at([1, 3]), undefined)).toBe(false);
+    expect(onTop([], undefined)).toBe(false);
+  });
+});
+
+describe('isStep: a step back or forward of the user, no fragment link', () => {
+  it('a link stands on the newest entry, without a state', () => {
+    expect(isStep(nav(5), null)).toBe(false);
+    expect(isStep(nav(4), null)).toBe(true);
+    expect(isStep(nav(5), ENTRY)).toBe(true);
+  });
+  it('without the Navigation API only the state tells', () => {
+    expect(isStep(undefined, null)).toBe(false);
+    expect(isStep(undefined, { router: 1 })).toBe(true);
+  });
+});
+
+describe('isTouch: what Chromium counts as an input of the user', () => {
+  const e = (type: string, more: object = {}) => isTouch({ type, isTrusted: true, ...more });
+  it('a mouse button as it is pressed, a finger or a pen as it is lifted, a click', () => {
+    expect(e('pointerdown', { pointerType: 'mouse' })).toBe(true);
+    expect(e('pointerup', { pointerType: 'mouse' })).toBe(false);
+    for (const pointerType of ['touch', 'pen']) {
+      expect(e('pointerdown', { pointerType })).toBe(false);
+      expect(e('pointerup', { pointerType })).toBe(true);
+    }
+    expect(e('click', { pointerType: '' })).toBe(true);
+  });
+  it.each(['a', 'Enter', ' ', 'Tab', 'ArrowLeft', 'F2', 'ContextMenu', 'Insert'])(
+    'the key "%s" counts',
+    (key) => expect(e('keydown', { key })).toBe(true),
+  );
+  it.each('Escape Shift Control Alt AltGraph Meta CapsLock NumLock ScrollLock'.split(' '))(
+    'the key "%s" does not',
+    (key) => expect(e('keydown', { key })).toBe(false),
+  );
+  it('an event that a script has dispatched never does', () => {
+    for (const type of ['pointerdown', 'pointerup', 'click', 'keydown'])
+      for (const pointerType of ['mouse', 'touch'])
+        expect(isTouch({ type, isTrusted: false, key: 'a', pointerType })).toBe(false);
   });
 });

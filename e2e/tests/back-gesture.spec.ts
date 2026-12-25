@@ -1,4 +1,4 @@
-import { expect, ORIGIN, test, type Nav } from './fixtures.ts';
+import { expect, finger, ORIGIN, test, type Nav } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
 declare global {
@@ -7,6 +7,8 @@ declare global {
     __visit: () => void;
     /** Set by the init script of `watch`: entries added after a step back that the user had not answered with an input. */
     __unasked: number;
+    /** The popstates since a test began to count. */
+    __steps: number;
     /** The place in the history, for a test that takes the Navigation API away. */
     __index: () => number;
   }
@@ -53,7 +55,7 @@ test.describe('back gesture', () => {
     await nav.expectOpen(false);
   });
 
-  test('opening and closing the inner view twice: an entry of its own each time, gone with it', async ({
+  test('opening and closing the inner view by Back twice: an entry of its own each time, gone with it', async ({
     nav,
     page,
   }) => {
@@ -457,6 +459,11 @@ test.describe('a page open from the start of a prerendered document', () => {
         if (ahead) throw new Error('history.go() in a prerendered document');
         go(steps);
       };
+      const to = navigation.traverseTo.bind(navigation);
+      navigation.traverseTo = (...args) => {
+        if (ahead) throw new Error('navigation.traverseTo() in a prerendered document');
+        return to(...args);
+      };
       window.__visit = () => {
         ahead = false;
         document.dispatchEvent(new Event('prerenderingchange'));
@@ -542,11 +549,13 @@ test.describe('a history entry for every view inside the page', () => {
       window.__unasked = 0;
       let wentBack = false;
       addEventListener('popstate', () => (wentBack = true), true);
-      for (const type of ['click', 'keydown'])
+      for (const type of ['pointerdown', 'keydown'])
         addEventListener(
           type,
           (e) => {
-            if (e.isTrusted && (e as KeyboardEvent).key !== 'Escape') wentBack = false;
+            // what Chromium itself counted, as measured with its Back button: any mouse button, no lone modifier, no Esc
+            if (e.isTrusted && !['Escape', 'Shift'].includes((e as KeyboardEvent).key))
+              wentBack = false;
           },
           true,
         );
@@ -617,7 +626,9 @@ test.describe('a history entry for every view inside the page', () => {
     });
   }
 
-  test('Esc and the button of the view take exactly its entry away; the next Back closes the next level', async ({
+  // Wave 194: until then a view closed in the app took its entry away with a step back of our own, which undid whatever the
+  // app or an iframe had added meanwhile.
+  test('a view closed by Esc or its own button leaves the history alone; the next one takes its entry, and every Back closes a level', async ({
     nav,
     page,
   }) => {
@@ -626,24 +637,37 @@ test.describe('a history entry for every view inside the page', () => {
     await press(page, 'Open list');
     await press(page, 'Open chat');
     await at(nav, base + 3);
+    const length = await nav.historyLength;
+    await page.evaluate(() => {
+      window.__steps = 0;
+      addEventListener('popstate', () => window.__steps++);
+    });
+    for (let round = 0; round < 2; round++) {
+      await page.keyboard.press('Escape');
+      await views(page, 'list');
+      await press(page, 'Open chat');
+      await views(page, 'list', 'chat');
+      await page.evaluate(() => window.__closeChat());
+      await views(page, 'list');
+      await press(page, 'Open chat');
+      await views(page, 'list', 'chat');
+    }
     await page.keyboard.press('Escape');
     await views(page, 'list');
-    await at(nav, base + 2);
-    await press(page, 'Open chat');
-    await at(nav, base + 3);
-    await page.evaluate(() => window.__closeChat());
-    await views(page, 'list');
-    await at(nav, base + 2);
-    await page.goBack();
+    await nav.quiet(5);
+    expect(await page.evaluate(() => window.__steps)).toBe(0);
+    expect(await nav.entryIndex).toBe(base + 3);
+    expect(await nav.historyLength).toBe(length);
+    await page.goBack(); // the entry of the chat is left over: the list closes all the same
     await views(page);
     await nav.expectOpen(true);
-    await at(nav, base + 1);
+    await at(nav, base + 2);
     await page.goBack();
     await nav.expectOpen(false);
-    await at(nav, base);
+    await at(nav, base); // and what is left over goes with the page
   });
 
-  test('a panel closed with the list and the chat in it, and opened again: three entries go and come', async ({
+  test('a panel closed with the list and the chat in it, and opened again: their three entries stay for them', async ({
     nav,
     page,
   }) => {
@@ -651,13 +675,166 @@ test.describe('a history entry for every view inside the page', () => {
     const base = await nav.entryIndex;
     for (const name of ['Open panel', 'Open list', 'Open chat']) await press(page, name);
     await at(nav, base + 3);
+    const length = await nav.historyLength;
     await press(page, 'Close panel');
-    await at(nav, base);
+    await views(page);
     await press(page, 'Open panel');
-    await at(nav, base + 3);
+    await views(page, 'list', 'chat');
+    await nav.quiet(5);
+    expect(await nav.entryIndex).toBe(base + 3);
+    expect(await nav.historyLength).toBe(length);
     await page.goBack();
     await views(page, 'list');
     await at(nav, base + 2);
+  });
+
+  test.describe('a view closed as the app moves on', () => {
+    /** The page with the list open; the list closes by Esc (its own handler) while the app does something in the same key press. */
+    async function closeWith(
+      nav: Nav,
+      page: Page,
+      order: 'before' | 'after' | 'later',
+      how: 'pushState' | 'replaceState',
+    ): Promise<number> {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      await page.evaluate(
+        ([order, how]) => {
+          const go = () => history[how]({ router: 1 }, '', `${location.pathname}?tab=2`);
+          const onKey = () => (order === 'later' ? setTimeout(go, 50) : go());
+          // the listener of the package stands on the window, without capture
+          if (order === 'before') document.addEventListener('keydown', onKey, { once: true });
+          else window.addEventListener('keydown', onKey, { once: true });
+        },
+        [order, how] as const,
+      );
+      await page.keyboard.press('Escape');
+      await views(page);
+      await expect.poll(() => nav.href).toContain('?tab=2');
+      await nav.quiet(10);
+      expect(await nav.href).toContain('?tab=2');
+      await nav.expectOpen(true);
+      return base;
+    }
+
+    for (const [order, when] of [
+      ['before', 'first'],
+      ['after', 'right after it'],
+      ['later', 'a little later, like a router that loads first'],
+    ] as const)
+      test(`Esc closes the list and the app adds an entry, ${when}: the new address stays; Back undoes it, then closes the page`, async ({
+        nav,
+        page,
+      }) => {
+        const base = await closeWith(nav, page, order, 'pushState');
+        await at(nav, base + 3);
+        await page.goBack();
+        await expect.poll(() => nav.href).not.toContain('tab');
+        await nav.quiet(5);
+        await nav.expectOpen(true);
+        await page.goBack();
+        await nav.expectOpen(false);
+        await at(nav, base);
+      });
+
+    for (const order of ['before', 'after'] as const)
+      test(`Esc closes the list and the app replaces the address (${order} it): it stays, one Back closes the page`, async ({
+        nav,
+        page,
+      }) => {
+        const base = await closeWith(nav, page, order, 'replaceState');
+        await at(nav, base + 2);
+        await page.goBack();
+        await nav.expectOpen(false);
+        await at(nav, base);
+      });
+
+    test('the entry of the app lies below one left over: one Back undoes it, no Back does nothing', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await page.evaluate(() => history.pushState({ router: 1 }, '', `${location.pathname}?tab=2`));
+      await press(page, 'Open list');
+      await press(page, 'Open chat');
+      await at(nav, base + 4);
+      for (const left of [['list'], []]) {
+        await page.keyboard.press('Escape');
+        await views(page, ...left);
+      }
+      await page.goBack();
+      await expect.poll(() => nav.href).not.toContain('tab');
+      await at(nav, base + 1);
+      await nav.quiet(5);
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
+      await at(nav, base);
+    });
+
+    /** Puts an iframe into the page and follows a link in it: an entry that only the iframe has. */
+    async function iframe(nav: Nav, page: Page): Promise<() => Promise<string>> {
+      const length = await nav.historyLength;
+      await page.evaluate(async () => {
+        const f = document.createElement('iframe');
+        f.id = 'inside';
+        f.srcdoc = '<a href="about:srcdoc#two">on</a>';
+        document.querySelector('[data-sheet="light"]')!.prepend(f);
+        await new Promise((r) => (f.onload = r));
+      });
+      await page.frameLocator('#inside').getByRole('link', { name: 'on' }).click();
+      await expect.poll(() => nav.historyLength).toBe(length + 1);
+      return () =>
+        page.evaluate(
+          () => document.querySelector<HTMLIFrameElement>('#inside')!.contentWindow!.location.hash,
+        );
+    }
+
+    test('an iframe in the page that has moved on stays where it is when a view closes in the app', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('start=b/b3&levels=panel');
+      const base = await nav.entryIndex;
+      await press(page, 'Open panel');
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      const hash = await iframe(nav, page);
+      await press(page, 'Close panel');
+      await views(page);
+      await nav.quiet(10);
+      expect(await hash()).toBe('#two');
+      await nav.expectOpen(true);
+      await page.evaluate(() => history.back()); // the step of the iframe
+      await expect.poll(hash).toBe('');
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
+      await at(nav, base - 1);
+    });
+
+    // Before wave 194 one step back took only that of the iframe: the wheel stood on the entry of the page, and nothing
+    // was added for the next one.
+    test('an iframe in the page has moved on and the page is closed in the app: the history is back below the page, the next page closes with one Back', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await iframe(nav, page);
+      await page.getByRole('button', { name: /^Back to/ }).click();
+      await nav.expectOpen(false);
+      await at(nav, base);
+      await nav.tapCurrent();
+      await nav.expectOpen(true);
+      await at(nav, base + 1);
+      await page.goBack();
+      await nav.expectOpen(false);
+      await at(nav, base);
+    });
   });
 
   const leave: Array<[string, (nav: Nav, page: Page) => Promise<unknown>, open: boolean]> = [
@@ -682,7 +859,7 @@ test.describe('a history entry for every view inside the page', () => {
     ['navigateTo a container', (nav) => nav.app('navigate', 'c/box'), false],
   ];
   for (const [how, go, open] of leave)
-    test(`the page left by ${how} with two views open: their entries go with it`, async ({
+    test(`the page left by ${how} with two views open: ${open ? 'their entries stay for its views' : 'all entries go with it'}`, async ({
       nav,
       page,
     }) => {
@@ -694,9 +871,9 @@ test.describe('a history entry for every view inside the page', () => {
       await go(nav, page);
       await views(page);
       await nav.expectOpen(open);
-      await at(nav, base + (open ? 1 : 0));
+      await at(nav, base + (open ? 3 : 0));
       if (!open) return;
-      await page.goBack();
+      await page.goBack(); // one is enough
       await nav.expectOpen(false);
       await at(nav, base);
     });
@@ -760,23 +937,86 @@ test.describe('a history entry for every view inside the page', () => {
     await at(nav, base);
     await press(page, 'Keep');
     await views(page, 'editor');
-    await at(nav, base + 1);
+    await at(nav, base + 2); // that of the question is left over
     await page.goBack();
     await views(page, 'editor', 'question');
-    expect(await unasked(page)).toBe(0);
     await page.goBack(); // no click in between: the question closes, and the page and the editor stay
     await views(page, 'editor');
+    await nav.expectOpen(true);
+    await at(nav, base);
+    expect(await unasked(page)).toBe(0);
+    await page.goBack();
+    await views(page, 'editor', 'question');
     await nav.expectOpen(true);
     await at(nav, base); // the last entry is added at once
     expect(await unasked(page)).toBe(1);
     await press(page, 'Discard');
     await views(page);
-    await at(nav, base);
     await page.goBack();
     await nav.expectOpen(false);
+    await at(nav, base - 1);
   });
 
-  test('reload with a view open and rememberKey: the page is open again without the view, on its own entry', async ({
+  // Wave 194. What the browser counts was measured with its own Back button; here it shows by when the entry of a view is
+  // added that has opened by a step back.
+  test.describe('an entry that waits for an input of the user', () => {
+    test.use({ hasTouch: true });
+
+    /** Back has opened the question of the editor: two views, and only the page has an entry. The app keeps every event to itself. */
+    async function waiting(nav: Nav, page: Page): Promise<number> {
+      await nav.goto('start=b/b3&levels=ask');
+      const base = await nav.entryIndex;
+      await press(page, 'Open editor');
+      await at(nav, base + 1);
+      await page.evaluate(() => {
+        for (const type of ['pointerdown', 'pointerup', 'click', 'keydown'])
+          document.addEventListener(type, (e) => e.stopPropagation(), true);
+      });
+      await page.goBack();
+      await views(page, 'editor', 'question');
+      await nav.quiet(5);
+      expect(await nav.entryIndex).toBe(base);
+      return base;
+    }
+
+    for (const [what, input] of [
+      ['a click', (page) => page.mouse.click(300, 400)],
+      ['a right click', (page) => page.mouse.click(300, 400, { button: 'right' })],
+      ['a key', (page) => page.keyboard.press('a')],
+      ['a tap', (page) => page.touchscreen.tap(300, 400)],
+    ] as Array<[string, (page: Page) => Promise<void>]>)
+      test(`${what}: it is added, although the app stops the event`, async ({ nav, page }) => {
+        const base = await waiting(nav, page);
+        await input(page);
+        await at(nav, base + 2);
+        await page.goBack();
+        await views(page, 'editor');
+        await nav.expectOpen(true);
+      });
+
+    test('a finger held down: once it is lifted, not before', async ({ nav, page }) => {
+      const base = await waiting(nav, page);
+      const f = await finger(page);
+      await f.down({ x: 300, y: 400 });
+      await nav.quiet(10);
+      expect(await nav.entryIndex).toBe(base);
+      await f.up();
+      await at(nav, base + 2);
+      await f.done();
+    });
+
+    test('Shift, Esc, the mouse moving and its wheel: it is not added', async ({ nav, page }) => {
+      const base = await waiting(nav, page);
+      await page.keyboard.press('Shift');
+      await page.keyboard.press('Escape');
+      await page.mouse.move(200, 300);
+      await page.mouse.wheel(0, 100);
+      await nav.quiet(10);
+      expect(await nav.entryIndex).toBe(base);
+    });
+  });
+
+  test('reload with a view open and rememberKey: the page is open again without the view, one Back closes it', async ({
     nav,
     page,
   }) => {
@@ -787,7 +1027,8 @@ test.describe('a history entry for every view inside the page', () => {
     await page.reload();
     await nav.expectOpen(true);
     await views(page);
-    await at(nav, base + 1);
+    await nav.entryReady();
+    expect(await nav.entryIndex).toBe(base + 2);
     await page.goBack();
     await nav.expectOpen(false);
     await at(nav, base);
@@ -836,11 +1077,10 @@ test.describe('a history entry for every view inside the page', () => {
     await index(base + 4);
     await page.keyboard.press('Escape');
     await views(page, 'list');
-    await index(base + 3);
     await page.goBack();
     await views(page);
-    await index(base + 2);
-    await page.goBack(); // off the link: the page stays
+    await index(base + 3);
+    await page.goBack(); // over what is left over and off the link: the page stays
     await index(base + 1);
     await nav.quiet(5);
     await nav.expectOpen(true);

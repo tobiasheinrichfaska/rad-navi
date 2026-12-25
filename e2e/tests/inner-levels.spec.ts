@@ -23,7 +23,7 @@ async function expectInnerFirst(
   if (kept) await expect(page.getByTestId('chat')).toBeHidden();
   else await expect(page.getByTestId('chat')).toHaveCount(0);
   await expect(page.getByTestId('list')).toBeVisible();
-  await nav.entryReady(); // after a Back the page's entry is put back for the next one
+  await nav.entryReady();
   await close();
   await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
   await nav.expectOpen(true);
