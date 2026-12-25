@@ -110,11 +110,15 @@ describe('useGrip: one hold at a time', () => {
 });
 
 describe('useGrip: safety nets', () => {
-  it('losing the window drops the hold, settles the wheel and tells the app', () => {
+  // Wave 186: `pagehide` as well (a document kept for Back is shown again as it was left, with the hold)
+  it.each([
+    ['losing the window', 'blur'],
+    ['leaving the document', 'pagehide'],
+  ])('%s drops the hold, settles the wheel and tells the app', (_, type) => {
     const t = setup();
     t.grip.onPointerDown(t.event(1));
     expect(t.grip.busy()).toBe(true);
-    fakeWindow.dispatchEvent(new Event('blur'));
+    fakeWindow.dispatchEvent(new Event(type));
     expect(t.grip.busy()).toBe(false);
     expect(t.position.glide).toHaveBeenCalledWith(3, 160);
     expect(t.idle).toHaveBeenCalledTimes(1);
@@ -169,7 +173,7 @@ describe('useGrip: safety nets', () => {
   });
 
   // Wave 60: the mutant that left out `removeEventListener('pointercancel', ...)` survived.
-  it('the pointercancel listener is removed on unmount too, and both are removed as added', () => {
+  it('the pointercancel listener is removed on unmount too, and all are removed as added', () => {
     const adds: Array<[string, unknown]> = [];
     const removes: Array<[string, unknown]> = [];
     const add = fakeWindow.addEventListener.bind(fakeWindow);
@@ -186,7 +190,7 @@ describe('useGrip: safety nets', () => {
       const t = setup();
       runner.cleanups.splice(0).forEach((c) => c());
       t.grip.onPointerDown(t.event(1));
-      expect(adds.map(([type]) => type).sort()).toEqual(['blur', 'pointercancel']);
+      expect(adds.map(([type]) => type).sort()).toEqual(['blur', 'pagehide', 'pointercancel']);
       expect(removes).toEqual(expect.arrayContaining(adds));
       expect(removes).toHaveLength(adds.length);
       fakeWindow.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 }));

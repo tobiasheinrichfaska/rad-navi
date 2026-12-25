@@ -231,9 +231,7 @@ describe('source guard: effects hand no value to React as cleanup', () => {
         found.push(`${f}: ${m[1]}`);
       }
     }
-    expect(found).toEqual([
-      'innerLevels.ts: (isOpen ? add(() => current.current(), order) : undefined), [isOpen, order]);',
-    ]);
+    expect(found).toEqual(['innerLevels.ts: (isOpen ? add(level) : undefined), [isOpen, level]);']);
   });
 });
 

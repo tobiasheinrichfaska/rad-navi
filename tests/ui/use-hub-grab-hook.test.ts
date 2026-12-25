@@ -201,15 +201,19 @@ describe('useHubGrab', () => {
     expect(hub.held()).toBe(false);
   });
 
-  it('window blur ends the grab and tells the app once; no hold, no message', () => {
-    const { hub, onIdle, event } = setup();
-    fakeWindow.dispatchEvent(new Event('blur'));
-    expect(onIdle).not.toHaveBeenCalled();
-    hub.onPointerDown(event(1, 40, 30));
-    fakeWindow.dispatchEvent(new Event('blur'));
-    expect(hub.held()).toBe(false);
-    expect(onIdle).toHaveBeenCalledTimes(1);
-  });
+  // Wave 186: `pagehide` as well (a document kept for Back is shown again as it was left, with the hold)
+  it.each(['blur', 'pagehide'])(
+    'window %s ends the grab and tells the app once; no hold, no message',
+    (type) => {
+      const { hub, onIdle, event } = setup();
+      fakeWindow.dispatchEvent(new Event(type));
+      expect(onIdle).not.toHaveBeenCalled();
+      hub.onPointerDown(event(1, 40, 30));
+      fakeWindow.dispatchEvent(new Event(type));
+      expect(hub.held()).toBe(false);
+      expect(onIdle).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("the grabbing pointer's window cancel ends the grab and tells the app; another finger's does not", () => {
     const { hub, onIdle, event } = setup();
@@ -241,8 +245,8 @@ describe('useHubGrab', () => {
   });
 
   // Wave 60: the mutant that left out `removeEventListener('pointercancel', ...)` survived (the test
-  // above only fires blur). Both window listeners must be added and removed with the same function.
-  it('the pointercancel listener is removed on unmount too, and both are removed as added', () => {
+  // above only fires blur). All window listeners must be added and removed with the same function.
+  it('the pointercancel listener is removed on unmount too, and all are removed as added', () => {
     const adds: Array<[string, unknown]> = [];
     const removes: Array<[string, unknown]> = [];
     const add = fakeWindow.addEventListener.bind(fakeWindow);
@@ -259,7 +263,7 @@ describe('useHubGrab', () => {
       const { hub, onIdle, event } = setup();
       hub.onPointerDown(event(1, 40, 30));
       runner.cleanups.splice(0).forEach((c) => c());
-      expect(adds.map(([t]) => t).sort()).toEqual(['blur', 'pointercancel']);
+      expect(adds.map(([t]) => t).sort()).toEqual(['blur', 'pagehide', 'pointercancel']);
       expect(removes).toEqual(expect.arrayContaining(adds));
       expect(removes).toHaveLength(adds.length);
       fakeWindow.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 }));

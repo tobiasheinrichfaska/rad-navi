@@ -70,6 +70,26 @@ describe('routeTo', () => {
     expect(r.k).toBe(1);
   });
 
+  it('a page two containers deep: every ring on the way remembers its place (wave 186)', () => {
+    const inner = distributor('inner', 'Inner', [distributor('i', 'I', [leaf('r1')])]);
+    const outer = distributor('outer', 'Outer', [distributor('o', 'O', [leaf('s1'), inner])]);
+    const first = distributor('f', 'F', [leaf('t1'), leaf('t2'), outer]);
+    const r = routeTo(distributor('root', 'Root', [first]), 'r1')!;
+    expect(ids(r.path)).toEqual([
+      'ring:root',
+      'group:f',
+      'ring:outer',
+      'group:o',
+      'ring:inner',
+      'group:i',
+      'page:r1',
+    ]);
+    expect(r.stack).toEqual([
+      { index: 0, t: 2 },
+      { index: 2, t: 1 },
+    ]);
+  });
+
   it('an area inside the container', () => {
     const r = routeTo(nested(), 'z')!;
     expect(ids(r.path)).toEqual(['ring:root', 'group:x', 'ring:c']);

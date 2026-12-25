@@ -155,14 +155,14 @@ test.describe('navigateTo during a pointer gesture', () => {
   });
 });
 
-// Wave 184: a hold whose way changes under it (the keyboard goes on while the mouse is down). From a page to the wheel the
+// Wave 184: a hold whose way changes under it (the keyboard goes on while the mouse is down). From the wheel to a page the
 // svg is gone; from a ring to a ring it stays, and the release came to it: the tap belonged to the ring that was left.
 test.describe('a hold while the keyboard changes the way', () => {
   test('a hub held while Enter opens its page: after the release Esc and navigateTo still work', async ({
     nav,
     page,
   }) => {
-    // the twin of "a hold whose wheel is gone" above: `hubs.release()` in the same effect
+    // the twin of "a hold whose wheel is gone (the view changed under the mouse) …" above: `hubs.release()` in the same effect
     await nav.goto('keys=1');
     const at = await nav.gearCentre('bottom');
     await page.mouse.click(at.x, at.y); // the empty hub takes Avocado
@@ -324,9 +324,10 @@ test.describe('a gesture that is cancelled or loses its pointer capture', () => 
 
 // Wave 180: the window's own end of a hold (`onIdle` of `useGrip` in `WheelNav.tsx`, the counterpart of the hub tests
 // "hub held, window ..."): nothing has moved, the wheel stands on its page, so nothing else renders and only
-// `gestureEnded()` lets the request run. The events go to the window, the svg never sees them.
+// `gestureEnded()` lets the request run. The events go to the window, the svg never sees them. Wave 186: `pagehide` too, for
+// a document that is left with the mouse down and shown again on Back (the test sends the event, it does not leave).
 test.describe('a wheel held without a move whose hold the window ends', () => {
-  for (const type of ['blur', 'pointercancel'] as const) {
+  for (const type of ['blur', 'pagehide', 'pointercancel'] as const) {
     test(`wheel held, window ${type}: the waiting request runs`, async ({ nav, page }) => {
       await nav.goto('keys=1');
       await nav.settled();
@@ -338,7 +339,7 @@ test.describe('a wheel held without a move whose hold the window ends', () => {
       await nav.expectOpen(false); // still held
       await page.evaluate((t) => {
         window.dispatchEvent(
-          t === 'blur' ? new Event('blur') : new PointerEvent('pointercancel', { pointerId: 1 }),
+          t === 'pointercancel' ? new PointerEvent(t, { pointerId: 1 }) : new Event(t),
         );
       }, type);
       await expect(nav.sheet).toContainText('Page Beet'); // no mouse-up was needed
@@ -382,11 +383,11 @@ test.describe('a gesture that ends without any change of state', () => {
   }
 });
 
-// Wave 116: the WINDOW ends a hub hold (a lost focus, or a system cancel that never reaches the wheel's svg).
+// Wave 116: the WINDOW ends a hub hold (a lost focus, since wave 186 also a document that is left, or a system cancel that never reaches the wheel's svg).
 // Nothing else changes then, so only `onIdle` of the hub grab (`gestureEnded`) makes the render that lets a
 // `navigateTo` request, which waited for the hold, run. The svg's own handlers are tested above.
 test.describe('a hub hold that the window ends', () => {
-  for (const type of ['blur', 'pointercancel'] as const) {
+  for (const type of ['blur', 'pagehide', 'pointercancel'] as const) {
     test(`hub held, window ${type}: the waiting request runs`, async ({ nav, page }) => {
       await nav.goto('keys=1');
       const from = await nav.gearCentre('bottom');
@@ -397,7 +398,7 @@ test.describe('a hub hold that the window ends', () => {
       await nav.expectOpen(false);
       // the window ends the hold; the svg never sees it
       await page.evaluate((t) => {
-        if (t === 'blur') window.dispatchEvent(new Event('blur'));
+        if (t !== 'pointercancel') window.dispatchEvent(new Event(t));
         else
           window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true }));
       }, type);

@@ -74,6 +74,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
 - The mouse button or finger that holds a piece or a hub while the keyboard opens a ring (Enter on a container)
   no longer acts on it when it is lifted (in `v0.2.0` it opened a page of the ring that was left, or gave the
   hub another shortcut).
+- A hub that is held when the browser leaves the document and later brings it back as it was (its back/forward
+  cache) is let go: in `v0.2.0` the first notch of the mouse wheel after that was lost if the pointer had not moved.
 - `onStep` and `onPage` are the functions of your newest render, as `onOpenChange` always was: in `v0.2.0` a
   tap called those of the render of the tap, so `onPage={(p) => setRecent([...recent, p])}` lost what had
   changed during the 260 ms in which a page opens.
@@ -94,9 +96,10 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   assigned and then opened the page).
 - Open pages: the page scroller stops scroll chaining (`overscroll-behavior: contain`: scrolling to
   its end no longer scrolls the app behind), the placeholder of a page without app content does the
-  same (both only where the browser contains a scroller that has nothing to scroll: measured in Chromium 159
-  and WebKit 27.2, not in Chromium 112 and 127 and not in Firefox 159, where the app behind scrolls along with a
-  placeholder or a page shorter than the screen; Chrome from 144 on according to MDN), and the page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
+  same. Measured in Chromium 159 and WebKit 27.2, in Chromium 112 and 127 only for a page that overflows: there
+  the app behind the placeholder or behind a page shorter than the screen scrolls along (according to MDN those
+  are contained from Chrome 144 and Firefox 150 on; Firefox itself could not be measured, its automated wheel
+  events ignore the property). The page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
   full Chromium no longer takes a rightward swipe for its history swipe and closes the page. The
   wheel's size is measured before the first paint (no flash of the wrong size).
 - `npm run build` removes `dist/` first, so no file of a renamed source stays behind.
@@ -302,7 +305,8 @@ mount it as the app's top-level view, not inside a box of a given size. An ances
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
 page's name shows. A page that loads later (`React.lazy`) needs a `<Suspense>` of its own in what `pageFor`
 returns: without it the fallback of a `<Suspense>` further up replaces the whole navigation until the page is
-there, and until then the page has no history entry, so the system's Back leaves the app.
+there (with no `<Suspense>` at all the wheel stays and nothing happens until then), and until then the page has
+no history entry, so the system's Back leaves the app.
 
 **Node ids.** The tree runs root, then areas, then pages. `distributor(id, name, children)` makes the
 root (or any distributing node), `areaNode(pages, id, name, pageIds)` an area with its pages. Every
