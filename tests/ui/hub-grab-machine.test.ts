@@ -2,7 +2,7 @@
 // capture, stale holds, double firing.
 import { describe, expect, it } from 'vitest';
 import { createHubGrab, type GripEvent } from '../../src/ui/hubGrabMachine.ts';
-import { TAP_MS, type Hub } from '../../src/logic/zones.ts';
+import { TAP_MS, TOUCH_LIFT, type Hub } from '../../src/logic/zones.ts';
 
 const ev = (
   pointerId: number,
@@ -63,6 +63,31 @@ describe('hub grab machine', () => {
     m.move(ev(1, 19, 10, 20));
     m.up(ev(1, 19, 10, 50));
     expect(log).toEqual(['drag', 'nodrag', 'drop bottom']);
+  });
+
+  // Wave 190: only which hub was dropped was asked, so the finger's own place at the lift survived every test. The copy
+  // is drawn 56 px above a finger, and what lies under the copy is what the user aims at.
+  it.each([
+    ['touch', 100 - TOUCH_LIFT],
+    ['mouse', 100],
+  ])('a drop counts where the copy was drawn, not where the %s is', (pointerType, y) => {
+    const places: Array<[string, number, number]> = [];
+    const m = createHubGrab({
+      zoneOf: () => ({ zone: 'hub', hub: 'bottom' as Hub }),
+      locked: () => false,
+      onTap: () => {},
+      onDrop: (_, atX, atY) => places.push(['drop', atX, atY]),
+      setDrag: (d) => d && places.push(['copy', d.x, d.y]),
+      hasCapture: () => true,
+      capture: () => {},
+    });
+    m.down(ev(1, 10, 10, 0, pointerType));
+    m.move(ev(1, 60, 100, 20, pointerType));
+    m.up(ev(1, 60, 100, 40, pointerType));
+    expect(places).toEqual([
+      ['copy', 60, y],
+      ['drop', 60, y],
+    ]);
   });
 
   it('a drag drops once', () => {

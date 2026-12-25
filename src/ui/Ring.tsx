@@ -125,6 +125,21 @@ export function Ring({
   });
   // The piece that kept the focus when the whole window lost it: the focus event of the return is no new focus.
   const left = useRef<EventTarget | null>(null);
+  useEffect(() => {
+    // The window gets its focus event before the element does. If none follows for the piece, it has lost the focus while
+    // the window was away (no blur tells that): its next focus is a new one.
+    const view = group.current?.ownerDocument.defaultView;
+    if (!view) return;
+    let timer: number | undefined;
+    const forget = () => (left.current = null);
+    const onReturn = () => (timer = view.setTimeout(forget));
+    view.addEventListener('focus', onReturn);
+    return () => {
+      view.removeEventListener('focus', onReturn);
+      view.clearTimeout(timer);
+      forget();
+    };
+  }, []);
   const badged = badgedLabel ?? DEFAULT_TEXTS.badged;
   // where each badge pill sits (none: no badge, or no room); the name makes room for it
   const pills = new Map(

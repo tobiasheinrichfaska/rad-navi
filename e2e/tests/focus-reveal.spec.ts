@@ -517,19 +517,34 @@ test('in an open shadow root the focused piece keeps its contour', async ({ nav,
 // on. A headless page never loses the focus of its window, so the test sends the two events as the browser does then: the
 // piece stays `activeElement` all the time (checked by hand in a Chromium with windows).
 test.describe('the window loses the focus and gets it back while a piece has the focus', () => {
-  /** What the browser does when the window goes and comes back. */
-  const awayAndBack = (page: Page) =>
-    page.evaluate(() => {
-      let el = document.activeElement!;
-      el = el.shadowRoot?.activeElement ?? el;
+  /**
+   * What the browser does when the window goes and comes back; React renders in between, as it does for a real user (wave
+   * 190). `meanwhile`: a dialog takes the focus while the window is away (no event tells the piece), and after the return
+   * it goes and gives the focus back.
+   */
+  const awayAndBack = (page: Page, meanwhile = false) =>
+    page.evaluate(async (dialog) => {
+      let el = document.activeElement as HTMLElement;
+      el = (el.shadowRoot?.activeElement as HTMLElement | null) ?? el;
       const send = (type: string) =>
         el.dispatchEvent(new FocusEvent(type, { bubbles: true, composed: true }));
+      const task = () => new Promise((resolve) => setTimeout(resolve, 20));
       send('blur');
       send('focusout');
-      send('focus');
-      send('focusin');
+      window.dispatchEvent(new FocusEvent('blur'));
+      await task();
+      window.dispatchEvent(new FocusEvent('focus'));
+      if (!dialog) {
+        send('focus');
+        send('focusin');
+      }
+      await task();
+      if (dialog) {
+        send('focus');
+        send('focusin');
+      }
       return el.matches(':focus-visible');
-    });
+    }, meanwhile);
 
   for (const [where, option] of [
     ['', ''],
@@ -567,6 +582,23 @@ test.describe('the window loses the focus and gets it back while a piece has the
       await page.keyboard.press('Shift+Tab');
       await expect.poll(() => nav.current()).toBe('Apricot');
     });
+
+  // Wave 190: before, the piece still counted as the one that had kept the focus, and its contour stayed out of sight.
+  test('a dialog had taken the focus meanwhile and gives it back later: that is a new focus', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1');
+    await nav.expectCurrent('Avocado');
+    await nav.settled();
+    await page.keyboard.press('Shift');
+    await nav.piece('Apricot').focus();
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
+    await expect.poll(() => nav.current()).toBe('Box');
+    await nav.settled();
+    expect(await awayAndBack(page, true), ':focus-visible').toBe(true);
+    await expect.poll(() => nav.current()).toBe('Apricot');
+  });
 });
 
 // Wave 116: the AREA pieces' `reveal` (`WheelNav.tsx`). The areas are always in sight, so the Tab tests above never

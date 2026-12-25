@@ -145,7 +145,7 @@ test.describe('a chat kept in an <Activity>, rendered before the list is opened:
 });
 
 // Wave 188: one rule for all of these: a later commit lies above an earlier one, in one commit a view lies above those
-// it is inside of, and what was hidden together keeps its order. What each group found is named at its head.
+// it is inside of, and what was hidden together keeps its order. What a test found stands above it.
 test.describe('the order of the openings, whatever opens, hides or shows the views', () => {
   const press = (page: Page, name: string) => page.getByRole('button', { name }).click();
   /** Only what is closed from now on counts. */
@@ -243,6 +243,7 @@ test.describe('the order of the openings, whatever opens, hides or shows the vie
       await expect(page.getByTestId('chat')).toBeVisible();
     });
 
+    // Nothing but the closing itself puts the views of the newest commit in their order here.
     test(`Esc in the same task as the opening closes the chat, not the list${mode}`, async ({
       nav,
       page,
@@ -264,5 +265,46 @@ test.describe('the order of the openings, whatever opens, hides or shows the vie
       await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
       await nav.expectOpen(true);
     });
+
+    // Wave 190: side by side in one update the later one in the page closes first, as in v0.2.0. Since wave 188 the list
+    // did, because its component is younger than the dialog's and the dialog's effect runs last: as if it were around it.
+    for (const by of ['mount', 'later', 'hidden'])
+      test(`a list and after it a dialog, side by side, opened in one update (${by}): the dialog closes first${mode}`, async ({
+        nav,
+        page,
+      }) => {
+        await nav.goto(`keys=1&start=b/b3&levels=beside&by=${by}${strict}`);
+        await press(page, 'Open both');
+        const order = ['close dialog', 'close list'];
+        for (let i = 1; i <= order.length; i++) {
+          await expect(page.getByTestId('list')).toBeVisible();
+          await nav.entryReady();
+          await page.goBack();
+          await expect.poll(() => closed(nav)).toEqual(order.slice(0, i));
+        }
+        await nav.expectOpen(true);
+      });
   }
+
+  // Wave 190: `nextCommit()` in the layout effect survived every test: only here nothing is rendered at the show and
+  // nothing is closed between the two openings, so nothing else puts the list in its place before the chat comes (in
+  // StrictMode the second run of its effects does).
+  test('a chat hidden, a list opened beside it, the chat shown again without a render: the chat closes first', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=b/b3&levels=apart');
+    await press(page, 'Show chat');
+    await press(page, 'Hide chat');
+    await press(page, 'Open list');
+    await press(page, 'Show chat');
+    await expect(page.getByTestId('chat')).toBeVisible();
+    await nav.entryReady();
+    await page.goBack();
+    await expect.poll(() => closed(nav)).toEqual(['close chat']);
+    await expect(page.getByTestId('list')).toBeVisible();
+    await nav.entryReady();
+    await page.goBack();
+    await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
+  });
 });

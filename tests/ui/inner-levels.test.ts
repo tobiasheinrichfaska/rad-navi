@@ -5,11 +5,13 @@
 // Wave 186: nor is it the order of the rendering alone (a view in a hidden `<Activity>` is rendered before it opens).
 // Wave 188: one commit is what lies between two runs of the layout effects, not one task; the runner keeps React's order:
 // of a commit first all layout effects, then all others, each time the cleanups before the new runs, a child's before its
-// parent's. Every line of `innerLevels.ts` was changed or left out by hand, each change turns a test here or there red.
+// parent's. Wave 190: the insertion effects come before both, also those of a hidden `<Activity>`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/** In the order in which React runs them in a commit; the insertion effects also run in a hidden `<Activity>`. */
+type Kind = 'insertion' | 'layout' | 'passive';
 interface Effect {
-  layout: boolean;
+  kind: Kind;
   deps?: unknown[] | undefined;
   cleanup?: (() => void) | void | undefined;
   /** The effect of the last render, which React runs at a show, also when its deps had not changed. */
@@ -36,11 +38,11 @@ const sameDeps = (a?: unknown[], b?: unknown[]) =>
   !!a && !!b && a.length === b.length && a.every((d, k) => Object.is(d, b[k]));
 
 vi.mock('react', () => {
-  const effect = (layout: boolean) => (run: Effect['run'], deps?: unknown[]) => {
+  const effect = (kind: Kind) => (run: Effect['run'], deps?: unknown[]) => {
     const i = runner.next.effect++;
     const prev = runner.effects[i];
     runner.effects[i] = {
-      layout,
+      kind,
       deps,
       run,
       cleanup: prev?.cleanup,
@@ -48,9 +50,9 @@ vi.mock('react', () => {
     };
   };
   return {
-    useState: (init: () => unknown) => {
+    useState: (init: unknown) => {
       const i = runner.next.state++;
-      if (!(i in runner.states)) runner.states[i] = init();
+      if (!(i in runner.states)) runner.states[i] = typeof init === 'function' ? init() : init;
       return [runner.states[i]];
     },
     useMemo: (fn: () => unknown, deps: unknown[]) => {
@@ -58,8 +60,9 @@ vi.mock('react', () => {
       if (!sameDeps(deps, runner.memos[i]?.deps)) runner.memos[i] = { deps, value: fn() };
       return runner.memos[i]!.value;
     },
-    useLayoutEffect: effect(true),
-    useEffect: effect(false),
+    useInsertionEffect: effect('insertion'),
+    useLayoutEffect: effect('layout'),
+    useEffect: effect('passive'),
   };
 });
 
@@ -70,10 +73,10 @@ function renderHooks(...views: ReadonlyArray<readonly [isOpen: boolean, back: ()
   runner.next = { state: 0, memo: 0, effect: 0 };
   for (const [isOpen, back] of views) useInnerLevel(isOpen, back);
 }
-/** Cleans up and runs again what `which` picks, first for the layout effects, then for the others. */
+/** Cleans up and runs again what `which` picks, one kind of effects after the other. */
 function effects(of: Component[], which: (e: Effect) => boolean, cleanup: boolean, run: boolean) {
-  for (const layout of [true, false]) {
-    const now = of.flatMap((c) => c.effects.filter((e) => e.layout === layout && which(e)));
+  for (const kind of ['insertion', 'layout', 'passive'] as const) {
+    const now = of.flatMap((c) => c.effects.filter((e) => e.kind === kind && which(e)));
     if (cleanup) now.forEach((e) => (e.cleanup?.(), (e.cleanup = undefined)));
     if (run) now.forEach((e) => ((e.cleanup = e.run()), (e.due = false)));
   }
@@ -91,8 +94,10 @@ function unmount() {
 }
 
 /** What an `<Activity>` does: every effect is cleaned up at the hide and set up again at the show, memos and states stay. */
-const hide = (...of: Component[]) => effects(of.length ? of : [runner], () => true, true, false);
-const show = (...of: Component[]) => effects(of.length ? of : [runner], () => true, false, true);
+const hide = (...of: Component[]) =>
+  effects(of.length ? of : [runner], (e) => e.kind !== 'insertion', true, false);
+const show = (...of: Component[]) =>
+  effects(of.length ? of : [runner], (e) => e.kind !== 'insertion' || e.due, false, true);
 /** Another task of the browser. */
 const nextTask = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -229,7 +234,8 @@ describe('innerLevels: useInnerLevel', () => {
     // a parent and a child open in one commit: the parent renders first, its effect runs last
     const calls: string[] = [];
     renderHooks([true, () => calls.push('parent')]);
-    const [layout, passive] = runner.effects;
+    const [insertion, layout, passive] = runner.effects;
+    insertion!.run();
     layout!.cleanup = layout!.run();
     const child = reg(() => calls.push('child')); // opened after the parent's render, before its effect
     passive!.cleanup = passive!.run();
@@ -388,7 +394,12 @@ describe('innerLevels: useInnerLevel', () => {
       hide(chat); // rendered, but not shown
       await nextTask();
       draw(list, true, 'list'); // rendered after the chat's last rendering, but its component is the older one
-      effects([chat, list], (e) => e.due || chat.effects.includes(e), false, true);
+      effects(
+        [chat, list],
+        (e) => e.due || (e.kind !== 'insertion' && chat.effects.includes(e)),
+        false,
+        true,
+      );
       closeInnerLevel();
       expect(calls).toEqual(['chat']);
     });
@@ -496,6 +507,115 @@ describe('innerLevels: useInnerLevel', () => {
       }
     });
 
+    // Wave 190: of two views side by side the later one in the page closes first, as in v0.2.0. Since wave 188 it was the
+    // earlier one when its component was the younger of the two, which made the other look as if it were around it.
+    describe('side by side, the list before the dialog, both opened in one update: the dialog closes first (wave 190)', () => {
+      let dialog: Component;
+      beforeEach(() => (dialog = component()));
+      afterEach(() => hide(dialog));
+
+      const expectOrder = (...names: string[]) => {
+        for (const name of names) {
+          closeInnerLevel();
+          expect(calls.splice(0)).toEqual([name]);
+          hide({ list, chat, dialog }[name]!);
+        }
+        expect(closeInnerLevel()).toBe(false);
+      };
+
+      it('the list is mounted open', () => {
+        draw(dialog, false, 'dialog');
+        flush(dialog);
+        draw(list, true, 'list');
+        draw(dialog, true, 'dialog');
+        flush(list, dialog);
+        expectOrder('dialog', 'list');
+      });
+
+      it('the list came into the page later, closed', () => {
+        draw(dialog, false, 'dialog');
+        flush(dialog);
+        draw(list, false, 'list');
+        flush(list);
+        draw(list, true, 'list');
+        draw(dialog, true, 'dialog');
+        flush(list, dialog);
+        expectOrder('dialog', 'list');
+      });
+
+      it('the list stood in an <Activity> hidden at first and is rendered again when it is shown', () => {
+        draw(dialog, false, 'dialog');
+        flush(dialog);
+        draw(list, true, 'list');
+        effects([list], (e) => e.kind === 'insertion', false, true); // React renders it ahead, hidden
+        draw(list, true, 'list');
+        draw(dialog, true, 'dialog');
+        show(list, dialog);
+        expectOrder('dialog', 'list');
+      });
+
+      it('with a chat inside the list: the dialog, the chat, the list', () => {
+        draw(dialog, false, 'dialog');
+        flush(dialog);
+        renderBoth(true, true);
+        draw(dialog, true, 'dialog');
+        flush(chat, list, dialog);
+        expectOrder('dialog', 'chat', 'list');
+      });
+
+      it('one of them rendered once more before anything closes: the commit in which they appeared counts', () => {
+        draw(dialog, false, 'dialog');
+        flush(dialog);
+        draw(list, true, 'list');
+        draw(dialog, true, 'dialog');
+        flush(list, dialog);
+        draw(list, true, 'list'); // a layout effect of its own has changed its state
+        flush(list);
+        expectOrder('dialog', 'list');
+      });
+    });
+
+    it('a view shown again without a render, right after another one was opened: it is the last one (wave 190)', async () => {
+      // the chat is the older component, so in one commit with the new view it would lie below it
+      const news = component();
+      draw(chat, true, 'chat');
+      flush(chat);
+      await nextTask();
+      hide(chat);
+      draw(news, true, 'new');
+      flush(news);
+      show(chat);
+      closeInnerLevel(); // none before it here: that alone would have put the new view in its place
+      expect(calls).toEqual(['chat']);
+      hide(news);
+    });
+
+    describe('opened, hidden and shown again, all in one task: shown as anew, not at its old place (wave 190)', () => {
+      it('the chat opened in the list, then both hidden and shown: the chat closes first', async () => {
+        both(true, false);
+        await nextTask();
+        both(true, true);
+        hide(chat, list);
+        renderBoth(true, true);
+        show(chat, list);
+        closeInnerLevel();
+        expect(calls).toEqual(['chat']);
+      });
+
+      it('another view opened while it was hidden: it closes before that one', () => {
+        const news = component();
+        draw(chat, true, 'chat');
+        flush(chat);
+        hide(chat);
+        draw(news, true, 'new');
+        flush(news);
+        show(chat);
+        closeInnerLevel();
+        hide(news);
+        expect(calls).toEqual(['chat']);
+      });
+    });
+
     it('unmounted right after the opening, before anything has put it in its place: nothing is left (wave 188)', () => {
       both(true, true);
       hide(chat, list);
@@ -504,8 +624,8 @@ describe('innerLevels: useInnerLevel', () => {
     });
   });
 
-  it('a render that React throws away gives no number: the view counts from the render that is shown (wave 184)', () => {
-    // a number kept in a ref would stay from the thrown-away render, before the view opened meanwhile
+  it('a render that React throws away opens nothing: the view counts from the commit that shows it (wave 184)', () => {
+    // the view opened between the thrown-away render and that commit lies below it
     const calls: string[] = [];
     const back = () => calls.push('hook');
     render(false, back);

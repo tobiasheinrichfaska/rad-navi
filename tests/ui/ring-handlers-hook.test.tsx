@@ -6,11 +6,15 @@ import { vi, describe, expect, it } from 'vitest';
 import type { ReactElement } from 'react';
 
 const focusSets: unknown[] = [];
+/** The effects that run once per mount (no deps to change), as the last `Ring` gave them. */
+let onMount: Array<() => void | (() => void)> = [];
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   useState: (init: unknown) => [init, (v: unknown) => focusSets.push(v)],
   useRef: (initial: unknown) => ({ current: initial }),
-  useEffect: () => undefined,
+  useEffect: (run: () => void | (() => void), deps?: unknown[]) => {
+    if (deps?.length === 0) onMount.push(run);
+  },
 }));
 
 import { Ring, outOfSight, type RingPiece } from '../../src/ui/Ring.tsx';
@@ -37,7 +41,12 @@ function walk(node: unknown, out: ReactElement<Props>[] = []): ReactElement<Prop
   return out;
 }
 
-function piece(chosen: () => void, reveal?: (outOfSight: boolean) => void): Props {
+function piece(
+  chosen: () => void,
+  reveal?: (outOfSight: boolean) => void,
+  /** The window of the document (none: the effects do not run). */
+  view?: unknown,
+): Props {
   const pieces: RingPiece[] = [
     {
       id: 'p',
@@ -48,6 +57,7 @@ function piece(chosen: () => void, reveal?: (outOfSight: boolean) => void): Prop
       reveal,
     },
   ];
+  onMount = [];
   const tree = Ring({
     pieces,
     cx: 0,
@@ -57,6 +67,10 @@ function piece(chosen: () => void, reveal?: (outOfSight: boolean) => void): Prop
     baseFont: 14,
     surfaces: surfaces(false),
   });
+  if (view)
+    (tree.props as { ref: { current: unknown } }).ref.current = {
+      ownerDocument: { defaultView: view },
+    };
   const found = walk(tree).find((el) => el.props.role === 'button');
   if (!found) throw new Error('no piece with a role');
   return found.props;
@@ -407,11 +421,12 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
   // may have been turned by a key or the mouse wheel since the piece was focused, and it turned back by itself.
   describe('the window loses the focus and gets it back', () => {
     /** A piece and what it asked for; `active` is what the root names as focused while the blur runs. */
-    const setUp = () => {
+    const setUp = (view?: unknown) => {
       const asked: boolean[] = [];
       const p = piece(
         () => undefined,
         (o) => asked.push(o),
+        view,
       );
       const root = { activeElement: null as unknown };
       const el = { ...target(true, rect(100, -200, 140, -180)), getRootNode: () => root };
@@ -462,6 +477,69 @@ describe('Ring piece: reveal on keyboard focus (wave 98)', () => {
       blur(el);
       focus({}); // Shift+Tab from the other element, which the event names
       expect(asked).toEqual([true, true]);
+    });
+
+    // Wave 190: a focus that something else took while the window was away tells the piece nothing (no blur), so the piece
+    // stayed the one that had kept it, and the next real focus, given back by a dialog, did not turn the wheel.
+    describe('the window comes back without giving the focus to the piece', () => {
+      const setUpWindow = () => {
+        const listeners = new Set<() => void>();
+        const timers = new Map<number, () => void>();
+        const view = {
+          addEventListener: (type: string, l: () => void) => type === 'focus' && listeners.add(l),
+          removeEventListener: (type: string, l: () => void) =>
+            type === 'focus' && listeners.delete(l),
+          setTimeout: (run: () => void) => (timers.set(timers.size + 1, run), timers.size),
+          clearTimeout: (id: number) => timers.delete(id),
+        };
+        const s = setUp(view);
+        const cleanups = onMount.map((run) => run());
+        return {
+          ...s,
+          listeners,
+          timers,
+          /** The window gets the focus back; the element's own focus event, if any, follows in the same task. */
+          windowBack: () => listeners.forEach((l) => l()),
+          nextTask: () => [...timers].forEach(([id, run]) => (timers.delete(id), run())),
+          unmount: () => cleanups.forEach((c) => c?.()),
+        };
+      };
+
+      it('a later focus is a new one and turns the wheel', () => {
+        const { asked, el, focus, blur, windowBack, nextTask } = setUpWindow();
+        focus();
+        blur(el);
+        windowBack(); // a dialog has the focus now
+        nextTask();
+        focus(); // it is closed and gives it back
+        expect(asked).toEqual([true, true]);
+      });
+
+      it('the focus of the return itself comes right after that of the window: it is still none', () => {
+        const { asked, el, focus, blur, windowBack, nextTask } = setUpWindow();
+        focus();
+        for (let i = 0; i < 2; i++) {
+          blur(el);
+          windowBack();
+          focus();
+          nextTask();
+          expect(asked).toEqual([true]);
+        }
+      });
+
+      it('an unmount takes the listener and the timer off and forgets the piece', () => {
+        const { asked, el, focus, blur, windowBack, listeners, timers, unmount } = setUpWindow();
+        expect(listeners.size).toBe(1);
+        focus();
+        blur(el);
+        windowBack();
+        expect(timers.size).toBe(1);
+        unmount();
+        expect(listeners.size).toBe(0);
+        expect(timers.size).toBe(0);
+        focus(); // an `<Activity>` shows the ring again, and the piece is focused
+        expect(asked).toEqual([true, true]);
+      });
     });
 
     it('the focus came to another piece first: it is a new one there and, after that, here', () => {

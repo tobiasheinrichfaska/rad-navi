@@ -63,6 +63,9 @@
 //                     and hides both in one update (wave 188);
 //                     levels=quick&by=flush|layout|mount|host: the list opens the chat at once, in a commit of its own, and
 //                     the chat's hook stands before the list's (wave 188, see `QuickChat`)
+//                     levels=beside&by=mount|later|hidden: a list and after it a dialog, side by side, button "Open both"
+//                     (wave 190, see `Beside`); levels=apart: a chat kept in an <Activity> with a state of its own (buttons
+//                     "Show chat", "Hide chat") and beside it a list that is mounted open ("Open list"; wave 190)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   inshadow=1        the whole app inside an open shadow root (wave 186)
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
@@ -320,6 +323,77 @@ function QuickChat() {
   );
 }
 
+/**
+ * `levels=beside`: the list stands before the dialog in the page, but its component is the younger one: it is mounted open
+ * (mount), came later, closed (later), or stands in an `<Activity>` that is hidden at first (hidden).
+ */
+function Beside() {
+  const by = q.get('by');
+  const [list, setList] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => setLoaded(true), []);
+  const theList = <Told name="list" open={by === 'hidden' || list} close={() => setList(false)} />;
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setList(true);
+          setDialog(true);
+        }}
+      >
+        Open both
+      </button>
+      {by === 'hidden' && <Activity mode={list ? 'visible' : 'hidden'}>{theList}</Activity>}
+      {by === 'mount' && list && theList}
+      {by === 'later' && loaded && theList}
+      <Told name="dialog" open={dialog} close={() => setDialog(false)} />
+    </div>
+  );
+}
+
+/** `levels=apart`: showing the chat renders neither its view nor the list, so only the effects say when it appears. */
+function Apart() {
+  return (
+    <div>
+      <ApartChat />
+      <ApartList />
+    </div>
+  );
+}
+function ApartChat() {
+  const [shown, setShown] = useState(false);
+  const close = useCallback(() => {
+    log('close chat');
+    setShown(false);
+  }, []);
+  return (
+    <div>
+      <button type="button" onClick={() => setShown(true)}>
+        Show chat
+      </button>
+      <button type="button" onClick={() => setShown(false)}>
+        Hide chat
+      </button>
+      <Activity mode={shown ? 'visible' : 'hidden'}>
+        <ChatBodyMemo back={close} />
+      </Activity>
+    </div>
+  );
+}
+function ApartList() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open list
+      </button>
+      {open && <Told name="list" open close={() => setOpen(false)} />}
+    </div>
+  );
+}
+
 function Anchors() {
   return (
     <div>
@@ -442,6 +516,8 @@ function pageFor(page: string) {
   if (page === 'b3' && q.get('levels') === 'panel') return <Panel />;
   if (page === 'b3' && q.get('levels') === 'panes') return <Panes />;
   if (page === 'b3' && q.get('levels') === 'quick') return <QuickChat />;
+  if (page === 'b3' && q.get('levels') === 'beside') return <Beside />;
+  if (page === 'b3' && q.get('levels') === 'apart') return <Apart />;
   if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (
