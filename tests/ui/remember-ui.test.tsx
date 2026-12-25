@@ -99,6 +99,6 @@ describe('WheelNav rememberKey', () => {
 
   it('source: saving happens only under the key, through saveLastNode', () => {
     const text = readFileSync(new URL('../../src/ui/WheelNav.tsx', import.meta.url), 'utf8');
-    expect(text).toMatch(/if \(rememberKey\)\s+saveLastNode\(/);
+    expect(text).toMatch(/if \(rememberKey && !prerendering\)\s+saveLastNode\(/);
   });
 });

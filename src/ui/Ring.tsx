@@ -132,11 +132,19 @@ export function Ring({
     if (!view) return;
     let timer: number | undefined;
     const forget = () => (left.current = null);
-    const onReturn = () => (timer = view.setTimeout(forget));
+    // The timer of a return is off as soon as the window goes again: late (a busy page), it would forget the piece that has
+    // just kept the focus, and the next return would turn the wheel to it.
+    const stop = () => view.clearTimeout(timer);
+    const onReturn = () => {
+      stop();
+      timer = view.setTimeout(forget);
+    };
     view.addEventListener('focus', onReturn);
+    view.addEventListener('blur', stop);
     return () => {
       view.removeEventListener('focus', onReturn);
-      view.clearTimeout(timer);
+      view.removeEventListener('blur', stop);
+      stop();
       forget();
     };
   }, []);

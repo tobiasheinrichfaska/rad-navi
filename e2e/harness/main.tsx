@@ -66,6 +66,8 @@
 //                     levels=beside&by=mount|later|hidden: a list and after it a dialog, side by side, button "Open both"
 //                     (wave 190, see `Beside`); levels=apart: a chat kept in an <Activity> with a state of its own (buttons
 //                     "Show chat", "Hide chat") and beside it a list that is mounted open ("Open list"; wave 190)
+//                     levels=ask: an editor whose `back` does not close it but opens a question, a view of its own
+//                     (buttons "Open editor", "Discard", "Keep"; data-testid editor / question; wave 192)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   inshadow=1        the whole app inside an open shadow root (wave 186)
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
@@ -394,6 +396,37 @@ function ApartList() {
   );
 }
 
+/** `levels=ask`: a view that asks before it closes. */
+function Asking() {
+  const [editor, setEditor] = useState(false);
+  const [question, setQuestion] = useState(false);
+  useInnerLevel(editor, () => {
+    log('ask');
+    setQuestion(true);
+  });
+  return (
+    <div>
+      <button type="button" onClick={() => setEditor(true)}>
+        Open editor
+      </button>
+      {editor && <section data-testid="editor">the editor</section>}
+      {question && <Told name="question" open close={() => setQuestion(false)} />}
+      <button type="button" onClick={() => setQuestion(false)}>
+        Keep
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setQuestion(false);
+          setEditor(false);
+        }}
+      >
+        Discard
+      </button>
+    </div>
+  );
+}
+
 function Anchors() {
   return (
     <div>
@@ -518,6 +551,7 @@ function pageFor(page: string) {
   if (page === 'b3' && q.get('levels') === 'quick') return <QuickChat />;
   if (page === 'b3' && q.get('levels') === 'beside') return <Beside />;
   if (page === 'b3' && q.get('levels') === 'apart') return <Apart />;
+  if (page === 'b3' && q.get('levels') === 'ask') return <Asking />;
   if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (

@@ -1,17 +1,31 @@
-// Which popstate is a real step back out of the page's history entry (pure, no DOM). A fragment
-// navigation inside the open page (`<a href="#x">`, `location.hash = …`) fires popstate too, but it
-// moves forward to a new entry that differs from the page's entry only by the hash; going back from
-// that new entry lands on the page's entry itself again (state still ENTRY). Neither closes the page.
+// Where the browser's history stands among the entries that the back gesture has added (pure, no DOM): one for the
+// open page and one for every view open inside it, one above the other. The number of them that lie at or below the
+// current entry is called the depth: 0 the wheel, 1 the page, 2 its first view. A fragment navigation inside the page
+// (`<a href="#x">`, `location.hash = …`) fires popstate too, but it moves on to an entry above; the depth stays.
 
-/** The state object the page's history entry carries. */
+/** The state object the page's history entry carries; that of a view carries its number as well. */
 export const ENTRY = { radNavi: 'page' };
 
-export function isEntryState(state: unknown): boolean {
-  return (
-    typeof state === 'object' &&
-    state !== null &&
-    (state as { radNavi?: unknown }).radNavi === ENTRY.radNavi
-  );
+/** The state of the entry of this depth (1: the page). */
+export const stateAt = (depth: number): object =>
+  depth === 1 ? ENTRY : { ...ENTRY, level: depth - 1 };
+
+/** The depth that the state of an entry tells; 0 when the entry is not one of ours. */
+export function depthOf(state: unknown): number {
+  if (typeof state !== 'object' || state === null) return 0;
+  const { radNavi, level } = state as { radNavi?: unknown; level?: unknown };
+  if (radNavi !== ENTRY.radNavi) return 0;
+  return typeof level === 'number' && level > 0 ? 1 + level : 1;
+}
+
+/** One of our entries, as it was when it was added. */
+export interface OwnEntry {
+  /** Its key in the Navigation API (stays the same when the app replaces its state or url). */
+  key: string | undefined;
+  /** Its url, which is also that of the entry below it. */
+  href: string;
+  /** The entry below it is one of ours, too. */
+  onOwn: boolean;
 }
 
 function withoutHash(href: string): string {
@@ -19,10 +33,10 @@ function withoutHash(href: string): string {
   return i < 0 ? href : href.slice(0, i);
 }
 
-/** The part of the Navigation API the back gesture reads (Chromium, recent Safari; not everywhere). */
+/** The part of the Navigation API the back gesture reads (Chromium, recent Safari and Firefox; not everywhere). */
 export interface NavigationLike {
   currentEntry: { key: string; index: number } | null;
-  entries(): Array<{ key: string; index: number; url: string | null }>;
+  entries(): Array<{ key: string; index: number }>;
 }
 
 /** The Navigation API of this window, or undefined where the browser has none. */
@@ -30,52 +44,57 @@ export function browserNavigation(): NavigationLike | undefined {
   return (globalThis as { navigation?: NavigationLike }).navigation;
 }
 
-/** The key of the current history entry (stays the same when the app replaces its state or url). */
-export function currentEntryKey(nav: NavigationLike | undefined): string | undefined {
-  return nav?.currentEntry?.key;
-}
-
-/**
- * Where the page's entry (found by its key) is now: its current url (also after the app's
- * `replaceState`) and how many entries the current one lies after it (negative: before it).
- * Undefined without the Navigation API, when the entry is gone (e.g. dropped by the browser) or
- * when reading the API throws.
- */
-export function locateEntry(
+/** Reads the Navigation API; undefined where it is missing or throws (a document that is not fully active). */
+function read<T>(
   nav: NavigationLike | undefined,
-  key: string | undefined,
-): { url: string; steps: number } | undefined {
+  what: (nav: NavigationLike, index: number) => T,
+): T | undefined {
   try {
     const current = nav?.currentEntry;
-    if (!nav || !current || key === undefined) return undefined;
-    const entry = nav.entries().find((e) => e.key === key);
-    if (!entry || entry.url === null) return undefined;
-    return { url: entry.url, steps: current.index - entry.index };
+    return nav && current ? what(nav, current.index) : undefined;
   } catch {
-    // the API throws (a document that is not fully active): as if it were not there
     return undefined;
   }
 }
 
+/** The place of the current entry in the history. */
+export const indexNow = (nav: NavigationLike | undefined): number | undefined =>
+  read(nav, (_, index) => index);
+
+/** The key of the entry `below` places below the current one (0: its own). */
+export const keyBelow = (nav: NavigationLike | undefined, below = 0): string | undefined =>
+  read(nav, (n, index) => n.entries().find((e) => e.index === index - below)?.key);
+
 /**
- * True when the popstate came from moving between the page's own entry and fragment entries of the
- * same document, so it is not the back gesture. `entryHref` is the page entry's url (`location.href`
- * at the push, or its current url from `locateEntry`). `stepsFromEntry` (from `locateEntry`, when the
- * Navigation API exists) tells the position exactly: before the page's entry is always a real back,
- * even onto an earlier entry of the same document that differs only by its hash (`history.go(-2)`);
- * on the entry itself is always inside the page. Without it the url decides, which cannot tell
- * those entries apart.
+ * How many entries the current one lies after the one with this key (negative: before it). Undefined without the
+ * Navigation API and when the entry is gone (e.g. dropped by the browser).
  */
-export function isFragmentStep(
-  entryHref: string,
+export function stepsAfter(
+  nav: NavigationLike | undefined,
+  key: string | undefined,
+): number | undefined {
+  return read(nav, (n, index) => {
+    const entry = key === undefined ? undefined : n.entries().find((e) => e.key === key);
+    return entry && index - entry.index;
+  });
+}
+
+/**
+ * The depth of the current entry (its `href` and `state`), `own` being our entries from the bottom up. With the
+ * Navigation API their places decide. Without it the state does, and on an entry without ours the url: that of the entry
+ * below one of ours is that one, another fragment of the same document is a step inside the page, and any other url lies
+ * below them all. That cannot tell an earlier entry which differs by the fragment only from a step inside the page
+ * (`history.go(-2)`), nor one of ours whose state the app has replaced from the entry below it.
+ */
+export function depthNow(
+  own: readonly OwnEntry[],
   href: string,
   state: unknown,
-  stepsFromEntry?: number,
-): boolean {
-  if (stepsFromEntry !== undefined) {
-    if (stepsFromEntry < 0) return false;
-    if (stepsFromEntry === 0) return true;
-  }
-  if (isEntryState(state)) return true; // landed on the page's entry itself: still inside the page
-  return href !== entryHref && withoutHash(href) === withoutHash(entryHref);
+  nav: NavigationLike | undefined,
+): number {
+  const steps = own.map((e) => stepsAfter(nav, e.key));
+  if (!steps.includes(undefined)) return steps.filter((s) => s! >= 0).length;
+  if (depthOf(state) > 0) return depthOf(state);
+  for (let i = own.length - 1; i >= 0; i--) if (!own[i]!.onOwn && own[i]!.href === href) return i;
+  return withoutHash(own.at(-1)!.href) === withoutHash(href) ? own.length : 0;
 }
