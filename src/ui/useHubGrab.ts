@@ -14,7 +14,7 @@ export function useHubGrab(options: {
   locked: () => boolean;
   onTap: (hub: Hub) => void;
   onDrop: (hub: Hub, x: number, y: number) => void;
-  /** The window ended a grab (blur, a pointer cancel that did not reach the wheel): nothing else changed. */
+  /** The window ended a grab (blur, pagehide, a pointer cancel that did not reach the wheel): nothing else changed. */
   onIdle?: (() => void) | undefined;
 }) {
   const [drag, setDrag] = useState<HubDrag | null>(null);
@@ -48,7 +48,8 @@ export function useHubGrab(options: {
     };
   };
   // Safety nets: if the grabbing pointer's up/cancel never arrives, the hold must not live on and
-  // swallow every later pointer-down and the mouse wheel. Losing the window ends the grab too.
+  // swallow every later pointer-down and the mouse wheel. Losing the window ends the grab too, and so does
+  // leaving the document (`pagehide`: the browser may keep it and show it again on Back).
   useEffect(() => {
     const cancel = (e: Event) => {
       const wasHeld = machine.held();
@@ -61,9 +62,11 @@ export function useHubGrab(options: {
       if (wasHeld) opts.current.onIdle?.();
     };
     window.addEventListener('blur', blur);
+    window.addEventListener('pagehide', blur);
     window.addEventListener('pointercancel', cancel);
     return () => {
       window.removeEventListener('blur', blur);
+      window.removeEventListener('pagehide', blur);
       window.removeEventListener('pointercancel', cancel);
     };
   }, [machine]);

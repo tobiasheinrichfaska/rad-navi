@@ -173,9 +173,6 @@ test.describe('nested container ring', () => {
   });
 });
 
-// Audit wave 58 (mutants of `areaNode = path[ringIndex + 1]?.node ?? here.node` in `WheelNav.tsx`, `+ 1`
-// as `- 1` or `+ 2`): the small wheel on an open page marks the field of the level the page came from
-// (the area, or the container) that holds the page, not the first one.
 // Wave 184: every test had two rings at most, so "the ring above" was always the root ring. `tiny=nested`: Test ›
 // Gamma › Box › Qoppa › Deep, three rings; the two outer ones stand on the container that was opened, Box and Deep.
 test.describe('three rings, one inside the other', () => {
@@ -233,8 +230,26 @@ test.describe('three rings, one inside the other', () => {
     await nav.settled();
     await nav.expectCurrent('Box');
   });
+
+  test('a request for a page in the innermost ring, then the path bar to the root ring: it stands on Box', async ({
+    nav,
+  }) => {
+    // wave 186, mutant: only the last place of `stack` kept in `routeTo`
+    await nav.goto('tiny=nested');
+    await nav.settled();
+    await nav.app('navigate', 'c/box/deep/b1');
+    await expect(nav.sheet).toContainText('Page Beet');
+    await nav.frame.getByRole('button', { name: 'Test', exact: true }).click();
+    await nav.expectOpen(false);
+    await nav.expectCurrent('Box');
+    await nav.settled();
+    await nav.expectCurrent('Box');
+  });
 });
 
+// Audit wave 58 (mutants of `areaNode = path[ringIndex + 1]?.node ?? here.node` in `WheelNav.tsx`, `+ 1`
+// as `- 1` or `+ 2`): the small wheel on an open page marks the field of the level the page came from
+// (the area, or the container) that holds the page, not the first one.
 test.describe('the small wheel on a page marks the field the page belongs to', () => {
   const cases: ReadonlyArray<readonly [string, string, number, number]> = [
     ['b/b3', 'Back to Test', 3, 1], // second of three areas

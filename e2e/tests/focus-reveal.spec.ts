@@ -449,8 +449,71 @@ test.describe('the keyboard focus turns the wheel to a piece that is out of sigh
   });
 });
 
+// Wave 186: a wheel that was just sent on its way stands on a page until the next frame is drawn, and `reveal` took that
+// for a wheel at rest: a piece focused in that moment (Tab right after an arrow key, on a page that draws slowly) turned
+// out of sight. The input and the focus come in one task of the page, so no frame lies between them.
+test.describe('the keyboard focus right after the wheel was sent on its way, before a frame is drawn', () => {
+  const rows: ReadonlyArray<readonly [string, 'ArrowDown' | 'Enter' | 'notch', string]> = [
+    ['an arrow key, then a piece still in sight', 'ArrowDown', 'Apricot'],
+    ['an arrow key, then the piece at the contact', 'ArrowDown', 'Avocado'],
+    ['a mouse wheel turn of four pages, then a piece still in sight', 'notch', 'Apricot'],
+    ['Enter on an area (no keyboard props), then a piece still in sight', 'Enter', 'Apricot'],
+  ];
+  for (const [what, input, name] of rows) {
+    test(`${what}: the wheel turns to the focused piece`, async ({ nav, page }) => {
+      await nav.goto(input === 'Enter' ? '' : 'keys=1');
+      await nav.expectCurrent('Avocado');
+      await nav.settled();
+      const g = await nav.geometry();
+      await page.keyboard.press('Shift'); // the last input is the keyboard: the focus is `:focus-visible`
+      await page.evaluate(
+        ({ type, to, x, y }) => {
+          const piece = (n: string) =>
+            document.querySelector<SVGElement>(`svg g[role="button"][aria-label^="${n}"]`)!;
+          if (type === 'notch')
+            document.elementFromPoint(x, y)!.dispatchEvent(
+              new WheelEvent('wheel', {
+                deltaY: 400,
+                clientX: x,
+                clientY: y,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          else {
+            const from = type === 'Enter' ? piece('Beta') : document.body;
+            if (type === 'Enter') piece('Beta').focus();
+            from.dispatchEvent(
+              new KeyboardEvent('keydown', { key: type, bubbles: true, cancelable: true }),
+            );
+          }
+          piece(to).focus();
+        },
+        { type: input, to: name, x: g.midX - 100, y: g.contactY - 100 },
+      );
+      await nav.quiet(5); // the glide has begun, or it never does
+      await nav.settled();
+      expect(await nav.current()).toBe(name);
+      const s = await focused(page);
+      expect(s.label).toContain(name);
+      expect(inView(s), `${name} is in sight: ${JSON.stringify(s)}`).toBe(true);
+    });
+  }
+});
+
+// Wave 186 (mutant: `g.getRootNode()` as `document` in `Ring.tsx`): inside a shadow root `document.activeElement` is the
+// host, so the contour of the focused piece went away again right after it was drawn.
+test('in an open shadow root the focused piece keeps its contour', async ({ nav, page }) => {
+  await nav.goto('inshadow=1');
+  await nav.settled();
+  await page.keyboard.press('Shift');
+  await nav.piece('Avocado').focus();
+  await nav.quiet(5);
+  await expect(page.locator('path.rn-focus-on')).toHaveCount(2);
+});
+
 // Wave 116: the AREA pieces' `reveal` (`WheelNav.tsx`). The areas are always in sight, so the Tab tests above never
-// need it; but `reveal` also turns the wheel when it is not at rest (`now !== snapToPage(now)`): an area that the
+// need it; but `reveal` also turns the wheel when it is not at rest (`position.moving()`): an area that the
 // keyboard focuses while the wheel still runs on after a flick gets the wheel's turn to its place, and without the
 // property the wheel runs on to wherever the flick throws it. Everything runs on the paused `page.clock`: the
 // flick's speed is made by the clock steps between the touch moves (as in `glide-duration.spec.ts`), the focus

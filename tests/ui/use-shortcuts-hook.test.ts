@@ -303,6 +303,21 @@ describe('useShortcuts: the stored value is unusable, or gone', () => {
     expect(a.shortcuts).toEqual({ top: 'x' });
   });
 
+  it('no key for a while, then the same key again, empty by now: the hub set without a key does not stay (wave 186)', () => {
+    // mutant: `seen.current` written only with a key: the key that comes back looks unchanged
+    const storage = fakeStorage();
+    const t = tab(storage);
+    t.setKey('k');
+    t.set({ top: 'a/1' });
+    t.setKey(undefined);
+    t.set({ bottom: 'guest/1' });
+    storage.data.delete('k');
+    t.setKey('k');
+    expect(t.shortcuts).toEqual({});
+    expect(t.current).toEqual({});
+    expect(storage.data.size).toBe(0);
+  });
+
   it('a key that goes away goes back to the start value of the app', () => {
     const storage = fakeStorage();
     const a = tab(storage, { top: 'start' });

@@ -53,8 +53,11 @@
 //                     a container of its own, c/box/deep (wave 184)
 //   big=1             a tree of 6 areas with 40 pages each (BIG_PAGES in tree.ts: node ids g1/p000 to g6/p239, names P000 to P239; wave 74)
 //   levels=1          page b3 (Details) holds two inner levels, one inside the other (buttons "Open list" and "Open chat",
-//                     data-testid list / chat); levels=open: both are open when the page mounts (wave 184)
+//                     data-testid list / chat); levels=open: both are open when the page mounts (wave 184);
+//                     levels=kept: the chat is kept in an <Activity>, rendered hidden before it is opened (wave 186; also a
+//                     button "Open both": the list and the chat in one update)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
+//   inshadow=1        the whole app inside an open shadow root (wave 186)
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
 //   hidden0=1         with activity=1: the Activity is hidden from the first render (wave 63: WheelNav is mounted hidden,
 //                     its effects run at the first show)
@@ -160,6 +163,49 @@ function Levels({ names }: { names: readonly string[] }) {
           {inner.length > 0 ? <Levels names={inner} /> : 'the end'}
         </section>
       )}
+    </div>
+  );
+}
+
+/** `levels=kept`: the chat's view, always open for `useInnerLevel`: whether it is shown is up to the `<Activity>` around it. */
+function ChatBody({ back }: { back: () => void }) {
+  useInnerLevel(true, back);
+  return <section data-testid="chat">the end</section>;
+}
+
+/** `levels=kept`: a list and a chat that keeps its state in an `<Activity>`: React renders it before it is opened. */
+function KeptChat() {
+  const [list, setList] = useState(false);
+  const [chat, setChat] = useState(false);
+  useInnerLevel(list, () => {
+    log('close list');
+    setList(false);
+  });
+  const closeChat = () => {
+    log('close chat');
+    setChat(false);
+  };
+  return (
+    <div>
+      <button type="button" onClick={() => setList(true)}>
+        Open list
+      </button>
+      <button type="button" onClick={() => setChat(true)}>
+        Open chat
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setList(true);
+          setChat(true);
+        }}
+      >
+        Open both
+      </button>
+      {list && <section data-testid="list">the list</section>}
+      <Activity mode={chat ? 'visible' : 'hidden'}>
+        <ChatBody back={closeChat} />
+      </Activity>
     </div>
   );
 }
@@ -282,6 +328,7 @@ function pageFor(page: string) {
   boom('pageFor');
   if (q.get('throw')) return <PageBody>Page {PAGES[page]?.name}</PageBody>;
   if (q.get('noreal')) return undefined; // the app has no content for any page: the placeholder
+  if (page === 'b3' && q.get('levels') === 'kept') return <KeptChat />;
   if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (
@@ -627,6 +674,7 @@ function App() {
 }
 
 const app = <App />;
-const root = createRoot(document.getElementById('root')!);
+const host = document.getElementById('root')!;
+const root = createRoot(q.get('inshadow') ? host.attachShadow({ mode: 'open' }) : host);
 window.__unmount = () => root.unmount();
 root.render(q.get('strict') ? <StrictMode>{app}</StrictMode> : app);

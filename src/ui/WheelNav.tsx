@@ -83,7 +83,7 @@ import { HubGears, GearsBehind, HubCopy, FADED } from './GearTrain.tsx';
 import { useHubGrab } from './useHubGrab.ts';
 import { loadLastNode, saveLastNode } from '../logic/lastNode.ts';
 import { browserStorage, useShortcuts } from './useShortcuts.ts';
-import { useGrip, usePosition, useRingPath, useProgress, type GripWheel } from './position.ts';
+import { useGrip, useProgress, useRingPath, useWheelPosition, type GripWheel } from './position.ts';
 import { MiniWheel } from './MiniWheel.tsx';
 import { DEFAULT_TEXTS, mergeTexts, shortcutEmptyText, type WheelNavProps } from './props.ts';
 import { badgeFor } from '../logic/badge.ts';
@@ -202,7 +202,7 @@ export function WheelNav({
   const initialPlan = firstWay?.plan;
   const initialFromRequest = firstWay?.fromRequest === true;
   // The first area stands whole at the pointer (the contact) on the start.
-  const wheels = usePosition(
+  const wheels = useWheelPosition(
     reducedMotion,
     (() => {
       if (initialPlan?.t !== undefined) return initialPlan.t;
@@ -820,9 +820,9 @@ export function WheelNav({
   // `:focus-visible`); nothing turns while a page opens or closes, a hub is carried or a finger holds a wheel.
   const reveal = (target: number, outOfSight: boolean) => {
     if (transition || hubs.held() || grip.busy()) return;
-    const now = position.now.current;
-    if (!outOfSight && now === snapToPage(now)) return; // in sight and at rest: nothing to do
-    if (target !== now) position.glide(target, REVEAL_MS);
+    // `moving`, not the place drawn: a wheel that was just sent on its way stands on a page until the next frame is
+    // drawn. The target can be that very page: the glide to it ends the way.
+    if (outOfSight || position.moving()) position.glide(target, REVEAL_MS);
   };
   const areas: RingPiece[] = layout.groups.map((g, i) => ({
     id: `area-${g.node.id}`,
@@ -1402,7 +1402,7 @@ function Neighbours({
  * begins with one of the two (a press, a page or a ring opened, a way back to an outer ring). From an open page to its
  * neighbour there is only a `setT`, and nothing left to forget: the page was opened with a glide or a stop.
  */
-function withMoved(position: ReturnType<typeof usePosition>, moved: () => void) {
+function withMoved(position: ReturnType<typeof useWheelPosition>, moved: () => void) {
   return {
     ...position,
     glide: (target: number, ms?: number) => {

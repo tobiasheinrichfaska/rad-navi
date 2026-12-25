@@ -89,9 +89,9 @@ test.describe('a short glide is over within 200 ms of its first moving frame', (
 // Wave 77: the settle glide of 160 ms, in the three places of `position.ts` that call `glide(snap, 160)` after
 // a hold of a wheel: the end of a flick's run-on (`coast`: the speed has run out), the lift of a touch on a
 // turn zone that moved nothing (it settles a wheel that was running on), and the lift of a drag that rests.
-// (Wave 109: `position.ts` has six such calls, lines 253 `coast`, 348 `end` of `useGrip`, 429 the lift on a turn zone,
-// 442 the lift of a drag that rests, 450 `onPointerCancel`, 457 `onLostPointerCapture`; measured with 80 and 320 in
-// place of 160, all twelve mutants are red. The three tests below cover those of this comment, 442 with 80 only
+// (Wave 109: `position.ts` has six such calls, lines 261 `coast`, 357 `end` of `useGrip`, 440 the lift on a turn zone,
+// 453 the lift of a drag that rests, 461 `onPointerCancel`, 468 `onLostPointerCapture`; measured with 80 and 320 in
+// place of 160, all twelve mutants are red. The three tests below cover those of this comment, 453 with 80 only
 // by the rested-drag test of wave 107 at the end of this file; the other calls are pinned by `npm test`.)
 // A wrong 1600 (a tenth of the speed) survived every test, as the end state is the same.
 //

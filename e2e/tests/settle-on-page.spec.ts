@@ -63,7 +63,7 @@ async function expectOnPage(nav: Nav, page: Page, name: string): Promise<void> {
 }
 
 test.describe('the wheel comes to rest on a page, not beside it', () => {
-  test('an arrow key while a mouse wheel notch still glides: one page on from the nearest page', async ({
+  test('an arrow key while a mouse wheel notch still glides: one page on from the page the notch goes to', async ({
     nav,
     page,
   }) => {
@@ -291,6 +291,28 @@ test.describe('a key or a notch right after the way changed counts from the ring
     await expectOnPage(nav, page, 'Cashew');
   });
 
+  test('an arrow key to a container, Enter, an arrow key: one page on in the inner ring', async ({
+    nav,
+    page,
+  }) => {
+    // wave 186, mutant: `position.stop()` of `openPage` as `wheels.stop()` (the memory of the key stays)
+    await page.clock.install({ time: 0 });
+    await nav.goto('keys=1&start=c/box');
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await page.clock.runFor(3000);
+    await page.keyboard.press('ArrowLeft');
+    await page.clock.runFor(1000);
+    await nav.expectCurrent('Cocoa');
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(1000);
+    await nav.expectCurrent('Box');
+    await nav.piece('Box').focus();
+    await page.keyboard.press('Enter');
+    await nav.expectCurrent('Xigua');
+    await page.keyboard.press('ArrowRight');
+    await expectOnPage(nav, page, 'Xylo');
+  });
+
   test('an arrow key, a page opened, its neighbour, Esc, an arrow key (reduced motion): one page on', async ({
     nav,
     page,
@@ -309,6 +331,32 @@ test.describe('a key or a notch right after the way changed counts from the ring
     await page.keyboard.press('ArrowRight');
     await expectOnPage(nav, page, 'Almond');
   });
+});
+
+// Wave 186 (mutant: `layout.groups` for `layoutNew.groups` in `backTo`): the ring above can have been left in another area,
+// because a hub's shortcut opens a container from anywhere. One level back from its ring is its area, so the wheel turns there.
+test.describe('a container opened by a hub while the wheel stands in another area: back to its area', () => {
+  for (const how of ['Esc', 'the path bar'] as const) {
+    test(`${how}: the wheel turns to the area of the container`, async ({ nav, page }) => {
+      await page.clock.install({ time: 0 });
+      await nav.goto('keys=1&start=c/box');
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await page.clock.runFor(3000);
+      const at = await nav.gearCentre('bottom');
+      await page.mouse.click(at.x, at.y); // the empty hub takes Box
+      await expect(nav.hub('bottom')).toHaveAttribute('aria-label', /Shortcut to Box/);
+      await page.clock.runFor(1000); // the double-tap guard of the assigning tap is over
+      await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(1000);
+      await nav.expectCurrent('Avocado');
+      await page.mouse.click(at.x, at.y);
+      await nav.expectCurrent('Xigua');
+      if (how === 'Esc') await page.keyboard.press('Escape');
+      else await jumpTo(nav, 'Gamma');
+      await nav.expectCurrent('Avocado'); // as it was left, no frame is drawn yet
+      await expectOnPage(nav, page, 'Box');
+    });
+  }
 });
 
 /** The lower wheel's piece of the area `name`, tapped. */
@@ -401,6 +449,22 @@ test.describe('another movement between two keys or two notches: the second coun
     await expectOnPage(nav, page, 'Bean');
   });
 
+  test('a key, the keyboard focus on a piece out of sight, a key: on from that piece', async ({
+    nav,
+    page,
+  }) => {
+    // wave 186, mutant: `position.glide` of `reveal` as `wheels.glide` (the memory of the first key stays)
+    await atRest(nav, page);
+    await key(page);
+    await page.clock.runFor(300);
+    await nav.expectCurrent('Almond');
+    await nav.piece('Cherry').focus();
+    await page.clock.runFor(400);
+    await nav.expectCurrent('Cherry');
+    await key(page);
+    await expectOnPage(nav, page, 'Cocoa');
+  });
+
   test('a key between two touchpad deltas of half a page: the leftover of the first still counts', async ({
     nav,
     page,
@@ -443,9 +507,9 @@ test.describe('another movement between two keys or two notches: the second coun
   });
 });
 
-type Input = 'key' | 'notch' | number;
+type Input = 'key' | 'notch' | 'key back' | 'notch back' | number;
 
-/** Key presses and notches in one task of the page: no frame is drawn in between. A number blocks the page for so many ms. */
+/** Keys and notches (one page on, or back) in one task of the page: no frame is drawn in between. A number blocks the page for so many ms. */
 async function inOneTask(nav: Nav, page: Page, inputs: readonly Input[]): Promise<void> {
   const g = await nav.geometry();
   await page.evaluate(
@@ -454,14 +518,18 @@ async function inOneTask(nav: Nav, page: Page, inputs: readonly Input[]): Promis
         if (typeof input === 'number') {
           const end = performance.now() + input;
           while (performance.now() < end);
-        } else if (input === 'key')
+        } else if (input.startsWith('key'))
           document.body.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+            new KeyboardEvent('keydown', {
+              key: input === 'key' ? 'ArrowRight' : 'ArrowLeft',
+              bubbles: true,
+              cancelable: true,
+            }),
           );
         else
           document.elementFromPoint(x, y)!.dispatchEvent(
             new WheelEvent('wheel', {
-              deltaY: 100,
+              deltaY: input === 'notch' ? 100 : -100,
               clientX: x,
               clientY: y,
               bubbles: true,
@@ -486,6 +554,9 @@ test.describe('keys and notches while no frame is drawn: none is lost', () => {
     ['a notch and a key', ['notch', 'key'], 'Beet'],
     ['a key and a notch', ['key', 'notch'], 'Beet'],
     ['a notch, two keys and a notch', ['notch', 'key', 'key', 'notch'], 'Details'],
+    // wave 186: over the first page of the ring, place 0 (mutant: `heading.current ||` for `??`, in either handler)
+    ['three keys back', ['key back', 'key back', 'key back'], 'Cashew'],
+    ['three notches back', ['notch back', 'notch back', 'notch back'], 'Cashew'],
   ];
   for (const [what, inputs, name] of rows) {
     test(`${what}: on to ${name}`, async ({ nav, page }) => {

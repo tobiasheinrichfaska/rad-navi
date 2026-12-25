@@ -116,7 +116,7 @@ export function useRingPath(
     if (target.type === 'group') {
       const gi = layoutNew.groups.findIndex((g) => g.node === target.node);
       const stands = layoutNew.pages[pageAtPointer(layoutNew, position.now.current)]?.group === gi;
-      // No gesture reaches this glide (the wheel stands on the open page's area); for a caller that moved it.
+      // The ring can have been left in another area: a hub's shortcut opens a container from anywhere.
       if (gi >= 0 && !stands)
         position.glide(snapToPage(toGroup(layoutNew, gi, position.now.current)));
     }
@@ -185,6 +185,8 @@ function useFrameLoop() {
     };
   }, []);
   return {
+    /** True from the start of the loop to its end, also before its first frame and while hidden. */
+    running: () => step.current !== undefined,
     /** Runs `next` on the coming frame; it is the loop to resume after a hide. */
     request: (next: (time: number) => void) => {
       step.current = next;
@@ -209,6 +211,12 @@ function useFrameLoop() {
  * settle. One position turns both rings — and both coupled wheels.
  */
 export function usePosition(reducedMotion: boolean, initial = 0) {
+  const { moving: _, ...position } = useWheelPosition(reducedMotion, initial);
+  return position;
+}
+
+/** `usePosition` and whether the wheel is on its way (`moving`), for `WheelNav`; not part of the public entry. */
+export function useWheelPosition(reducedMotion: boolean, initial: number) {
   const [t, setTState] = useState(initial);
   const now = useRef(initial);
   const loop = useFrameLoop();
@@ -256,7 +264,7 @@ export function usePosition(reducedMotion: boolean, initial = 0) {
     loop.request(step);
   };
 
-  return { t, now, setT, stop, glide, coast };
+  return { t, now, setT, stop, glide, coast, moving: loop.running };
 }
 
 /** A change between page and wheel in progress: what `move` describes, how far (`p`, 0 … 1). */
@@ -325,15 +333,16 @@ interface Grip {
  * press, as with the hubs); the first finger's up is then ignored.
  *
  * Safety net, as for the hubs: if the holding pointer's up/cancel never reaches the wheel, a pointer
- * cancel of the window or the window losing focus ends the hold (the wheel settles) and `onIdle`
- * says so, so that nothing stays held that would block the keys, the mouse wheel and `navigateTo`.
+ * cancel of the window, the window losing focus or the document being left (`pagehide`: the browser may
+ * keep it and show it again on Back) ends the hold (the wheel settles) and `onIdle` says so, so that
+ * nothing stays held that would block the keys, the mouse wheel and `navigateTo`.
  */
 export function useGrip(
   layout: Layout,
   position: ReturnType<typeof usePosition>,
   wheelAt: (x: number, y: number) => GripWheel | undefined,
   locked: boolean,
-  /** The window ended a hold (blur, a pointer cancel that did not reach the wheel). */
+  /** The window ended a hold (blur, pagehide, a pointer cancel that did not reach the wheel). */
   onIdle?: () => void,
 ) {
   const grip = useRef<Grip | null>(null);
@@ -352,9 +361,11 @@ export function useGrip(
       if (grip.current?.id === (e as globalThis.PointerEvent).pointerId) end();
     };
     window.addEventListener('blur', end);
+    window.addEventListener('pagehide', end);
     window.addEventListener('pointercancel', cancel);
     return () => {
       window.removeEventListener('blur', end);
+      window.removeEventListener('pagehide', end);
       window.removeEventListener('pointercancel', cancel);
     };
   }, []);
