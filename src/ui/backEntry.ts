@@ -3,12 +3,21 @@
 // current entry is called the depth: 0 the wheel, 1 the page, 2 its first view. A fragment navigation inside the page
 // (`<a href="#x">`, `location.hash = …`) fires popstate too, but it moves on to an entry above; the depth stays.
 
-/** The state object the page's history entry carries; that of a view carries its number as well. */
+/** What marks the state of the page's history entry as ours; that of a view carries its number as well. */
 export const ENTRY = { radNavi: 'page' };
 
-/** The state of the entry of this depth (1: the page). */
-export const stateAt = (depth: number): object =>
-  depth === 1 ? ENTRY : { ...ENTRY, level: depth - 1 };
+/**
+ * The state of the entry of this depth (1: the page) above the one with the state `current`, whose fields it keeps: a
+ * router looks there for its own (React Router the `key` of the scroll position and the `idx` a blocker needs). A new
+ * object each time, because the caller of `pushState` may find it changed (Next.js writes its route into it).
+ */
+export function stateAt(depth: number, current?: unknown): object {
+  const kept = typeof current === 'object' && !Array.isArray(current) ? current : null;
+  const state: Record<string, unknown> = { ...kept, ...ENTRY };
+  if (depth > 1) state.level = depth - 1;
+  else delete state.level;
+  return state;
+}
 
 /** The depth that the state of an entry tells; 0 when the entry is not one of ours. */
 export function depthOf(state: unknown): number {
@@ -75,10 +84,19 @@ export const keyUnder = (
     return entry && entry.index <= index ? n.entries()[entry.index - 1]?.key : undefined;
   });
 
-/** Does the history stand on the topmost of our entries, and not on one that the app or a link has added since? */
-export const onTop = (own: readonly OwnEntry[], nav: NavigationLike | undefined): boolean =>
-  own.length > 0 &&
-  (nav ? keyBelow(nav) === own.at(-1)!.key : depthOf(history.state) === own.length);
+/**
+ * Does the history stand on the topmost of our entries, and not on one that the app or a link has added since? The state
+ * alone does not tell: an app may copy ours to an entry of its own (`{ ...history.state, … }`). The Navigation API knows
+ * by the key; without it the url must be that of our entry or, where the app has replaced it, ours must still be the newest.
+ */
+export function onTop(own: readonly OwnEntry[], nav: NavigationLike | undefined): boolean {
+  const top = own.at(-1);
+  if (nav || !top) return top !== undefined && keyBelow(nav) === top.key;
+  return (
+    depthOf(history.state) === own.length &&
+    (top.href === location.href || top.place === history.length)
+  );
+}
 
 /**
  * How many steps back it takes to undo the entry that the app or a link has added inside the page, when nothing but spare

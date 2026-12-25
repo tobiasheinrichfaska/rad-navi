@@ -99,8 +99,8 @@ export function useBackGesture(
 
   /** Adds an entry. */
   const push = () => {
-    const onOwn = depthOf(history.state) > 0;
-    history.pushState(stateAt(own.length + 1), '');
+    const onOwn = onTop(own, browserNavigation());
+    history.pushState(stateAt(own.length + 1, history.state), '');
     own.push({
       key: keyBelow(browserNavigation()),
       href: location.href,
@@ -211,9 +211,10 @@ export function useBackGesture(
     const onTouch = (e: Event) => {
       if (!isTouch(e)) return;
       track.untouched = false;
-      // Alt+Left, Cmd+[: the step back itself is on its way, an entry added now could come before or after it
-      const { altKey, metaKey } = e as KeyboardEvent;
-      if (!altKey && !metaKey) balance();
+      // Alt+Left, Cmd+[, the keyboard's own Back or Forward key: the step itself is on its way, an entry added now could come
+      // before or after it
+      const { altKey, metaKey, key } = e as KeyboardEvent;
+      if (!altKey && !metaKey && key !== 'BrowserBack' && key !== 'BrowserForward') balance();
     };
     // the changes of one commit together: a view replaced by another one changes nothing
     const off = onLevels(() => queueMicrotask(balance));

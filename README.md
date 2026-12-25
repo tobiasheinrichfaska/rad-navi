@@ -51,7 +51,10 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   (measured with the button in Chromium 159). Now every press closes one level. For your app that means: more
   entries (`history.length`), more dead steps when a route change takes the wheel away with a page open (see "Known limits"), and a jump of
   several entries (`history.go(-2)`, the list of the Back button) closes as many levels. The state of a view's
-  entry is `{ radNavi: 'page', level: 1 }` (2, 3, … for the views after it); that of the page is unchanged.
+  entry holds `radNavi: 'page'`, as that of the page does, and `level: 1` (2, 3, … for the views after it).
+- Back gesture: **these entries now keep the fields that the state of the entry below holds**, which a router puts there. In
+  `v0.2.0` they did not: in Next.js (16.5.3) a Back could show the content of a route left before under the address of the
+  present one, and React Router's `useBlocker` could not hold a Back onto such an entry.
 - Closing a page in the app takes the entries along that a `#fragment` link, your router or an iframe in
   the page has added while the page was open, where the browser has the Navigation API (in `v0.2.0` it went back one entry only, and one Back
   after that did nothing visible).
@@ -604,7 +607,17 @@ export function Navigation() {
   The package has no `'use client'` directive: in the Next.js App Router import it from a client
   component (a file that starts with `'use client'`).
 - **Unmounting with a page open** (a route change) leaves its history entry and those of the views that are or were
-  open in it, as many as were open at once (as many extra Back presses do nothing). Close the page first.
+  open in it, as many as were open at once (as many extra Back presses do nothing). Close the page first, and change the
+  route only when that is over: the package closes the page with a step back, which the browser makes a moment later, and
+  that step would undo a route change in the same click or in `onOpenChange(null)`. So wait for its `popstate`
+  (tried with React Router 7.18.8, `BrowserRouter` and `createBrowserRouter`, also with a view open):
+
+  ```ts
+  // only while a page is open: on the wheel there is no step to wait for
+  window.addEventListener('popstate', () => navigate('/other'), { once: true });
+  setNav({ node: 'root', nonce: Date.now(), force: true }); // the prop `navigateTo`; without a question of `canLeave`
+  ```
+
 - **Chromium's Back button and an untouched page.** The button skips all entries of a document that has added one
   without an input of the user since it was loaded or since the
   last Back, and so leaves the app (measured in Chromium 159 with the button itself, `history.back()` and the
@@ -617,7 +630,9 @@ export function Navigation() {
   click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
   second Back in a row after a "no" of `canLeave`; and when a Back has closed the page and your app opens another one
   by itself. A view that opens, or refuses to close, by the Back itself (a
-  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free; a Back
+  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free (a click in an
+  iframe of the page sends the package no event: there the entry comes when the next view opens or closes; Alt+Left
+  and the keyboard's own Back and Forward keys are steps themselves and add none); a Back
   before that closes the view opened last all the same (or first undoes the last step of a link or of your router
   inside the page), and once that has used up the page's own entry, the next one can leave the app.
 - **Views closed in the app and the address.** The entry of a view closed in the app stays for the next one, because a
@@ -628,6 +643,12 @@ export function Navigation() {
   the views that were open before it. When a view below others is closed while such an entry lies between
   them, that Back can come before the one that closes the last view. The steps of an iframe in the page are not visible to
   the package: a Back that lands on a left entry above one closes the page before the iframe goes back.
+- **An app that copies `history.state` into its own entries** (`pushState({ ...history.state, … })`, as nuqs does with
+  `history: 'push'`) copies the package's mark `radNavi` along. The package tells such an entry from its own by its key,
+  without the Navigation API by its address; two cases stay: a **reload** on such an entry with a page that opens again
+  (`rememberKey`, `startNode`) takes it for the page's, so the Back that closes the page or a view undoes your step as well;
+  and without the Navigation API a copy with the **same address** is taken for ours, so a Back can undo it before it closes the
+  view. Leave `radNavi` and `level` out of what you copy and neither happens.
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
@@ -636,7 +657,7 @@ export function Navigation() {
   over the stored page; also, without the Navigation API, when your app, its router or an iframe adds an entry
   while a page is open and the page is then closed in the app, e.g. with Esc: the close goes back only as many entries
   as are its own, off yours, and the page's entry stays): the entry
-  `{ radNavi: 'page' }` is the current one while the wheel shows and no page is open. The first Back press
+  with `radNavi: 'page'` in its state is the current one while the wheel shows and no page is open. The first Back press
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app (with
   entries of views above it at the reload one press more for each of them). A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
@@ -684,13 +705,43 @@ export function Navigation() {
   so the outer one can close first until it is opened again.
 - **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the
   history entries (one state, one `popstate` handling each): not supported.
-- **React Router's `useBlocker(true)`** loads the document anew when a page of the wheel closes (Back, Esc), and what the
-  user had not saved is gone (React Router 7.18.8, `createBrowserRouter`; closing a view inside the page does not do it).
-  The router does so after every `history.pushState` that is not its own, also without this package. Give `useBlocker` a
-  function that compares the paths, e.g. `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname`
-  (checked: nothing is loaded anew), and use `canLeave` for the pages of the wheel. **Close the page before a route change
-  away from the wheel**: over the entry of an open page the router cannot tell the direction of a step, so the
-  `useBlocker` of the next route does not hold the Back that leads there (the same in `v0.2.0`).
+- **React Router's `useBlocker(true)`** (or a function that always answers `true`) loads the document anew when a page of the
+  wheel closes (Back, Esc) or a Back closes a view in it, and what the user had not saved is gone (React Router 7.18.8 and 8.5.5,
+  `createBrowserRouter`; a view closed in the app does not do it). The router does so after every `history.pushState` that
+  is not its own, also without this package. Give `useBlocker` a function that compares the paths, e.g.
+  `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname` (checked: nothing is loaded anew, and the blocker of the
+  next route holds the Back that leads to the wheel), and use `canLeave` for the pages of the wheel.
+- **The open page in the address** (`?p=home/today`, so that a reload or a link opens it). `onOpenChange` runs before the
+  package has added the entry of the page, or gone back from it. An address written only there therefore lands on the entry of
+  the wheel too, and after a Back, Esc or a reload the address names one page and the screen shows another. Compare the two at
+  every `popstate` as well, and keep the state of the entry, in which the package finds its own again:
+
+  ```tsx
+  // in the component that renders WheelNav, here under /wheel
+  const shown = useRef<string | null>(null);
+  const sync = () => {
+    const url = new URL(location.href);
+    if (url.pathname !== '/wheel' || url.searchParams.get('p') === shown.current) return; // another route, or right already
+    if (shown.current === null) url.searchParams.delete('p');
+    else url.searchParams.set('p', shown.current);
+    history.replaceState(history.state, '', url);
+  };
+  useEffect(() => {
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  const onOpenChange = (id: string | null) => {
+    shown.current = id;
+    sync();
+  };
+  // <WheelNav startNode={new URLSearchParams(location.search).get('p') ?? undefined} onOpenChange={onOpenChange} … />
+  ```
+
+  Tried with React Router's `BrowserRouter`, wouter and Next.js (App Router): after every tap, Back, Esc, neighbour page and
+  reload the address was that of the page shown. If your router has to know the address, call its
+  `navigate(url, { replace: true })` in place of the last line; it replaces the state, so after a reload with a page open one
+  Back can do nothing visible. Do not add an entry of your own for the page (`pushState`): the package has one for it already.
+
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with
   `keyboardEscape`, still do; the small wheel is only on open pages).
@@ -780,7 +831,7 @@ export function Navigation() {
 
 ### Privacy
 
-The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with the state `{ radNavi: 'page' }` while a page is open and one with `{ radNavi: 'page', level: 1 }` (2, 3, …) for each view open inside it, sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
+The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with `radNavi: 'page'` in its state while a page is open and one with `radNavi: 'page'` and `level: 1` (2, 3, …) for each view open inside it (the other fields of the state are copied from the entry below, where your app or its router has put them; the browser keeps them for the session), sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
 equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a
