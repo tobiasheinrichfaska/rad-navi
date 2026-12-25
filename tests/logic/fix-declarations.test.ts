@@ -169,6 +169,7 @@ it('clean-dist.mjs: a dist that cannot be removed gives one clear line and exit 
       // the user `nobody` must be able to reach the script and the node binary
       chmodSync(base, 0o755);
       chmodSync(join(base, 'scripts'), 0o755);
+      chmodSync(join(base, 'scripts', 'clean-dist.mjs'), 0o644); // the copy has the mode of a checkout, 600 with `umask 077`
     }
     chmodSync(join(dist, 'sub'), 0o555);
     chmodSync(dist, 0o555);

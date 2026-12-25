@@ -68,14 +68,15 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   ends that: after a tap on an area, a turn by hand or a change of the ring the next notch counts from where
   the wheel is then (in `v0.2.0`, within the 250 ms, it did not, so what came in between was lost). The arrow
   keys (new, `keyboardArrows`) count with the notches.
-- Several views open inside a page (`useInnerLevel`) close in the order of their opening, the last one first,
-  also when they are open from the moment the page appears, or are shown again by an `<Activity>` (in `v0.2.0`
-  the outer one closed first then, and took the inner one with it).
+- Several views open inside a page (`useInnerLevel`) close in the order of their opening, the last one first;
+  of views that open in one update the inner one closes first, and what an `<Activity>` hid together keeps its
+  order when it is shown again, also inside a panel that opens with it (in `v0.2.0` the outer view often closed
+  first then, and took the inner one with it).
 - The mouse button or finger that holds a piece or a hub while the keyboard opens a ring (Enter on a container)
   no longer acts on it when it is lifted (in `v0.2.0` it opened a page of the ring that was left, or gave the
   hub another shortcut).
 - A hub that is held when the browser leaves the document and later brings it back as it was (its back/forward
-  cache) is let go: in `v0.2.0` the first notch of the mouse wheel after that was lost if the pointer had not moved.
+  cache) is let go: in `v0.2.0` every notch of the mouse wheel after that was lost until the pointer moved.
 - `onStep` and `onPage` are the functions of your newest render, as `onOpenChange` always was: in `v0.2.0` a
   tap called those of the render of the tap, so `onPage={(p) => setRecent([...recent, p])}` lost what had
   changed during the 260 ms in which a page opens.
@@ -206,9 +207,10 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   A stub that returns `matches: true` is honoured at mount, but it never reports a change, because
   the package does not call `addListener`. A real `matchMedia` behaves as before.
 - Keyboard focus: a ring piece that the keyboard focuses (`:focus-visible`, so Tab, not a click or a
-  tap) while its name lies outside the wheel area, where no focus contour could be seen, turns the
-  wheel until it shows at the contact (a glide of 200 ms, with reduced motion a jump; nothing turns
-  while a page opens or closes, or while a finger or the mouse holds a wheel or a hub). Tab through the pieces therefore also moves the page at the contact,
+  tap) while its name lies outside the wheel area, where no focus contour could be seen, or while the
+  wheel is still turning, turns the wheel until it shows at the contact (a glide of 200 ms, with reduced
+  motion a jump; nothing turns while a page opens or closes, while a finger or the mouse holds a wheel or
+  a hub, or when the window only gets the focus back). Tab through the pieces therefore also moves the page at the contact,
   which is the page a hub assigns. `RingPiece` has an optional `reveal` callback for a `Ring` used
   on its own.
 - Names and hub labels are sized by an estimate of their real width: CJK and fullwidth characters
@@ -305,8 +307,9 @@ mount it as the app's top-level view, not inside a box of a given size. An ances
 content of a page; without it (or when it returns nothing for a page) a placeholder card with the
 page's name shows. A page that loads later (`React.lazy`) needs a `<Suspense>` of its own in what `pageFor`
 returns: without it the fallback of a `<Suspense>` further up replaces the whole navigation until the page is
-there (with no `<Suspense>` at all the wheel stays and nothing happens until then), and until then the page has
-no history entry, so the system's Back leaves the app.
+there (with no `<Suspense>` at all the last frame of the opening stays, a blank coloured piece, with reduced
+motion the wheel, and ignores taps until then), and until then the page has no history entry, so the system's
+Back leaves the app.
 
 **Node ids.** The tree runs root, then areas, then pages. `distributor(id, name, children)` makes the
 root (or any distributing node), `areaNode(pages, id, name, pageIds)` an area with its pages. Every
@@ -693,7 +696,7 @@ export function Navigation() {
   although its button then stands on the left. Whether the direction gets fixed, and how, is an open
   decision of the owner.
 - **Other documents.** The package supports the window React runs in: keyboard keys
-  (`keyboardEscape`, `keyboardArrows`) and the blur / pointer-cancel safety net listen on that
+  (`keyboardEscape`, `keyboardArrows`) and the blur / `pagehide` / pointer-cancel safety net listen on that
   `window`. With a portal into another document pointer input works, keyboard and blur
   handling do not; and into an iframe the first mouse click, which brings the focus into it, is lost (the
   `blur` of React's window ends the hold), the second one and touch work. An app that runs inside the iframe
