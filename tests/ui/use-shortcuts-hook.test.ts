@@ -220,6 +220,28 @@ describe('useShortcuts: the storage object changes at runtime', () => {
     expect(a.shortcuts).toEqual({ top: 'x3', bottom: 'y4' });
   });
 
+  it('a change that could not be stored survives a hide and show, too, and what comes after it (wave 200)', () => {
+    const storage = fakeStorage();
+    const { setItem } = storage;
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x' });
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    a.set({ top: 'x2' });
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'x2' });
+    a.set({ ...a.shortcuts, bottom: 'y' });
+    a.remount();
+    expect(a.shortcuts).toEqual({ top: 'x2', bottom: 'y' });
+    storage.setItem = setItem;
+    a.set({ ...a.shortcuts, bottom: 'y2' });
+    storage.data.set('k', JSON.stringify({ v: 1, top: 'other tab' }));
+    a.remount(); // stored: what is stored counts again
+    expect(a.shortcuts).toEqual({ top: 'other tab' });
+  });
+
   it('a change that could not be stored does not count for another key (wave 198)', () => {
     const storage = fakeStorage();
     const { setItem } = storage;

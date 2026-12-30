@@ -49,7 +49,8 @@ function readRaw(storage: StorageLike | undefined, key: string): string | null |
  * The effect also runs again with an unchanged key when `<Activity>` shows the hidden wheel again (React
  * cleans every effect up at the hide and sets it up again at the show, the state stays): then nothing is
  * reset, so shortcuts set at runtime survive. With a key the storage stays the truth (loaded again, it
- * holds what this tab wrote); without a key, or when the storage is empty or blocked, the state stays.
+ * holds what this tab wrote); without a key, or when the storage is empty, blocked or could not take the last
+ * change, the state stays.
  * Decided limitation: there is no `storage` event listener. A hub cleared in another tab (the last
  * shortcut removed deletes the key, and a missing key looks like "nothing stored") comes back with
  * this tab's next change, and a hub set in another tab only shows here at the next change or load.
@@ -79,6 +80,7 @@ export function useShortcuts(
   useEffect(() => {
     const changed = seen.current !== null && seen.current.key !== storageKey;
     seen.current = { key: storageKey };
+    if (!changed && unsaved.current) return; // shown again: what is stored is older than the state
     unsaved.current = false;
     if (!storageKey) {
       if (changed) {

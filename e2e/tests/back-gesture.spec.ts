@@ -943,13 +943,21 @@ test.describe('a history entry for every view inside the page', () => {
     await page.goBack(); // no click in between: the question closes, and the page and the editor stay
     await views(page, 'editor');
     await nav.expectOpen(true);
-    await at(nav, base);
-    expect(await unasked(page)).toBe(0);
+    await at(nav, base + 1); // forward again to the entry of the editor
+    // as often as one likes: once there is none but that of the page, the history goes forward to that one
+    for (let i = 0; i < 2; i++) {
+      await page.goBack();
+      await views(page, 'editor', 'question');
+      await nav.expectOpen(true);
+      await at(nav, base);
+      await page.goBack();
+      await views(page, 'editor');
+      await nav.expectOpen(true);
+      await at(nav, base);
+    }
+    expect(await unasked(page)).toBe(0); // nothing was added
     await page.goBack();
     await views(page, 'editor', 'question');
-    await nav.expectOpen(true);
-    await at(nav, base); // the last entry is added at once
-    expect(await unasked(page)).toBe(1);
     await press(page, 'Discard');
     await views(page);
     await page.goBack();
@@ -1127,6 +1135,53 @@ test.describe('a history entry for every view inside the page', () => {
         expect(await nav.href).toContain('?tab=3');
       }
       await nav.expectOpen(true);
+    });
+
+    // Wave 200, two tests: mutants of `fits` and `balance` that no other one noticed.
+    test('an address that differs by its fragment only counts, too', async ({ nav, page }) => {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      await page.keyboard.press('Escape');
+      await views(page);
+      await page.evaluate(() => history.replaceState(history.state, '', '#two'));
+      await press(page, 'Open list');
+      await at(nav, base + 3);
+      await page.goBack();
+      await views(page);
+      await nav.expectOpen(true);
+      expect(await nav.href).toContain('#two');
+      await page.goBack();
+      await nav.expectOpen(false);
+      await at(nav, base);
+    });
+
+    test('after a reload with two entries of different addresses left over: Back leaves the address alone', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('remember=1&keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      await page.evaluate(() =>
+        history.replaceState(history.state, '', `${location.search}&tab=2`),
+      );
+      await press(page, 'Open chat');
+      await at(nav, base + 3);
+      await page.reload();
+      await nav.expectOpen(true);
+      await at(nav, base + 3);
+      for (let i = 0; i < 2; i++) {
+        await press(page, 'Open list');
+        await views(page, 'list');
+        await nav.quiet(5);
+        await page.goBack();
+        await views(page);
+        await nav.expectOpen(true);
+        expect(await nav.href).toContain('&tab=2');
+      }
     });
 
     test('also after a reload', async ({ nav, page }) => {

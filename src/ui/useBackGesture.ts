@@ -15,9 +15,9 @@
 // Chromium's Back button skips every entry of the document, and so leaves the app, once an entry was added without an
 // input of the user (`isTouch`) since the last step back. So after one an entry that is missing (a view that opened, or
 // refused to close, by the step itself) waits for the next input (`untouched`); until then a step back takes the entry
-// below, and closes the view opened last all the same. Only when none of ours is left one is added at once: a step back
-// would leave the app without it as well. For a page that `canLeave` keeps open nothing is added where the browser can go
-// forward again to the entry that the step back has left (`onBack`).
+// below, and closes the view opened last all the same. So that a page that stays open (such a view was missing its entry,
+// or `canLeave` says no) never runs out of entries, the browser goes forward again to the entry that the step back has
+// left. Only where it cannot, one is added at once: a step back would leave the app without it as well (`onBack`).
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { closeInnerLevels, onLevels, openLevels } from './innerLevels.ts';
 import {
@@ -88,8 +88,9 @@ export function useBackGesture(
     own: [] as OwnEntry[],
     /** A step of ours is under way, to the entry with this key (undefined: the browser cannot tell). */
     target: undefined as { key: string | undefined; over: () => void } | undefined,
-    /** The question to the guard: asked once the history stands on an entry of the page again and the wheel is shown. */
-    question: undefined as (() => void) | undefined,
+    /** What a step back still has to close, or to ask the guard about: once the history stands on an entry of the page
+     * again and the wheel is shown. */
+    closing: undefined as (() => void) | undefined,
     /** The user has gone a step back or forward and not touched the page since. */
     untouched: false,
     /** From this time on, an activation that the browser tells of is newer than that step. */
@@ -137,7 +138,7 @@ export function useBackGesture(
       track.target = undefined;
       landed();
       balance();
-      ask();
+      setTimeout(close); // the app has taken up the address of this entry by then: it may have a view in it
     };
     const target = (track.target = { key, over });
     // its popstate ends the step (`onBack`); this does when that found nobody (hidden meanwhile) or never comes (the app
@@ -153,12 +154,12 @@ export function useBackGesture(
       history.go(-steps);
     }
   };
-  /** Asks the question that waits; not while a step is under way, nor before a hidden wheel is shown again. */
-  const ask = () => {
+  /** Closes what waits for it, or asks; not while a step is under way, nor before a hidden wheel is shown again. */
+  const close = () => {
     if (!track.listening || track.target) return;
-    const { question } = track;
-    track.question = undefined;
-    question?.();
+    const { closing } = track;
+    track.closing = undefined;
+    closing?.();
   };
   /** Gives the open page and every view open inside it an entry; without a page takes all of them away. */
   const balance = () => {
@@ -221,24 +222,29 @@ export function useBackGesture(
       let levels = own.slice(at).filter((e) => !e.spare).length;
       // Only spare ones have gone, and none was missing: what the app or a link has added above the level opened last is
       // undone first, or else that level closes. A step back always does something.
-      const more = levels === 0 && inUse().length > openLevels() ? stepsToUndo(own, at, nav) : 0;
+      const enough = inUse().length > openLevels(); // else one that the step before has opened has no entry yet
+      const more = levels === 0 && enough ? stepsToUndo(own, at, nav) : 0;
       const gone = own.slice(at);
       own.length = more > 0 ? at - more + 1 : at;
       if (more > 0) return goTo(nav, keyBelow(nav, more), more);
       levels ||= 1;
       queueMicrotask(balance); // once the views have closed, or have not
-      if (levels <= closeInnerLevels(levels)) return;
-      const guard = guarding.current;
-      if (!guard) {
-        track.page = null; // it closes now, whenever React renders it
-        return current.current();
-      }
+      const stay = openLevels() - levels; // so many views stay open; below 0 the page closes as well
       const { page } = track;
-      track.question = () => {
-        if (track.page === page) guard(() => current.current());
+      const closing = () => {
+        if (track.page !== page) return;
+        const last = openLevels() - stay; // by now one may have gone, with the address
+        if (last > 0) closeInnerLevels(last);
+        if (stay >= 0) return;
+        if (guarding.current) return guarding.current(() => current.current());
+        track.page = null; // it closes now, whenever React renders it
+        current.current();
       };
-      // After one step the browser goes forward to the entry it stood on: address and state are still there, and nothing is
-      // added, so its Back button asks every time. After several, or without the Navigation API, the page gets a new one.
+      if (stay < 0 ? !guarding.current : enough) return closing();
+      // The page stays, or may stay, and has too few entries. If the history stands just below ours the browser first goes
+      // forward again: address and state are still there, and nothing is added, so its Back button finds an entry every
+      // time. After a longer step, or without the Navigation API, the page gets a new one.
+      track.closing = closing;
       if (nav && keyBelow(nav, -1) === gone[0]!.key) {
         own.push(...gone);
         return goTo(nav, own.at(-1)!.key, 0, () => {
@@ -248,7 +254,7 @@ export function useBackGesture(
         });
       }
       if (at === 0) push();
-      ask();
+      close();
     };
     const onTouch = (e: Event) => {
       if (!isTouch(e)) return;
@@ -272,6 +278,6 @@ export function useBackGesture(
   useEffect(() => {
     track.page = page;
     balance();
-    ask();
+    close();
   }, [page]);
 }
