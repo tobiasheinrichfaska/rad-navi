@@ -480,6 +480,8 @@ page, nothing was added, and Chromium's Back button asks at every press (measure
 pressed twice quickly and with `window.confirm()`; if your question is a view of its own (`useInnerLevel`), the Back in between
 closes it). Your own `popstate` listeners and your router see both steps.
 Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel.
+A question whose open state stands in the address or in `history.state` can vanish there with a Back without a call of its
+`back`: answer `false` when it does (an effect on that state), or the promise stays open and no Back does anything any more.
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -563,7 +565,8 @@ anything here (the back gesture only notices that one was pressed, see "Known li
 
 The keys are left alone (not even cancelled) when the key is held, when Ctrl, Meta, Alt or Shift is
 down, when somebody handled the event already (`defaultPrevented`), while a page animation or a drag
-runs, when the focus is in another part of your app outside the navigation, and when it is in
+runs, while the navigation is hidden with `display: none` (as some routers keep a screen that was left; Safari from 17.4 on),
+when the focus is in another part of your app outside the navigation, and when it is in
 something that uses these keys itself: `input`, `textarea`, `select`, `contenteditable`, `dialog`,
 `[aria-modal]`, the roles `dialog`, `listbox`, `menu`, `combobox`, `slider`, `tab`, `tablist`,
 `radiogroup`, `toolbar`, `menuitem*`, `switch`, `scrollbar`, a focusable `separator` and a few more
@@ -642,10 +645,11 @@ export function Navigation() {
   land on such an entry; it closes the level opened last all the same. An address or a state
   that your app sets with `replaceState` while a view is open belongs to that view's entry: the Back that
   closes the view brings the old one back. When the view is closed in the app instead, the new one stays, and the next
-  view gets an entry of its own, so that the address stays then too (up to 40 entries: the browser keeps about 50); a new state
-  under the same address is not noticed there, and the Back that closes the next view brings the old state back.
-  Once your app itself has added so many (about 48) while a page is open that the page's entry is no longer among those 50, a
-  Back closes the page instead of undoing your last step (in `v0.2.0` too).
+  view gets an entry of its own, so that the address stays then too (up to 40 entries: the browser keeps about 50); the
+  same for a state of its own under the same address; a changed copy of ours (with `radNavi`) is not noticed, and the Back
+  that closes the next view brings the old one back.
+  Once your app itself has added about 50 (one less for each open view) while a page is open, the page's entry is no longer
+  among those, and a Back closes the page instead of undoing your last step (in `v0.2.0` it did so after your first).
   An address set with `pushState` is undone by a Back of its own, above
   the views that were open before it (without the Navigation API the first Back closes the page when your app has made two such
   steps on it, or more). When a view below others is closed while such an entry lies between
@@ -767,9 +771,10 @@ export function Navigation() {
   ```tsx
   // import Router from 'next/router'
   useEffect(() => {
+    const bare = (path: string) => path.replace(/\/(?=[?#]|$)/, ''); // `/app/` is `/app`
     Router.beforePopState(({ as }) => {
       const locale = Router.locale === Router.defaultLocale ? '' : `/${Router.locale}`;
-      return as !== Router.basePath + locale + Router.asPath; // the same address: not a navigation
+      return bare(as) !== bare(Router.basePath + locale + Router.asPath); // the same address: not a navigation
     });
     Router.events.on('routeChangeComplete', sync); // the recipe above, for steps between `shallow` entries
     return () => {

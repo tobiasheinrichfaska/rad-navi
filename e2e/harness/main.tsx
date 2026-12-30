@@ -14,6 +14,11 @@
 //                leave=view: canLeave opens a question that is a view of its own on the page (`useInnerLevel`; data-testid
 //                question, buttons "Stay" and "Leave"); leave=address: the same, whether it is open stands in the address
 //                (`&question=1`, set with `replaceState`), as with the search params of a router (wave 200)
+//   router=<where>-<hears>-<ms>  a stand-in for a router that keeps the open state of the views (wave 202): in the address
+//                (`replaceState`; where `address`) or in the state of the entry (`entry`), told of a step before the wheel
+//                (hears `before`) or after it (`after`), rendering at once (ms `0`) or so many ms later. Every page has the
+//                views "Open list" (closed by "Close list") and "Open editor", whose `back` asks with the view "discard";
+//                canLeave (with leave=router) asks with the view "question"; data-testid list / editor / discard / question
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -471,6 +476,91 @@ function LeaveQuestion() {
   );
 }
 
+/** `router=…`: what the router knows of the current entry, and who shows it. */
+const [routerWhere, routerHears, routerMs] = (q.get('router') ?? '').split('-');
+const entryState = () => ({ search: location.search, state: history.state as unknown });
+const routed = new Set<(entry: ReturnType<typeof entryState>) => void>();
+const renderRouted = () => routed.forEach((show) => show(entryState()));
+const onRouterStep = () => {
+  if (routerMs === '0') renderRouted();
+  else setTimeout(renderRouted, Number(routerMs));
+};
+if (routerHears === 'before') window.addEventListener('popstate', onRouterStep);
+/** Is this view open, and a function that opens or closes it with a `replace` of the router. */
+function useRouted(name: string): [boolean, (on: boolean) => void] {
+  const [entry, setEntry] = useState(entryState);
+  useEffect(() => {
+    routed.add(setEntry);
+    return () => void routed.delete(setEntry);
+  }, []);
+  const set = (on: boolean) => {
+    const url = new URL(location.href);
+    if (routerWhere === 'address') {
+      if (on) url.searchParams.set(name, '1');
+      else url.searchParams.delete(name);
+    }
+    // the state is the router's own: the mark of the wheel is gone from it
+    history.replaceState(routerWhere === 'entry' && on ? { [name]: 1 } : null, '', url);
+    renderRouted();
+  };
+  return [
+    routerWhere === 'address'
+      ? new URLSearchParams(entry.search).has(name)
+      : !!(entry.state as Record<string, unknown> | null)?.[name],
+    set,
+  ];
+}
+
+/** `router=…`: the views of every page. */
+function RoutedViews() {
+  const [list, setList] = useRouted('list');
+  const [discard, setDiscard] = useRouted('discard');
+  const [question, setQuestion] = useRouted('question');
+  const [editor, setEditor] = useState(false);
+  useEffect(() => {
+    showQuestion = setQuestion;
+  });
+  /** What Back calls. */
+  const closes = (name: string, close: () => void) => () => {
+    log(`close ${name}`);
+    close();
+  };
+  useInnerLevel(
+    list,
+    closes('list', () => setList(false)),
+  );
+  useInnerLevel(editor, () => setDiscard(true));
+  useInnerLevel(
+    discard,
+    closes('discard', () => setDiscard(false)),
+  );
+  useInnerLevel(
+    question,
+    closes('question', () => {
+      setQuestion(false);
+      answer?.(false);
+    }),
+  );
+  return (
+    <div>
+      <button type="button" onClick={() => setList(true)}>
+        Open list
+      </button>
+      <button type="button" onClick={() => setEditor(true)}>
+        Open editor
+      </button>
+      {Object.entries({ list, editor, discard, question }).map(
+        ([name, open]) => open && <section key={name} data-testid={name} data-view={name} />,
+      )}
+      {list && (
+        <button type="button" onClick={() => setList(false)}>
+          Close list
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Anchors() {
   return (
     <div>
@@ -603,6 +693,7 @@ function pageFor(page: string) {
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
       {['view', 'address'].includes(q.get('leave') ?? '') && <LeaveQuestion />}
+      {q.get('router') && <RoutedViews />}
       {q.get('tall') && <div style={{ height: 2000 }} data-tall-content="" />}
       {q.get('own') === 'more' ? <OwnMore /> : q.get('own') && <OwnThings />}
       {q.get('roles') && (
@@ -779,6 +870,10 @@ function App() {
     window.__openRendered = openLabel;
   }, [openLabel]);
   const [shortcutsKey, setShortcutsKey] = useState<string | undefined>('e2e-shortcuts');
+  useEffect(() => {
+    // the effects of WheelNav (a child) have run: it hears a step first
+    if (routerHears === 'after') window.addEventListener('popstate', onRouterStep);
+  }, []);
   const leave = useRef<LeaveMode>('yes');
   const jump = useRef<string | undefined>(q.get('jump') ?? undefined);
   const [jumpEnabled, setJumpEnabled] = useState(!q.get('jumplate'));

@@ -40,8 +40,11 @@ export function onLevels(change: () => void): () => void {
   return () => void listeners.delete(change);
 }
 
-/** How many views are open. */
-export const openLevels = (): number => open.length + arriving.length;
+/** The open views, each by the number of the first render of its component: one that goes and comes again keeps it. */
+export const openLevels = (): number[] => [...open, ...arriving].map((l) => l.mounted);
+
+/** The highest such number there can be. */
+export const newestLevel = (): number => renders;
 
 /** A commit begins: its layout effects run before the others, and by then all effects of the commit before have run. */
 function nextCommit(): void {
@@ -103,10 +106,13 @@ export function registerLevel(back: () => void): () => void {
   return add({ ...NEW, back, mounted: ++renders });
 }
 
-/** Closes the views opened last, `count` of them at most, the last one first; how many there were. */
-export function closeInnerLevels(count: number): number {
+/** Closes the views opened last (of those that `counts` lets through), `count` at most, the last one first; how many. */
+export function closeInnerLevels(count: number, counts = (_view: number) => true): number {
   settle();
-  const last = open.slice(-count).reverse();
+  const last = open
+    .filter((l) => counts(l.mounted))
+    .slice(-count)
+    .reverse();
   // one that a view before it has closed as well is not asked again
   for (const level of last) if (open.includes(level)) level.back();
   return last.length;

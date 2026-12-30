@@ -712,12 +712,15 @@ export function WheelNav({
     // the page body or something inside the navigation; a key in another part of the app is not ours
     // `target` is the innermost element of the composed path (a field in a shadow root, not its host),
     // so containment is asked of the path as well: `contains` does not cross a shadow boundary
+    // no key at all while the navigation is not displayed: some routers keep the screens left behind with `display: none`
+    // (the method is missing in Safari before 17.4 and in some test DOMs, which then count it as displayed)
     inScope: (target, path) =>
-      !(target instanceof Node) ||
-      target === document.body ||
-      target === document.documentElement ||
-      !!root.current?.contains(target) ||
-      (!!root.current && path.includes(root.current)),
+      root.current?.checkVisibility?.() !== false &&
+      (!(target instanceof Node) ||
+        target === document.body ||
+        target === document.documentElement ||
+        !!root.current?.contains(target) ||
+        (!!root.current && path.includes(root.current))),
     ownGesture: (target, path) =>
       target instanceof Element &&
       !!root.current &&
