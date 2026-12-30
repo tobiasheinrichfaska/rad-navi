@@ -10,6 +10,7 @@ import {
   depthOf,
   isStep,
   isTouch,
+  shapeOf,
   keyBelow,
   keyUnder,
   onTop,
@@ -274,6 +275,27 @@ describe('isStep: a step back or forward of the user, no fragment link', () => {
   it('without the Navigation API only the state tells', () => {
     expect(isStep(undefined, null)).toBe(false);
     expect(isStep(undefined, { router: 1 })).toBe(true);
+  });
+});
+
+describe('shapeOf: has the app changed the state of an entry?', () => {
+  const own = { key: 'a1', idx: 2, usr: null, radNavi: 'page', level: 1 };
+  it('not by a router that renews its key', () => {
+    expect(shapeOf({ ...own, key: 'b7' })).toBe(shapeOf(own));
+  });
+  it.each([
+    ['a field more', { ...own, question: 1 }],
+    ['a field less', { ...own, idx: undefined }],
+    ['another value', { ...own, usr: { question: true } }],
+    ['nothing left', null],
+  ])('%s', (_, state) => {
+    expect(shapeOf(state)).not.toBe(shapeOf(own));
+  });
+  it('a state that JSON does not know does not throw', () => {
+    const state: Record<string, unknown> = { n: 1n };
+    expect(shapeOf(state)).toBe('');
+    state['n'] = state;
+    expect(shapeOf(state)).toBe('');
   });
 });
 

@@ -89,7 +89,10 @@ function add(level: Level): () => void {
   } else {
     arriving.push(level);
     level.fresh = true;
-    queueMicrotask(() => (level.fresh = false));
+    queueMicrotask(() => {
+      level.fresh = false;
+      settle(); // the effects of its commit have run
+    });
   }
   tell();
   return () => {
@@ -106,21 +109,19 @@ export function registerLevel(back: () => void): () => void {
   return add({ ...NEW, back, mounted: ++renders });
 }
 
-/** Closes the views opened last (of those that `counts` lets through), `count` at most, the last one first; how many. */
-export function closeInnerLevels(count: number, counts = (_view: number) => true): number {
+/** Closes those of these views that are open, the one opened last first; false when there is none. */
+export function closeInnerLevels(views: number[]): boolean {
   settle();
-  const last = open
-    .filter((l) => counts(l.mounted))
-    .slice(-count)
-    .reverse();
+  const closing = open.filter((l) => views.includes(l.mounted)).reverse();
   // one that a view before it has closed as well is not asked again
-  for (const level of last) if (open.includes(level)) level.back();
-  return last.length;
+  for (const level of closing) if (open.includes(level)) level.back();
+  return closing.length > 0;
 }
 
 /** Closes the view opened last; false when no view inside the page is open. */
 export function closeInnerLevel(): boolean {
-  return closeInnerLevels(1) > 0;
+  settle();
+  return closeInnerLevels(openLevels().slice(-1));
 }
 
 /** While `isOpen`, the system's back gesture calls `back`. */

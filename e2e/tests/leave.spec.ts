@@ -99,7 +99,7 @@ test.describe('canLeave', () => {
       const question = page.getByTestId('question');
       for (let i = 1; i <= 3; i++) {
         await page.goBack();
-        await expect(question).toBeVisible();
+        await expect(question).toHaveAttribute('data-registered'); // painted before a Back can close it
         await page.goBack(); // no click in between
         await expect
           .poll(async () => (await nav.log).filter((l) => l === 'close question').length)

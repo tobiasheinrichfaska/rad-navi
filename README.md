@@ -479,9 +479,10 @@ history goes forward to it again first and then you are asked: after a "no" the 
 page, nothing was added, and Chromium's Back button asks at every press (measured in Chromium 159 with the button itself, also
 pressed twice quickly and with `window.confirm()`; if your question is a view of its own (`useInnerLevel`), the Back in between
 closes it). Your own `popstate` listeners and your router see both steps.
-Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel.
-A question whose open state stands in the address or in `history.state` can vanish there with a Back without a call of its
-`back`: answer `false` when it does (an effect on that state), or the promise stays open and no Back does anything any more.
+Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel, and
+a question whose open state stands in the address or in `history.state` can vanish with a Back without a call of its
+`back`. The promise then stays open and no Back does anything any more, unless an effect on that state answers `false` once
+the question has gone. That effect does no harm in the other browsers.
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -573,7 +574,8 @@ something that uses these keys itself: `input`, `textarea`, `select`, `contented
 (the full list is the exported `KEY_OWNERS`),
 an open `popover` that Esc closes (`auto`, the default, or `hint`; also when the focus sits on the button that opened it: Esc closes the popover and nothing else; an open `popover="manual"`, e.g. a toast, holds neither Esc nor the arrows back, with the focus outside or inside it), a `video`, `audio` or `canvas`, a box that scrolls sideways itself (`overflow-x: auto|scroll` and
 wider than it is shown: the keys rest there, just as the swipe to the page beside does), or
-something matching the `WheelNav` prop `ownGestureSelector`. The listener is on `window` and is removed on unmount. The directions follow the
+something matching the `WheelNav` prop `ownGestureSelector`. A drawer that leaves the focus on the button behind it (seen in
+Vaul 1.1.2 and react-modal-sheet 5.7.1) has to take it, or the arrows change that page. The listener is on `window` and is removed on unmount. The directions follow the
 order of the tree, not the writing direction (see "Known limits", right-to-left); screen readers in browse
 mode keep the arrow keys for themselves. If your app handles Esc itself without `preventDefault`, either
 leave `keyboardEscape` off or register your view with `useInnerLevel` so that Esc closes it first.
@@ -646,8 +648,8 @@ export function Navigation() {
   that your app sets with `replaceState` while a view is open belongs to that view's entry: the Back that
   closes the view brings the old one back. When the view is closed in the app instead, the new one stays, and the next
   view gets an entry of its own, so that the address stays then too (up to 40 entries: the browser keeps about 50); the
-  same for a state of its own under the same address; a changed copy of ours (with `radNavi`) is not noticed, and the Back
-  that closes the next view brings the old one back.
+  same for a state of your own under the same address, also in a copy of ours (one that differs by a text alone is not
+  noticed, because routers renew a key there).
   Once your app itself has added about 50 (one less for each open view) while a page is open, the page's entry is no longer
   among those, and a Back closes the page instead of undoing your last step (in `v0.2.0` it did so after your first).
   An address set with `pushState` is undone by a Back of its own, above
@@ -727,6 +729,8 @@ export function Navigation() {
   is not its own, also without this package. Give `useBlocker` a function that compares the paths, e.g.
   `({ currentLocation: a, nextLocation: b }) => a.pathname !== b.pathname` (checked: nothing is loaded anew, and the blocker of the
   next route holds the Back that leads to the wheel), and use `canLeave` for the pages of the wheel.
+  With `viewTransition: true` and no loader, its data router can go on showing a question that has left the address already, so
+  that it takes one Back more (the router alone does it, too).
 - **The open page in the address** (`?p=home/today`, so that a reload or a link opens it). `onOpenChange` runs before the
   package has added the entry of the page, or gone back from it. An address written only there therefore lands on the entry of
   the wheel too, and after a Back, Esc or a reload the address names one page and the screen shows another. Compare the two at
@@ -763,8 +767,8 @@ export function Navigation() {
   knows. Do not add an entry of your own for the page (`pushState`): the package has one for it already. A link to another page
   of the wheel, followed while the wheel is on the screen, changes the address only: hand its page to `navigateTo` as well.
 
-- **Next.js, Pages Router** (16.5.3): from the second Back on (with a `basePath` or a locale in the address from the first)
-  that only closes a view, the router takes the step for a navigation: it loads the data of the route again
+- **Next.js, Pages Router** (16.5.3): when the route was reached by a link in the app, from the second Back on that only closes a view
+  (with a `basePath` from the first), and with a locale in the address always, the router takes the step for a navigation: it loads the data of the route again
   (`getServerSideProps`; in `v0.2.0` too) and writes back the address that it knows, without your `?p=…`; the same with a
   "no" of `canLeave`. In the component that renders `WheelNav`:
 
@@ -788,7 +792,8 @@ export function Navigation() {
 
 - **The wheel must survive a step in the history.** Where the router builds the page anew at every step, a Back that should
   close a view closes the page too, and `canLeave` is not asked. Astro's `<ClientRouter />` (7.5.5): put `transition:persist`
-  on the island; Inertia.js (3.12): put the wheel in a persistent layout.
+  on the island; Inertia.js (3.12): put the wheel in a persistent layout. React Navigation (7.5.5) does it when a view has changed
+  the parameters of the wheel's route a second time.
 
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with

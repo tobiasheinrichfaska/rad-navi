@@ -371,7 +371,8 @@ export interface WheelNavProps {
    * `separator` and a few more: the full list is the exported `KEY_OWNERS`), inside a `canvas`,
    * `video` or a box that scrolls sideways itself
    * (`overflow-x: auto|scroll` and wider than it is shown: the keys rest there, as the swipe to the
-   * page beside does), and inside `ownGestureSelector`. Esc also stays the popover's while a
+   * page beside does), inside `ownGestureSelector`, and while the navigation is hidden with
+   * `display: none` (Safari from 17.4 on). Esc also stays the popover's while a
    * `popover` that Esc closes is open (`auto`, the default, or `hint`; it closes it, the page stays
    * open). A `popover="manual"` (a toast or tooltip the app manages itself) holds neither Esc nor
    * the arrows back, whether the focus sits outside or inside it. Keys inside a shadow root are
