@@ -661,7 +661,7 @@ declare global {
     };
     /** Every canLeave question: `from>to`. */
     __leaveCalls: string[];
-    /** `JSON.stringify(history.state)` at every canLeave question, parallel to `__leaveCalls` (wave 162: the entry is put back before the question). */
+    /** `JSON.stringify(history.state)` at every canLeave question, parallel to `__leaveCalls` (wave 162: the history stands on the page's entry before the question). */
     __leaveStates: string[];
     /** The label the asked `canLeave` function closed over, per question (wave 62: which render's function was called). */
     __leaveLabels: string[];

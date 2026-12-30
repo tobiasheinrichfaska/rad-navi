@@ -915,7 +915,7 @@ test.describe('a history entry for every view inside the page', () => {
     await expect.poll(() => nav.leaveCalls).toEqual(['b/b3>null']);
     await views(page);
     await nav.expectOpen(true);
-    await at(nav, base + 1); // the page's entry is back
+    await at(nav, base + 2); // forward again, to where the page stood
     await nav.app('setLeave', 'yes');
     await page.goBack();
     await nav.expectOpen(false);
@@ -1070,6 +1070,85 @@ test.describe('a history entry for every view inside the page', () => {
       await nav.expectOpen(false);
       await index(base);
     });
+
+  // Wave 198: until then the entry left over was used again, and the Back that closed the view brought the address back that
+  // the page had when that entry was added.
+  test.describe('the app changes the address with replaceState while an entry is left over', () => {
+    const tab = (page: Page, n: number) =>
+      page.evaluate((n) => history.replaceState(history.state, '', `?tab=${n}`), n);
+
+    test('Back closes the next view and leaves the new address alone', async ({ nav, page }) => {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      await page.keyboard.press('Escape');
+      await views(page);
+      await tab(page, 2);
+      await press(page, 'Open list');
+      await at(nav, base + 3);
+      await page.goBack();
+      await views(page);
+      await nav.expectOpen(true);
+      expect(await nav.href).toContain('?tab=2');
+      await page.goBack();
+      await nav.expectOpen(false);
+      await at(nav, base);
+    });
+
+    test('two views, the address changed between them and after them: the same at every Back', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      const closeBoth = async () => {
+        await page.keyboard.press('Escape');
+        await views(page, 'list');
+        await page.keyboard.press('Escape');
+        await views(page);
+      };
+      await press(page, 'Open list');
+      await tab(page, 2);
+      await press(page, 'Open chat');
+      await at(nav, base + 3);
+      await closeBoth();
+      await press(page, 'Open list'); // the entry of the chat: that of the list has the first address below it
+      await press(page, 'Open chat');
+      await at(nav, base + 4);
+      await closeBoth();
+      await tab(page, 3);
+      await press(page, 'Open list');
+      await press(page, 'Open chat');
+      await at(nav, base + 6);
+      for (const open of [['list'], []]) {
+        await page.goBack();
+        await views(page, ...open);
+        expect(await nav.href).toContain('?tab=3');
+      }
+      await nav.expectOpen(true);
+    });
+
+    test('also after a reload', async ({ nav, page }) => {
+      await nav.goto('remember=1&keys=1&start=b/b3&levels=1');
+      const base = (await nav.entryIndex) - 1;
+      await press(page, 'Open list');
+      await at(nav, base + 2);
+      await page.keyboard.press('Escape');
+      await views(page);
+      await page.evaluate(() =>
+        history.replaceState(history.state, '', `${location.search}&tab=2`),
+      );
+      await page.reload();
+      await nav.expectOpen(true);
+      await press(page, 'Open list');
+      await at(nav, base + 3);
+      await page.goBack();
+      await views(page);
+      await nav.expectOpen(true);
+      expect(await nav.href).toContain('&tab=2');
+    });
+  });
 
   // Next.js writes the tree of its route into the object that it is given, and shows that route when the history comes to
   // the entry; React Router looks there for the `key` of the scroll position.

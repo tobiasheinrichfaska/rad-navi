@@ -352,12 +352,11 @@ export interface WheelNavProps {
    * open (`from` is that page) and the kept "yes" is dropped, so the app sees a second question and must
    * answer it. There is no timeout: a promise that never settles blocks leaving, so the
    * app's dialog must always end. After "yes" `onStep`, `onPage` and `onOpenChange` fire as for any
-   * change. The system's back: the page's history entry is put back first if it is gone, then the app is asked,
-   * so after a "no" the page has its entry as before; but a second press of Chromium's Back button in a
-   * row, without an input in the page in between (the answer to `window.confirm()` is none), leaves the app
-   * without a question (README, "Known limits").
-   * Closing the tab or reloading is not covered (`beforeunload` is the app's). After a "no" to a multi-step jump (`history.go(-n)`) the page
-   * stays, but its entry now sits after the entry jumped to. Without the prop nothing changes.
+   * change. The system's back: the history goes forward again to the page's entry
+   * first, then the app is asked, so after a "no" the address and the state are those of the page, and every further
+   * Back asks again (without the Navigation API the page gets a new entry there; README, "Known limits").
+   * Closing the tab or reloading is not covered (`beforeunload` is the app's). After a "no" to a jump (`history.go(-n)`) past the
+   * entry of the wheel the page stays, with a new entry after the one jumped to. Without the prop nothing changes.
    */
   readonly canLeave?: CanLeave | undefined;
   /**

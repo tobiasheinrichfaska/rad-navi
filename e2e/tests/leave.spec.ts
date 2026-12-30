@@ -13,7 +13,7 @@ test.describe('canLeave', () => {
     await expect.poll(() => nav.leaveCalls).toEqual(['a/a2>null']);
     await nav.expectOpen(true);
     await expect(nav.sheet).toContainText('Page Apricot');
-    await expect.poll(() => nav.entryIndex).toBe(base); // the entry was put back
+    await expect.poll(() => nav.entryIndex).toBe(base); // back on its entry
     await nav.app('setLeave', 'yes');
     await nav.entryReady();
     await page.goBack();
@@ -23,7 +23,7 @@ test.describe('canLeave', () => {
   // Wave 162 (mutant: `history.pushState(ENTRY, '')` and `ask(…)` swapped in `onBack` of useBackGesture.ts, green in
   // `tsc`, `npm test` and the whole suite before): the entry the gesture popped comes back BEFORE anything is asked,
   // so the app's `canLeave` already sees the page's entry (`history.state` `{ radNavi: 'page' }`), not the entry
-  // below it (`null`). The harness records `history.state` at every question (`window.__leaveStates`).
+  // below it (`null`). Since wave 198 the history goes forward to it, before that a new one was added. The harness records `history.state` at every question (`window.__leaveStates`).
   test('system back: the page entry is back in the history before canLeave is asked', async ({
     nav,
     page,
@@ -36,6 +36,40 @@ test.describe('canLeave', () => {
     expect(await page.evaluate(() => window.__leaveStates)).toEqual(['{"radNavi":"page"}']);
     await nav.expectOpen(true);
   });
+
+  // Wave 198: until then the page got a new entry, with the address and the state of the wheel's.
+  for (const answer of ['no', 'async-no'] as const)
+    test(`system back with a veto (${answer}), again and again: address and state of the page stay, nothing is added`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('leave=1&start=a/a2');
+      await nav.app('setLeave', answer);
+      await page.evaluate(() =>
+        history.replaceState({ ...history.state, tab: 2 }, '', `${location.search}&tab=2`),
+      );
+      const entry = () =>
+        page.evaluate(() => {
+          const { key, index } = navigation.currentEntry!;
+          return [key, index, location.search, JSON.stringify(history.state), history.length];
+        });
+      const before = await entry();
+      for (let asked = 1; asked <= 3; asked++) {
+        await page.goBack();
+        await expect.poll(() => nav.leaveCalls).toHaveLength(asked);
+        if (answer === 'async-no') await nav.answered(asked);
+        await nav.quiet(5);
+        expect(await entry()).toEqual(before);
+        await nav.expectOpen(true);
+      }
+      const state = '{"radNavi":"page","tab":2}';
+      expect(await page.evaluate(() => window.__leaveStates)).toEqual([state, state, state]);
+      await nav.app('setLeave', 'yes');
+      await page.goBack();
+      await nav.expectOpen(false);
+      await expect.poll(() => nav.entryIndex).toBe((before[1] as number) - 1);
+      expect(await nav.href).not.toContain('tab');
+    });
 
   test('an async answer: "no" stays, "yes" leaves', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');

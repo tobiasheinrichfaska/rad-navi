@@ -31,7 +31,7 @@ export function depthOf(state: unknown): number {
 export interface OwnEntry {
   /** Its key in the Navigation API (stays the same when the app replaces its state or url). */
   key: string | undefined;
-  /** Its url, which is also that of the entry below it. */
+  /** The url of the entry below it, which was also its own until the app replaced that. */
   href: string;
   /** The entry below it is one of ours, too. */
   onOwn: boolean;
@@ -49,7 +49,7 @@ function withoutHash(href: string): string {
 /** The part of the Navigation API the back gesture uses (Chromium, recent Safari and Firefox; not everywhere). */
 export interface NavigationLike {
   currentEntry: { key: string; index: number } | null;
-  entries(): Array<{ key: string; index: number }>;
+  entries(): Array<{ key: string; index: number; url?: string | null }>;
   traverseTo(key: string): { committed: Promise<unknown>; finished: Promise<unknown> };
 }
 
@@ -70,9 +70,17 @@ function read<T>(
 export const browserNavigation = (): NavigationLike | undefined =>
   read((globalThis as { navigation?: NavigationLike }).navigation, (nav) => nav);
 
-/** The key of the entry `below` places below the current one (0: its own). */
+/** The entry `below` places below the current one (0: the current one, -1: the next one forward). */
+const entryBelow = (nav: NavigationLike | undefined, below: number) =>
+  read(nav, (n, index) => n.entries().find((e) => e.index === index - below));
+
+/** Its key. */
 export const keyBelow = (nav: NavigationLike | undefined, below = 0): string | undefined =>
-  read(nav, (n, index) => n.entries().find((e) => e.index === index - below)?.key);
+  entryBelow(nav, below)?.key;
+
+/** Its url (null: the browser does not tell). */
+export const urlBelow = (nav: NavigationLike | undefined, below: number) =>
+  entryBelow(nav, below)?.url;
 
 /** The key of the entry just below the one with this key; undefined when the history does not stand at or above that one. */
 export const keyUnder = (

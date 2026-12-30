@@ -79,6 +79,8 @@ class FakeBrowser {
   once: Listener[] = [];
   /** The app cancels every step (a router that blocks, `navigate` with `preventDefault()`). */
   blocked = false;
+  /** With `blocked`: the promises of the step stay open (Firefox, when the app has added an entry meanwhile). */
+  silent = false;
   /** A step takes a while. */
   slow = false;
   /** The popstate comes a few microtasks after the promises are settled, in the same task. */
@@ -157,6 +159,7 @@ class FakeBrowser {
             const step = async () => {
               await (b.slow ? tick() : Promise.resolve());
               const to = b.entries.findIndex((e) => e.key === key);
+              if (b.blocked && b.silent) await new Promise(() => {});
               if (to < 0 || b.blocked) throw new Error('AbortError');
               const moved = to !== b.idx;
               b.idx = to;
@@ -768,6 +771,196 @@ describe.each([true, false])('useBackGesture with a guard (Navigation API: %s)',
     await tick();
     expect(ask).not.toHaveBeenCalled();
     expect(b.idx).toBe(idx);
+  });
+});
+
+// Wave 198: the step back that asks is undone by a step forward to the entry it has left, so nothing is added.
+describe('a guard and the Navigation API: the page stays on its own entry (wave 198)', () => {
+  /** A page whose entry the app has given another address and state since. */
+  function changed() {
+    const asked: Array<() => void> = [];
+    const at: Array<string | undefined> = [];
+    const s = setup(true, (go) => {
+      asked.push(go);
+      at.push(s.b.cur.key);
+    });
+    s.setOpen('a');
+    s.b.api().history.replaceState({ radNavi: 'page', tab: 2 }, '', 'https://app.example/?tab=2');
+    const { key } = s.b.cur;
+    const pushed = s.b.n;
+    const goBack = async (steps = 1) => {
+      s.b.api().history.go(-steps);
+      await tick();
+    };
+    const stands = () => [s.b.cur.key, s.b.cur.href, s.b.cur.state, s.b.n];
+    const own = [key, 'https://app.example/?tab=2', { radNavi: 'page', tab: 2 }, pushed];
+    return { ...s, asked, at, key, goBack, stands, own };
+  }
+
+  it('a "no", again and again: address and state are as before, nothing is added, and it is asked on that entry', async () => {
+    const { back, asked, at, key, goBack, stands, own } = changed();
+    for (let i = 1; i <= 3; i++) {
+      await goBack();
+      expect(asked).toHaveLength(i);
+      expect(stands()).toEqual(own);
+    }
+    expect(at).toEqual([key, key, key]);
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('a "yes" then goes to the entry of the wheel', async () => {
+    const { b, setOpen, back, asked, goBack } = changed();
+    const { idx } = b;
+    await goBack();
+    back.mockImplementation(() => setOpen(null));
+    asked[0]!();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect([b.idx, b.cur.href]).toEqual([idx - 1, 'https://app.example/?r=app']);
+  });
+
+  it('not asked before the step has arrived; a second Back meanwhile is one question, not two', async () => {
+    const { b, asked, stands, own } = changed();
+    b.slow = true;
+    b.api().history.back();
+    await Promise.resolve();
+    expect(b.idx).toBe(1);
+    expect(asked).toHaveLength(0);
+    b.api().history.back();
+    await tick();
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect(stands()).toEqual(own);
+  });
+
+  it('the app cancels the step: the page gets a new entry, and it is asked all the same, once', async () => {
+    const { b, asked, goBack, back, setOpen } = changed();
+    b.blocked = true;
+    await goBack();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.state]).toEqual([2, ENTRY]);
+    b.blocked = false;
+    back.mockImplementation(() => setOpen(null));
+    asked[0]!();
+    await tick();
+    expect(b.idx).toBe(1);
+  });
+
+  it('the browser tells nothing of a step cut short (Firefox): asked a second later, once', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    const { b, asked, goBack } = changed();
+    Object.assign(b, { blocked: true, silent: true });
+    await goBack();
+    await tick();
+    expect(asked).toHaveLength(0);
+    const [over] = timers.mock.calls.find(([, ms]) => ms === 1000)!;
+    timers.mockRestore();
+    over();
+    over();
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.state]).toEqual([2, ENTRY]);
+  });
+
+  it('the entry is gone, because the app adds one of its own first: the same', async () => {
+    const { b, asked, goBack } = changed();
+    b.slow = true;
+    b.api().history.back();
+    await Promise.resolve();
+    b.push('https://app.example/?r=app&toast=1');
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.state]).toEqual([3, ENTRY]);
+    await goBack();
+    await tick();
+    expect(asked).toHaveLength(2);
+    expect(b.idx).toBe(3);
+  });
+
+  it('the same with a fragment of the same address: the entry that is gone does not count', async () => {
+    const { b, asked } = changed();
+    b.slow = true;
+    b.api().history.back();
+    await Promise.resolve();
+    b.push('https://app.example/?r=app#x');
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.href, b.cur.state]).toEqual([3, 'https://app.example/?r=app#x', ENTRY]);
+  });
+
+  it('off an entry left over, the step cancelled and one more Back meanwhile: the page still gets an entry', async () => {
+    const { b, asked, goBack } = changed();
+    const off = registerLevel(() => {});
+    await tick();
+    off();
+    await tick();
+    Object.assign(b, { slow: true, blocked: true });
+    await Promise.all([goBack(), Promise.resolve().then(() => goBack())]);
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.state]).toEqual([2, ENTRY]);
+  });
+
+  it.each([false, true])(
+    'hidden meanwhile: asked once it is shown again (cancelled: %s)',
+    async (blocked) => {
+      const { b, asked, hide, show } = changed();
+      Object.assign(b, { slow: true, blocked });
+      b.api().history.back();
+      await Promise.resolve();
+      hide();
+      await tick();
+      await tick();
+      expect(asked).toHaveLength(0);
+      const pushed = b.n;
+      show();
+      await tick();
+      expect(asked).toHaveLength(1);
+      expect([b.idx, b.n]).toEqual([2, pushed + Number(blocked)]);
+      hide();
+      show();
+      await tick();
+      expect(asked).toHaveLength(1);
+    },
+  );
+
+  it('hidden and shown again before the step has arrived: asked after it, not at the show', async () => {
+    const { b, asked, hide, show, stands, own } = changed();
+    b.slow = true;
+    b.api().history.back();
+    await Promise.resolve();
+    hide();
+    show();
+    expect(asked).toHaveLength(0);
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(1);
+    expect(stands()).toEqual(own);
+  });
+
+  it.each([null, 'b'])('the page has changed meanwhile (to %s): not asked', async (next) => {
+    const { b, asked, setOpen } = changed();
+    b.slow = true;
+    b.api().history.back();
+    await Promise.resolve();
+    setOpen(next);
+    b.slow = false;
+    await tick();
+    await tick();
+    await tick();
+    expect(asked).toHaveLength(0);
+    expect(b.idx).toBe(next ? 2 : 1);
+  });
+
+  it('a jump past the entry of the wheel: a new entry above the one that was chosen, as without the Navigation API', async () => {
+    const { b, asked, goBack } = changed();
+    await goBack(2);
+    expect(asked).toHaveLength(1);
+    expect([b.idx, b.cur.href]).toEqual([1, 'https://app.example/?r=prev']);
   });
 });
 
@@ -1473,7 +1666,7 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     });
   });
 
-  it('with a guard: several steps back close the views without asking, then the page is asked about, on its entry', async () => {
+  it('with a guard: several steps back close the views without asking, then the page is asked about, on an entry of its own', async () => {
     const states: unknown[] = [];
     let go = () => {};
     const { b, back, show, closed, goBack, depth } = await views((g) => {
@@ -1490,8 +1683,9 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
     expect(depth()).toBe(2);
     await goBack(2);
     expect(closed).toEqual(['list', 'list']);
-    expect(states).toEqual([ENTRY]);
-    expect(depth()).toBe(1);
+    const at = nav ? 2 : 1; // forward again to where the history stood, or on a new entry
+    expect(states).toEqual([stateAt(at)]);
+    expect(depth()).toBe(at);
     expect(back).not.toHaveBeenCalled();
     go();
     await tick();
@@ -1674,17 +1868,18 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
       expect(depth()).toBe(1);
     });
 
-    it('with a guard: over an entry left over the page keeps its own, nothing is added', async () => {
+    it('with a guard: off an entry left over the page keeps an entry, nothing is added', async () => {
       let go = () => {};
       const { b, back, show, gone, goBack, depth } = await views((g) => (go = g));
       show('list');
       await tick();
       gone('list');
       await tick();
-      const { key } = b.entries[b.idx - 1]!;
+      const at = nav ? 2 : 1; // forward again to the one left over, or on that of the page
+      const { key } = b.entries[b.idx - 2 + at]!;
       const pushed = b.n;
       await goBack();
-      expect([depth(), b.cur.key, b.n]).toEqual([1, key, pushed]);
+      expect([depth(), b.cur.key, b.n]).toEqual([at, key, pushed]);
       go();
       await tick();
       expect(back).toHaveBeenCalledTimes(1);
@@ -1989,6 +2184,84 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
       },
     );
 
+    describe('the app changes the address while an entry is left over (wave 198)', () => {
+      const tab = (b: FakeBrowser, n: number) =>
+        b.api().history.replaceState(b.cur.state, '', `https://app.example/?tab=${n}`);
+
+      it('the next view gets an entry of its own: Back closes the view and leaves the address alone', async () => {
+        const { b, back, show, gone, goBack, closed, depth } = await views();
+        show('list');
+        await tick();
+        gone('list');
+        await tick();
+        tab(b, 2);
+        show('chat');
+        await tick();
+        expect(depth()).toBe(3);
+        await goBack();
+        expect([closed, b.cur.href]).toEqual([['chat'], 'https://app.example/?tab=2']);
+        expect(back).not.toHaveBeenCalled();
+        await goBack(); // over the one left over
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(depth()).toBe(0);
+      });
+
+      it('changed and changed back, the entry is used again', async () => {
+        const { b, show, gone, goBack, depth } = await views();
+        const { href } = b.cur;
+        show('list');
+        await tick();
+        gone('list');
+        await tick();
+        tab(b, 2);
+        b.api().history.replaceState(b.cur.state, '', href);
+        const pushed = b.n;
+        show('chat');
+        await tick();
+        expect([depth(), b.n]).toEqual([2, pushed]);
+        await goBack();
+        expect(b.cur.href).toBe(href);
+      });
+
+      it('changed between two views: of the entries left over only the one above the change is used', async () => {
+        const { b, show, gone, goBack, closed, depth } = await views();
+        show('list');
+        await tick();
+        tab(b, 2);
+        show('chat');
+        await tick();
+        gone('chat');
+        gone('list');
+        await tick();
+        show('second chat');
+        await tick();
+        expect(depth()).toBe(3);
+        show('third chat');
+        await tick();
+        expect(depth()).toBe(4);
+        for (const names of [['third chat'], ['third chat', 'second chat']]) {
+          await goBack();
+          expect([closed, b.cur.href]).toEqual([names, 'https://app.example/?tab=2']);
+        }
+      });
+
+      it('at most 40 entries for that, or the browser would drop that of the wheel', async () => {
+        const { b, back, setOpen, show, gone, depth } = await views();
+        for (let i = 0; i < 60; i++) {
+          show('list');
+          await tick();
+          gone('list');
+          await tick();
+          tab(b, i);
+        }
+        expect(depth()).toBe(40);
+        setOpen(null);
+        await tick();
+        expect(depth()).toBe(0);
+        expect(back).not.toHaveBeenCalled();
+      });
+    });
+
     // Wave 196: `{ ...history.state, … }` in the app's own `pushState` (nuqs does it)
     it.each([['another address', '&tab=2'], ...(nav ? [['the same address', '']] : [])])(
       'an entry of the app with a copy of our state (%s) is not taken for one of ours',
@@ -2059,7 +2332,7 @@ describe.each([true, false])('the state of a router (wave 196, Navigation API: %
     }
   });
 
-  it('kept by every entry of ours, also by one added again before the question of a guard', async () => {
+  it('kept by every entry of ours, also by that of the page when a guard is asked', async () => {
     let go = () => {};
     const { b, back, setOpen } = setup(nav, (yes) => (go = yes));
     const router = { key: 'x', idx: 3, usr: null };
@@ -2075,7 +2348,7 @@ describe.each([true, false])('the state of a router (wave 196, Navigation API: %
     history.back();
     await tick();
     expect(back).not.toHaveBeenCalled();
-    expect([b.idx, states()]).toEqual([base + 1, [stateAt(1, router)]]);
+    expect([b.idx, b.cur.state]).toEqual([base + 1, stateAt(1, router)]);
     go();
     expect(back).toHaveBeenCalledTimes(1);
   });
@@ -2186,6 +2459,37 @@ describe.each([true, false])(
       expect(closed).toHaveBeenCalledTimes(1);
       expect(b.idx).toBe(base + 1);
     });
+
+    // (without the Navigation API nothing tells the address of the entry below)
+    it.runIf(nav)(
+      'the app changed the address on the entry left over: the next view gets one of its own (wave 198)',
+      async () => {
+        const { b, base, setOpen } = reloaded();
+        const href = (b.cur.href = 'https://app.example/?tab=2');
+        setOpen('a');
+        const closed = vi.fn(() => off());
+        const off = registerLevel(closed);
+        await tick();
+        expect(b.idx).toBe(base + 3);
+        b.api().history.back();
+        await tick();
+        expect(closed).toHaveBeenCalledTimes(1);
+        expect(b.cur.href).toBe(href);
+      },
+    );
+
+    it.runIf(nav)(
+      'the app had changed the address of the page before the view opened: the entry left over is used again (wave 198)',
+      async () => {
+        const { b, base, setOpen } = reloaded();
+        for (const e of b.entries.slice(-2)) e.href = 'https://app.example/?tab=2';
+        setOpen('a');
+        const off = registerLevel(() => {});
+        await tick();
+        expect(b.idx).toBe(base + 2);
+        off();
+      },
+    );
 
     it('no page open again: nothing is touched', async () => {
       const { b, base } = reloaded();
