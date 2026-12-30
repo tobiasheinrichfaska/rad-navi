@@ -16,7 +16,8 @@
 // input of the user (`isTouch`) since the last step back. So after one an entry that is missing (a view that opened, or
 // refused to close, by the step itself) waits for the next input (`untouched`); until then a step back takes the entry
 // below, and closes the view opened last all the same. Only when none of ours is left one is added at once: a step back
-// would leave the app without it as well. So does the entry of a page that `canLeave` keeps open.
+// would leave the app without it as well. For a page that `canLeave` keeps open nothing is added where the browser can go
+// forward again to the entry that the step back has left (`onBack`).
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { closeInnerLevels, onLevels, openLevels } from './innerLevels.ts';
 import {
@@ -30,6 +31,7 @@ import {
   keyUnder,
   stateAt,
   stepsToUndo,
+  urlBelow,
   type NavigationLike,
   type OwnEntry,
 } from './backEntry.ts';
@@ -56,6 +58,12 @@ const TOUCHES = ['pointerdown', 'pointerup', 'click', 'keydown'];
 /** How long the browser calls the user active after an input. */
 const ACTIVE_MS = 5000;
 
+/** So long a step of ours may take: Firefox tells nothing of one that a `pushState` of the app has cut short. */
+const STEP_MS = 1000;
+
+/** So many entries of ours at most lie above each other for a changed address alone: browsers keep about 50 in all. */
+const MOST = 40;
+
 /** Was there an input within that time, also in an iframe of the page? */
 const isActive = (): boolean => navigator.userActivation?.isActive === true;
 
@@ -64,9 +72,9 @@ export function useBackGesture(
   back: () => void,
   /**
    * Asks whether the page may close; gets the closing as `go`. Without it (the default) the page
-   * closes at once. The page's entry is added again before the question, so a "no" (or a pending
-   * answer) leaves the page with an entry; a "yes" closes it like any closing in the app, which
-   * takes that entry away. The views inside the page are not asked about.
+   * closes at once. The history stands on an entry of the page again before the question, so a "no" (or a
+   * pending answer) leaves the page with one; a "yes" closes it like any closing in the app, which
+   * goes back from it. The views inside the page are not asked about.
    */
   guard?: (go: () => void) => void,
 ): void {
@@ -78,8 +86,10 @@ export function useBackGesture(
     page: null as string | null,
     /** Our entries at and below the one where the history stands, or is about to arrive, from the bottom up. */
     own: [] as OwnEntry[],
-    /** A step back of ours is under way, to the entry with this key (undefined: the browser cannot tell). */
-    target: undefined as { key: string | undefined } | undefined,
+    /** A step of ours is under way, to the entry with this key (undefined: the browser cannot tell). */
+    target: undefined as { key: string | undefined; over: () => void } | undefined,
+    /** The question to the guard: asked once the history stands on an entry of the page again and the wheel is shown. */
+    question: undefined as (() => void) | undefined,
     /** The user has gone a step back or forward and not touched the page since. */
     untouched: false,
     /** From this time on, an activation that the browser tells of is newer than that step. */
@@ -115,25 +125,40 @@ export function useBackGesture(
     track.untouched = true;
     track.settled = performance.now() + (isActive() ? ACTIVE_MS : 0);
   };
-  /** One step back to the entry with this key; without the Navigation API that many entries back. */
-  const goBack = (nav: NavigationLike | undefined, key: string | undefined, steps: number) => {
-    const target = (track.target = { key });
+  /** One step to the entry with this key; without the Navigation API that many entries back. */
+  const goTo = (
+    nav: NavigationLike | undefined,
+    key: string | undefined,
+    steps: number,
+    landed = () => {},
+  ) => {
+    const over = () => {
+      if (track.target !== target) return;
+      track.target = undefined;
+      landed();
+      balance();
+      ask();
+    };
+    const target = (track.target = { key, over });
     // its popstate ends the step (`onBack`); this does when that found nobody (hidden meanwhile) or never comes (the app
     // has cancelled the step, or the entry is gone: a Back while hidden went below it)
-    const over = () =>
-      setTimeout(() => {
-        if (track.target !== target) return;
-        track.target = undefined;
-        balance();
-      });
+    const late = () => setTimeout(over);
     if (nav) {
       const { committed, finished } = nav.traverseTo(key!);
-      committed.then(over, over);
+      committed.then(late, late);
       finished.catch(() => {});
+      setTimeout(over, STEP_MS);
     } else {
-      window.addEventListener('popstate', over, { once: true });
+      window.addEventListener('popstate', late, { once: true });
       history.go(-steps);
     }
+  };
+  /** Asks the question that waits; not while a step is under way, nor before a hidden wheel is shown again. */
+  const ask = () => {
+    if (!track.listening || track.target) return;
+    const { question } = track;
+    track.question = undefined;
+    question?.();
   };
   /** Gives the open page and every view open inside it an entry; without a page takes all of them away. */
   const balance = () => {
@@ -144,19 +169,25 @@ export function useBackGesture(
       if (own.length === 0) return;
       // to the entry below the lowest one, over all that the app or a link has added since
       const [lowest, ...others] = own.splice(0);
-      return goBack(nav, keyUnder(nav, lowest!.key), 1 + others.length);
+      return goTo(nav, keyUnder(nav, lowest!.key), 1 + others.length);
     }
     // an entry of ours that has survived (a reload, a step forward) is taken over with those below it
     const survived = depthOf(history.state);
     for (let i = own.length; i < survived; i++)
-      own.push({ key: keyBelow(nav, survived - 1 - i), href: location.href, onOwn: i > 0 });
+      own.push({
+        key: keyBelow(nav, survived - 1 - i),
+        href: urlBelow(nav, survived - i) ?? location.href,
+        onOwn: i > 0,
+      });
     // a touch inside an iframe of the page sends no event here
     if (isActive() && performance.now() >= track.settled) track.untouched = false;
+    // a Back from an entry brings the address of the one below back: not used again once the app has changed the address
+    const fits = (e: OwnEntry) => e.href === location.href || own.length >= MOST;
     let used = inUse().length;
     for (; used > wanted; used--) inUse().at(-1)!.spare = true;
     for (; used < wanted; used++) {
-      let i = onTop(own, nav) ? own.length - 1 : -1;
-      while (own[i]?.onOwn && own[i - 1]?.spare) i--;
+      let i = onTop(own, nav) && fits(own.at(-1)!) ? own.length - 1 : -1;
+      while (own[i]?.onOwn && own[i - 1]?.spare && fits(own[i - 1]!)) i--;
       if (own[i]?.spare) own[i]!.spare = false;
       else if (track.untouched && own.length > 0) return;
       else push();
@@ -180,10 +211,7 @@ export function useBackGesture(
     const onBack = (e: Event) => {
       const nav = browserNavigation();
       const { target } = track;
-      if (target && (!nav || keyBelow(nav) === target.key)) {
-        track.target = undefined;
-        return balance();
-      }
+      if (target && (!nav || keyBelow(nav) === target.key)) return target.over();
       const at = depthNow(own, location.href, history.state, nav);
       // (some routers dispatch a popstate of their own)
       if (e.isTrusted && (at < own.length || isStep(nav, history.state))) stepped();
@@ -194,19 +222,33 @@ export function useBackGesture(
       // Only spare ones have gone, and none was missing: what the app or a link has added above the level opened last is
       // undone first, or else that level closes. A step back always does something.
       const more = levels === 0 && inUse().length > openLevels() ? stepsToUndo(own, at, nav) : 0;
+      const gone = own.slice(at);
       own.length = more > 0 ? at - more + 1 : at;
-      if (more > 0) return goBack(nav, keyBelow(nav, more), more);
+      if (more > 0) return goTo(nav, keyBelow(nav, more), more);
       levels ||= 1;
       queueMicrotask(balance); // once the views have closed, or have not
       if (levels <= closeInnerLevels(levels)) return;
-      const ask = guarding.current;
-      if (ask) {
-        if (at === 0) push();
-        ask(() => current.current());
-        return;
+      const guard = guarding.current;
+      if (!guard) {
+        track.page = null; // it closes now, whenever React renders it
+        return current.current();
       }
-      track.page = null; // it closes now, whenever React renders it
-      current.current();
+      const { page } = track;
+      track.question = () => {
+        if (track.page === page) guard(() => current.current());
+      };
+      // After one step the browser goes forward to the entry it stood on: address and state are still there, and nothing is
+      // added, so its Back button asks every time. After several, or without the Navigation API, the page gets a new one.
+      if (nav && keyBelow(nav, -1) === gone[0]!.key) {
+        own.push(...gone);
+        return goTo(nav, own.at(-1)!.key, 0, () => {
+          if (!track.listening || onTop(own, nav)) return;
+          own.length = at; // the step was cancelled, or the entry is gone (`balance` adds what is missing)
+          own.length = depthNow(own, location.href, history.state, nav); // or a Back came meanwhile
+        });
+      }
+      if (at === 0) push();
+      ask();
     };
     const onTouch = (e: Event) => {
       if (!isTouch(e)) return;
@@ -230,5 +272,6 @@ export function useBackGesture(
   useEffect(() => {
     track.page = page;
     balance();
+    ask();
   }, [page]);
 }

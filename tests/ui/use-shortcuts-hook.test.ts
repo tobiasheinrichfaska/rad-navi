@@ -197,6 +197,47 @@ describe('useShortcuts: two tabs share one storage', () => {
 });
 
 describe('useShortcuts: the storage object changes at runtime', () => {
+  it('a change that cannot be stored is not lost with the next one; stored again, the tabs are merged as before (wave 198)', () => {
+    const storage = fakeStorage();
+    const { setItem } = storage;
+    const a = tab(storage);
+    a.setKey('k');
+    a.set({ top: 'x', bottom: 'y' });
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    a.set({ ...a.shortcuts, top: 'x2' });
+    a.set({ ...a.shortcuts, bottom: 'y2' });
+    expect(a.shortcuts).toEqual({ top: 'x2', bottom: 'y2' });
+    expect(a.changes.at(-1)).toEqual({ top: 'x2', bottom: 'y2' });
+    storage.setItem = setItem;
+    a.set({ ...a.shortcuts, bottom: 'y3' });
+    const b = tab(storage);
+    b.setKey('k');
+    expect(b.shortcuts).toEqual({ top: 'x2', bottom: 'y3' });
+    b.set({ ...b.shortcuts, top: 'x3' });
+    a.set({ ...a.shortcuts, bottom: 'y4' });
+    expect(a.shortcuts).toEqual({ top: 'x3', bottom: 'y4' });
+  });
+
+  it('a change that could not be stored does not count for another key (wave 198)', () => {
+    const storage = fakeStorage();
+    const { setItem } = storage;
+    const [a, b] = [tab(storage), tab(storage)];
+    b.setKey('new');
+    b.set({ top: 'n' });
+    a.setKey('k');
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    a.set({ top: 'x' });
+    storage.setItem = setItem;
+    a.setKey('new');
+    b.set({ top: 'n2' });
+    a.set({ ...a.shortcuts, bottom: 'y' });
+    expect(a.shortcuts).toEqual({ top: 'n2', bottom: 'y' });
+  });
+
   it('a change after the app passed another storage is written to the new one only (wave 93)', () => {
     const first = fakeStorage();
     const second = fakeStorage();

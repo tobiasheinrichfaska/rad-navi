@@ -41,7 +41,8 @@ function readRaw(storage: StorageLike | undefined, key: string): string | null |
  * not overwrite each other's hub (not with an app-given `initial`: then the app owns the value and
  * nothing is merged or loaded). The merge starts from this tab's own state when the stored value is
  * missing, unreadable (garbage, another version) or empty: the other hub is then kept, only the
- * changed hub is replaced.
+ * changed hub is replaced. The same after a change that could not be stored (a full storage): what is
+ * stored is older than this tab's state then.
  * A new `storageKey` at runtime loads that key's shortcuts, or, when it holds nothing, goes back to the
  * start value (`initial` or empty), never carrying the old key's shortcuts over; the same when the key
  * goes away (becomes `undefined`): the old key's shortcuts leave the state and nothing is saved.
@@ -70,12 +71,15 @@ export function useShortcuts(
   // The key the effect last ran with (null = it never ran). Only a key that really differs from it resets
   // the state: the effect also runs again with the same key when `<Activity>` shows the wheel again.
   const seen = useRef<{ key: string | undefined } | null>(null);
+  /** The last change could not be stored. */
+  const unsaved = useRef(false);
   // Loading waits for the mount: for the shortcuts, server rendering and the first client render agree
   // (not for the whole wheel: dark mode and `rememberKey` read the browser while rendering, see
   // CLAUDE.md, Known Limitations, client-side rendering only).
   useEffect(() => {
     const changed = seen.current !== null && seen.current.key !== storageKey;
     seen.current = { key: storageKey };
+    unsaved.current = false;
     if (!storageKey) {
       if (changed) {
         // the key went away: back to the start value, the old key's shortcuts are not kept
@@ -102,7 +106,7 @@ export function useShortcuts(
         // another tab may have changed the other hub: replace only the hubs this change touched; with
         // nothing usable stored (missing, garbage, another version) start from this tab's own state
         const stored = parseShortcuts(readRaw(storage ?? browserStorage(), storageKey));
-        merged = isEmpty(stored) ? current.current : stored;
+        merged = isEmpty(stored) || unsaved.current ? current.current : stored;
         for (const hub of HUBS) {
           if (next[hub] !== current.current[hub])
             merged = next[hub] === undefined ? clear(merged, hub) : assign(merged, hub, next[hub]);
@@ -110,7 +114,8 @@ export function useShortcuts(
       }
       current.current = merged;
       setState(merged);
-      if (storageKey) saveShortcuts(storage ?? browserStorage(), storageKey, merged);
+      if (storageKey)
+        unsaved.current = !saveShortcuts(storage ?? browserStorage(), storageKey, merged);
       change.current?.(merged);
     },
     [storageKey, storage, given],
