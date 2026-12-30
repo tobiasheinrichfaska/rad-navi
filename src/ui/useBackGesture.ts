@@ -29,6 +29,7 @@ import {
   onTop,
   keyBelow,
   keyUnder,
+  shapeOf,
   stateAt,
   stepsToUndo,
   urlBelow,
@@ -113,12 +114,14 @@ export function useBackGesture(
   /** Adds an entry. */
   const push = () => {
     const onOwn = onTop(own, browserNavigation());
-    history.pushState(stateAt(own.length + 1, history.state), '');
+    // the mark is that of nuqs for its own updates: in the App Router it drops those it has not written yet at any other
+    history.pushState(stateAt(own.length + 1, history.state), '__nuqs__');
     own.push({
       key: keyBelow(browserNavigation()),
       href: location.href,
       onOwn,
       place: history.length,
+      shape: shapeOf(history.state),
     });
   };
   /** Our entries whose level is open; the others have stayed when a view was closed in the app. */
@@ -182,13 +185,14 @@ export function useBackGesture(
         key: keyBelow(nav, survived - 1 - i),
         href: urlBelow(nav, survived - i) ?? location.href,
         onOwn: i > 0,
+        shape: shapeOf(stateAt(i + 1, history.state)),
       });
     // a touch inside an iframe of the page sends no event here
     if (isActive() && performance.now() >= track.settled) track.untouched = false;
-    // a Back from an entry brings the address of the one below back: not used again once the app has changed the address
+    // An entry is not used again once the app has changed the address (a Back from it brings that of the one below back) or
+    // the state in it: a view whose state stands there would go with it, unasked.
     const fits = (e: OwnEntry) => e.href === location.href || own.length >= MOST;
-    // nor once a state of the app's has replaced ours in it: a view whose state it is would go with it, unasked
-    const kept = () => depthOf(history.state) > 0 || own.length >= MOST;
+    const kept = () => own.at(-1)!.shape === shapeOf(history.state) || own.length >= MOST;
     let used = inUse().length;
     for (; used > wanted; used--) inUse().at(-1)!.spare = true;
     for (; used < wanted; used++) {
@@ -214,25 +218,26 @@ export function useBackGesture(
         stepped();
       }
     }
-    // The views that were open before a popstate: when their state stands in the address, a router that listens earlier has
-    // closed one already.
-    const look = () => ({ opened: openLevels(), newest: newestLevel() });
-    let views = look();
-    let before = { event: undefined as Event | undefined, ...views };
+    // The views open before a popstate: a router that listens earlier may have closed one whose state stands in the address.
+    let views = openLevels();
+    let before = { event: undefined as Event | undefined, views };
+    // What the last step back still has to close, and the newest component when one of these was last seen to go: one that
+    // stands in for it is newer.
+    let last = { left: [] as number[], newest: 0 };
     const onBack = (e: Event) => {
+      if (!e.isTrusted) return; // some routers dispatch one of their own after a `pushState`
       const nav = browserNavigation();
       const { target } = track;
       if (target && (!nav || keyBelow(nav) === target.key)) return target.over();
       const at = depthNow(own, location.href, history.state, nav);
-      // (some routers dispatch a popstate of their own)
-      if (e.isTrusted && (at < own.length || isStep(nav, history.state))) stepped();
+      if (at < own.length || isStep(nav, history.state)) stepped();
       if (target) return; // a step of the user's that was faster: ours is still on its way
       if (at >= own.length) return balance(); // a step inside the page: a fragment link or an entry of the app's
       // each entry in use closes its level
       let levels = own.slice(at).filter((e) => !e.spare).length;
       // Only spare ones have gone, and none was missing: what the app or a link has added above the level opened last is
       // undone first, or else that level closes. A step back always does something.
-      const { opened, newest } = before.event === e ? before : look();
+      const opened = before.event === e ? before.views : openLevels();
       const enough = inUse().length > opened.length; // else one that the step before has opened has no entry yet
       const more = levels === 0 && enough ? stepsToUndo(own, at, nav) : 0;
       const gone = own.slice(at);
@@ -240,20 +245,32 @@ export function useBackGesture(
       if (more > 0) return goTo(nav, keyBelow(nav, more), more);
       levels ||= 1;
       queueMicrotask(balance); // once the views have closed, or have not
-      const stay = opened.length - levels; // so many views stay open; below 0 the page closes as well
+      const stay = Math.max(0, opened.length - levels);
+      const leaves = levels > opened.length; // the page as well
+      const step = (last = { left: opened.slice(stay), newest: newestLevel() });
       const { page } = track;
-      let left = Math.min(levels, opened.length); // so many views are to close
-      /** Not one that was closed before the step and is there again for a moment, on the way over an entry with its address. */
-      const counts = (view: number) => view > newest || opened.includes(view);
-      /** True: a view that it should have closed has gone with the address, and may come back. */
-      const closing = (which = counts, most = left) => {
+      /**
+       * Closes these very views. `here`: the history stays on this entry, so one that was closed in the app and is there
+       * again, because the entry still has its address, closes as well.
+       * True: one has gone with the address and may come back, or the router does not show this entry yet.
+       */
+      const closing = (here = false) => {
         if (track.page !== page) return false;
-        const last = Math.min(most, openLevels().filter(which).length - stay);
-        if (last > 0) {
-          left -= last;
-          closeInnerLevels(last, which);
-        }
-        if (stay >= 0) return left > 0;
+        const now = openLevels();
+        const missing = (view: number) => !now.includes(view);
+        const others = now.filter((view) => !opened.includes(view));
+        // a component mounted anew stands in for one that is missing, first of all for one that stays
+        const anew = others.filter((view) => here || view > step.newest);
+        const from = opened.slice(0, stay).filter(missing).length;
+        const left = step.left.filter(missing);
+        const again = here ? anew : anew.slice(0, from + left.length);
+        // Any other is in the entry below, on the screen for a moment only. Until it has gone nothing closes and nobody is
+        // asked: the app would write the state of that entry into this one, or take its going for the answer.
+        if (others.length > again.length) return true;
+        const instead = again.slice(from);
+        closeInnerLevels([...step.left, ...instead]);
+        step.left = left.slice(instead.length);
+        if (!leaves) return step.left.length > 0;
         if (guarding.current) {
           // a question that is a view gets an entry like any other, not that of a view that has just closed
           for (const e of own.slice(1)) e.spare = true;
@@ -264,8 +281,7 @@ export function useBackGesture(
         }
         return false;
       };
-      // (with one that has been closed in the app and is there again, because this entry still has its address)
-      if (stay < 0 ? !guarding.current : enough) return void closing(() => true, Infinity);
+      if (leaves ? !guarding.current : enough) return void closing(true);
       // The page stays, or may stay, and has too few entries. If the history stands just below ours the browser first goes
       // forward again: address and state are still there, and nothing is added, so its Back button finds an entry every
       // time. After a longer step, or without the Navigation API, the page gets a new one.
@@ -279,7 +295,7 @@ export function useBackGesture(
         });
       }
       if (at === 0) push();
-      closing();
+      closing(true);
     };
     const onTouch = (e: Event) => {
       if (!isTouch(e)) return;
@@ -292,8 +308,13 @@ export function useBackGesture(
     const off = onLevels(() => {
       const { event } = window;
       const stepping = event?.type === 'popstate';
-      if (stepping && before.event !== event) before = { event, ...views };
-      views = look();
+      if (stepping && before.event !== event) before = { event, views };
+      queueMicrotask(() => {
+        const were = views;
+        views = openLevels(); // in their order by then
+        const gone = (view: number) => were.includes(view) && !views.includes(view);
+        if (last.left.some(gone)) last.newest = newestLevel();
+      });
       const settle = () => {
         balance();
         if (track.untouched) close('late');

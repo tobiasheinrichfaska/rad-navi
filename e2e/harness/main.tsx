@@ -12,13 +12,17 @@
 //                window.__leaveRendered reads 'off' while it is away; wave 162: window.__leaveStates holds `history.state` as JSON at
 //                every question, so a test sees the history entry the question is asked in)
 //                leave=view: canLeave opens a question that is a view of its own on the page (`useInnerLevel`; data-testid
-//                question, buttons "Stay" and "Leave"); leave=address: the same, whether it is open stands in the address
+//                question, `data-registered` once Back closes it, buttons "Stay" and "Leave"); leave=address: the same, whether it is open stands in the address
 //                (`&question=1`, set with `replaceState`), as with the search params of a router (wave 200)
 //   router=<where>-<hears>-<ms>  a stand-in for a router that keeps the open state of the views (wave 202): in the address
-//                (`replaceState`; where `address`) or in the state of the entry (`entry`), told of a step before the wheel
+//                (`replaceState`; where `address`) or in the state of the entry (`entry`; `kept`: the other fields of that
+//                state stay, wave 204), told of a step before the wheel
 //                (hears `before`) or after it (`after`), rendering at once (ms `0`) or so many ms later. Every page has the
 //                views "Open list" (closed by "Close list") and "Open editor", whose `back` asks with the view "discard";
-//                canLeave (with leave=router) asks with the view "question"; data-testid list / editor / discard / question
+//                canLeave (with leave=router) asks with the view "question" (buttons "Stay" and "Leave"; one that has gone
+//                counts as a "no", an effect on its state); data-testid list / editor / discard / question.
+//                Wave 204: anew=1: the component of a view is mounted whenever it opens; asks=react: discard and question
+//                stand in React
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -463,9 +467,12 @@ function LeaveQuestion() {
     log('close question');
     choose(false);
   });
+  const section = useRef<HTMLElement | null>(null);
+  // the effect after that of the hook: a Back closes the question from now on (it is painted before)
+  useEffect(() => section.current?.setAttribute('data-registered', ''), [open]);
   if (!open) return null;
   return (
-    <section data-testid="question">
+    <section ref={section} data-testid="question">
       <button type="button" onClick={() => choose(false)}>
         Stay
       </button>
@@ -499,8 +506,12 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
       if (on) url.searchParams.set(name, '1');
       else url.searchParams.delete(name);
     }
-    // the state is the router's own: the mark of the wheel is gone from it
-    history.replaceState(routerWhere === 'entry' && on ? { [name]: 1 } : null, '', url);
+    if (routerWhere === 'kept') {
+      const { [name]: _, ...others } = history.state as Record<string, unknown>;
+      history.replaceState(on ? { ...others, [name]: 1 } : others, '', url);
+    }
+    // else the state is the router's own: the mark of the wheel is gone from it
+    else history.replaceState(routerWhere === 'entry' && on ? { [name]: 1 } : null, '', url);
     renderRouted();
   };
   return [
@@ -511,36 +522,47 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
   ];
 }
 
+const useAsks = q.get('asks') === 'react' ? () => useState(false) : useRouted;
+
+/** `router=…`: a view, its component always there or (`anew=1`) mounted whenever it opens. */
+interface RoutedViewProps {
+  name: string;
+  open: boolean;
+  /** What Back calls. */
+  back: () => void;
+  children?: ReactNode;
+}
+function AlwaysThere({ name, open, back, children }: RoutedViewProps) {
+  useInnerLevel(open, () => {
+    log(`close ${name}`);
+    back();
+  });
+  return (
+    open && (
+      <section data-testid={name} data-view={name}>
+        {children}
+      </section>
+    )
+  );
+}
+function RoutedView(view: RoutedViewProps) {
+  return (!q.get('anew') || view.open) && <AlwaysThere {...view} />;
+}
+
 /** `router=…`: the views of every page. */
 function RoutedViews() {
   const [list, setList] = useRouted('list');
-  const [discard, setDiscard] = useRouted('discard');
-  const [question, setQuestion] = useRouted('question');
+  const [discard, setDiscard] = useAsks('discard');
+  const [question, setQuestion] = useAsks('question');
   const [editor, setEditor] = useState(false);
   useEffect(() => {
     showQuestion = setQuestion;
   });
-  /** What Back calls. */
-  const closes = (name: string, close: () => void) => () => {
-    log(`close ${name}`);
-    close();
-  };
-  useInnerLevel(
-    list,
-    closes('list', () => setList(false)),
-  );
-  useInnerLevel(editor, () => setDiscard(true));
-  useInnerLevel(
-    discard,
-    closes('discard', () => setDiscard(false)),
-  );
-  useInnerLevel(
-    question,
-    closes('question', () => {
-      setQuestion(false);
-      answer?.(false);
-    }),
-  );
+  useEffect(() => {
+    if (question) return;
+    answer?.(false);
+    answer = undefined;
+  }, [question]);
   return (
     <div>
       <button type="button" onClick={() => setList(true)}>
@@ -549,14 +571,27 @@ function RoutedViews() {
       <button type="button" onClick={() => setEditor(true)}>
         Open editor
       </button>
-      {Object.entries({ list, editor, discard, question }).map(
-        ([name, open]) => open && <section key={name} data-testid={name} data-view={name} />,
-      )}
-      {list && (
+      <RoutedView name="list" open={list} back={() => setList(false)}>
         <button type="button" onClick={() => setList(false)}>
           Close list
         </button>
-      )}
+      </RoutedView>
+      <RoutedView name="editor" open={editor} back={() => setDiscard(true)} />
+      <RoutedView name="discard" open={discard} back={() => setDiscard(false)} />
+      <RoutedView name="question" open={question} back={() => setQuestion(false)}>
+        <button type="button" onClick={() => setQuestion(false)}>
+          Stay
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            answer?.(true);
+            setQuestion(false);
+          }}
+        >
+          Leave
+        </button>
+      </RoutedView>
     </div>
   );
 }

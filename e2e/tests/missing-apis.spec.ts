@@ -16,6 +16,24 @@ test.describe('missing browser APIs', () => {
     await expect(nav.sheet).toBeVisible();
   });
 
+  // Safari before 17.4 and some test DOMs: nobody can tell whether the navigation is displayed, so its keys count
+  test('without Element.prototype.checkVisibility the keys work', async ({ nav, page }) => {
+    await page.addInitScript(() => {
+      // @ts-expect-error: deliberately removed
+      delete Element.prototype.checkVisibility;
+    });
+    await nav.goto('keys=1');
+    expect(await page.evaluate(() => typeof Element.prototype.checkVisibility)).toBe('undefined');
+    const before = await nav.current();
+    await page.keyboard.press('ArrowRight');
+    await nav.settled();
+    expect(await nav.current()).not.toBe(before);
+    await nav.tapCurrent();
+    await nav.expectOpen(true);
+    await page.keyboard.press('Escape');
+    await nav.expectOpen(false);
+  });
+
   // Without a ResizeObserver the layout effect's one measurement is the only size the wheel ever gets. The
   // wheel area is a little lower than the viewport (the path bar above it: 40 px with Inter, 39 px without,
   // as the CI runner), so the viewport that gives an area of exactly 700 px or 1 px high is measured first.

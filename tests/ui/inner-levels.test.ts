@@ -66,7 +66,13 @@ vi.mock('react', () => {
   };
 });
 
-import { closeInnerLevel, registerLevel, useInnerLevel } from '../../src/ui/innerLevels.ts';
+import {
+  closeInnerLevel,
+  closeInnerLevels,
+  openLevels,
+  registerLevel,
+  useInnerLevel,
+} from '../../src/ui/innerLevels.ts';
 
 /** A render of the component that `runner` is; `views` in the order of their hooks. */
 function renderHooks(...views: ReadonlyArray<readonly [isOpen: boolean, back: () => void]>): void {
@@ -182,6 +188,20 @@ describe('innerLevels: registerLevel / closeInnerLevel', () => {
 });
 
 describe('innerLevels: useInnerLevel', () => {
+  it('once the effects of a commit have run, the open views stand in their order, the innermost last', async () => {
+    const calls: string[] = [];
+    const [outer, inner] = [component(), component()];
+    for (const [name, c] of Object.entries({ outer, inner })) {
+      runner = c;
+      renderHooks([true, () => calls.push(name)]);
+    }
+    flush(inner, outer); // a child's effects before its parent's
+    await Promise.resolve();
+    expect(closeInnerLevels(openLevels().slice(-1))).toBe(true);
+    expect(calls).toEqual(['inner']);
+    effects([outer, inner], () => true, true, false);
+  });
+
   it('registers while open and unregisters when closed', () => {
     const back = vi.fn();
     render(false, back);

@@ -39,6 +39,17 @@ export interface OwnEntry {
   place?: number;
   /** Its view was closed in the app; the entry has stayed and is there for the next one. */
   spare?: boolean;
+  /** That of the state it was given (`shapeOf`): ours with the fields of the entry below. */
+  shape?: string;
+}
+
+/** A state as text without its strings, to tell whether the app has changed it: routers renew a key at every `replaceState`. */
+export function shapeOf(state: unknown): string {
+  try {
+    return JSON.stringify(state, (_name, value) => (typeof value === 'string' ? '' : value));
+  } catch {
+    return ''; // a state may hold what JSON does not know
+  }
 }
 
 function withoutHash(href: string): string {
