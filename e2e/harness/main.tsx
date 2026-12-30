@@ -11,6 +11,9 @@
 //                wave 109: window.__app.setLeaveEnabled(false) takes the `canLeave` prop away at run time, true gives it back;
 //                window.__leaveRendered reads 'off' while it is away; wave 162: window.__leaveStates holds `history.state` as JSON at
 //                every question, so a test sees the history entry the question is asked in)
+//                leave=view: canLeave opens a question that is a view of its own on the page (`useInnerLevel`; data-testid
+//                question, buttons "Stay" and "Leave"); leave=address: the same, whether it is open stands in the address
+//                (`&question=1`, set with `replaceState`), as with the search params of a router (wave 200)
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -427,6 +430,47 @@ function Asking() {
   );
 }
 
+/** `leave=view`, `leave=address`: the question that `canLeave` asks; what Back closes counts as a "no". */
+let answer: ((yes: boolean) => void) | undefined;
+let showQuestion: (shown: boolean) => void = () => {};
+function LeaveQuestion() {
+  const inAddress = () => new URLSearchParams(location.search).has('question');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    showQuestion = (shown) => {
+      if (q.get('leave') === 'address') {
+        const url = new URL(location.href);
+        if (shown) url.searchParams.set('question', '1');
+        else url.searchParams.delete('question');
+        history.replaceState(history.state, '', url);
+      }
+      setOpen(shown);
+    };
+    const onPop = () => setOpen(inAddress());
+    if (q.get('leave') === 'address') window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const choose = (yes: boolean) => {
+    showQuestion(false);
+    answer?.(yes);
+  };
+  useInnerLevel(open, () => {
+    log('close question');
+    choose(false);
+  });
+  if (!open) return null;
+  return (
+    <section data-testid="question">
+      <button type="button" onClick={() => choose(false)}>
+        Stay
+      </button>
+      <button type="button" onClick={() => choose(true)}>
+        Leave
+      </button>
+    </section>
+  );
+}
+
 function Anchors() {
   return (
     <div>
@@ -558,6 +602,7 @@ function pageFor(page: string) {
     <div>
       <h2>Page {PAGES[page]?.name}</h2>
       <input aria-label="Notes" />
+      {['view', 'address'].includes(q.get('leave') ?? '') && <LeaveQuestion />}
       {q.get('tall') && <div style={{ height: 2000 }} data-tall-content="" />}
       {q.get('own') === 'more' ? <OwnMore /> : q.get('own') && <OwnThings />}
       {q.get('roles') && (
@@ -767,6 +812,10 @@ function App() {
     boom('canLeave');
     if (window.__throw?.canLeaveReject) return Promise.reject(new Error('boom canLeaveReject'));
     window.__leaveLabels.push(leaveLabel);
+    if (q.get('leave') !== '1') {
+      showQuestion(true);
+      return new Promise<boolean>((resolve) => (answer = resolve));
+    }
     const m = leave.current;
     if (m === 'yes') return true;
     if (m === 'no') return false;

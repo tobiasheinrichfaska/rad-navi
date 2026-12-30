@@ -46,7 +46,7 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   browser and the page, a 120 px notch is exactly one page (an event of 100 px or more drops its leftover, before, 120 px left 20 px), an event in page mode is one page at most (before, no limit: `wheelSteps(0, 1, 2)` gave 8 pages and a delta of 3 gave 24), one event turns at most 100 pages (before, no limit: `wheelSteps(0, 1e6, 0)` gave 10000), touchpad deltas add up (`restAfter`), and a non-finite input no longer poisons the leftover (`wheelSteps(0, NaN, 0)` is `{ steps: 0, rest: 0 }`, before `{ steps: NaN, rest: NaN }`; `wheelSteps(NaN, 10, 0)` is `{ steps: 0, rest: 10 }`, before `steps` was `NaN`).
 - Back gesture: **every view open inside a page (`useInnerLevel`, `registerLevel`) now has a history entry of its
   own**, added when it opens, so a page with a list and a chat in it has three
-  entries, not one. A view closed in your app leaves its entry for the next one; all go when the page closes. In `v0.2.0` the page's one entry was added again after each Back that had closed a view, and
+  entries, not one. A view closed in your app leaves its entry for the next one that opens at the same address; all go when the page closes. In `v0.2.0` the page's one entry was added again after each Back that had closed a view, and
   Chromium's Back button then left the app at the next press unless the user had touched the page in between
   (measured with the button in Chromium 159). Now every press closes one level. For your app that means: more
   entries (`history.length`), more dead steps when a route change takes the wheel away with a page open (see "Known limits"), and a jump of
@@ -74,6 +74,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   with the same page again (only changes are reported; it still reports the start state once on mount),
   and a page that has been open all along no longer fades in again (the fade-in plays once, when the page
   appears). Hub shortcuts set meanwhile are kept, as in `v0.2.0`.
+- `onOpenChange` is called only when the open page changes. In `v0.2.0` an inline function was called again at every render, and
+  an app that wrote the address in it could freeze.
 - A wheel that is still turning when an inner ring is left (a glide or the run-on of a throw, then the path
   bar at once) no longer turns the ring above: that one stands where it was when the inner ring opened
   (`v0.2.0` had this error).
@@ -370,8 +372,7 @@ Callbacks of the app are the app's responsibility and must not throw; what happe
 - The `back` callback of an inner level (`useInnerLevel`, `registerLevel`) runs in the system Back
   handler and must not throw: if it throws, the error goes to the console, and the view and the page stay
   open. An entry in the history stays with them, so the next Back runs the callback again and does not leave the
-  app (Chromium's Back button pressed again and again without a click in the page does so in the end, see "Known
-  limits").
+  app.
 
 **Hub shortcuts:** each of the two hub gears can point to a page. Tap it to open the page; a hub
 with no shortcut and no old action (below) takes the page at the contact (the page piece where the
@@ -476,7 +477,8 @@ never locked by the question, but there is **no timeout**: a promise that never 
 leaving, so your dialog must always end. When the system's back has left the page's history entry, the
 history goes forward to it again first and then you are asked: after a "no" the address and `history.state` are those of the
 page, nothing was added, and Chromium's Back button asks at every press (measured in Chromium 159 with the button itself, also
-pressed twice quickly and with `window.confirm()`). Your own `popstate` listeners and your router see both steps.
+pressed twice quickly and with `window.confirm()`; if your question is a view of its own (`useInnerLevel`), the Back in between
+closes it). Your own `popstate` listeners and your router see both steps.
 Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel.
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
@@ -631,11 +633,10 @@ export function Navigation() {
   click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
   Back after a "no" of `canLeave` to a jump past the entry of the wheel; and when a Back has closed the page and your app opens
   another one by itself. A view that opens, or refuses to close, by the Back itself (a
-  question "discard the changes?") gets its entry with the next input, unless one of a closed view is free (a click in an
-  iframe of the page sends the package no event: there the entry comes when the next view opens or closes; Alt+Left
-  and the keyboard's own Back and Forward keys are steps themselves and add none); a Back
-  before that closes the view opened last all the same (or first undoes the last step of a link or of your router
-  inside the page), and once that has used up the page's own entry, the next one can leave the app.
+  question "discard the changes?") gets its entry with the next input (a click in an iframe of the page is none for the
+  package: there when the next view opens or closes). A Back before that closes the view opened last all the same, or first
+  undoes the last step of a link or of your router inside the page; the page keeps its own entry, to which the history goes
+  forward again, as after a "no" of `canLeave`.
 - **Views closed in the app and the address.** The entry of a view closed in the app stays for the next one, because a
   step back would undo what your app does in the same click (a route change, `?tab=2`). So a Back can
   land on such an entry; it closes the level opened last all the same. An address or a state
@@ -643,6 +644,8 @@ export function Navigation() {
   closes the view brings the old one back. When the view is closed in the app instead, the new one stays, and the next
   view gets an entry of its own, so that the address stays then too (up to 40 entries: the browser keeps about 50); a new state
   under the same address is not noticed there, and the Back that closes the next view brings the old state back.
+  Once your app itself has added so many (about 48) while a page is open that the page's entry is no longer among those 50, a
+  Back closes the page instead of undoing your last step (in `v0.2.0` too).
   An address set with `pushState` is undone by a Back of its own, above
   the views that were open before it (without the Navigation API the first Back closes the page when your app has made two such
   steps on it, or more). When a view below others is closed while such an entry lies between
@@ -667,7 +670,7 @@ export function Navigation() {
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app (with
   entries of views above it at the reload one press more for each of them). A reload on an entry that a link or your app has
   added above that of the page, with the page open again, has the same effect: the first Back closes the page, and two more do
-  nothing visible; with a view open above such an entry it also undoes your step, and one more does nothing. A
+  nothing visible (one more for each entry of a view below yours); with a view open above such an entry it also undoes your step, and one more does nothing. A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
   changed (the entry cannot be removed safely); hand-test steps in MT-02 (the additional steps on
   reloading, with and without `rememberKey`, and on forward).
@@ -749,20 +752,25 @@ export function Navigation() {
   Tried with React Router's `BrowserRouter`, wouter and Next.js (App Router): after every tap, Back, Esc, neighbour page and
   reload the address was that of the page shown. If your router has to know the address, call its
   `navigate(url.pathname + url.search + url.hash, { replace: true })` in place of the last line (as a string: React Router
-  drops the search of a `URL`); it replaces the state, so after a reload with a page open one
+  drops the search of a `URL`; and without a `basename`, `base` or `basePath`, which the router adds itself:
+  `url.pathname.slice('/app'.length)`); it replaces the state, so after a reload with a page open one
   Back can do nothing visible. In Next.js (App Router) use `router.replace` with that string when the route calls
   `router.refresh()` or a Server Action that revalidates or sets a cookie: these write back the last address that the router
   knows. Do not add an entry of your own for the page (`pushState`): the package has one for it already. A link to another page
   of the wheel, followed while the wheel is on the screen, changes the address only: hand its page to `navigateTo` as well.
 
-- **Next.js, Pages Router** (16.5.3): from the second Back on that only closes a view, the router takes the step for a
-  navigation: it loads the data of the route again (`getServerSideProps`; in `v0.2.0` too) and writes back the address that it knows,
-  without your `?p=…`; the same with a "no" of `canLeave`. In the component that renders `WheelNav`:
+- **Next.js, Pages Router** (16.5.3): from the second Back on (with a `basePath` or a locale in the address from the first)
+  that only closes a view, the router takes the step for a navigation: it loads the data of the route again
+  (`getServerSideProps`; in `v0.2.0` too) and writes back the address that it knows, without your `?p=…`; the same with a
+  "no" of `canLeave`. In the component that renders `WheelNav`:
 
   ```tsx
   // import Router from 'next/router'
   useEffect(() => {
-    Router.beforePopState(({ as }) => as !== Router.asPath); // the same address: not a navigation
+    Router.beforePopState(({ as }) => {
+      const locale = Router.locale === Router.defaultLocale ? '' : `/${Router.locale}`;
+      return as !== Router.basePath + locale + Router.asPath; // the same address: not a navigation
+    });
     Router.events.on('routeChangeComplete', sync); // the recipe above, for steps between `shallow` entries
     return () => {
       Router.beforePopState(() => true);
@@ -773,8 +781,9 @@ export function Navigation() {
 
   (Between `shallow` entries the data are loaded all the same.)
 
-- **Astro's `<ClientRouter />`** replaces the `body` at every step in the history, and with it the wheel: put
-  `transition:persist` on the island (tried with Astro 7.5.5), or a Back that should close a view closes the page too.
+- **The wheel must survive a step in the history.** Where the router builds the page anew at every step, a Back that should
+  close a view closes the page too, and `canLeave` is not asked. Astro's `<ClientRouter />` (7.5.5): put `transition:persist`
+  on the island; Inertia.js (3.12): put the wheel in a persistent layout.
 
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with

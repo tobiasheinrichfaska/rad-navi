@@ -71,6 +71,52 @@ test.describe('canLeave', () => {
       expect(await nav.href).not.toContain('tab');
     });
 
+  // Wave 200. Until then the second Back, which closes the question, used up the entry of the page, and Chromium's Back
+  // button left the app at the third without asking.
+  for (const [what, leave] of [
+    ['a view of its own', 'view'],
+    ['a view of its own whose state stands in the address', 'address'],
+  ])
+    test(`the question is ${what}: Back opens it, the next Back closes it, again and again; the page keeps its entry`, async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto(`leave=${leave}&start=a/a2`);
+      await page.evaluate(() => {
+        const url = new URL(location.href);
+        url.searchParams.set('tab', '2');
+        history.replaceState({ ...history.state, tab: 2 }, '', url);
+      });
+      const stands = () =>
+        page.evaluate(() => [
+          (window as unknown as { navigation: { currentEntry: { key: string } } }).navigation
+            .currentEntry.key,
+          location.search,
+          history.state,
+          history.length,
+        ]);
+      const before = await stands();
+      const question = page.getByTestId('question');
+      for (let i = 1; i <= 3; i++) {
+        await page.goBack();
+        await expect(question).toBeVisible();
+        await page.goBack(); // no click in between
+        await expect
+          .poll(async () => (await nav.log).filter((l) => l === 'close question').length)
+          .toBe(i);
+        await expect(question).toHaveCount(0);
+        await nav.quiet(5);
+        await expect(question).toHaveCount(0);
+        await nav.expectOpen(true);
+        expect(await stands()).toEqual(before);
+        expect(await nav.leaveCalls).toHaveLength(i);
+      }
+      await page.goBack();
+      await page.getByRole('button', { name: 'Leave' }).click();
+      await nav.expectOpen(false);
+      await expect.poll(() => nav.entryIndex).toBe(0);
+    });
+
   test('an async answer: "no" stays, "yes" leaves', async ({ nav, page }) => {
     await nav.goto('leave=1&start=a/a2');
     await nav.app('setLeave', 'async-no');

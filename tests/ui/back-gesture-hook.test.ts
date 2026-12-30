@@ -220,7 +220,9 @@ class FakeBrowser {
   }
 }
 
-const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+const later = () => new Promise<void>((r) => setTimeout(r, 0));
+/** What a step has set off is done: its question comes one task after its popstate. */
+const tick = () => later().then(later);
 
 function setup(
   withNavigation: boolean,
@@ -682,7 +684,7 @@ describe('useBackGesture with the Navigation API', () => {
 });
 
 describe.each([true, false])('useBackGesture with a guard (Navigation API: %s)', (nav) => {
-  it('a "no" puts the entry back and leaves the history as it was', async () => {
+  it('a "no" leaves the page with an entry and the history as long as it was', async () => {
     const ask = vi.fn();
     const { b, back, setOpen } = setup(nav, ask);
     setOpen('a');
@@ -859,6 +861,7 @@ describe('a guard and the Navigation API: the page stays on its own entry (wave 
     timers.mockRestore();
     over();
     over();
+    await tick();
     expect(asked).toHaveLength(1);
     expect([b.idx, b.cur.state]).toEqual([2, ENTRY]);
   });
@@ -928,6 +931,21 @@ describe('a guard and the Navigation API: the page stays on its own entry (wave 
     },
   );
 
+  it('hidden, the step cancelled, and the app has gone to another address: nothing is added at the show', async () => {
+    const { b, hide, show } = changed();
+    Object.assign(b, { slow: true, blocked: true });
+    b.api().history.back();
+    await Promise.resolve();
+    hide();
+    await tick();
+    await tick();
+    b.api().history.replaceState(null, '', 'https://app.example/?r=elsewhere');
+    const pushed = b.n;
+    show();
+    await tick();
+    expect(b.n).toBe(pushed);
+  });
+
   it('hidden and shown again before the step has arrived: asked after it, not at the show', async () => {
     const { b, asked, hide, show, stands, own } = changed();
     b.slow = true;
@@ -985,7 +1003,7 @@ describe('useBackGesture: the entry key follows every push of the hook (Navigati
     expect(back).toHaveBeenCalledTimes(1);
   });
 
-  it('after the guard said no and the entry was pushed again', async () => {
+  it('after the guard said no and the history went forward to the entry again', async () => {
     const guard = vi.fn();
     const { b, back, setOpen } = setup(true, guard, BELOW);
     setOpen('a');
@@ -1656,13 +1674,157 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         throw new Error('broken');
       });
       await tick();
-      for (let i = 0; i < 3; i++) {
-        b.idx--; // the step itself: here the error shall reach the test and not the runner
-        expect(() => b.pop()).toThrow('broken');
+      // the errors shall reach the test and not the runner
+      const errors: unknown[] = [];
+      const caught = (f: () => void) => {
+        try {
+          f();
+        } catch (e) {
+          errors.push(e);
+        }
+      };
+      const real = globalThis.setTimeout;
+      const timers = vi.spyOn(globalThis, 'setTimeout');
+      timers.mockImplementation(((f: () => void, ms?: number) =>
+        real(() => caught(f), ms)) as typeof setTimeout);
+      const pushed = b.n;
+      for (let i = 1; i <= 3; i++) {
+        b.idx--; // the step itself
+        caught(() => b.pop());
         await tick();
+        expect(errors.map(String)).toEqual(Array(i).fill('Error: broken'));
         expect(depth()).toBe(1);
         expect(back).not.toHaveBeenCalled();
       }
+      if (nav) expect(b.n).toBe(pushed); // nothing that Chromium's button could skip
+      timers.mockRestore();
+    });
+
+    describe('Back closes a view that has no entry yet: the page keeps one (wave 200)', () => {
+      const TAB = 'https://app.example/?tab=2';
+      /** A page with an address of its own, and views that open by themselves after a step back. */
+      async function withoutEntry(guard?: (go: () => void) => void) {
+        const v = await views(guard);
+        if (nav) v.b.api().history.replaceState({ radNavi: 'page', tab: 2 }, '', TAB);
+        v.show('list');
+        await tick();
+        await v.goBack();
+        v.show('question');
+        await tick();
+        expect([v.closed, v.depth()]).toEqual([['list'], 1]);
+        v.closed.length = 0;
+        const { key } = v.b.cur;
+        const pushed = v.b.n;
+        /** The page stands on its entry; with the Navigation API it is the old one and nothing was added. */
+        const kept = () => {
+          expect(v.back).not.toHaveBeenCalled();
+          expect(v.depth()).toBe(1);
+          if (nav) expect([v.b.cur.key, v.b.cur.href, v.b.n]).toEqual([key, TAB, pushed]);
+          else expect(v.b.cur.state).toEqual(ENTRY);
+        };
+        return { ...v, kept };
+      }
+
+      it('again and again; the last Back closes the page', async () => {
+        const { back, show, closed, goBack, depth, kept } = await withoutEntry();
+        for (let i = 1; i <= 3; i++) {
+          await goBack();
+          expect(closed).toHaveLength(i);
+          kept();
+          show('question');
+          await tick();
+        }
+        await goBack();
+        kept();
+        await goBack();
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(depth()).toBe(0);
+      });
+
+      it('it closes on the entry of the page, not on that of the wheel, and the guard is not asked', async () => {
+        const guard = vi.fn();
+        const { b, show, gone, goBack, kept } = await withoutEntry(guard);
+        gone('question');
+        const at: number[] = [];
+        show('dialog', () => {
+          at.push(b.idx);
+          gone('dialog');
+        });
+        await tick();
+        const { idx } = b;
+        await goBack();
+        expect(at).toEqual([idx]);
+        kept();
+        expect(guard).not.toHaveBeenCalled();
+      });
+
+      it.runIf(nav)(
+        'its state stands in the address, so it goes with the one step and comes with the other: it closes all the same, and no other view',
+        async () => {
+          const { b, show, gone, goBack, closed, kept } = await withoutEntry();
+          show('dialog');
+          await tick();
+          const follow = () => {
+            if (b.cur.href !== TAB) gone('dialog');
+            else show('dialog');
+          };
+          b.api().window.addEventListener('popstate', follow);
+          await goBack();
+          expect(closed).toEqual(['dialog']);
+          kept();
+          b.api().window.removeEventListener('popstate', follow);
+        },
+      );
+
+      it.runIf(nav)('it has gone with the step: the view below it stays', async () => {
+        const { b, show, gone, goBack, closed, kept } = await withoutEntry();
+        show('dialog');
+        await tick();
+        b.api().window.addEventListener('popstate', () => gone('dialog'));
+        await goBack();
+        expect(closed).toEqual([]);
+        kept();
+      });
+
+      it.runIf(nav)('another page has opened meanwhile: its view stays', async () => {
+        const { b, setOpen, show, gone, closed, depth } = await withoutEntry();
+        b.slow = true;
+        b.api().history.back();
+        await Promise.resolve();
+        gone('question');
+        setOpen('b');
+        show('of b');
+        for (let i = 0; i < 4; i++) await tick();
+        expect(closed).toEqual([]);
+        expect(depth()).toBe(1);
+      });
+
+      it.runIf(nav)('hidden meanwhile: it closes once the wheel is shown again', async () => {
+        const { b, hide, showAgain, closed, kept } = await withoutEntry();
+        b.slow = true;
+        b.api().history.back();
+        await Promise.resolve();
+        hide();
+        for (let i = 0; i < 3; i++) await tick();
+        expect(closed).toEqual([]);
+        showAgain();
+        await tick();
+        expect(closed).toEqual(['question']);
+        kept();
+      });
+
+      it('a view that has an entry closes with one step, none of ours follows', async () => {
+        const { b, show, gone, goBack, closed } = await withoutEntry();
+        gone('question');
+        b.touch();
+        show('list');
+        await tick();
+        const steps = vi.spyOn(b, 'pop');
+        await goBack();
+        await tick();
+        expect(closed).toEqual(['list']);
+        expect(steps).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
@@ -2014,7 +2176,7 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         await tick();
         expect(depth()).toBe(4); // it waits
         await goBack(2);
-        expect([closed, depth()]).toEqual([['by itself'], 2]);
+        expect([closed, depth()]).toEqual([['by itself'], 3]); // forward again to our topmost entry, below the links
         expect(back).not.toHaveBeenCalled();
       },
     );
