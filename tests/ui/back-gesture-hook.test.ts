@@ -34,13 +34,21 @@ vi.mock('react', () => {
       runner.effects[i] = { deps, fn, cleanup: fn() };
     });
   };
+  const useRef = (initial: unknown) => {
+    const i = runner.ri++;
+    return (runner.refs[i] ??= { current: initial });
+  };
   return {
-    useRef: (initial: unknown) => {
-      const i = runner.ri++;
-      return (runner.refs[i] ??= { current: initial });
+    useRef,
+    useState: (initial: unknown) => [useRef(initial).current],
+    useMemo: (make: () => unknown, [dep]: unknown[]) => {
+      const last = useRef(undefined) as { current: { dep: unknown; value: unknown } | undefined };
+      if (!last.current || last.current.dep !== dep) last.current = { dep, value: make() };
+      return last.current.value;
     },
     useEffect,
-    useLayoutEffect: useEffect, // the runner runs both kinds after a render, in call order
+    useLayoutEffect: useEffect, // the runner runs all kinds after a render, in call order
+    useInsertionEffect: useEffect,
     useSyncExternalStore: (subscribe: (change: () => void) => () => void, read: () => unknown) => {
       const value = read();
       useEffect(() => {
@@ -54,7 +62,7 @@ vi.mock('react', () => {
 });
 
 import { useBackGesture } from '../../src/ui/useBackGesture.ts';
-import { registerLevel } from '../../src/ui/innerLevels.ts';
+import { registerLevel, useInnerLevel } from '../../src/ui/innerLevels.ts';
 import { ENTRY, stateAt } from '../../src/ui/backEntry.ts';
 
 interface Entry {
@@ -2407,21 +2415,35 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         }
       });
 
-      it('at most 40 entries for that, or the browser would drop that of the wheel', async () => {
-        const { b, back, setOpen, show, gone, depth } = await views();
-        for (let i = 0; i < 60; i++) {
-          show('list');
+      it.each([
+        ['another address', tab],
+        // (without the Navigation API our state tells our entry)
+        ...(nav
+          ? [
+              [
+                'a state of its own (wave 202)',
+                (b: FakeBrowser, app: number) => b.api().history.replaceState({ app }, ''),
+              ] as const,
+            ]
+          : []),
+      ] as const)(
+        'at most 40 entries for that, or the browser would drop that of the wheel: %s',
+        async (_, replace) => {
+          const { b, back, setOpen, show, gone, depth } = await views();
+          for (let i = 0; i < 60; i++) {
+            show('list');
+            await tick();
+            gone('list');
+            await tick();
+            replace(b, i);
+          }
+          expect(depth()).toBe(40);
+          setOpen(null);
           await tick();
-          gone('list');
-          await tick();
-          tab(b, i);
-        }
-        expect(depth()).toBe(40);
-        setOpen(null);
-        await tick();
-        expect(depth()).toBe(0);
-        expect(back).not.toHaveBeenCalled();
-      });
+          expect(depth()).toBe(0);
+          expect(back).not.toHaveBeenCalled();
+        },
+      );
     });
 
     // Wave 196: `{ ...history.state, … }` in the app's own `pushState` (nuqs does it)
@@ -2675,4 +2697,433 @@ it('a page and a view open from the start of a prerendered document: both get th
   setOpen(null);
   await tick();
   expect(b.idx).toBe(0);
+});
+
+/**
+ * An app that keeps the open state of its views in React, in the address or in the state of the entry (as `replace` of a
+ * router does). `hears`: its router is told of a step before the wheel or after it; `tasks`: so long it takes to render.
+ */
+type Router = ['React' | 'address' | 'entry', 'before' | 'after', number];
+const inReactOnly = ['editor', 'dialog'];
+let leaveApp = () => {};
+afterEach(() => {
+  leaveApp();
+  vi.useRealTimers();
+});
+async function routed(
+  [where, hears, tasks]: Router,
+  /** The views of the page: what Back calls. The state of an editor and of a dialog is always in React. */
+  backs: (set: (name: string, on: boolean) => void) => Record<string, () => void>,
+  /** Each view has a component that is always there, or one that is mounted anew whenever the view opens. */
+  stays = true,
+) {
+  const guard = { ask: undefined as (() => void) | undefined };
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const s = setup(true, (go) => (guard.ask ? guard.ask() : go()));
+  const { b } = s;
+  b.slow = true; // a step of ours takes longer than a quick router
+  const { history } = b.api();
+  const inReact = new Set<string>();
+  const stored = (name: string) => {
+    if (where === 'React' || inReactOnly.includes(name)) return inReact.has(name);
+    if (where === 'address') return b.cur.href.includes(`&${name}`);
+    return !!(b.cur.state as Record<string, unknown> | null)?.[name];
+  };
+  const shown = new Map<string, () => void>();
+  /** Views that the app does not show any more. */
+  const lost = new Set<string>();
+  const render = () => {
+    for (const [name, back] of Object.entries(views)) {
+      if ((stored(name) && !lost.has(name)) === shown.has(name)) continue;
+      shown.get(name)?.();
+      if (shown.delete(name)) continue;
+      const component = (components[name] ??= mounted(back));
+      shown.set(name, stays ? component() : registerLevel(back));
+    }
+  };
+  const set = (name: string, on: boolean) => {
+    queueMicrotask(render);
+    if (where === 'React' || inReactOnly.includes(name))
+      return void inReact[on ? 'add' : 'delete'](name);
+    if (where === 'entry') {
+      // the state is the router's own, the mark of ours is gone from it
+      const names = Object.keys(views).filter((n) => (n === name ? on : stored(n)));
+      return history.replaceState(Object.fromEntries(names.map((n) => [n, 1])), '');
+    }
+    history.replaceState(null, '', b.cur.href.replace(`&${name}`, '') + (on ? `&${name}` : ''));
+  };
+  const views = backs(set);
+  const components: Record<string, () => () => void> = {};
+  b.of('popstate')[hears === 'before' ? 'unshift' : 'push'](async () => {
+    for (let i = 0; i < tasks; i++) await later();
+    render();
+  });
+  leaveApp = () => shown.forEach((gone) => gone());
+  // like a browser: `window.event`, and the microtasks of one listener, in which React renders, before the next listener
+  b.pop = async () => {
+    const event = { type: 'popstate', isTrusted: true };
+    for (const l of [...b.of('popstate')]) {
+      Object.assign(window, { event });
+      l(event);
+      for (let i = 0; i < 9; i++) await undefined;
+    }
+    Object.assign(window, { event: undefined });
+  };
+  const settled = async () => void (await vi.advanceTimersByTimeAsync(50));
+  s.back.mockImplementation(() => {
+    inReact.clear();
+    queueMicrotask(() => s.setOpen(null));
+  });
+  s.setOpen('a');
+  await settled();
+  return {
+    ...s,
+    showAgain: s.show,
+    guard,
+    lost,
+    set,
+    settled,
+    shown: () => [...shown.keys()].join('+'),
+    /** The user opens or closes a view. */
+    press: async (name: string, on = true) => {
+      b.touch();
+      set(name, on);
+      await settled();
+    },
+    /** What is open after every one of these steps in the history; '-': not even the page. */
+    steps: async (...steps: number[]) => {
+      const seen: string[] = [];
+      for (const d of steps) {
+        history.go(d);
+        await settled();
+        seen.push(s.back.mock.calls.length > 0 ? '-' : [...shown.keys()].join('+'));
+      }
+      return seen;
+    },
+  };
+}
+
+/** A mounted component with one view; the call opens that, and what it returns closes it again. */
+function mounted(back: () => void) {
+  const own = { ...runner, refs: [], effects: [] };
+  const render = (isOpen: boolean) => {
+    const others = { ...runner };
+    Object.assign(runner, own, { ri: 0, ei: 0, pending: [] });
+    useInnerLevel(isOpen, back);
+    runner.pending.forEach((effect) => effect());
+    Object.assign(runner, others);
+  };
+  render(false);
+  return () => {
+    render(true);
+    return () => render(false);
+  };
+}
+
+/** The question of `canLeave`: it is not asked again before its answer, and what Back closes is a "no". */
+async function asking(router: Router, name = 'question', stays = false) {
+  let waiting = false;
+  const backs = (set: (name: string, on: boolean) => void) => ({
+    list: () => set('list', false),
+    [name]: () => {
+      waiting = false;
+      set(name, false);
+    },
+  });
+  const app = await routed(router, backs, stays);
+  app.guard.ask = () => {
+    if (!waiting) app.set(name, true);
+    waiting = true;
+  };
+  return app;
+}
+
+// Real routers differ in the three points, and every one of them has once been wrong while the others were right.
+describe.each<Router>([
+  ['React', 'before', 0],
+  ...(['address', 'entry'] as const).flatMap((where) =>
+    (['before', 'after'] as const).flatMap((hears) =>
+      [0, 1, 2, 30].map((tasks): Router => [where, hears, tasks]),
+    ),
+  ),
+])(
+  'the state of the views in the %s, a router that hears a step %s the wheel and renders %i tasks later (wave 202)',
+  (...router) => {
+    it('a list: Back closes it, then the page', async () => {
+      const { press, steps } = await routed(router, (set) => ({ list: () => set('list', false) }));
+      await press('list');
+      expect(await steps(-1, -1)).toEqual(['', '-']);
+    });
+
+    if (router[0] !== 'React')
+      it('a list above a chat: Back, Forward and Back close the list alone', async () => {
+        const { press, steps } = await routed(router, (set) => ({
+          chat: () => set('chat', false),
+          list: () => set('list', false),
+        }));
+        await press('chat');
+        await press('list');
+        expect(await steps(-1, 1, -1, -1, -1)).toEqual(['chat', 'chat+list', 'chat', '', '-']);
+      });
+
+    if (router[0] !== 'React')
+      it('a list: Back, Forward and Back close it, not the page', async () => {
+        const { press, steps } = await routed(router, (set) => ({
+          list: () => set('list', false),
+        }));
+        await press('list');
+        expect(await steps(-1, 1, -1, -1)).toEqual(['', 'list', '', '-']);
+      });
+
+    it('a list closed with its own button does not come back: Back closes the page', async () => {
+      const { press, steps } = await routed(router, (set) => ({ list: () => set('list', false) }));
+      await press('list');
+      await press('list', false);
+      expect(await steps(-1)).toEqual(['-']);
+    });
+
+    it('a list closed with its own button above a chat: Back closes the chat (a router that renders later shows both once more)', async () => {
+      const { press, steps } = await routed(router, (set) => ({
+        chat: () => set('chat', false),
+        list: () => set('list', false),
+      }));
+      await press('chat');
+      await press('list');
+      await press('list', false);
+      const atOnce = router[0] === 'React' || (router[1] === 'before' && router[2] === 0);
+      expect(await steps(-1, -1, -1)).toEqual(atOnce ? ['', '-', '-'] : ['list', 'chat', '']);
+    });
+
+    it('the question of a guard: every other Back closes it, nothing is added to the history', async () => {
+      const { steps, b } = await asking(router);
+      const before = [b.cur.key, b.n];
+      expect(await steps(-1, -1, -1, -1, -1)).toEqual(['question', '', 'question', '', 'question']);
+      expect([b.cur.key, b.n]).toEqual(before);
+    });
+
+    it('a list closed with its own button, then the question of a guard, a dialog in React: every other Back closes that', async () => {
+      const { press, steps } = await asking(router, 'dialog', true);
+      await press('list');
+      await press('list', false);
+      expect(await steps(-1, -1, -1, -1)).toEqual(['dialog', '', 'dialog', '']);
+    });
+
+    it('a list closed with its own button, then an editor that asks: Back closes the question, not the editor', async () => {
+      const { press, steps } = await routed(router, (set) => ({
+        list: () => set('list', false),
+        editor: () => set('question', true),
+        question: () => set('question', false),
+      }));
+      await press('list');
+      await press('list', false);
+      await press('editor');
+      const [asks, open] = ['editor+question', 'editor'];
+      expect(await steps(-1, -1, -1, -1)).toEqual([asks, open, asks, open]);
+    });
+
+    it('an editor whose `back` opens a question: every other Back closes the question, never the editor', async () => {
+      const { press, steps, b } = await routed(router, (set) => ({
+        editor: () => set('question', true),
+        question: () => set('question', false),
+      }));
+      await press('editor');
+      const [asks, open] = ['editor+question', 'editor'];
+      const { n } = b;
+      expect(await steps(-1, -1, 1, -1, -1)).toEqual([asks, open, open, asks, open]);
+      expect(b.n).toBe(n);
+      await steps(-1);
+      await press('question', false); // its own button; the entry below still has it in its address or its state
+      expect(await steps(-1, -1, -1)).toEqual([asks, open, asks]);
+    });
+
+    it('a question whose `back` leads elsewhere: one Back goes there', async () => {
+      const { guard, set, steps, b, hide } = await routed(router, (set) => ({
+        question: () => {
+          set('question', false);
+          b.push('https://app.example/?r=other');
+          hide(); // the other route takes the wheel off
+        },
+      }));
+      guard.ask = () => set('question', true);
+      const { idx } = b;
+      await steps(-1, -1);
+      expect([b.cur.href, b.idx]).toEqual(['https://app.example/?r=other', idx + 1]);
+    });
+  },
+);
+
+describe('a view that has gone with the address closes when it is there again, and no other one (wave 202)', () => {
+  const ROUTER: Router = ['address', 'before', 1];
+
+  /** Back takes the question off, and the app does not show it again although its address is back. */
+  async function waiting() {
+    const closed: string[] = [];
+    const app = await routed(
+      ROUTER,
+      (set) => {
+        const back = (name: string) => () => {
+          closed.push(name);
+          set(name, false);
+        };
+        return { question: back('question'), list: back('list'), editor: back('editor') };
+      },
+      false,
+    );
+    app.guard.ask = () => app.set('question', true);
+    expect(await app.steps(-1)).toEqual(['question']);
+    app.lost.add('question');
+    expect(await app.steps(-1)).toEqual(['']);
+    expect(closed).toEqual([]);
+    const again = async () => {
+      app.lost.clear();
+      app.set('question', true); // as it still is: the app renders
+      await app.settled();
+    };
+    return { ...app, closed, again };
+  }
+
+  it('however long the router takes', async () => {
+    const { again, closed, shown } = await waiting();
+    await again();
+    expect([closed, shown()]).toEqual([['question'], '']);
+  });
+
+  it('only once', async () => {
+    const { again, closed, shown } = await waiting();
+    await again();
+    await again();
+    expect([closed, shown()]).toEqual([['question'], 'question']);
+  });
+
+  it.each<[string, (app: Awaited<ReturnType<typeof waiting>>) => unknown]>([
+    ['the user has touched the page', ({ b }) => b.touch()],
+    [
+      'the user has gone back and forward',
+      ({ guard, steps }) => {
+        guard.ask = () => {};
+        return steps(-1);
+      },
+    ],
+    [
+      'another page was open meanwhile',
+      ({ setOpen }) => {
+        setOpen('b');
+        setOpen('a');
+      },
+    ],
+    [
+      'the wheel was hidden meanwhile',
+      ({ hide, showAgain }) => {
+        hide();
+        showAgain();
+      },
+    ],
+  ])('not once %s', async (_, meanwhile) => {
+    const app = await waiting();
+    await meanwhile(app);
+    await app.again();
+    expect([app.closed, app.shown()]).toEqual([[], 'question']);
+  });
+
+  it('the views that are open when the wheel is shown again count, too', async () => {
+    const { press, steps, hide, showAgain } = await routed(['address', 'before', 0], (set) => ({
+      list: () => set('list', false),
+    }));
+    await press('list');
+    expect(await steps(-1, 1)).toEqual(['', 'list']); // the entry below has not the address of the list any more
+    hide();
+    showAgain();
+    expect(await steps(-1, -1)).toEqual(['', '-']);
+  });
+
+  it.each([
+    ['one step', false, -1],
+    ['a jump past the entry of the wheel', true, -2],
+  ])('not a view that the app opens by itself after %s', async (_, asks, jump) => {
+    const { guard, press, set, steps, settled, shown } = await routed(
+      ['address', 'before', 0],
+      (set) => ({
+        list: () => set('list', false),
+        question: () => set('question', false),
+      }),
+    );
+    guard.ask = () => set('question', true);
+    if (asks) expect(await steps(-1)).toEqual(['question']);
+    else {
+      await press('question');
+      expect(await steps(-1, 1)).toEqual(['', 'question']);
+    }
+    expect(await steps(jump)).toEqual(['']);
+    set('list', true);
+    await settled();
+    expect(shown()).toBe('list');
+  });
+
+  it('not a view that the app opens while the history goes forward to the page that asks', async () => {
+    const { guard, b, set, settled, shown } = await routed(
+      ['React', 'before', 0],
+      (set) => ({
+        list: () => set('list', false),
+      }),
+      false,
+    );
+    guard.ask = vi.fn();
+    b.api().history.back();
+    await vi.advanceTimersByTimeAsync(0); // the popstate; the step forward is under way
+    set('list', true);
+    await settled();
+    expect(guard.ask).toHaveBeenCalledTimes(1);
+    expect(shown()).toBe('list');
+  });
+
+  it('a view that the app opens while the history goes forward does not close a second one with it', async () => {
+    const closed: string[] = [];
+    const { press, steps, b, set, settled } = await routed(
+      ['React', 'before', 0],
+      (set) => ({
+        editor: () => set('question', true),
+        question: () => closed.push('question') && set('question', false),
+        list: () => closed.push('list') && set('list', false),
+      }),
+      false,
+    );
+    await press('editor');
+    await steps(-1);
+    b.api().history.back();
+    await Promise.resolve();
+    await Promise.resolve();
+    set('list', true);
+    await settled();
+    expect(closed).toHaveLength(1);
+  });
+});
+
+it.each<Router>([
+  ['React', 'before', 0],
+  ['address', 'before', 0],
+  ['address', 'after', 0],
+  ['entry', 'before', 0],
+  ['entry', 'after', 0],
+])(
+  'state in the %s, a router that hears a step %s the wheel, %i tasks: a question has not the entry left over by a list, so Back closes it (wave 202)',
+  async (...router) => {
+    const { press, steps } = await asking(router);
+    await press('list');
+    expect(await steps(-2, -1, -1, -1)).toEqual(['question', '', 'question', '']);
+    await press('list');
+    await press('list', false);
+    expect(await steps(-1, -1, -1)).toEqual(['question', '', 'question']);
+  },
+);
+
+it('the page keeps its entry when the app changes the address together with the answer to the question of a guard (wave 202)', async () => {
+  const { b, set, settled, steps } = await asking(['address', 'before', 0]);
+  const { n } = b;
+  expect(await steps(-1)).toEqual(['question']);
+  b.api().history.replaceState(null, '', `${b.cur.href}&tab=2`);
+  set('question', false);
+  await settled();
+  b.touch();
+  await settled();
+  expect(b.n).toBe(n);
 });

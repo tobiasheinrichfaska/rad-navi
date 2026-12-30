@@ -50,6 +50,37 @@ test.describe('keyboardEscape', () => {
     await nav.expectOpen(true);
   });
 
+  // Wave 202: some routers keep the screen of the wheel mounted with `display: none` while another one is shown; Esc
+  // there closed the page nobody saw, and went back to its screen.
+  test('no key counts while the wheel is not displayed; `visibility` alone does not matter', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('keys=1&start=a/a2');
+    const style = (css: string) =>
+      page.evaluate((css) => (document.getElementById('root')!.style.cssText = css), css);
+    const prevented = (key: string) =>
+      page.evaluate((key) => {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        document.body.dispatchEvent(e);
+        return e.defaultPrevented;
+      }, key);
+    await style('display: none');
+    for (const key of ['Escape', 'ArrowRight']) expect(await prevented(key)).toBe(false);
+    await nav.quiet(13);
+    await nav.expectOpen(true);
+    expect(await nav.entryIndex).toBe(1);
+    await style('visibility: hidden');
+    expect(await prevented('Escape')).toBe(true);
+    await nav.expectOpen(false);
+    await style('');
+    await nav.settled(); // while the page closes no key counts either
+    await style('display: none');
+    expect(await prevented('ArrowDown')).toBe(false);
+    await style('');
+    expect(await prevented('ArrowDown')).toBe(true);
+  });
+
   for (const role of ['searchbox', 'spinbutton'] as const) {
     test(`Esc and the arrows are left alone on a focused role=${role} element (wave 94)`, async ({
       nav,
