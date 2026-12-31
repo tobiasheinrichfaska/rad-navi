@@ -748,7 +748,7 @@ export function Navigation() {
 
 - **A view of many stages, or one that refuses.** One `useInnerLevel` may stand for a tree of folders or a wizard, its `back`
   going one stage back, and a `back` may leave its view open (a cancelled `confirm()`). In Chromium the user can press Back as
-  often as he likes. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
+  often as they like. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
   native shell that calls `history.back()` for the button of the phone), 22 in a row are right as long as the page gets no touch
   and no key; the next one leaves the app (a "no" of `canLeave` holds a hundred). When a view with a route of its own lies below,
   that one goes with the eighth, without the Navigation API with the third.
