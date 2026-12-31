@@ -1267,7 +1267,8 @@ function SwipeArea({
         start.current = null;
         if (!s || !p) return;
         const r = swipe(p.clientX - s.x, p.clientY - s.y, e.timeStamp - s.t);
-        if (r !== 0) onSwipe(r);
+        // while the page is zoomed in with two fingers one finger is to move it (the browser's zoom leaves `scale` at 1)
+        if (r !== 0 && (window.visualViewport?.scale ?? 1) < 1.01) onSwipe(r);
       }}
     >
       {children}

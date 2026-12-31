@@ -231,16 +231,19 @@ export function useBackGesture(
     // The steps since the user's last step or input, how many in a row have found the same view open once more, and how many
     // of these may. Chromium tells the user's steps from those of a script; Firefox does so for a click on a link only.
     let [steps, repeats, most] = [0, -1, 5];
+    // The page touched last without a view in it: in any other a view may be older than our entries (a reload, its own address).
+    let touched: string | null = null;
     const onNavigate = (e: Event & { userInitiated?: boolean; navigationType?: string }) => {
       if (e.userInitiated && e.navigationType === 'traverse') [steps, repeats, most] = [0, -1, 0];
     };
-    const onBack = (e: Event) => {
+    const onBack = (e: PopStateEvent) => {
       if (e.isTrusted === false) return; // some routers dispatch one of their own after a `pushState`
       const nav = browserNavigation();
+      const { state = history.state } = e; // as the browser hands it over: a router that listens earlier may replace it
       const { target } = track;
       if (target && (!nav || keyBelow(nav) === target.key)) return target.over();
-      const at = depthNow(own, location.href, history.state, nav);
-      if (at < own.length || isStep(nav, history.state)) stepped();
+      const at = depthNow(own, location.href, state, nav);
+      if (at < own.length || isStep(nav, state)) stepped();
       if (target) return; // a step of the user's that was faster: ours is still on its way
       if (at >= own.length) return balance(); // a step inside the page: a fragment link or an entry of the app's
       // each entry in use closes its level
@@ -257,13 +260,15 @@ export function useBackGesture(
       queueMicrotask(balance); // once the views have closed, or have not
       const stay = Math.max(0, opened.length - levels);
       const leaves = levels > opened.length; // the page as well
+      const { page } = track;
       // Steps that find the same view open again and again are those of its own `back` (`history.back()`), which ours would
       // answer for ever: it closes from here then. Or it has many stages: the page's entry, the last of the app's, goes late.
       repeats = opened.slice(stay).some((view) => last.asked.includes(view)) ? repeats + 1 : 0;
-      track.ended = ++steps > 99 || repeats > (at > 0 ? most : 20);
+      // On an entry of ours below these: the lowest was the app's, taken for the page's after a reload. `balance` takes this one.
+      if (repeats > 0 && at === 0 && depthOf(state) > 0) return;
+      track.ended = ++steps > 99 || repeats > (at > 0 || !(most || touched === page) ? most : 20);
       const asked: number[] = [];
       const step = (last = { asked, left: opened.slice(stay), newest: newestLevel() });
-      const { page } = track;
       /**
        * Closes these very views. `here`: the history stays on this entry, so one that was closed in the app and is there
        * again, because the entry still has its address, closes as well.
@@ -313,9 +318,11 @@ export function useBackGesture(
       closing(true);
     };
     const onTouch = (e: Event) => {
-      if (e.isTrusted !== false) [steps, repeats] = [0, -1]; // a `back` may click its own button
+      // a `back` may click its own button; happy-dom does not tell, so there the limit of all steps stays
+      if (e.isTrusted !== false) [steps, repeats] = [e.isTrusted ? 0 : steps, -1];
       if (!isTouch(e)) return;
       track.untouched = false;
+      if (openLevels().length === 0) touched = track.page;
       // Alt+Left, Cmd+[, the keyboard's own Back or Forward key: the step itself is on its way, an entry added now could come
       // before or after it
       const { altKey, metaKey, key } = e as KeyboardEvent;

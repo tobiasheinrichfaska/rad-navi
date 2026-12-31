@@ -500,3 +500,40 @@ test.describe('touch', () => {
     await expect(nav.sheet).toContainText('Anchors page');
   });
 });
+
+// Wave 210: one finger moves a page that is zoomed in with two; that is no swipe to the page beside it.
+test('no swipe changes the page while it is zoomed in with two fingers, afterwards it does again', async ({
+  nav,
+  page,
+}) => {
+  await nav.goto('start=a/a2');
+  await nav.expectOpen(true);
+  const cdp = await page.context().newCDPSession(page);
+  const zoom = async (pageScaleFactor: number) => {
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
+    await expect
+      .poll(() => page.evaluate(() => window.visualViewport!.scale))
+      .toBeCloseTo(pageScaleFactor, 2);
+  };
+  const swipe = async (expected: string) => {
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }, { quick: true });
+    await nav.quiet(19);
+    await expect(nav.sheet).toContainText(`Page ${expected}`);
+  };
+  await zoom(1.5);
+  await swipe('Apricot');
+  await zoom(1);
+  await swipe('Avocado');
+  await cdp.detach();
+});
+
+// Test DOMs and old browsers: nobody can tell whether the page is zoomed in, so a swipe counts.
+test('without `visualViewport` a swipe changes the page', async ({ nav, page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'visualViewport', { value: undefined }),
+  );
+  await nav.goto('start=a/a2');
+  await nav.expectOpen(true);
+  await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }, { quick: true });
+  await expect(nav.sheet).toContainText('Page Avocado');
+});
