@@ -775,8 +775,8 @@ export function WheelNav({
                   style={{
                     height: '100%',
                     overflowY: whole ? 'hidden' : 'auto',
-                    // the scroll container: scrolling to its end does not scroll the app behind
-                    overscrollBehavior: 'contain',
+                    // the scroll container: scrolling to its end does not scroll the app behind (see `SwipeArea`)
+                    overscrollBehavior: 'var(--rn-overscroll, contain)',
                     // as on the swipe area: the claim of the horizontal pan does not pass a scroller
                     touchAction: 'pan-y pinch-zoom',
                     WebkitOverflowScrolling: 'touch',
@@ -1223,6 +1223,9 @@ function pageLabel(page: NavNode, area: NavNode | undefined): string {
   return `${page.name} · ${area.name}`;
 }
 
+/** Has the user zoomed in with two fingers? The browser's own zoom (Ctrl and +) leaves `scale` at 1. */
+const isZoomed = (): boolean => (window.visualViewport?.scale ?? 1) >= 1.01;
+
 /**
  * A page's area for swiping to the page beside it. Not when the finger starts on something that
  * scrolls sideways itself (a wide table) or takes text.
@@ -1237,8 +1240,19 @@ function SwipeArea({
   children: ReactNode;
 }) {
   const start = useRef<{ x: number; y: number; t: number } | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  // While the page is zoomed in, its scroll container lets a finger go on at its end: the browser then moves what it shows.
+  useEffect(() => {
+    const view = window.visualViewport;
+    const fit = () =>
+      area.current?.style.setProperty('--rn-overscroll', isZoomed() ? 'auto' : 'contain');
+    fit();
+    view?.addEventListener?.('resize', fit);
+    return () => view?.removeEventListener?.('resize', fit);
+  }, []);
   return (
     <div
+      ref={area}
       style={{
         height: '100%',
         display: 'flex',
@@ -1261,14 +1275,16 @@ function SwipeArea({
             ? { x: p.clientX, y: p.clientY, t: e.timeStamp }
             : null;
       }}
+      onTouchMove={(e) => {
+        if (e.touches.length > 1) start.current = null; // the second finger may be outside this area
+      }}
       onTouchEnd={(e) => {
         const s = start.current;
         const p = e.changedTouches[0];
         start.current = null;
         if (!s || !p) return;
         const r = swipe(p.clientX - s.x, p.clientY - s.y, e.timeStamp - s.t);
-        // while the page is zoomed in with two fingers one finger is to move it (the browser's zoom leaves `scale` at 1)
-        if (r !== 0 && (window.visualViewport?.scale ?? 1) < 1.01) onSwipe(r);
+        if (r !== 0 && !isZoomed()) onSwipe(r); // one finger is to move a page that is zoomed in
       }}
     >
       {children}

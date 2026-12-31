@@ -32,6 +32,8 @@ import {
   shapeOf,
   stateAt,
   stepsToUndo,
+  told,
+  toldBy,
   urlBelow,
   type NavigationLike,
   type OwnEntry,
@@ -115,18 +117,15 @@ export function useBackGesture(
 
   /** Adds an entry. */
   const push = () => {
-    const onOwn = onTop(own, browserNavigation());
+    const nav = browserNavigation();
+    const entry: OwnEntry = { key: undefined, href: location.href, onOwn: onTop(own, nav) };
+    const state = { ...stateAt(own.length + 1, history.state), ...told([...own, entry]) };
     // nuqs drops the updates it has not written yet at every `pushState` that it hears of in the App Router of Next.js
     const { nuqs } = history as { nuqs?: { adapters?: string[] } };
     const from = nuqs?.adapters?.includes('next/app') ? History.prototype : history;
-    from.pushState.call(history, stateAt(own.length + 1, history.state), '');
-    own.push({
-      key: keyBelow(browserNavigation()),
-      href: location.href,
-      onOwn,
-      place: history.length,
-      shape: shapeOf(history.state),
-    });
+    from.pushState.call(history, state, '');
+    const [key, place, shape] = [keyBelow(nav), history.length, shapeOf(history.state)];
+    own.push({ ...entry, key, place, shape });
   };
   /** Our entries whose level is open; the others have stayed when a view was closed in the app. */
   const inUse = () => own.filter((e) => !e.spare);
@@ -184,11 +183,13 @@ export function useBackGesture(
     }
     // an entry of ours that has survived (a reload, a step forward) is taken over with those below it
     const survived = depthOf(history.state);
+    const known = own.length < survived ? toldBy(history.state, nav) : [];
     for (let i = own.length; i < survived; i++)
       own.push({
         key: keyBelow(nav, survived - 1 - i),
         href: urlBelow(nav, survived - i) ?? location.href,
         onOwn: i > 0,
+        ...known[i],
         shape: shapeOf(stateAt(i + 1, history.state)),
       });
     // a touch inside an iframe of the page sends no event here
@@ -198,7 +199,9 @@ export function useBackGesture(
     const fits = (e: OwnEntry) => e.href === location.href || own.length >= MOST;
     const kept = () => own.at(-1)!.shape === shapeOf(history.state) || own.length >= MOST;
     let used = inUse().length;
-    for (; used > wanted; used--) inUse().at(-1)!.spare = true;
+    // The topmost; after a reload first those without an entry of the app's below them: its views have gone, the others stand there.
+    const lost = known.length > 0 ? inUse().filter((e) => e.onOwn) : [];
+    for (; used > wanted; used--) (lost.pop() ?? inUse().at(-1)!).spare = true;
     for (; used < wanted; used++) {
       let i = onTop(own, nav) && kept() && fits(own.at(-1)!) ? own.length - 1 : -1;
       while (own[i]?.onOwn && own[i - 1]?.spare && fits(own[i - 1]!)) i--;
@@ -239,7 +242,8 @@ export function useBackGesture(
     const onBack = (e: PopStateEvent) => {
       if (e.isTrusted === false) return; // some routers dispatch one of their own after a `pushState`
       const nav = browserNavigation();
-      const { state = history.state } = e; // as the browser hands it over: a router that listens earlier may replace it
+      // as the browser hands it over: a router that listens earlier may replace it (happy-dom does not tell whose an event is)
+      const { state = history.state } = e.isTrusted ? e : history;
       const { target } = track;
       if (target && (!nav || keyBelow(nav) === target.key)) return target.over();
       const at = depthNow(own, location.href, state, nav);
@@ -264,9 +268,8 @@ export function useBackGesture(
       // Steps that find the same view open again and again are those of its own `back` (`history.back()`), which ours would
       // answer for ever: it closes from here then. Or it has many stages: the page's entry, the last of the app's, goes late.
       repeats = opened.slice(stay).some((view) => last.asked.includes(view)) ? repeats + 1 : 0;
-      // On an entry of ours below these: the lowest was the app's, taken for the page's after a reload. `balance` takes this one.
-      if (repeats > 0 && at === 0 && depthOf(state) > 0) return;
-      track.ended = ++steps > 99 || repeats > (at > 0 || !(most || touched === page) ? most : 20);
+      track.ended = ++steps > 99 || repeats > (at > 0 ? most : most || touched === page ? 20 : 1);
+      if (steps > 199) return; // a blocker of the app's goes forward again after each step of such a `back`
       const asked: number[] = [];
       const step = (last = { asked, left: opened.slice(stay), newest: newestLevel() });
       /**

@@ -52,7 +52,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   entries (`history.length`), more dead steps when a route change takes the wheel away with a page open (see "Known limits"), and a jump of
   several entries (`history.go(-2)`, the list of the Back button) closes as many levels (views with routes of their own have two
   entries each, yours and ours, so fewer of those). The state of a view's
-  entry holds `radNavi: 'page'`, as that of the page does, and `level: 1` (2, 3, … for the views after it).
+  entry holds `radNavi: 'page'`, as that of the page does, and `level: 1` (2, 3, … for the views after it); above
+  an entry of your app also `radNaviOwn`, the list of the package's entries, which it needs after a reload.
 - Back gesture: **these entries now keep the fields that the state of the entry below holds**, which a router puts there. In
   `v0.2.0` they did not: in Next.js (16.5.3) a Back could show the content of a route left before under the address of the
   present one, and React Router's `useBlocker` could not hold a Back onto such an entry.
@@ -127,7 +128,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   are contained from Chrome 144 and Firefox 150 on; Firefox itself could not be measured, its automated wheel
   events ignore the property). The page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
   full Chromium no longer takes a rightward swipe for its history swipe and closes the page. While the page is zoomed in
-  with two fingers, a swipe does not change it. The
+  with two fingers, a swipe does not change it and its scrolling is not stopped (a finger moves it up and down); not in an
+  iframe, where the browser does not tell the zoom. The
   wheel's size is measured before the first paint (no flash of the wrong size).
 - `npm run build` removes `dist/` first, so no file of a renamed source stays behind.
 - Pen: only the tip (button 0) taps a piece or grabs a hub or wheel; the barrel button, the eraser
@@ -665,12 +667,12 @@ export function Navigation() {
   them, that Back can come before the one that closes the last view. The steps of an iframe in the page are not visible to
   the package: a Back that lands on a left entry above one closes the page before the iframe goes back.
 - **An app that copies `history.state` into its own entries** (`pushState({ ...history.state, … })`, as nuqs does with
-  `history: 'push'`) copies the package's mark `radNavi` along. The package tells such an entry from its own by its key,
+  `history: 'push'`) copies the package's marks along. The package tells such an entry from its own by its key,
   without the Navigation API by its address; two cases stay: a **page that opens** while the history stands on such an entry
   (after a reload with `rememberKey` or `startNode`, a step forward, or a route change of yours that copied the state) takes
   it for its own, so the Back that closes the page or a view undoes your step as well;
   and without the Navigation API a copy with the **same address** is taken for ours, so a Back can undo it before it closes the
-  view. Leave `radNavi` and `level` out of what you copy and neither happens.
+  view. Leave `radNavi`, `radNaviOwn` and `level` out of what you copy and neither happens.
 - **A page entry left in the history** (a reload with a page open and neither `rememberKey` nor `startNode`, or
   `history.forward()` onto the page's entry after the page was closed in the app; also with `rememberKey`
   when the open page was in an inner ring and no top-ring page is stored, because only pages of the top ring
@@ -683,7 +685,7 @@ export function Navigation() {
   then goes to the entry before it and shows the same view (nothing visible); the second leaves the app (with
   entries of views above it at the reload one press more for each of them). A reload on an entry that a link or your app has
   added above that of the page, with the page open again, has the same effect: the first Back closes the page, and two more do
-  nothing visible (one more for each entry of a view below yours); with a view open above such an entry it also undoes your step, and one more does nothing. A
+  nothing visible (one more for each entry of a view below yours); with a view open above such an entry the first undoes your step and the second closes the page. A
   page opened there reuses the entry without a new `pushState`, so the history does not grow. Known, not
   changed (the entry cannot be removed safely); hand-test steps in MT-02 (the additional steps on
   reloading, with and without `rememberKey`, and on forward).
@@ -754,9 +756,14 @@ export function Navigation() {
   one closes the view altogether and does not call `back`: a question that the first one has opened goes along with the draft,
   and so does a wizard that has gone one stage back. If that matters, keep the view in the state of React.
   With the Navigation API every stage may have a route of its own instead (`push`, and `navigate(-1)` in `back`); without it the
-  first Back can then close the page. In Firefox the first Back after a reload on such a stage, or on another entry of yours above
-  the page's, may go back and forward some 40 times before the view closes (under a second, with a closing animation of 300 ms
-  seven); with `replace` in `back` it does not.
+  first Back can then close the page.
+
+  **When the page opens with such a view in it already,** the first Back, or the view's own button, can go back and forward
+  many times before the view closes: up to 43 `popstate` events, under a second, with a closing animation of 300 ms seven.
+  So it is after a reload on the second or a later one of such stages, after a link from another route to the page and its view
+  at once, and each time a view closes when the app mounts the wheel anew for every address (`key={location.pathname}`: do not
+  do that). It happens in Firefox, without the Navigation API, with steps that a script makes (a native shell), and in Chromium
+  with a button of the view that goes back; the user's own Back in Chromium takes five at most. With `replace` in `back` it does not.
 
 - **A view of many stages, or one that refuses.** One `useInnerLevel` may stand for a tree of folders or a wizard, its `back`
   going one stage back, and a `back` may leave its view open (a cancelled `confirm()`). In Chromium the user can press Back as
@@ -840,6 +847,9 @@ export function Navigation() {
   the parameters of the wheel's route and that was reached by a link in the app.
 - **A router on the Navigation API** (`@funstack/router` 1.6.0): a view whose open state it keeps in the state of the entry
   (`getState()`) does not open, because our new entry is without that state. Keep it in the address or in React.
+- **A router that replaces the state of the package's entry at a reload** (SvelteKit 3.7.1 without server rendering, the Pages
+  Router of Next.js 16.5.3): the package no longer knows its entries then, so after a reload with a page open one Back for each
+  of them does nothing visible, and a button "Discard" that calls `history.back()` leaves a form on a route of its own open once.
 
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with
@@ -905,8 +915,9 @@ export function Navigation() {
   (84 × 84 px, 14 px from the right and bottom edges) lies on top of the page and no room is reserved
   for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
   blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page
-  allows it. While it is zoomed in, a swipe does not change the page, but a finger moves it up and down only: `touch-action`
-  keeps the sideways movement for the swipe (on the path bar a finger moves it sideways, too).
+  allows it. While it is zoomed in, a swipe does not change the page, and a finger moves it up and down only: `touch-action`
+  keeps the sideways movement for the swipe (on the path bar a finger moves it sideways, too). In an iframe
+  `visualViewport.scale` stays 1, so there a swipe changes the zoomed page as well.
 - **Right-to-left: only partly mirrored.** Under `dir=rtl` the browser mirrors the rows of text: the
   path bar runs from right to left, "Next" stands on the left and "Previous" on the right, with their
   arrows turned round. Not mirrored are the wheels, the small wheel (bottom right), the frame's inner
@@ -931,7 +942,7 @@ export function Navigation() {
 
 ### Privacy
 
-The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with `radNavi: 'page'` in its state while a page is open and one with `radNavi: 'page'` and `level: 1` (2, 3, …) for each view open inside it (the other fields of the state are copied from the entry below, where your app or its router has put them; the browser keeps them for the session), sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
+The package keeps nothing but node ids, and only in the browser: with `rememberKey` the id of the open page (a string) in `localStorage` (or in your `rememberStorage`) under the key you give, and with `shortcutsStorageKey` the ids of the two hub shortcuts (`{"v":1,"top":"…","bottom":"…"}`) under the key you give. It pushes a history entry with `radNavi: 'page'` in its state while a page is open and one with `radNavi: 'page'` and `level: 1` (2, 3, …) for each view open inside it (the other fields of the state are copied from the entry below, where your app or its router has put them; when entries of your app lie between those of the package, `radNaviOwn` lists the latter with their keys in the browser's history, their addresses and their places; the browser keeps all of it for the session), sets no cookies and makes no network request (no `fetch`, XHR or beacon, no `console` output, no dynamic `import()`: a search of the `.js` files in `dist/` for these finds nothing; the `.d.ts` files only hold the type imports `import("react")`). In the DOM, `data-badge` carries the id of a piece that has a badge (`area-<id>`, `page-<id>`); the names of your nodes appear in the accessible labels. Ids and names that derive from personal data (a person's name as a page, say) are the app's responsibility: they reach the storage and the DOM as given.
 
 All props and texts: [`src/ui/props.ts`](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/src/ui/props.ts) (installed: `dist/ui/props.d.ts`). Names of the original German API and their English
 equivalents: [docs/api-mapping.md](https://github.com/tobiasheinrichfaska/rad-navi/blob/main/docs/api-mapping.md). Gestures and look can only be checked on a

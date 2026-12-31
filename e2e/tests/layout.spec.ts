@@ -1,4 +1,5 @@
-import { expect, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, test, touchDrag } from './fixtures.ts';
 
 declare global {
   interface Window {
@@ -161,6 +162,70 @@ test.describe('layout', () => {
     await page.mouse.wheel(0, 5000);
     await nav.quiet();
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  // Wave 212: `overscroll-behavior: contain` held back what the browser shows of a page that is zoomed in, too.
+  test.describe('a page that is zoomed in with two fingers', () => {
+    const zoom = async (page: Page, pageScaleFactor: number) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
+      await expect
+        .poll(() => page.evaluate(() => window.visualViewport!.scale))
+        .toBeCloseTo(pageScaleFactor, 2);
+      await cdp.detach();
+    };
+    const drag = (page: Page, from: number, to: number) =>
+      touchDrag(page, { x: 130, y: from }, { x: 130, y: to });
+    const top = (page: Page) => page.evaluate(() => window.visualViewport!.offsetTop);
+
+    for (const [what, options, scroller] of [
+      ['a page', '', '[data-page-scroll]'],
+      ['a placeholder', '&noreal=1', '[data-placeholder]'],
+    ] as const)
+      test(`${what} that fits the screen: one finger moves it up and down`, async ({
+        nav,
+        page,
+      }) => {
+        await nav.goto(`start=a/a2${options}`);
+        await nav.entryReady();
+        const box = page.locator(scroller);
+        await zoom(page, 1.5);
+        await expect(box).toHaveCSS('overscroll-behavior-y', 'auto');
+        await drag(page, 400, 100);
+        await expect.poll(() => top(page)).toBeGreaterThan(100);
+        await drag(page, 100, 400);
+        await expect.poll(() => top(page)).toBe(0);
+        await zoom(page, 1);
+        await expect(box).toHaveCSS('overscroll-behavior-y', 'contain');
+      });
+
+    test('a long page scrolls first; the document behind it stays where it is once the zoom is over, also on the next page', async ({
+      nav,
+      page,
+    }) => {
+      await nav.goto('tall=1&start=a/a1&activity=1');
+      await nav.entryReady();
+      const box = page.locator('[data-page-scroll]');
+      await expect(box).toHaveCSS('overscroll-behavior-y', 'contain');
+      await zoom(page, 1.5);
+      await drag(page, 400, 100);
+      await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+      expect(await top(page)).toBe(0);
+      // the next page opens zoomed in as well (its button is out of what the zoomed screen shows)
+      await page.getByRole('button', { name: /^Next page: / }).dispatchEvent('click');
+      await expect(nav.sheet).toContainText('Page Apricot');
+      await expect(box).toHaveCSS('overscroll-behavior-y', 'auto');
+      // the zoom ends while nobody listens
+      await page.evaluate(() => window.__app.setHidden(true));
+      await zoom(page, 1);
+      await page.evaluate(() => window.__app.setHidden(false));
+      await expect(box).toHaveCSS('overscroll-behavior-y', 'contain');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.mouse.move(195, 400);
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 5000);
+      await nav.quiet();
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    });
   });
 
   // Wave 87 (style sweep): the inline styles below each survived tsc, vitest and the earlier browser tests

@@ -195,7 +195,7 @@ export function Placeholder({
         // never a sideways scroller: with `overflow-y: auto` the computed `overflow-x` is `auto` too, and
         // an own-gesture check would then take a long name for a box that scrolls sideways
         overflowX: 'hidden',
-        overscrollBehavior: 'contain',
+        overscrollBehavior: 'var(--rn-overscroll, contain)',
         // the swipe area's horizontal pan claim must reach the touch inside this scroll container (see
         // `SwipeArea` in WheelNav): touch-action stops being inherited at a scroller
         touchAction: 'pan-y pinch-zoom',

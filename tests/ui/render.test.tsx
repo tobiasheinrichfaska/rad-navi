@@ -154,6 +154,14 @@ describe('WheelNav server render', () => {
     );
   });
 
+  it('page and placeholder hold their scrolling unless the swipe area says that the page is zoomed in (wave 212)', () => {
+    // also `Placeholder` on its own, which has no swipe area around it
+    for (const pageFor of [() => undefined, () => createElement('p')])
+      expect(render({ startNode: 'one/alpha', pageFor })).toMatch(
+        /data-p(lace|age)[^>]*overscroll-behavior:var\(--rn-overscroll, contain\)/,
+      );
+  });
+
   it('without a jump target the extra action takes the lower hub', () => {
     const html = render({ extraAction: { label: 'Extra', onActivate: () => undefined } });
     expect(html).toContain('>Extra<');
