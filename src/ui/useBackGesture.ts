@@ -229,10 +229,10 @@ export function useBackGesture(
     // go: one that stands in for it is newer.
     let last = { asked: [] as number[], left: [] as number[], newest: 0 };
     // The steps since the user's last step or touch, how many in a row have found the same view open once more, and how many
-    // of these may. Chromium tells the user's steps from those of a script, Firefox does not.
+    // of these may. Chromium tells the user's steps from those of a script; Firefox does so for a click on a link only.
     let [steps, repeats, most] = [0, -1, 2];
-    const onNavigate = (e: Event & { userInitiated?: boolean }) => {
-      if (e.userInitiated) [steps, repeats, most] = [0, -1, 0];
+    const onNavigate = (e: Event & { userInitiated?: boolean; navigationType?: string }) => {
+      if (e.userInitiated && e.navigationType === 'traverse') [steps, repeats, most] = [0, -1, 0];
     };
     const onBack = (e: Event) => {
       if (e.isTrusted === false) return; // some routers dispatch one of their own after a `pushState`

@@ -93,7 +93,8 @@ class FakeBrowser {
   slow = false;
   /** The steps made just now are the user's (the browser's Back button), which the Navigation API tells before each. */
   byUser = true;
-  navigate = (userInitiated: boolean) => this.of('navigate').forEach((l) => l({ userInitiated }));
+  navigate = (userInitiated: boolean, navigationType = 'traverse') =>
+    this.of('navigate').forEach((l) => l({ userInitiated, navigationType }));
   /** The popstate comes a few microtasks after the promises are settled, in the same task. */
   later = async () => {
     for (let i = 0; i < 5; i++) await undefined;
@@ -3230,11 +3231,16 @@ it.each([true, 'untold', false] as const)(
   },
 );
 
-it.each(['untold', false] as const)(
-  'an editor that refuses: three Backs after every touch leave the page on its own entry (wave 206, Navigation API: %s)',
-  async (nav) => {
+it.each([
+  ['untold', ''],
+  ['untold', ', after a click on a link, which Firefox does tell'],
+  [false, ''],
+] as const)(
+  'an editor that refuses: three Backs after every touch leave the page on its own entry (wave 206, Navigation API: %s%s)',
+  async (nav, link) => {
     const refuses = () => ({ editor: () => {} });
     const { b, press, steps } = await routed(['React', 'before', 0], refuses, true, nav);
+    if (link) for (const type of ['push', 'replace']) b.navigate(true, type);
     await press('editor');
     const { idx } = b;
     for (let i = 0; i < 5; i++) {
