@@ -483,9 +483,9 @@ pressed twice quickly and with `window.confirm()`; if your question is a view of
 closes it). Your own `popstate` listeners and your router see both steps.
 Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel.
 A question whose open state stands in the address or in `history.state` can vanish with a Back without a call of its `back`:
-always when it has an entry of its own (`push`, a link), without the Navigation API also when it is set with `replace`. The
-promise then stays open and no Back does anything any more, so let an effect on that state answer `false` once the question has
-gone (in every browser).
+when it has an entry of its own (`push`, a link) and nobody has touched the page since the Back that opened it, without the
+Navigation API also when it is set with `replace`. The promise then stays open and no Back does anything any more, so let an
+effect on that state answer `false` once the question has gone (in every browser).
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -640,7 +640,8 @@ export function Navigation() {
   touched the app once, when the app was opened from another origin, by its address, or prerendered (after a
   click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
   Back after a "no" of `canLeave` to a jump past the entry of the wheel; and when a Back has closed the page and your app opens
-  another one by itself. The same when your app opens such a question with an entry of its own (`push`): use `replace`. A view that opens, or refuses to close, by the Back itself (a
+  another one by itself. Nor can it help when your app adds an entry at such a moment, e.g. for the question of `canLeave`
+  (`push`): use `replace`. A view that opens, or refuses to close, by the Back itself (a
   question "discard the changes?") gets its entry with the next input (a click in an iframe of the page is none for the
   package: there when the next view opens or closes). A Back before that closes the view opened last all the same, or first
   undoes the last step of a link or of your router inside the page; the page keeps its own entry, to which the history goes
@@ -725,11 +726,32 @@ export function Navigation() {
   (seen with React 19.2.6, not with 19.3.1); and after a Fast Refresh the open views of the file you saved do,
   so the outer one can close first until it is opened again. A view that is mounted anew counts as opened last: do not give
   an open view a `key` that changes with the address.
-- **A view that goes back itself, or refuses.** The `back` of a view that a link has opened may be `history.back()` or
-  `navigate(-1)`. One that leaves its view open (a cancelled `confirm()`) keeps the page open in Chromium however often the user
-  presses Back. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
-  native shell that calls `history.back()` for the button of the phone), the fifth in a row without a touch in between leaves the
-  app; a "no" of `canLeave` holds a hundred there.
+- **A view with a route of its own** (a link or `push` opens it). Its `back` may be `navigate(-1)` or `history.back()`, or
+  `navigate(parent, { replace: true })`; that leaves one Back that does nothing visible. After a `navigate(parent)` without
+  `replace` a later Back shows the view once more. A button of the view that goes back is a Back like the user's for the
+  package, which calls `back`: one that asks first, or goes to the step before in a form, does so again. So let it close from then on:
+
+  ```tsx
+  const sure = useRef(false); // in the component that the route mounts
+  useInnerLevel(true, () => (sure.current ? navigate(-1) : setAsks(true)));
+  const discard = () => {
+    sure.current = true;
+    setAsks(false);
+    navigate(-1);
+  };
+  ```
+
+  Or close it with `replace`; then it needs no `sure`. (Tried with React Router 7.18.8 and 8.5.5, TanStack Router, wouter and
+  Next.js, with and without the Navigation API.) React Router's `useBlocker` does not fit such a view: `blocker.proceed()`
+  repeats one step only, so with `navigate(-1)` its question never lets the user out, and with `replace` the next Back asks once
+  more. Let `back` ask, as above.
+
+- **A view of many stages, or one that refuses.** One `useInnerLevel` may stand for a tree of folders or a wizard, its `back`
+  going one stage back, and a `back` may leave its view open (a cancelled `confirm()`). In Chromium the user can press Back as
+  often as he likes. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
+  native shell that calls `history.back()` for the button of the phone), 22 in a row are right as long as the page gets no touch
+  and no key; the next one leaves the app (a "no" of `canLeave` holds a hundred). When a view with a route of its own lies below,
+  that one goes with the eighth, without the Navigation API with the third.
 - **One `WheelNav` per document, one copy of the package.** Two instances (also in two `<Activity>` trees) share the
   history entries (one state, one `popstate` handling each): not supported. A `useInnerLevel` from a second copy (two versions,
   two bundles) is not seen by the wheel: a Back closes the page over it.

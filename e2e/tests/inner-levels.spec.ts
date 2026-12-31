@@ -308,3 +308,35 @@ test.describe('the order of the openings, whatever opens, hides or shows the vie
     await expect.poll(() => closed(nav)).toEqual(['close chat', 'close list']);
   });
 });
+
+// Wave 208: from the outside every Back leaves such a view open, as one that refuses does. In wave 206 the fifth one in a row
+// without a touch left the app where nobody tells whose step it was, and the third one after a real Back of the user.
+test.describe('one view of many stages: every Back goes one back in it, however many', () => {
+  for (const [name, api, clicked] of [
+    ['the steps of a script', true, false],
+    ['the steps of a script, after one of the user', true, true],
+    ['without the Navigation API', false, false],
+  ] as const)
+    test(name, async ({ nav, page }) => {
+      if (!api)
+        await page.addInitScript(() =>
+          Object.defineProperty(window, 'navigation', { value: undefined }),
+        );
+      await nav.goto('keys=1&start=b/b3&levels=folders');
+      const folder = page.getByTestId('folder');
+      for (let depth = 1; depth <= 9; depth++) {
+        await page.getByRole('button', { name: 'Deeper' }).click();
+        await expect(folder).toHaveAttribute('data-depth', String(depth));
+      }
+      await nav.quiet(5);
+      for (let depth = 8; depth >= 0; depth--) {
+        if (clicked && depth === 8) await page.goBack();
+        else await page.evaluate(() => void setTimeout(() => history.back()));
+        await expect(folder).toHaveAttribute('data-depth', String(depth));
+        await nav.quiet(5); // our step forward is over
+      }
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
+    });
+});

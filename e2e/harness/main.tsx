@@ -23,7 +23,9 @@
 //                counts as a "no", an effect on its state); data-testid list / editor / discard / question.
 //                Wave 204: anew=1: the component of a view is mounted whenever it opens; asks=react: discard and question
 //                stand in React. Wave 206: where `pushed`: a view that opens adds an entry of its own with its address
-//                (`pushState`, a link), and one that closes goes back (`history.back()`); "discard" has the button "Go on"
+//                (`pushState`, a link), and one that closes goes back (`history.back()`); "discard" has the button "Go on".
+//                Wave 208: "Open form": a view whose `back` asks with "discard", and the button "Discard" of that closes both,
+//                as the README recommends for a view with a route of its own
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -81,6 +83,8 @@
 //                     "Show chat", "Hide chat") and beside it a list that is mounted open ("Open list"; wave 190)
 //                     levels=ask: an editor whose `back` does not close it but opens a question, a view of its own
 //                     (buttons "Open editor", "Discard", "Keep"; data-testid editor / question; wave 192)
+//                     levels=folders: one view for a tree of folders, whose `back` goes one folder up (button "Deeper";
+//                     data-testid folder, `data-depth`; wave 208)
 //   longnext=1        page a3 (the next neighbour of a2) gets the long name too
 //   inshadow=1        the whole app inside an open shadow root (wave 186)
 //   activity=1        WheelNav inside <Activity> (window.__app.setHidden(true/false) hides and shows it)
@@ -440,6 +444,22 @@ function Asking() {
   );
 }
 
+/** `levels=folders`: a view of many stages, which stays open until Back has gone through all of them. */
+function Folders() {
+  const [depth, setDepth] = useState(0);
+  useInnerLevel(depth > 0, () => setDepth((d) => d - 1));
+  return (
+    <div>
+      <button type="button" onClick={() => setDepth((d) => d + 1)}>
+        Deeper
+      </button>
+      <p data-testid="folder" data-depth={depth}>
+        folder {depth}
+      </p>
+    </div>
+  );
+}
+
 /** `leave=view`, `leave=address`: the question that `canLeave` asks; what Back closes counts as a "no". */
 let answer: ((yes: boolean) => void) | undefined;
 let showQuestion: (shown: boolean) => void = () => {};
@@ -559,6 +579,8 @@ function RoutedViews() {
   const [discard, setDiscard] = useAsks('discard');
   const [question, setQuestion] = useAsks('question');
   const [editor, setEditor] = useState(false);
+  const [form, setForm] = useRouted('form');
+  const sure = useRef(false);
   useEffect(() => {
     showQuestion = setQuestion;
   });
@@ -575,15 +597,39 @@ function RoutedViews() {
       <button type="button" onClick={() => setEditor(true)}>
         Open editor
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          sure.current = false;
+          setForm(true);
+        }}
+      >
+        Open form
+      </button>
       <RoutedView name="list" open={list} back={() => setList(false)}>
         <button type="button" onClick={() => setList(false)}>
           Close list
         </button>
       </RoutedView>
       <RoutedView name="editor" open={editor} back={() => setDiscard(true)} />
+      <RoutedView
+        name="form"
+        open={form}
+        back={() => (sure.current ? setForm(false) : setDiscard(true))}
+      />
       <RoutedView name="discard" open={discard} back={() => setDiscard(false)}>
         <button type="button" onClick={() => setDiscard(false)}>
           Go on
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            sure.current = true;
+            setDiscard(false);
+            setForm(false);
+          }}
+        >
+          Discard
         </button>
       </RoutedView>
       <RoutedView name="question" open={question} back={() => setQuestion(false)}>
@@ -729,6 +775,7 @@ function pageFor(page: string) {
   if (page === 'b3' && q.get('levels') === 'beside') return <Beside />;
   if (page === 'b3' && q.get('levels') === 'apart') return <Apart />;
   if (page === 'b3' && q.get('levels') === 'ask') return <Asking />;
+  if (page === 'b3' && q.get('levels') === 'folders') return <Folders />;
   if (page === 'b3') return q.get('levels') ? <Levels names={['list', 'chat']} /> : <Detail />;
   if (page === 'b2') return <Anchors />;
   return (

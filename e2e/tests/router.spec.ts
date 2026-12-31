@@ -102,7 +102,7 @@ for (const [hears, ms] of [
       nav,
       page,
     }) => {
-      test.slow(); // four scenes
+      test.slow(); // five scenes
       const start = async (button: string, more = '') => {
         await nav.goto(`router=pushed-${hears}-${ms}&anew=${anew}&start=a/a2${more}`);
         await page.evaluate(() => {
@@ -150,6 +150,20 @@ for (const [hears, ms] of [
         await page.getByRole('button', { name: 'Go on' }).click();
         await open('editor');
       }
+
+      // a view that asks before it closes (wave 208): "Discard" closes it, and does not ask once more
+      await start('Open form', '&asks=react');
+      await page.goBack();
+      await open('form', 'discard');
+      await page.getByRole('button', { name: 'Go on' }).click();
+      await open('form');
+      await page.goBack();
+      await open('form', 'discard');
+      await page.getByRole('button', { name: 'Discard' }).click();
+      await open();
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
 
       await start('Open list', '&leave=router');
       await page.goBack();

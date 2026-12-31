@@ -228,9 +228,9 @@ export function useBackGesture(
     // What the last step back was to close, what of it is left, and the newest component when one of these was last seen to
     // go: one that stands in for it is newer.
     let last = { asked: [] as number[], left: [] as number[], newest: 0 };
-    // The steps since the user's last step or touch, how many in a row have found the same view open once more, and how many
+    // The steps since the user's last step or input, how many in a row have found the same view open once more, and how many
     // of these may. Chromium tells the user's steps from those of a script; Firefox does so for a click on a link only.
-    let [steps, repeats, most] = [0, -1, 2];
+    let [steps, repeats, most] = [0, -1, 5];
     const onNavigate = (e: Event & { userInitiated?: boolean; navigationType?: string }) => {
       if (e.userInitiated && e.navigationType === 'traverse') [steps, repeats, most] = [0, -1, 0];
     };
@@ -257,10 +257,10 @@ export function useBackGesture(
       queueMicrotask(balance); // once the views have closed, or have not
       const stay = Math.max(0, opened.length - levels);
       const leaves = levels > opened.length; // the page as well
-      // A step that finds the same view open once more is that of its own `back` (`history.back()`, for a view with an entry
-      // of the app's), unless it is the user's: it closes from here, or the two steps would answer each other for ever.
+      // Steps that find the same view open again and again are those of its own `back` (`history.back()`), which ours would
+      // answer for ever: it closes from here then. Or it has many stages: the page's entry, the last of the app's, goes late.
       repeats = opened.slice(stay).some((view) => last.asked.includes(view)) ? repeats + 1 : 0;
-      track.ended = ++steps > 99 || repeats > most;
+      track.ended = ++steps > 99 || repeats > (at > 0 ? most : 20);
       const asked: number[] = [];
       const step = (last = { asked, left: opened.slice(stay), newest: newestLevel() });
       const { page } = track;
@@ -313,9 +313,9 @@ export function useBackGesture(
       closing(true);
     };
     const onTouch = (e: Event) => {
+      if (e.isTrusted !== false) [steps, repeats] = [0, -1]; // a `back` may click its own button
       if (!isTouch(e)) return;
       track.untouched = false;
-      [steps, repeats] = [0, -1];
       // Alt+Left, Cmd+[, the keyboard's own Back or Forward key: the step itself is on its way, an entry added now could come
       // before or after it
       const { altKey, metaKey, key } = e as KeyboardEvent;
