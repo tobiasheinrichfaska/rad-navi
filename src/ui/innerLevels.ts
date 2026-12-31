@@ -1,6 +1,6 @@
 // Views opened inside a page of the wheel (a child from a list, a chat from a chat list): the
 // system's back gesture closes the innermost of them first — the same as its own "Back" — and the
-// page only when none is open. Each has a history entry of its own (useBackGesture counts them).
+// page only when none is open. Each has a history entry of its own (useBackGesture).
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useState } from 'react';
 
 interface Level {

@@ -88,3 +88,77 @@ for (const [where, hears, ms] of ROUTERS)
         expect(await after('goBack')).toBe('editor');
       }
     });
+
+// Wave 206: a view that a link has opened has an entry of its own, and closing it goes back over that one (React Router
+// calls it `navigate(-1)`). The wheel and the `back` of the view must not answer each other's steps.
+for (const [hears, ms] of [
+  ['before', 0],
+  ['before', 50],
+  ['after', 0],
+  ['after', 50],
+] as const)
+  for (const anew of ['', '1'])
+    test(`views with an entry of their own, closed with a step back, ${anew ? 'mounted whenever they open' : 'their components always there'}, a router that hears a step ${hears} the wheel and renders after ${ms} ms`, async ({
+      nav,
+      page,
+    }) => {
+      test.slow(); // four scenes
+      const start = async (button: string, more = '') => {
+        await nav.goto(`router=pushed-${hears}-${ms}&anew=${anew}&start=a/a2${more}`);
+        await page.evaluate(() => {
+          const w = window as unknown as { __steps: number };
+          w.__steps = 0;
+          window.addEventListener('popstate', () => w.__steps++);
+        });
+        await page.getByRole('button', { name: button }).click();
+      };
+      const steps = () => page.evaluate(() => (window as unknown as { __steps: number }).__steps);
+      const open = async (...names: string[]) => {
+        await expect
+          .poll(() =>
+            page
+              .locator('[data-view]')
+              .evaluateAll((all) => all.map((e) => e.getAttribute('data-view'))),
+          )
+          .toEqual(names);
+        // and it stays so: no step is left on its way
+        const n = await steps();
+        await nav.untilElapsed(await nav.now(), 3 * ms);
+        await nav.quiet(10);
+        expect(await steps()).toBe(n);
+        expect(n).toBeLessThan(20);
+      };
+
+      await start('Open list');
+      await open('list');
+      await page.goBack();
+      await open();
+      await nav.expectOpen(true);
+      await page.goBack();
+      await nav.expectOpen(false);
+
+      await start('Open list');
+      await page.getByRole('button', { name: 'Close list' }).click();
+      await open();
+      await page.goBack();
+      await nav.expectOpen(false);
+
+      await start('Open editor');
+      for (let i = 0; i < 2; i++) {
+        await page.goBack();
+        await open('editor', 'discard');
+        await page.getByRole('button', { name: 'Go on' }).click();
+        await open('editor');
+      }
+
+      await start('Open list', '&leave=router');
+      await page.goBack();
+      await open();
+      for (let i = 0; i < 2; i++) {
+        await page.goBack();
+        await open('question');
+        await page.getByRole('button', { name: 'Stay' }).click();
+        await open();
+        await nav.expectOpen(true);
+      }
+    });

@@ -22,7 +22,8 @@
 //                canLeave (with leave=router) asks with the view "question" (buttons "Stay" and "Leave"; one that has gone
 //                counts as a "no", an effect on its state); data-testid list / editor / discard / question.
 //                Wave 204: anew=1: the component of a view is mounted whenever it opens; asks=react: discard and question
-//                stand in React
+//                stand in React. Wave 206: where `pushed`: a view that opens adds an entry of its own with its address
+//                (`pushState`, a link), and one that closes goes back (`history.back()`); "discard" has the button "Go on"
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -500,9 +501,11 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
     routed.add(setEntry);
     return () => void routed.delete(setEntry);
   }, []);
+  const pushed = routerWhere === 'pushed';
   const set = (on: boolean) => {
+    if (pushed && !on) return history.back();
     const url = new URL(location.href);
-    if (routerWhere === 'address') {
+    if (routerWhere === 'address' || pushed) {
       if (on) url.searchParams.set(name, '1');
       else url.searchParams.delete(name);
     }
@@ -511,11 +514,12 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
       history.replaceState(on ? { ...others, [name]: 1 } : others, '', url);
     }
     // else the state is the router's own: the mark of the wheel is gone from it
+    else if (pushed) history.pushState(null, '', url);
     else history.replaceState(routerWhere === 'entry' && on ? { [name]: 1 } : null, '', url);
     renderRouted();
   };
   return [
-    routerWhere === 'address'
+    routerWhere === 'address' || pushed
       ? new URLSearchParams(entry.search).has(name)
       : !!(entry.state as Record<string, unknown> | null)?.[name],
     set,
@@ -577,7 +581,11 @@ function RoutedViews() {
         </button>
       </RoutedView>
       <RoutedView name="editor" open={editor} back={() => setDiscard(true)} />
-      <RoutedView name="discard" open={discard} back={() => setDiscard(false)} />
+      <RoutedView name="discard" open={discard} back={() => setDiscard(false)}>
+        <button type="button" onClick={() => setDiscard(false)}>
+          Go on
+        </button>
+      </RoutedView>
       <RoutedView name="question" open={question} back={() => setQuestion(false)}>
         <button type="button" onClick={() => setQuestion(false)}>
           Stay
