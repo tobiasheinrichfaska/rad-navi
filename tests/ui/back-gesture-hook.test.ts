@@ -111,7 +111,8 @@ class FakeBrowser {
   pop = () => {
     const now = [...this.of('popstate')];
     this.listeners['popstate'] = now.filter((l) => !this.once.includes(l));
-    now.forEach((l) => l({ isTrusted: true }));
+    const { state } = this.cur; // as it is before any listener
+    now.forEach((l) => l({ isTrusted: true, state }));
   };
   /** An event of the user's. */
   send = (type: string, e: Record<string, unknown> = {}) =>
@@ -2902,15 +2903,20 @@ async function routed(
   };
   const views = backs(set);
   const components: Record<string, () => () => void> = {};
-  b.of('popstate')[hears === 'before' ? 'unshift' : 'push'](async () => {
+  const router = async () => {
     for (let i = 0; i < tasks; i++) await later();
     render();
-  });
+  };
+  const listen = () => {
+    b.listeners['popstate'] = b.of('popstate').filter((l) => l !== router);
+    b.of('popstate')[hears === 'before' ? 'unshift' : 'push'](router);
+  };
+  listen();
   leaveApp = () => shown.forEach((gone) => gone());
   // like a browser: `window.event`, and the microtasks of one listener, in which React renders, before the next listener
   b.pop = async () => {
     if (++popped > 600) return; // the test shall fail and not hang
-    const event = { type: 'popstate', isTrusted: true };
+    const event = { type: 'popstate', isTrusted: true, state: b.cur.state };
     for (const l of [...b.of('popstate')]) {
       Object.assign(window, { event });
       l(event);
@@ -2935,6 +2941,35 @@ async function routed(
     pops: () => popped,
     settled,
     shown: () => [...shown.keys()].join('+'),
+    /**
+     * The page opens again by itself (`rememberKey`) after a reload of the document, or after the user has gone to another
+     * route and back; `kept`: views that the app opens again although their state stands in React; `tapped`: the wheel shows,
+     * and the user opens the page.
+     */
+    again: async (how: 'reload' | 'another route', kept: string[] = [], tapped = false) => {
+      s.hide();
+      for (const name of [...shown.keys()]) {
+        shown.get(name)!();
+        shown.delete(name);
+      }
+      for (const name of Object.keys(components)) delete components[name];
+      runner.refs = [];
+      runner.effects = [];
+      inReact.clear();
+      kept.forEach((name) => inReact.add(name));
+      if (how === 'another route') {
+        b.push('https://app.example/?r=other');
+        b.idx--;
+      }
+      if (tapped) {
+        s.setOpen(null);
+        b.touch();
+      }
+      render();
+      s.setOpen('a');
+      listen();
+      await settled();
+    },
     /** The user opens or closes a view. */
     press: async (name: string, on = true) => {
       b.touch();
@@ -3256,6 +3291,186 @@ describe.each(
   },
 );
 
+// The entry of a dialog that a link has opened looks like one of ours once the wheel has forgotten which are its own.
+describe.each(
+  ([true, 'untold', false] as const).flatMap((nav) =>
+    [true, false].map((stays) => [nav, stays] as const),
+  ),
+)(
+  'the page opens again by itself with a view that has an entry of its own (wave 210, Navigation API: %s, components always there: %s)',
+  (nav, stays) => {
+    const open = (slowly = 0) =>
+      routed(
+        ['entry of its own', 'before', 0],
+        (set) => ({
+          chat: () => set('chat', false),
+          list: () => set('list', false),
+        }),
+        stays,
+        nav,
+        slowly,
+      );
+
+    it.each([
+      ['at once', 'reload', 0, false],
+      ['after 300 ms', 'reload', 300, false],
+      ['at once', 'reload', 0, true],
+      ['at once', 'another route', 0, false],
+      ['after 300 ms', 'another route', 300, false],
+      ['at once', 'another route', 0, true],
+    ] as const)(
+      'its `back` goes back %s (%s, %i, touched: %s): one Back closes it with one step more, the next one the page',
+      async (_, how, slowly, touched) => {
+        const { b, back, press, steps, pops, settled, shown, again } = await open(slowly);
+        const base = b.idx - 1;
+        await press('list');
+        await again(how);
+        expect(shown()).toBe('list');
+        if (touched) b.touch();
+        const before = pops();
+        await steps(-1);
+        for (let i = 0; i < 20; i++) await settled();
+        expect([shown(), pops() - before]).toEqual(['', 2]);
+        expect(back).not.toHaveBeenCalled();
+        expect(await steps(-1)).toEqual(['-']);
+        expect(b.idx).toBe(base);
+      },
+    );
+
+    // As after a reload on the second step of a form with a route for every step: the page and its view get new entries there.
+    it.each([
+      [0, false],
+      [300, false],
+      [0, true],
+    ])(
+      'the document is loaded on the entry of the view, above which none is ours yet (its `back` goes back after %i ms, the user opens the page: %s)',
+      async (slowly, tapped) => {
+        const { b, back, steps, pops, settled, shown, again } = await open(slowly);
+        b.push('https://app.example/?r=app&list');
+        await again('reload', [], tapped);
+        b.touch(); // with the view open: that does not tell whose the entry below is
+        expect(shown()).toBe('list');
+        const before = pops();
+        await steps(-1);
+        for (let i = 0; i < 400; i++) await settled();
+        expect([shown(), back.mock.calls.length]).toEqual(['', 0]);
+        // known limit: with nobody to tell the user's steps it takes longer to be sure
+        expect(pops() - before).toBe({ true: 3, untold: 43, false: 23 }[`${nav}`]);
+      },
+    );
+
+    it('a link on the wheel leads to a page and its view at once, after another page has been open', async () => {
+      const { b, back, set, setOpen, steps, pops, settled, shown } = await open();
+      b.touch();
+      expect(await steps(-1)).toEqual(['-']);
+      back.mockClear();
+      b.touch();
+      set('list', true);
+      setOpen('b');
+      await settled();
+      expect(shown()).toBe('list');
+      const before = pops();
+      await steps(-1);
+      for (let i = 0; i < 20; i++) await settled();
+      expect([shown(), back.mock.calls.length]).toEqual(['', 0]);
+      expect(pops() - before).toBe({ true: 3, untold: 43, false: 23 }[`${nav}`]); // as above
+    });
+  },
+);
+
+it.each(
+  ([true, 'untold', false] as const).flatMap((nav) =>
+    (['reload', 'another route'] as const).map((how) => [nav, how] as const),
+  ),
+)(
+  'a view of many stages that opens again with the page: each Back goes one back (wave 210, Navigation API: %s, %s)',
+  async (nav, how) => {
+    let stage = 21;
+    const { b, press, steps, again } = await routed(
+      ['React', 'before', 0],
+      (set) => ({ wizard: () => void (--stage === 0 && set('wizard', false)) }),
+      true,
+      nav,
+    );
+    await press('wizard');
+    await again(how, ['wizard']);
+    const seen: Array<[string, number]> = [];
+    while (seen.length < 21) seen.push([(await steps(-1))[0]!, stage]);
+    expect(seen).toEqual(Array.from({ length: 21 }, (_, i) => [i < 20 ? 'wizard' : '', 20 - i]));
+    expect(await steps(-1)).toEqual(['-']);
+    expect(b.cur.href).toBe('https://app.example/?r=app');
+  },
+);
+
+// The Pages Router of Next.js takes an entry with its fields for its own and writes its state anew, before the wheel hears.
+it.each([true, false].flatMap((nav) => [true, false].map((stays) => [nav, stays] as const)))(
+  'a router that replaces the state of our entries at every step: Back closes a list again and again, then the page (wave 210, Navigation API: %s, components always there: %s)',
+  async (nav, stays) => {
+    const { b, press, steps } = await routed(
+      ['React', 'after', 0],
+      (set) => ({ list: () => set('list', false) }),
+      stays,
+      nav,
+    );
+    b.of('popstate').unshift(() => {
+      if (b.cur.state) b.cur.state = { url: '/', as: '/', options: {} };
+    });
+    for (let i = 0; i < 4; i++) {
+      await press('list');
+      expect(await steps(-1)).toEqual(['']);
+    }
+    expect(await steps(-1)).toEqual(['-']);
+  },
+);
+
+it('a jump from the page past an entry of the app to one of ours that a reload has left dead closes the page', async () => {
+  const { b, back, setOpen } = setup(true);
+  b.push(b.cur.href);
+  b.cur.state = stateAt(1);
+  const dead = b.idx;
+  b.push('https://app.example/?r=app&tab=2');
+  setOpen('a');
+  await tick();
+  expect(b.idx).toBe(dead + 2);
+  b.api().history.go(-2);
+  await tick();
+  expect([b.idx, back.mock.calls.length]).toEqual([dead, 1]);
+});
+
+it.each([true, false])(
+  'a router that gives the entry of a fragment link a state before the wheel hears of it: no step back, a view gets its entry at once (Navigation API: %s)',
+  async (nav) => {
+    const { b, setOpen } = setup(nav);
+    setOpen('a');
+    b.of('popstate').unshift(() => (b.cur.state ??= { key: 'router' }));
+    b.hash('x');
+    const { idx } = b;
+    const off = registerLevel(() => undefined);
+    await tick();
+    const now = b.idx;
+    off();
+    expect(now).toBe(idx + 1);
+  },
+);
+
+it.each([true, false])(
+  'a popstate that does not hand over the state (Navigation API: %s): it is read from the history',
+  async (nav) => {
+    const { b, back, setOpen } = setup(nav);
+    setOpen('a');
+    const list = vi.fn(() => off());
+    const off = registerLevel(list);
+    await tick();
+    b.pop = () => b.of('popstate').forEach((l) => l({ isTrusted: true }));
+    b.api().history.back();
+    await tick();
+    expect([list.mock.calls.length, back.mock.calls.length]).toEqual([1, 0]);
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  },
+);
+
 // Two limits, both without a touch: so many steps, whatever they do, and so many that find the same view open once more.
 it.each(['untold', false] as const)(
   'an editor that asks: Back opens and closes the question a hundred times, and it starts again with a touch (Navigation API: %s)',
@@ -3279,6 +3494,50 @@ it.each(['untold', false] as const)(
   },
 );
 
+it.each(['untold', false] as const)(
+  'a "no" of `canLeave` holds a hundred steps back without a touch, and as many again after one (Navigation API: %s)',
+  async (nav) => {
+    const { b, back, guard, steps } = await routed(['React', 'before', 0], () => ({}), true, nav);
+    guard.ask = vi.fn();
+    const { idx } = b;
+    await steps(...Array(98).fill(-1));
+    b.touch();
+    await steps(...Array(99).fill(-1));
+    b.touch();
+    expect(b.idx).toBe(idx); // so the count has not come to its end
+    await steps(...Array(100).fill(-1));
+    expect([b.idx, back.mock.calls.length]).toEqual([idx - 1, 0]);
+    expect(guard.ask).toHaveBeenCalledTimes(297);
+    await steps(-1);
+    expect(b.idx).toBe(idx - 2);
+  },
+);
+
+// A known limit (README, "A view with a route of its own"): the entry of the app's went with the first Back.
+it.each(
+  [true, 'untold', false].flatMap((nav) => ['asks', 'has stages'].map((what) => [nav, what])),
+)(
+  'a view with a route of its own that asks or has stages: the second Back without a touch closes it altogether (Navigation API: %s, it %s)',
+  async (nav, what) => {
+    const form = vi.fn();
+    const { b, guard, press, set, steps } = await routed(
+      ['entry of its own', 'before', 0],
+      (set) => ({
+        form: () => (form(), what === 'asks' && set('dialog', true)),
+        dialog: () => set('dialog', false),
+      }),
+      true,
+      nav as boolean | 'untold',
+    );
+    guard.vanished = (name) => name === 'form' && set('dialog', false); // the question stands in it
+    await press('form');
+    const first = what === 'asks' ? 'form+dialog' : 'form';
+    expect(await steps(-1, -1, -1)).toEqual([first, '', '-']);
+    expect(form).toHaveBeenCalledTimes(1);
+    expect(b.cur.href).toBe('https://app.example/?r=app');
+  },
+);
+
 describe.each([true, 'untold', false] as const)(
   'a view that is open after its `back` as before (wave 208, Navigation API: %s)',
   (nav) => {
@@ -3297,15 +3556,20 @@ describe.each([true, 'untold', false] as const)(
       ['alone', 21, false],
       ['over a chat', 21, false],
       ['alone, after a click of the user on Back', 21, true],
+      ['alone, on the page beside the first, after a click of the user on Back', 21, true],
       ['over a chat, after a click of the user on Back', 21, true],
     ] as const)('many stages, %s (%i): each Back goes one back', async (where, stages, clicked) => {
       const { back, stage } = tree(stages);
-      const { b, press, steps, settled } = await routed(
+      const { b, press, steps, settled, setOpen } = await routed(
         ['React', 'before', 0],
         (set) => ({ chat: () => set('chat', false), tree: back(set) }),
         true,
         nav,
       );
+      if (where.includes('beside')) {
+        b.touch();
+        setOpen('b');
+      }
       const chat = where.startsWith('over') ? ['chat'] : [];
       if (chat[0]) await press('chat');
       await press('tree');
@@ -3487,6 +3751,17 @@ describe.each(
         }),
         43,
         23,
+      ],
+      [
+        'clicks its own button, which goes back, in happy-dom, which does not say whose the click is',
+        () => ({
+          editor: () => {
+            app.b.send('click', { isTrusted: undefined });
+            goBack();
+          },
+        }),
+        199,
+        101,
       ],
       ['goes back twice', () => ({ editor: () => [1, 2].forEach(goBack) }), 45, 45],
       [

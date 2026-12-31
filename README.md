@@ -50,7 +50,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   Chromium's Back button then left the app at the next press unless the user had touched the page in between
   (measured with the button in Chromium 159). Now every press closes one level. For your app that means: more
   entries (`history.length`), more dead steps when a route change takes the wheel away with a page open (see "Known limits"), and a jump of
-  several entries (`history.go(-2)`, the list of the Back button) closes as many levels. The state of a view's
+  several entries (`history.go(-2)`, the list of the Back button) closes as many levels (views with routes of their own have two
+  entries each, yours and ours, so fewer of those). The state of a view's
   entry holds `radNavi: 'page'`, as that of the page does, and `level: 1` (2, 3, … for the views after it).
 - Back gesture: **these entries now keep the fields that the state of the entry below holds**, which a router puts there. In
   `v0.2.0` they did not: in Next.js (16.5.3) a Back could show the content of a route left before under the address of the
@@ -125,7 +126,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   the app behind the placeholder or behind a page shorter than the screen scrolls along (according to MDN those
   are contained from Chrome 144 and Firefox 150 on; Firefox itself could not be measured, its automated wheel
   events ignore the property). The page swipe area claims the horizontal pan (`touch-action: pan-y pinch-zoom`) so a
-  full Chromium no longer takes a rightward swipe for its history swipe and closes the page. The
+  full Chromium no longer takes a rightward swipe for its history swipe and closes the page. While the page is zoomed in
+  with two fingers, a swipe does not change it. The
   wheel's size is measured before the first paint (no flash of the wrong size).
 - `npm run build` removes `dist/` first, so no file of a renamed source stays behind.
 - Pen: only the tip (button 0) taps a piece or grabs a hub or wheel; the barrel button, the eraser
@@ -485,7 +487,8 @@ Without the Navigation API the page gets a new entry instead, with the address a
 A question whose open state stands in the address or in `history.state` can vanish with a Back without a call of its `back`:
 when it has an entry of its own (`push`, a link) and nobody has touched the page since the Back that opened it, without the
 Navigation API also when it is set with `replace`. The promise then stays open and no Back does anything any more, so let an
-effect on that state answer `false` once the question has gone (in every browser).
+effect on that state answer `false` once the question has gone (in every browser). Best keep it in the state of React: one in
+`history.state` that was answered "no" with its button can also come back later, together with the question of a view.
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -727,7 +730,8 @@ export function Navigation() {
   so the outer one can close first until it is opened again. A view that is mounted anew counts as opened last: do not give
   an open view a `key` that changes with the address.
 - **A view with a route of its own** (a link or `push` opens it). Its `back` may be `navigate(-1)` or `history.back()`, or
-  `navigate(parent, { replace: true })`; that leaves one Back that does nothing visible. After a `navigate(parent)` without
+  `navigate(parent, { replace: true })`; that leaves one Back that does nothing visible, and is the one to take when the view can
+  be opened by its address, because a step back then leaves the app. After a `navigate(parent)` without
   `replace` a later Back shows the view once more. A button of the view that goes back is a Back like the user's for the
   package, which calls `back`: one that asks first, or goes to the step before in a form, does so again. So let it close from then on:
 
@@ -743,15 +747,23 @@ export function Navigation() {
 
   Or close it with `replace`; then it needs no `sure`. (Tried with React Router 7.18.8 and 8.5.5, TanStack Router, wouter and
   Next.js, with and without the Navigation API.) React Router's `useBlocker` does not fit such a view: `blocker.proceed()`
-  repeats one step only, so with `navigate(-1)` its question never lets the user out, and with `replace` the next Back asks once
-  more. Let `back` ask, as above.
+  repeats one step only, so with `navigate(-1)` its question never lets the user out, and with `replace` the next Back asks
+  again (with the Navigation API whatever the answer is). Let `back` ask, as above.
+
+  **Such a view has one entry to give up.** When the user presses Back twice without touching the page in between, the second
+  one closes the view altogether and does not call `back`: a question that the first one has opened goes along with the draft,
+  and so does a wizard that has gone one stage back. If that matters, keep the view in the state of React.
+  With the Navigation API every stage may have a route of its own instead (`push`, and `navigate(-1)` in `back`); without it the
+  first Back can then close the page. In Firefox the first Back after a reload on such a stage, or on another entry of yours above
+  the page's, may go back and forward some 40 times before the view closes (under a second, with a closing animation of 300 ms
+  seven); with `replace` in `back` it does not.
 
 - **A view of many stages, or one that refuses.** One `useInnerLevel` may stand for a tree of folders or a wizard, its `back`
   going one stage back, and a `back` may leave its view open (a cancelled `confirm()`). In Chromium the user can press Back as
   often as they like. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
   native shell that calls `history.back()` for the button of the phone), 22 in a row are right as long as the page gets no touch
   and no key; the next one leaves the app (a "no" of `canLeave` holds a hundred). When a view with a route of its own lies below,
-  that one goes with the eighth, without the Navigation API with the third.
+  that one goes with the eighth, without the Navigation API with the third. When the stages have the view's own route, see above.
 - **One `WheelNav` per document, one copy of the package.** Two instances (also in two `<Activity>` trees) share the
   history entries (one state, one `popstate` handling each): not supported. A `useInnerLevel` from a second copy (two versions,
   two bundles) is not seen by the wheel: a Back closes the page over it.
@@ -893,7 +905,8 @@ export function Navigation() {
   (84 × 84 px, 14 px from the right and bottom edges) lies on top of the page and no room is reserved
   for it: keep that corner free (a send button at the bottom right would be covered). The wheel view
   blocks pinch zoom (`touch-action: none` on its SVG, so a finger can turn the wheels); the open page
-  allows it.
+  allows it. While it is zoomed in, a swipe does not change the page, but a finger moves it up and down only: `touch-action`
+  keeps the sideways movement for the swipe (on the path bar a finger moves it sideways, too).
 - **Right-to-left: only partly mirrored.** Under `dir=rtl` the browser mirrors the rows of text: the
   path bar runs from right to left, "Next" stands on the left and "Previous" on the right, with their
   arrows turned round. Not mirrored are the wheels, the small wheel (bottom right), the frame's inner

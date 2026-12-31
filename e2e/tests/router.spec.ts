@@ -1,5 +1,11 @@
 import { expect, test } from './fixtures.ts';
 
+declare global {
+  interface Window {
+    __popstates: number[];
+  }
+}
+
 // Waves 202 and 204. The open state of the views belongs to a router; the harness stands in for one (`router=…`). Routers
 // hear a step before the wheel or after it and render the entry at once or later; the component of a view is always there
 // or mounted whenever it opens (`anew=1`). What is right for one of them has been wrong for another, so all are here.
@@ -176,3 +182,35 @@ for (const [hears, ms] of [
         await nav.expectOpen(true);
       }
     });
+
+// Wave 210: after a reload the wheel cannot tell which of the entries are its own, and that of the list is the app's.
+for (const nonav of [false, true])
+  test(`a list with an entry of its own is open when the document is loaded anew, and the page opens again by itself: one Back closes ${nonav ? 'both with one step more (known limit without the Navigation API)' : 'the list with one step more, the next one the page'}`, async ({
+    nav,
+    page,
+  }) => {
+    if (nonav)
+      await page.addInitScript(() =>
+        Object.defineProperty(window, 'navigation', { value: undefined }),
+      );
+    await page.addInitScript(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    await nav.goto('router=pushed-before-0&anew=1&start=a/a2');
+    await page.getByRole('button', { name: 'Open list' }).click();
+    const list = page.locator('[data-view="list"]');
+    await expect(list).toBeVisible();
+    await page.reload();
+    await nav.expectOpen(true);
+    await expect(list).toBeVisible();
+    await nav.entryReady();
+    await page.evaluate(() => history.back());
+    await expect(list).toBeHidden();
+    await nav.quiet(30);
+    expect(await page.evaluate(() => window.__popstates.length)).toBe(2);
+    if (nonav) return nav.expectOpen(false);
+    await nav.expectOpen(true);
+    await page.goBack();
+    await nav.expectOpen(false);
+  });
