@@ -58,7 +58,7 @@ function withoutHash(href: string): string {
 }
 
 /** The part of the Navigation API the back gesture uses (Chromium, recent Safari and Firefox; not everywhere). */
-export interface NavigationLike {
+export interface NavigationLike extends Partial<EventTarget> {
   currentEntry: { key: string; index: number } | null;
   entries(): Array<{ key: string; index: number; url?: string | null }>;
   traverseTo(key: string): { committed: Promise<unknown>; finished: Promise<unknown> };

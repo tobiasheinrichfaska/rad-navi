@@ -91,6 +91,9 @@ class FakeBrowser {
   silent = false;
   /** A step takes a while. */
   slow = false;
+  /** The steps made just now are the user's (the browser's Back button), which the Navigation API tells before each. */
+  byUser = true;
+  navigate = (userInitiated: boolean) => this.of('navigate').forEach((l) => l({ userInitiated }));
   /** The popstate comes a few microtasks after the promises are settled, in the same task. */
   later = async () => {
     for (let i = 0; i < 5; i++) await undefined;
@@ -143,9 +146,11 @@ class FakeBrowser {
         // Traversals queue up and each one is relative to the entry the one before it left, so a
         // second `back()` in the same task goes one entry further (below the wheel's entry, to the
         // entry the app itself stood on: `b.entries[0]`, the `?r=prev` one) instead of to the same place
+        const { byUser } = b;
         queueMicrotask(() => {
           const to = b.idx + d;
           if (to < 0 || to >= b.entries.length) return;
+          b.navigate(byUser);
           b.idx = to;
           b.pop();
         });
@@ -170,11 +175,16 @@ class FakeBrowser {
               if (b.blocked && b.silent) await new Promise(() => {});
               if (to < 0 || b.blocked) throw new Error('AbortError');
               const moved = to !== b.idx;
+              b.navigate(false);
               b.idx = to;
               if (moved) void b.later();
             };
             const committed = step();
             return { committed, finished: committed.then(() => {}) };
+          },
+          addEventListener: (type: string, l: Listener) => void b.of(type).push(l),
+          removeEventListener: (type: string, l: Listener) => {
+            b.listeners[type] = b.of(type).filter((x) => x !== l);
           },
         }
       : undefined;
@@ -1697,7 +1707,8 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
         real(() => caught(f), ms)) as typeof setTimeout);
       const pushed = b.n;
       for (let i = 1; i <= 3; i++) {
-        b.idx--; // the step itself
+        b.navigate(true);
+        b.idx--; // the step itself, the user's
         caught(() => b.pop());
         await tick();
         expect(errors.map(String)).toEqual(Array(i).fill('Error: broken'));
@@ -1925,12 +1936,24 @@ describe.each([true, false])('views inside the page (Navigation API: %s)', (nav)
   it('unmounted: nothing listens any more, not to the browser and not to the views', async () => {
     const { b, hide, show } = await views();
     hide();
-    for (const type of ['popstate', 'pointerdown', 'pointerup', 'click', 'keydown'])
-      expect(b.of(type)).toHaveLength(0);
+    for (const type of ['popstate', 'navigate', 'pointerdown', 'pointerup', 'click', 'keydown'])
+      expect(b.of(type), type).toHaveLength(0);
     const tasks = vi.spyOn(globalThis, 'queueMicrotask');
     show('elsewhere');
     expect(tasks).toHaveBeenCalledTimes(1); // the one of the view itself
     tasks.mockRestore();
+  });
+
+  it('a stand-in for `navigation` that takes no listeners does not stop the wheel (wave 206)', () => {
+    const { b, hide, show, setOpen } = setup(true);
+    hide();
+    const api = (globalThis as unknown as { navigation: object }).navigation;
+    Object.assign(api, { addEventListener: undefined, removeEventListener: undefined });
+    show();
+    setOpen('a');
+    expect(b.idx).toBe(2);
+    hide();
+    expect(b.of('popstate')).toHaveLength(0);
   });
 
   it('unmounted, the views before the hook: what they have told is not acted on any more', async () => {
@@ -2541,19 +2564,29 @@ describe.each([true, false])('the state of a router (wave 196, Navigation API: %
 describe.each([true, false])(
   'what others do with the history (wave 204, Navigation API: %s)',
   (nav) => {
-    it('an update of nuqs that is not written yet survives the entry of the view that it opens', async () => {
+    // nuqs 2 leaves its name in the history. In the App Router of Next.js it wraps `pushState` and drops at an entry of
+    // another one what it has not written yet (from 2.9.0 on not when the title is its own mark). Anywhere else ours goes
+    // the usual way: wouter wraps `pushState` as well, to read the state of the entry.
+    it.each([
+      ['next/app', 'goes past its wrapper', 0],
+      ['react', 'is seen by the wrappers of others', 1],
+    ])('nuqs (%s): our entry %s (wave 206)', async (adapter, _, seen) => {
       const { b, setOpen } = setup(nav);
       setOpen('a');
-      let update: string | undefined = 'https://app.example/?list=1';
       const { pushState } = history;
-      // nuqs 2 in the App Router of Next.js: with an entry of another one it drops what it has not written yet
-      history.pushState = (state, title, url) => {
-        if (title !== '__nuqs__') update = undefined;
-        pushState(state, title, url);
-      };
+      vi.stubGlobal('History', {
+        prototype: {
+          pushState(this: History, ...entry: Parameters<History['pushState']>) {
+            expect(this).toBe(history); // a browser throws for any other object
+            pushState(...entry);
+          },
+        },
+      });
+      const wrapper = vi.fn(pushState);
+      Object.assign(history, { nuqs: { adapters: [adapter] }, pushState: wrapper });
       const off = registerLevel(() => off());
       await tick();
-      expect([b.cur.state, update]).toEqual([stateAt(2), 'https://app.example/?list=1']);
+      expect([b.cur.state, wrapper.mock.calls.length]).toEqual([stateAt(2), seen]);
       off();
     });
 
@@ -2576,6 +2609,19 @@ describe.each([true, false])(
       history.back();
       await tick();
       expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['no `isTrusted` at all (happy-dom)', undefined, 1],
+      ['one that says a script has dispatched it', false, 0],
+    ])('a step back whose popstate has %s (wave 206)', async (_, isTrusted, times) => {
+      const { b, back, setOpen } = setup(nav);
+      setOpen('a');
+      await tick();
+      b.pop = () => b.of('popstate').forEach((l) => l({ isTrusted }));
+      history.back();
+      await tick();
+      expect(back).toHaveBeenCalledTimes(times);
     });
   },
 );
@@ -2768,7 +2814,11 @@ it('a page and a view open from the start of a prerendered document: both get th
  * router does; 'entry with ours': the router keeps the other fields of that state). `hears`: its router is told of a step
  * before the wheel or after it; `tasks`: so long it takes to render.
  */
-type Router = ['React' | 'address' | 'entry' | 'entry with ours', 'before' | 'after', number];
+type Router = [
+  'React' | 'address' | 'entry' | 'entry with ours' | 'entry of its own',
+  'before' | 'after',
+  number,
+];
 const inReactOnly = ['editor', 'dialog'];
 let leaveApp = () => {};
 afterEach(() => {
@@ -2781,7 +2831,10 @@ async function routed(
   backs: (set: (name: string, on: boolean) => void) => Record<string, () => void>,
   /** Each view has a component that is always there, or one that is mounted anew whenever the view opens. */
   stays = true,
-  nav = true,
+  /** 'untold': it does not tell the user's steps from those of a script (Firefox). */
+  nav: boolean | 'untold' = true,
+  /** With an entry of its own: so long after its `back` a view goes back in the history. */
+  slowly = 0,
 ) {
   const guard = {
     ask: undefined as ((go: () => void) => void) | undefined,
@@ -2789,14 +2842,16 @@ async function routed(
     vanished: (_name: string) => {},
   };
   vi.useFakeTimers({ toFake: ['setTimeout'] });
-  const s = setup(nav, (go) => (guard.ask ? guard.ask(go) : go()));
+  const s = setup(!!nav, (go) => (guard.ask ? guard.ask(go) : go()));
   const { b } = s;
   b.slow = true; // a step of ours takes longer than a quick router
+  b.byUser = false;
   const { history } = b.api();
+  let popped = 0;
   const inReact = new Set<string>();
   const stored = (name: string) => {
     if (where === 'React' || inReactOnly.includes(name)) return inReact.has(name);
-    if (where === 'address') return b.cur.href.includes(`&${name}`);
+    if (where === 'address' || where === 'entry of its own') return b.cur.href.includes(`&${name}`);
     return !!(b.cur.state as Record<string, unknown> | null)?.[name];
   };
   const shown = new Map<string, () => void>();
@@ -2818,6 +2873,10 @@ async function routed(
     queueMicrotask(render);
     if (where === 'React' || inReactOnly.includes(name))
       return void inReact[on ? 'add' : 'delete'](name);
+    if (where === 'entry of its own')
+      return on
+        ? history.pushState(b.cur.state, '', `${b.cur.href}&${name}`)
+        : void setTimeout(() => history.back(), slowly);
     if (where === 'entry with ours') {
       const { [name]: _, ...others } = b.cur.state as Record<string, unknown>;
       return history.replaceState(on ? { ...others, [name]: 1 } : others, '');
@@ -2838,6 +2897,7 @@ async function routed(
   leaveApp = () => shown.forEach((gone) => gone());
   // like a browser: `window.event`, and the microtasks of one listener, in which React renders, before the next listener
   b.pop = async () => {
+    if (++popped > 600) return; // the test shall fail and not hang
     const event = { type: 'popstate', isTrusted: true };
     for (const l of [...b.of('popstate')]) {
       Object.assign(window, { event });
@@ -2859,6 +2919,8 @@ async function routed(
     guard,
     lost,
     set,
+    /** How many `popstate` there have been. */
+    pops: () => popped,
     settled,
     shown: () => [...shown.keys()].join('+'),
     /** The user opens or closes a view. */
@@ -2871,7 +2933,9 @@ async function routed(
     steps: async (...steps: number[]) => {
       const seen: string[] = [];
       for (const d of steps) {
+        b.byUser = nav === true;
         history.go(d);
+        b.byUser = false;
         await settled();
         seen.push(s.back.mock.calls.length > 0 ? '-' : [...shown.keys()].join('+'));
       }
@@ -3081,6 +3145,194 @@ describe.each(ROUTERS.flatMap((r) => [true, false].map((stays) => [...r, stays] 
       const { idx } = b;
       await steps(-1, -1);
       expect([b.cur.href, b.idx]).toEqual(['https://app.example/?r=other', idx + 1]);
+    });
+  },
+);
+
+// The link of a dialog adds an entry (`push`), and closing it goes back over that one: until wave 206 the wheel answered
+// that step with one forward to its own entry, the `back` of the dialog with the next one back, and so on for ever.
+describe.each(
+  ([true, 'untold', false] as const).flatMap((nav) =>
+    (['before', 'after'] as const).flatMap((hears) =>
+      [0, 1, 2, 30].flatMap((tasks) =>
+        [true, false].map((stays) => [nav, hears, tasks, stays] as const),
+      ),
+    ),
+  ),
+)(
+  'views with an entry of their own, closed with a step back (wave 206, Navigation API: %s, a router that hears a step %s the wheel and renders %i tasks later, components always there: %s)',
+  (nav, hears, tasks, stays) => {
+    const router: Router = ['entry of its own', hears, tasks];
+
+    it('a list: Back closes it, then the page', async () => {
+      const { press, steps } = await routed(
+        router,
+        (set) => ({ list: () => set('list', false) }),
+        stays,
+        nav,
+      );
+      await press('list');
+      expect(await steps(-1, -1)).toEqual(['', '-']);
+    });
+
+    it('a list closed with its own button: Back closes the page', async () => {
+      const { press, steps, shown } = await routed(
+        router,
+        (set) => ({ list: () => set('list', false) }),
+        stays,
+        nav,
+      );
+      await press('list');
+      await press('list', false);
+      expect(shown()).toBe('');
+      expect(await steps(-1)).toEqual(['-']);
+    });
+
+    it.each(['editor', 'page'])('a question about the %s, closed with its button', async (of) => {
+      const { guard, press, steps, set, shown, pops } = await routed(
+        router,
+        (set) => ({
+          editor: () => set('question', true),
+          question: () => set('question', false),
+        }),
+        stays,
+        nav,
+      );
+      guard.ask = () => set('question', true);
+      const open = of === 'editor' ? 'editor' : '';
+      if (open) await press('editor');
+      for (let i = 0; i < 3; i++) {
+        expect(await steps(-1)).toEqual([open ? 'editor+question' : 'question']);
+        await press('question', false);
+        expect(shown()).toBe(open);
+      }
+      expect(pops()).toBeLessThanOrEqual(nav === 'untold' ? 26 : 14);
+    });
+  },
+);
+
+it.each([true, 'untold', false] as const)(
+  'a hundred steps back later the page is still there after a "no" (wave 206, Navigation API: %s)',
+  async (nav) => {
+    const { b, press, steps } = await routed(
+      ['React', 'before', 0],
+      (set) => ({ editor: () => set('question', true), question: () => set('question', false) }),
+      true,
+      nav,
+    );
+    await press('editor');
+    for (let i = 0; i < 30; i++) {
+      expect(await steps(-1, -1, -1, -1)).toEqual(
+        Array(2).fill(['editor+question', 'editor']).flat(),
+      );
+      if (nav !== true) b.touch(); // else the steps are known to be the user's
+    }
+  },
+);
+
+it.each(['untold', false] as const)(
+  'an editor that refuses: three Backs after every touch leave the page on its own entry (wave 206, Navigation API: %s)',
+  async (nav) => {
+    const refuses = () => ({ editor: () => {} });
+    const { b, press, steps } = await routed(['React', 'before', 0], refuses, true, nav);
+    await press('editor');
+    const { idx } = b;
+    for (let i = 0; i < 5; i++) {
+      expect(await steps(-1, -1, -1)).toEqual(['editor', 'editor', 'editor']);
+      expect(b.idx).toBe(idx - 1);
+      b.touch();
+      expect(b.idx).toBe(idx);
+    }
+  },
+);
+
+// The question goes with the entry of its state, or the wheel closes it: its Back is no step of the editor's `back`.
+describe.each(ROUTERS)(
+  'an editor that asks, Back again and again without a touch (wave 206, the state of its question in the %s, a router that hears a step %s the wheel and renders %i tasks later)',
+  (...router) => {
+    it.each(
+      (['untold', false] as const).flatMap((nav) =>
+        [true, false].map((stays) => [nav, stays] as const),
+      ),
+    )(
+      'Navigation API: %s, components always there: %s: the question opens and closes, the editor stays',
+      async (nav, stays) => {
+        const { b, press, steps } = await routed(
+          router,
+          (set) => ({
+            editor: () => set('question', true),
+            question: () => set('question', false),
+            dialog: () => set('dialog', false),
+          }),
+          stays,
+          nav,
+        );
+        const href = 'https://app.example/?r=before';
+        b.entries.unshift(
+          ...Array.from({ length: 9 }, (_, i) => ({ href, state: null, key: `b${i}` })),
+        );
+        b.idx += 9;
+        await press('editor');
+        await steps(-1);
+        await press('dialog'); // over the question
+        expect(await steps(-1)).toEqual(['editor+question']);
+        expect(await steps(...Array(12).fill(-1))).toEqual(
+          Array(6).fill(['editor', 'editor+question']).flat(),
+        );
+      },
+    );
+  },
+);
+
+// Whatever the `back` of a view does: it never keeps the history going, and the user is not held on the page for ever.
+describe.each(
+  ([true, 'untold', false] as const).flatMap((nav) =>
+    [true, false].flatMap((stays) => [true, false].map((asks) => [nav, stays, asks] as const)),
+  ),
+)(
+  'a `back` that goes back itself comes to an end (wave 206, Navigation API: %s, components always there: %s, a guard that does the same: %s)',
+  (nav, stays, asks) => {
+    const goBack = () => history.back();
+    type Backs = Parameters<typeof routed>[1];
+    it.each<[string, Backs, number]>([
+      ['goes back and closes nothing', () => ({ editor: goBack }), nav === true ? 3 : nav ? 7 : 5],
+      [
+        'does so late',
+        () => ({ editor: () => void setTimeout(goBack, 300) }),
+        nav === true ? 3 : nav ? 7 : 5,
+      ],
+      ['goes back twice', () => ({ editor: () => [1, 2].forEach(goBack) }), nav === true ? 5 : 9],
+      [
+        'opens another view that opens this one again',
+        (set) => ({
+          editor: () => (set('editor', false), set('dialog', true), goBack()),
+          dialog: () => (set('dialog', false), set('editor', true), goBack()),
+        }),
+        200,
+      ],
+    ])('one that %s', async (_, backs, most) => {
+      const { b, guard, press, settled, pops } = await routed(
+        ['React', 'before', 0],
+        backs,
+        stays,
+        nav,
+      );
+      if (asks) guard.ask = goBack;
+      // enough entries below for a run that leaves the page to go on
+      const href = 'https://app.example/?r=before';
+      b.entries.unshift(
+        ...Array.from({ length: 300 }, (_, i) => ({ href, state: null, key: `b${i}` })),
+      );
+      b.idx += 300;
+      await press('editor');
+      b.byUser = nav === true;
+      history.back();
+      b.byUser = false;
+      for (let i = 0; i < 100; i++) await settled();
+      const n = pops();
+      expect(n).toBeLessThanOrEqual(most);
+      for (let i = 0; i < 20; i++) await settled();
+      expect(pops()).toBe(n);
     });
   },
 );

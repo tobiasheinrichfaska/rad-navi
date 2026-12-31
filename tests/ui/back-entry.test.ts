@@ -287,6 +287,7 @@ describe('shapeOf: has the app changed the state of an entry?', () => {
     ['a field more', { ...own, question: 1 }],
     ['a field less', { ...own, idx: undefined }],
     ['another value', { ...own, usr: { question: true } }],
+    ['another number', { ...own, idx: 3 }],
     ['nothing left', null],
   ])('%s', (_, state) => {
     expect(shapeOf(state)).not.toBe(shapeOf(own));

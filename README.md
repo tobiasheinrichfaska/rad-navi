@@ -230,6 +230,8 @@ the path of your app itself does not matter (measured). Fixed on `main` and with
   `TypeError`; it counts as "does not match" (light, motion on, no mouse) and nothing is subscribed.
   A stub that returns `matches: true` is honoured at mount, but it never reports a change, because
   the package does not call `addListener`. A real `matchMedia` behaves as before.
+- In tests of your app go back with `history.back()`: a `popstate` that a script dispatches (`fireEvent.popState`) does nothing
+  any more (in `v0.2.0` it closed the page).
 - Keyboard focus: a ring piece that the keyboard focuses (`:focus-visible`, so Tab, not a click or a
   tap) while its name lies outside the wheel area, where no focus contour could be seen, or while the
   wheel is still turning, turns the wheel until it shows at the contact (a glide of 200 ms, with reduced
@@ -479,10 +481,11 @@ history goes forward to it again first and then you are asked: after a "no" the 
 page, nothing was added, and Chromium's Back button asks at every press (measured in Chromium 159 with the button itself, also
 pressed twice quickly and with `window.confirm()`; if your question is a view of its own (`useInnerLevel`), the Back in between
 closes it). Your own `popstate` listeners and your router see both steps.
-Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel, and
-a question whose open state stands in the address or in `history.state` can vanish with a Back without a call of its
-`back`. The promise then stays open and no Back does anything any more, unless an effect on that state answers `false` once
-the question has gone. That effect does no harm in the other browsers.
+Without the Navigation API the page gets a new entry instead, with the address and the state of the entry of the wheel.
+A question whose open state stands in the address or in `history.state` can vanish with a Back without a call of its `back`:
+always when it has an entry of its own (`push`, a link), without the Navigation API also when it is set with `replace`. The
+promise then stays open and no Back does anything any more, so let an effect on that state answer `false` once the question has
+gone (in every browser).
 Not covered: closing the tab
 or reloading (`beforeunload` is yours). A multi-step jump (`history.go(-n)`, the browser's
 long-press back menu) closes the views it passes without asking; one that goes past the page is asked about,
@@ -637,7 +640,7 @@ export function Navigation() {
   touched the app once, when the app was opened from another origin, by its address, or prerendered (after a
   click on a link in a page of the same origin, not prerendered, the first Back closes the page); at the
   Back after a "no" of `canLeave` to a jump past the entry of the wheel; and when a Back has closed the page and your app opens
-  another one by itself. A view that opens, or refuses to close, by the Back itself (a
+  another one by itself. The same when your app opens such a question with an entry of its own (`push`): use `replace`. A view that opens, or refuses to close, by the Back itself (a
   question "discard the changes?") gets its entry with the next input (a click in an iframe of the page is none for the
   package: there when the next view opens or closes). A Back before that closes the view opened last all the same, or first
   undoes the last step of a link or of your router inside the page; the page keeps its own entry, to which the history goes
@@ -720,9 +723,16 @@ export function Navigation() {
   development only: under `<StrictMode>` the views inside a `<Suspense>` whose content comes back after it
   was suspended again count as opened last, and so do views in a list with `key`s that is put into another order
   (seen with React 19.2.6, not with 19.3.1); and after a Fast Refresh the open views of the file you saved do,
-  so the outer one can close first until it is opened again.
-- **One `WheelNav` per document.** Two instances (also in two `<Activity>` trees) share the
-  history entries (one state, one `popstate` handling each): not supported.
+  so the outer one can close first until it is opened again. A view that is mounted anew counts as opened last: do not give
+  an open view a `key` that changes with the address.
+- **A view that goes back itself, or refuses.** The `back` of a view that a link has opened may be `history.back()` or
+  `navigate(-1)`. One that leaves its view open (a cancelled `confirm()`) keeps the page open in Chromium however often the user
+  presses Back. Where nobody tells the user's step from one of a script (Firefox 159, a browser without the Navigation API, a
+  native shell that calls `history.back()` for the button of the phone), the fifth in a row without a touch in between leaves the
+  app; a "no" of `canLeave` holds a hundred there.
+- **One `WheelNav` per document, one copy of the package.** Two instances (also in two `<Activity>` trees) share the
+  history entries (one state, one `popstate` handling each): not supported. A `useInnerLevel` from a second copy (two versions,
+  two bundles) is not seen by the wheel: a Back closes the page over it.
 - **React Router's `useBlocker(true)`** (or a function that always answers `true`) loads the document anew when a page of the
   wheel closes (Back, Esc) or a Back closes a view in it, and what the user had not saved is gone (React Router 7.18.8 and 8.5.5,
   `createBrowserRouter`; a view closed in the app does not do it). The router does so after every `history.pushState` that
@@ -793,7 +803,9 @@ export function Navigation() {
 - **The wheel must survive a step in the history.** Where the router builds the page anew at every step, a Back that should
   close a view closes the page too, and `canLeave` is not asked. Astro's `<ClientRouter />` (7.5.5): put `transition:persist`
   on the island; Inertia.js (3.12): put the wheel in a persistent layout. React Navigation (7.5.5) does it when a view has changed
-  the parameters of the wheel's route a second time.
+  the parameters of the wheel's route and that was reached by a link in the app.
+- **A router on the Navigation API** (`@funstack/router` 1.6.0): a view whose open state it keeps in the state of the entry
+  (`getState()`) does not open, because our new entry is without that state. Keep it in the address or in React.
 
 - **Back gesture:** the system Back gesture only has a history entry for open pages and the views in them: on an inner ring
   with no page open it leaves the app instead of going one level up (the path bar, and Esc with

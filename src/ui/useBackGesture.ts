@@ -94,6 +94,8 @@ export function useBackGesture(
     closing: undefined as (() => boolean) | undefined,
     /** The same once more, for a view that has gone with the address and comes back with it, whenever the router renders. */
     late: undefined as (() => boolean) | undefined,
+    /** A `back` that goes back itself has come to its end: nothing is added before the next step or touch. */
+    ended: false,
     /** The user has gone a step back or forward and not touched the page since. */
     untouched: false,
     /** From this time on, an activation that the browser tells of is newer than that step. */
@@ -114,8 +116,10 @@ export function useBackGesture(
   /** Adds an entry. */
   const push = () => {
     const onOwn = onTop(own, browserNavigation());
-    // the mark is that of nuqs for its own updates: in the App Router it drops those it has not written yet at any other
-    history.pushState(stateAt(own.length + 1, history.state), '__nuqs__');
+    // nuqs drops the updates it has not written yet at every `pushState` that it hears of in the App Router of Next.js
+    const { nuqs } = history as { nuqs?: { adapters?: string[] } };
+    const from = nuqs?.adapters?.includes('next/app') ? History.prototype : history;
+    from.pushState.call(history, stateAt(own.length + 1, history.state), '');
     own.push({
       key: keyBelow(browserNavigation()),
       href: location.href,
@@ -199,7 +203,7 @@ export function useBackGesture(
       let i = onTop(own, nav) && kept() && fits(own.at(-1)!) ? own.length - 1 : -1;
       while (own[i]?.onOwn && own[i - 1]?.spare && fits(own[i - 1]!)) i--;
       if (own[i]?.spare) own[i]!.spare = false;
-      else if (track.untouched && own.length > 0) return;
+      else if (track.untouched && (own.length > 0 || track.ended)) return;
       else push();
     }
   };
@@ -221,11 +225,17 @@ export function useBackGesture(
     // The views open before a popstate: a router that listens earlier may have closed one whose state stands in the address.
     let views = openLevels();
     let before = { event: undefined as Event | undefined, views };
-    // What the last step back still has to close, and the newest component when one of these was last seen to go: one that
-    // stands in for it is newer.
-    let last = { left: [] as number[], newest: 0 };
+    // What the last step back was to close, what of it is left, and the newest component when one of these was last seen to
+    // go: one that stands in for it is newer.
+    let last = { asked: [] as number[], left: [] as number[], newest: 0 };
+    // The steps since the user's last step or touch, how many in a row have found the same view open once more, and how many
+    // of these may. Chromium tells the user's steps from those of a script, Firefox does not.
+    let [steps, repeats, most] = [0, -1, 2];
+    const onNavigate = (e: Event & { userInitiated?: boolean }) => {
+      if (e.userInitiated) [steps, repeats, most] = [0, -1, 0];
+    };
     const onBack = (e: Event) => {
-      if (!e.isTrusted) return; // some routers dispatch one of their own after a `pushState`
+      if (e.isTrusted === false) return; // some routers dispatch one of their own after a `pushState`
       const nav = browserNavigation();
       const { target } = track;
       if (target && (!nav || keyBelow(nav) === target.key)) return target.over();
@@ -247,7 +257,12 @@ export function useBackGesture(
       queueMicrotask(balance); // once the views have closed, or have not
       const stay = Math.max(0, opened.length - levels);
       const leaves = levels > opened.length; // the page as well
-      const step = (last = { left: opened.slice(stay), newest: newestLevel() });
+      // A step that finds the same view open once more is that of its own `back` (`history.back()`, for a view with an entry
+      // of the app's), unless it is the user's: it closes from here, or the two steps would answer each other for ever.
+      repeats = opened.slice(stay).some((view) => last.asked.includes(view)) ? repeats + 1 : 0;
+      track.ended = ++steps > 99 || repeats > most;
+      const asked: number[] = [];
+      const step = (last = { asked, left: opened.slice(stay), newest: newestLevel() });
       const { page } = track;
       /**
        * Closes these very views. `here`: the history stays on this entry, so one that was closed in the app and is there
@@ -268,7 +283,7 @@ export function useBackGesture(
         // asked: the app would write the state of that entry into this one, or take its going for the answer.
         if (others.length > again.length) return true;
         const instead = again.slice(from);
-        closeInnerLevels([...step.left, ...instead]);
+        closeInnerLevels((step.asked = [...step.left, ...instead]));
         step.left = left.slice(instead.length);
         if (!leaves) return step.left.length > 0;
         if (guarding.current) {
@@ -281,7 +296,7 @@ export function useBackGesture(
         }
         return false;
       };
-      if (leaves ? !guarding.current : enough) return void closing(true);
+      if (track.ended || (leaves ? !guarding.current : enough)) return void closing(true);
       // The page stays, or may stay, and has too few entries. If the history stands just below ours the browser first goes
       // forward again: address and state are still there, and nothing is added, so its Back button finds an entry every
       // time. After a longer step, or without the Navigation API, the page gets a new one.
@@ -300,6 +315,7 @@ export function useBackGesture(
     const onTouch = (e: Event) => {
       if (!isTouch(e)) return;
       track.untouched = false;
+      [steps, repeats] = [0, -1];
       // Alt+Left, Cmd+[, the keyboard's own Back or Forward key: the step itself is on its way, an entry added now could come
       // before or after it
       const { altKey, metaKey, key } = e as KeyboardEvent;
@@ -325,11 +341,14 @@ export function useBackGesture(
       else queueMicrotask(settle);
     });
     window.addEventListener('popstate', onBack);
+    const nav = browserNavigation();
+    nav?.addEventListener?.('navigate', onNavigate);
     for (const type of TOUCHES) window.addEventListener(type, onTouch, true);
     return () => {
       track.listening = false;
       off();
       window.removeEventListener('popstate', onBack);
+      nav?.removeEventListener?.('navigate', onNavigate);
       for (const type of TOUCHES) window.removeEventListener(type, onTouch, true);
     };
   }, []);
