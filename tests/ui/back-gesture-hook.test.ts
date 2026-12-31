@@ -2570,11 +2570,17 @@ describe.each([true, false])(
     // the usual way: wouter wraps `pushState` as well, to read the state of the entry.
     it.each([
       ['next/app', 'goes past its wrapper', 0],
+      ['react,next/app,testing', 'goes past its wrapper', 0],
       ['react', 'is seen by the wrappers of others', 1],
-    ])('nuqs (%s): our entry %s (wave 206)', async (adapter, _, seen) => {
+    ])('nuqs (%s): our entry %s (wave 206)', async (adapters, _, seen) => {
       const { b, setOpen } = setup(nav);
       setOpen('a');
-      const { pushState } = history;
+      const titles: string[] = [];
+      const real = history.pushState;
+      const pushState = (...entry: Parameters<History['pushState']>) => {
+        titles.push(entry[1]);
+        real(...entry);
+      };
       vi.stubGlobal('History', {
         prototype: {
           pushState(this: History, ...entry: Parameters<History['pushState']>) {
@@ -2584,11 +2590,16 @@ describe.each([true, false])(
         },
       });
       const wrapper = vi.fn(pushState);
-      Object.assign(history, { nuqs: { adapters: [adapter] }, pushState: wrapper });
+      Object.assign(history, { nuqs: { adapters: adapters.split(',') }, pushState: wrapper });
       const off = registerLevel(() => off());
-      await tick();
-      expect([b.cur.state, wrapper.mock.calls.length]).toEqual([stateAt(2), seen]);
-      off();
+      try {
+        await tick();
+        expect([b.cur.state, wrapper.mock.calls.length]).toEqual([stateAt(2), seen]);
+        // no title: Safari shows one in its list of entries
+        expect(titles).toEqual(['']);
+      } finally {
+        off(); // a view left open would be one of every later test
+      }
     });
 
     it('a router that dispatches a popstate of its own after its `pushState`: the page and its view stay, one Back undoes that', async () => {
@@ -3207,27 +3218,188 @@ describe.each(
         await press('question', false);
         expect(shown()).toBe(open);
       }
-      expect(pops()).toBeLessThanOrEqual(nav === 'untold' ? 26 : 14);
+      // from the user's step on ours answers that of the `back`; Chromium has told whose it was, so the second one ends it
+      const editor = nav === 'untold' ? 44 : nav ? 14 : 12;
+      expect(pops()).toBe(open ? editor : nav ? 12 : 9);
+    });
+
+    // What the README recommends. Without `sure` the step of the button would ask once more: it is one like the user's.
+    it.each([
+      ['a step back', ['-']],
+      ['`replace`', ['', '-']], // one Back does nothing visible
+    ])('a form asks, and its button "Discard" closes it with %s', async (how, after) => {
+      let sure = false;
+      const close = (set: (name: string, on: boolean) => void) => {
+        if (how === 'a step back') return set('form', false);
+        history.replaceState(null, '', 'https://app.example/?r=app');
+        set('dialog', false); // renders
+      };
+      const { press, steps, set, shown, settled, b } = await routed(
+        router,
+        (set) => ({
+          form: () => (sure ? close(set) : set('dialog', true)),
+          dialog: () => set('dialog', false),
+        }),
+        stays,
+        nav,
+      );
+      await press('form');
+      expect(await steps(-1)).toEqual(['form+dialog']);
+      b.touch();
+      sure = true;
+      set('dialog', false);
+      close(set);
+      await settled();
+      expect(shown()).toBe('');
+      expect(await steps(...after.map(() => -1))).toEqual(after);
     });
   },
 );
 
-it.each([true, 'untold', false] as const)(
-  'a hundred steps back later the page is still there after a "no" (wave 206, Navigation API: %s)',
+// Two limits, both without a touch: so many steps, whatever they do, and so many that find the same view open once more.
+it.each(['untold', false] as const)(
+  'an editor that asks: Back opens and closes the question a hundred times, and it starts again with a touch (Navigation API: %s)',
   async (nav) => {
-    const { b, press, steps } = await routed(
-      ['React', 'before', 0],
-      (set) => ({ editor: () => set('question', true), question: () => set('question', false) }),
-      true,
-      nav,
-    );
+    const backs: Parameters<typeof routed>[1] = (set) => ({
+      editor: () => set('question', true),
+      question: () => set('question', false),
+    });
+    const { b, press, steps } = await routed(['React', 'before', 0], backs, true, nav);
     await press('editor');
-    for (let i = 0; i < 30; i++) {
-      expect(await steps(-1, -1, -1, -1)).toEqual(
-        Array(2).fill(['editor+question', 'editor']).flat(),
+    const { idx } = b;
+    const asks = ['editor+question', 'editor'];
+    expect(await steps(...Array(98).fill(-1))).toEqual(Array(49).fill(asks).flat());
+    expect(b.idx).toBe(idx - 1); // the entry of the page; that of the view comes with the next touch
+    b.touch();
+    // the hundredth is the first that nothing follows: it stays on the entry below that of the page
+    await steps(...Array(99).fill(-1));
+    expect(b.idx).toBe(idx - 1);
+    await steps(-1);
+    expect(b.idx).toBe(idx - 2);
+  },
+);
+
+describe.each([true, 'untold', false] as const)(
+  'a view that is open after its `back` as before (wave 208, Navigation API: %s)',
+  (nav) => {
+    /** A view with so many stages (folders, a wizard): its `back` goes one back in it. */
+    const tree = (stages: number) => {
+      let stage = stages;
+      const back = (set: (name: string, on: boolean) => void) => () => {
+        if (--stage === 0) set('tree', false);
+      };
+      return { back, stage: () => stage };
+    };
+    const down = (from: number) => Array.from({ length: from }, (_, i) => from - 1 - i);
+
+    it.each([
+      ['alone', 2, false],
+      ['alone', 21, false],
+      ['over a chat', 21, false],
+      ['alone, after a click of the user on Back', 21, true],
+      ['over a chat, after a click of the user on Back', 21, true],
+    ] as const)('many stages, %s (%i): each Back goes one back', async (where, stages, clicked) => {
+      const { back, stage } = tree(stages);
+      const { b, press, steps, settled } = await routed(
+        ['React', 'before', 0],
+        (set) => ({ chat: () => set('chat', false), tree: back(set) }),
+        true,
+        nav,
       );
-      if (nav !== true) b.touch(); // else the steps are known to be the user's
-    }
+      const chat = where.startsWith('over') ? ['chat'] : [];
+      if (chat[0]) await press('chat');
+      await press('tree');
+      const seen: Array<[string, number]> = [];
+      const step = async () => seen.push([(await steps(-1))[0]!, stage()]);
+      if (clicked) await step();
+      // the steps of a script from now on
+      const user = b.navigate;
+      b.navigate = (_, type) => user(false, type);
+      while (seen.length < stages) await step();
+      const closed = chat[0] ?? '';
+      const open = [...chat, 'tree'].join('+');
+      expect(seen).toEqual(down(stages).map((n) => [n ? open : closed, n]));
+      expect(await steps(...chat.map(() => -1), -1)).toEqual([...chat.map(() => ''), '-']);
+      await settled();
+      expect(b.cur.href).toBe('https://app.example/?r=app');
+    });
+
+    it('one that refuses: the page stays for 22 steps of a script, the next one leaves the app; those of the user it always does', async () => {
+      const { b, press, steps } = await routed(
+        ['React', 'before', 0],
+        () => ({ editor: () => {} }),
+        true,
+        nav,
+      );
+      await press('editor');
+      const { idx } = b;
+      if (nav === true)
+        expect(await steps(...Array(110).fill(-1))).toEqual(Array(110).fill('editor'));
+      b.touch();
+      const user = b.navigate;
+      b.navigate = (_, type) => user(false, type);
+      await steps(...Array(21).fill(-1));
+      expect(b.idx).toBe(idx - 1);
+      await steps(-1);
+      expect(b.idx).toBe(idx - 2);
+    });
+
+    it.each([
+      ['', false],
+      [', after a click on a link, which Firefox does tell', true],
+    ])('over a list that a link has opened%s: seven stages, then the list', async (_, told) => {
+      const { back } = tree(7);
+      const { b, press, steps } = await routed(
+        ['entry of its own', 'before', 0],
+        (set) => ({
+          list: () => set('list', false),
+          dialog: () => back((_, on) => set('dialog', on))(),
+        }),
+        true,
+        nav,
+      );
+      if (told) b.navigate(true, 'push');
+      await press('list');
+      await press('dialog');
+      const open = 'list+dialog';
+      const seen = await steps(...Array(9).fill(-1));
+      if (nav) return expect(seen).toEqual([...Array(6).fill(open), 'list', '', '-']);
+      // without the Navigation API no step goes forward: the third Back takes the entry of the list, as in wave 198
+      expect(seen).toEqual([open, open, ...Array(5).fill('dialog'), '', '-']);
+    });
+
+    it.each([
+      ['by itself', () => {}, 20],
+      [
+        'with a click that a script makes',
+        (b: FakeBrowser) => b.send('click', { isTrusted: false }),
+        20,
+      ],
+      ['with a key that is no touch for the browser', (b: FakeBrowser) => b.touch('Escape'), 30],
+      [
+        'with a click in happy-dom, which does not say whose it is',
+        (b: FakeBrowser) => b.send('click', { isTrusted: undefined }),
+        30,
+      ],
+    ])(
+      'closed by Back and opened again %s, again and again: each Back closes it',
+      async (_, how, times) => {
+        const { b, press, steps, set, settled } = await routed(
+          ['React', 'before', 0],
+          (set) => ({ list: () => set('list', false) }),
+          true,
+          nav,
+        );
+        await press('list');
+        for (let i = 0; i < times; i++) {
+          expect(await steps(-1)).toEqual(['']);
+          how(b);
+          set('list', true);
+          await settled();
+        }
+        expect(await steps(-1, -1)).toEqual(['', '-']);
+      },
+    );
   },
 );
 
@@ -3236,7 +3408,7 @@ it.each([
   ['untold', ', after a click on a link, which Firefox does tell'],
   [false, ''],
 ] as const)(
-  'an editor that refuses: three Backs after every touch leave the page on its own entry (wave 206, Navigation API: %s%s)',
+  'an editor that refuses: twenty Backs after every touch leave the page on its own entry (waves 206 and 208, Navigation API: %s%s)',
   async (nav, link) => {
     const refuses = () => ({ editor: () => {} });
     const { b, press, steps } = await routed(['React', 'before', 0], refuses, true, nav);
@@ -3244,7 +3416,7 @@ it.each([
     await press('editor');
     const { idx } = b;
     for (let i = 0; i < 5; i++) {
-      expect(await steps(-1, -1, -1)).toEqual(['editor', 'editor', 'editor']);
+      expect(await steps(...Array(20).fill(-1))).toEqual(Array(20).fill('editor'));
       expect(b.idx).toBe(idx - 1);
       b.touch();
       expect(b.idx).toBe(idx);
@@ -3299,30 +3471,36 @@ describe.each(
   'a `back` that goes back itself comes to an end (wave 206, Navigation API: %s, components always there: %s, a guard that does the same: %s)',
   (nav, stays, asks) => {
     const goBack = () => history.back();
+    let app: Awaited<ReturnType<typeof routed>>;
     type Backs = Parameters<typeof routed>[1];
-    it.each<[string, Backs, number]>([
-      ['goes back and closes nothing', () => ({ editor: goBack }), nav === true ? 3 : nav ? 7 : 5],
+    it.each<[string, Backs, number, number]>([
+      ['goes back and closes nothing', () => ({ editor: goBack }), 43, 23],
+      ['does so late', () => ({ editor: () => void setTimeout(goBack, 300) }), 43, 23],
       [
-        'does so late',
-        () => ({ editor: () => void setTimeout(goBack, 300) }),
-        nav === true ? 3 : nav ? 7 : 5,
+        'clicks its own button, which goes back',
+        () => ({
+          editor: () => {
+            app.b.send('pointerdown', { pointerType: 'mouse', isTrusted: false });
+            app.b.send('click', { isTrusted: false });
+            goBack();
+          },
+        }),
+        43,
+        23,
       ],
-      ['goes back twice', () => ({ editor: () => [1, 2].forEach(goBack) }), nav === true ? 5 : 9],
+      ['goes back twice', () => ({ editor: () => [1, 2].forEach(goBack) }), 45, 45],
       [
         'opens another view that opens this one again',
         (set) => ({
           editor: () => (set('editor', false), set('dialog', true), goBack()),
           dialog: () => (set('dialog', false), set('editor', true), goBack()),
         }),
-        200,
+        199,
+        101,
       ],
-    ])('one that %s', async (_, backs, most) => {
-      const { b, guard, press, settled, pops } = await routed(
-        ['React', 'before', 0],
-        backs,
-        stays,
-        nav,
-      );
+    ])('one that %s', async (_, backs, most, without) => {
+      app = await routed(['React', 'before', 0], backs, stays, nav);
+      const { b, guard, press, settled, pops } = app;
       if (asks) guard.ask = goBack;
       // enough entries below for a run that leaves the page to go on
       const href = 'https://app.example/?r=before';
@@ -3334,9 +3512,9 @@ describe.each(
       b.byUser = nav === true;
       history.back();
       b.byUser = false;
-      for (let i = 0; i < 100; i++) await settled();
+      for (let i = 0; i < 200; i++) await settled();
       const n = pops();
-      expect(n).toBeLessThanOrEqual(most);
+      expect(n).toBe(nav ? most : without);
       for (let i = 0; i < 20; i++) await settled();
       expect(pops()).toBe(n);
     });
