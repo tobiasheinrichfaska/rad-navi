@@ -183,9 +183,10 @@ for (const [hears, ms] of [
       }
     });
 
-// Wave 210: after a reload the wheel cannot tell which of the entries are its own, and that of the list is the app's.
+// Wave 210: after a reload only the state of the current entry tells which of the entries are the wheel's own, and that of
+// the list is the app's. Without the Navigation API the page went with the list until wave 212.
 for (const nonav of [false, true])
-  test(`a list with an entry of its own is open when the document is loaded anew, and the page opens again by itself: one Back closes ${nonav ? 'both with one step more (known limit without the Navigation API)' : 'the list with one step more, the next one the page'}`, async ({
+  test(`a list with an entry of its own is open when the document is loaded anew, and the page opens again by itself: one Back closes the list with one step more, the next one the page${nonav ? ' (no Navigation API)' : ''}`, async ({
     nav,
     page,
   }) => {
@@ -209,7 +210,52 @@ for (const nonav of [false, true])
     await expect(list).toBeHidden();
     await nav.quiet(30);
     expect(await page.evaluate(() => window.__popstates.length)).toBe(2);
-    if (nonav) return nav.expectOpen(false);
+    await nav.expectOpen(true);
+    await page.goBack();
+    await nav.expectOpen(false);
+  });
+
+// Wave 212: the entries of an editor and of its question are still there after a reload that has closed both, with that of the
+// form's route above them. The wheel took that one for its own as well, and a later Back closed the form without a question.
+for (const nonav of [false, true])
+  test(`a form on a route of its own over views that have left their entries, loaded anew: it asks at every Back${nonav ? ' (no Navigation API)' : ''}`, async ({
+    nav,
+    page,
+  }) => {
+    if (nonav)
+      await page.addInitScript(() =>
+        Object.defineProperty(window, 'navigation', { value: undefined }),
+      );
+    await nav.goto('router=pushed-before-0&asks=react&start=a/a2');
+    const [form, discard] = ['form', 'discard'].map((n) => page.locator(`[data-view="${n}"]`));
+    const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await press('Open editor');
+    await page.goBack();
+    await expect(discard!).toBeVisible();
+    await press('Go on');
+    await expect(discard!).toBeHidden();
+    await press('Open form');
+    await expect(form!).toBeAttached();
+    await page.reload();
+    await nav.expectOpen(true);
+    await expect(form!).toBeAttached();
+    await nav.entryReady();
+    for (const byBack of [true, false, true]) {
+      await page.goBack();
+      await expect(discard!).toBeVisible();
+      await expect(form!).toBeAttached();
+      await page.keyboard.press('F2'); // an input of the user
+      if (byBack) await page.goBack();
+      else await press('Go on');
+      await expect(discard!).toBeHidden();
+      await expect(form!).toBeAttached();
+      await page.keyboard.press('F2');
+      await nav.quiet();
+    }
+    await page.goBack();
+    await expect(discard!).toBeVisible();
+    await press('Discard');
+    await expect(form!).not.toBeAttached();
     await nav.expectOpen(true);
     await page.goBack();
     await nav.expectOpen(false);

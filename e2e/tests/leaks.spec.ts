@@ -7,6 +7,7 @@ declare global {
   interface Window {
     __minuteTimers: number;
     __liveObservers: number;
+    __zoomListeners: number;
   }
 }
 
@@ -15,6 +16,18 @@ test.describe('no leaked observers or timers', () => {
     await page.addInitScript(() => {
       window.__minuteTimers = 0;
       window.__liveObservers = 0;
+      window.__zoomListeners = 0;
+      const view = window.visualViewport!;
+      const [on, off] = [view.addEventListener.bind(view), view.removeEventListener.bind(view)];
+      const listeners = new Set<unknown>();
+      const counted =
+        (call: typeof on, what: 'add' | 'delete') => (type: string, listener: EventListener) => {
+          call(type, listener);
+          listeners[what](listener);
+          window.__zoomListeners = listeners.size;
+        };
+      view.addEventListener = counted(on, 'add') as typeof on;
+      view.removeEventListener = counted(off, 'delete') as typeof off;
       const ids = new Set<number>();
       const set = window.setInterval.bind(window);
       const clear = window.clearInterval.bind(window);
@@ -80,5 +93,22 @@ test.describe('no leaked observers or timers', () => {
     expect(await page.evaluate(() => window.__liveObservers)).toBe(1);
     await page.evaluate(() => window.__unmount());
     expect(await page.evaluate(() => window.__liveObservers)).toBe(0);
+  });
+
+  // Wave 212: an open page follows the zoom, for `overscroll-behavior`.
+  test('one listener for the zoom on an open page, also after the next page, none on the wheel', async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a1');
+    await nav.entryReady();
+    const listeners = () => page.evaluate(() => window.__zoomListeners);
+    expect(await listeners()).toBe(1);
+    await page.getByRole('button', { name: /^Next page: / }).click();
+    await nav.quiet();
+    expect(await listeners()).toBe(1);
+    await page.goBack();
+    await nav.settled();
+    expect(await listeners()).toBe(0);
   });
 });

@@ -16,6 +16,7 @@ export function stateAt(depth: number, current?: unknown): object {
   const state: Record<string, unknown> = { ...kept, ...ENTRY };
   if (depth > 1) state.level = depth - 1;
   else delete state.level;
+  delete state.radNaviOwn;
   return state;
 }
 
@@ -46,7 +47,9 @@ export interface OwnEntry {
 /** A state as text without its strings, to tell whether the app has changed it: routers renew a key at every `replaceState`. */
 export function shapeOf(state: unknown): string {
   try {
-    return JSON.stringify(state, (_name, value) => (typeof value === 'string' ? '' : value));
+    return JSON.stringify(state, (name, value) =>
+      name === 'radNaviOwn' ? undefined : typeof value === 'string' ? '' : value,
+    );
   } catch {
     return ''; // a state may hold what JSON does not know
   }
@@ -160,6 +163,22 @@ export const isTouch = (e: {
   if (e.type === 'keydown') return !NO_TOUCH.includes(e.key!);
   return (e.type === 'pointerdown') === (e.pointerType === 'mouse');
 };
+
+/**
+ * What the state of a new entry has to tell besides where entries of the app's lie between ours, the new one the last:
+ * which are ours. After a reload the browser shows the current state only, and that counts ours as if nothing lay between.
+ */
+export const told = (own: readonly OwnEntry[]): { radNaviOwn?: OwnEntry[] } =>
+  own.slice(1).every((e) => e.onOwn)
+    ? {}
+    : { radNaviOwn: own.map(({ shape: _, ...entry }) => entry) };
+
+/** The entries that the state of the current one tells of; none when their keys are others by now (a restored session). */
+export function toldBy(state: unknown, nav: NavigationLike | undefined): OwnEntry[] {
+  const { radNaviOwn: own = [] } = state as { radNaviOwn?: OwnEntry[] };
+  const now = own.map((e, i) => (i < own.length - 1 ? e : { ...e, key: keyBelow(nav) }));
+  return !nav || now.every((e) => stepsAfter(nav, e.key) !== undefined) ? now : [];
+}
 
 /**
  * How many entries the current one lies after the one with this key (negative: before it). Undefined without the

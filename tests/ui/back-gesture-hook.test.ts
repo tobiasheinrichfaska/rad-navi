@@ -3355,7 +3355,7 @@ describe.each(
         for (let i = 0; i < 400; i++) await settled();
         expect([shown(), back.mock.calls.length]).toEqual(['', 0]);
         // known limit: with nobody to tell the user's steps it takes longer to be sure
-        expect(pops() - before).toBe({ true: 3, untold: 43, false: 23 }[`${nav}`]);
+        expect(pops() - before).toBe({ true: 5, untold: 43, false: 23 }[`${nav}`]);
       },
     );
 
@@ -3373,7 +3373,7 @@ describe.each(
       await steps(-1);
       for (let i = 0; i < 20; i++) await settled();
       expect([shown(), back.mock.calls.length]).toEqual(['', 0]);
-      expect(pops() - before).toBe({ true: 3, untold: 43, false: 23 }[`${nav}`]); // as above
+      expect(pops() - before).toBe({ true: 5, untold: 43, false: 23 }[`${nav}`]); // as above
     });
   },
 );
@@ -3399,6 +3399,185 @@ it.each(
     expect(seen).toEqual(Array.from({ length: 21 }, (_, i) => [i < 20 ? 'wizard' : '', 20 - i]));
     expect(await steps(-1)).toEqual(['-']);
     expect(b.cur.href).toBe('https://app.example/?r=app');
+  },
+);
+
+// A view closed with its own button leaves its entry, and the form on a route of its own lies above that: until wave 212 the
+// wheel took the entry of the app's between them for one of its own after a reload, and the second Back closed the form.
+describe.each(
+  ([true, 'untold', false] as const).flatMap((nav) =>
+    (['reload', 'another route'] as const).flatMap((how) =>
+      [true, false].map((stays) => [nav, how, stays] as const),
+    ),
+  ),
+)(
+  'entries of the app between ours when the page opens again (wave 212, Navigation API: %s, %s, components always there: %s)',
+  (nav, how, stays) => {
+    const touched = async ({ b, steps }: Awaited<ReturnType<typeof routed>>, times: number) => {
+      const seen: string[] = [];
+      for (let i = 0; i < times; i++) {
+        b.touch();
+        seen.push(...(await steps(-1)));
+      }
+      return seen;
+    };
+
+    it.each([0, 1, 2])(
+      'a form of three stages over %i views that were closed in the app: each Back goes one stage back, the last one closes the page',
+      async (closed) => {
+        let stage = 3;
+        const app = await routed(
+          ['entry of its own', 'before', 0],
+          (set) => ({
+            form: () => void (--stage === 0 && set('form', false)),
+            editor: () => set('editor', false),
+            dialog: () => set('dialog', false),
+          }),
+          stays,
+          nav,
+        );
+        const base = app.b.idx - 1;
+        const views = ['editor', 'dialog'].slice(0, closed);
+        for (const name of views) await app.press(name);
+        for (const name of views) await app.press(name, false);
+        await app.press('form');
+        await app.again(how);
+        expect(await touched(app, 2)).toEqual(['form', 'form']);
+        expect(stage).toBe(1);
+        expect(await touched(app, 2)).toEqual(['', '-']);
+        expect([app.b.idx, app.b.cur.href]).toEqual([base, 'https://app.example/?r=app']);
+      },
+    );
+
+    it.each([
+      ['', []],
+      [' and a dialog that was closed in the app', ['dialog']],
+    ])(
+      'a form on a route of its own over an editor that is gone with the reload%s: the form asks at every Back',
+      async (_, closed) => {
+        const app = await routed(
+          ['entry of its own', 'before', 0],
+          (set) => ({
+            editor: () => set('editor', false),
+            form: () => set('dialog', true),
+            dialog: () => set('dialog', false),
+          }),
+          stays,
+          nav,
+        );
+        await app.press('editor');
+        for (const name of closed) for (const on of [true, false]) await app.press(name, on);
+        await app.press('form');
+        await app.again(how);
+        expect(app.shown()).toBe('form');
+        const seen = [];
+        for (let i = 0; i < 3; i++) {
+          seen.push(...(await touched(app, 1)));
+          await app.press('dialog', false);
+        }
+        expect(seen).toEqual(Array(3).fill('form+dialog'));
+      },
+    );
+
+    it('a route for each of two stages and a dialog over them, gone with the reload: no Back passes a stage', async () => {
+      const app = await routed(
+        ['entry of its own', 'before', 0],
+        (set) => ({
+          one: () => set('one', false),
+          two: () => set('two', false),
+          dialog: () => set('dialog', false),
+        }),
+        stays,
+        nav,
+      );
+      for (const name of ['one', 'two', 'dialog']) await app.press(name);
+      await app.again(how);
+      expect(await touched(app, 3)).toEqual(['one', '', '-']);
+    });
+  },
+);
+
+it('keys that the browser has given anew (a restored session): what the state tells of ours does not count (wave 212)', async () => {
+  const app = await routed(['entry of its own', 'before', 0], (set) => ({
+    form: () => set('form', false),
+  }));
+  await app.press('form');
+  app.b.entries.forEach((e) => (e.key = `new ${e.key}`));
+  await app.again('reload');
+  expect(await app.steps(-1, -1)).toEqual(['', '-']);
+});
+
+it('a wizard that opens again with the page: a step of a script between two of the user, none with a touch, goes one stage back like them (wave 212)', async () => {
+  let stage = 5;
+  const { b, press, steps, again, settled, shown } = await routed(
+    ['React', 'before', 0],
+    (set) => ({
+      wizard: () => void (--stage === 0 && set('wizard', false)),
+    }),
+  );
+  await press('wizard');
+  await again('reload', ['wizard']);
+  const seen: Array<[string, number]> = [];
+  for (const byUser of [true, false, true, false, true]) {
+    if (byUser) await steps(-1);
+    else b.api().history.back();
+    await settled();
+    seen.push([shown(), stage]);
+  }
+  expect(seen).toEqual([
+    ['wizard', 4],
+    ['wizard', 3],
+    ['wizard', 2],
+    ['wizard', 1],
+    ['', 0],
+  ]);
+});
+
+// React Router's `useBlocker` goes forward again after every step to another route; without the Navigation API that had no end.
+it.each(['untold', false] as const)(
+  'a blocker of the app takes back every step that the `back` of a view makes: it comes to an end (wave 212, Navigation API: %s)',
+  async (nav) => {
+    const form = vi.fn(() => void setTimeout(() => b.api().history.back()));
+    // the blocked steps render nothing: the view stands in React as long as they are
+    const { b, press, steps, pops, settled } = await routed(
+      ['React', 'before', 0],
+      () => ({ form }),
+      true,
+      nav,
+    );
+    b.push('https://app.example/form');
+    b.of('popstate').unshift(() => {
+      if (!b.cur.href.endsWith('/form')) setTimeout(() => b.api().history.go(1));
+    });
+    await press('form');
+    await steps(-1);
+    for (let i = 0; i < 700; i++) await settled();
+    expect(pops()).toBeLessThan(500); // the stand-in stops at 600
+    const calls = form.mock.calls.length;
+    b.touch();
+    await steps(-1);
+    expect(form.mock.calls.length).toBeGreaterThan(calls); // a touch starts it anew
+  },
+);
+
+// happy-dom does not tell whose an event is: until wave 212 one that a test of the app's dispatches with `state: null` was a Back.
+it.each(
+  [true, false].flatMap((nav) =>
+    [null, undefined, { key: 'router' }].map((state) => [nav, state] as const),
+  ),
+)(
+  'a popstate without `isTrusted` tells nothing by its state (wave 212, Navigation API: %s, state %j)',
+  async (nav, state) => {
+    const { b, back, setOpen } = setup(nav);
+    setOpen('a');
+    await tick();
+    b.of('popstate').forEach((l) => l({ type: 'popstate', state }));
+    await tick();
+    expect(back).not.toHaveBeenCalled();
+    b.pop = () => b.of('popstate').forEach((l) => l({ type: 'popstate', state: b.cur.state }));
+    b.api().history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
   },
 );
 

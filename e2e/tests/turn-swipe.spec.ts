@@ -522,10 +522,52 @@ test('no swipe changes the page while it is zoomed in with two fingers, afterwar
   };
   await zoom(1.5);
   await swipe('Apricot');
-  await zoom(1);
+  // wave 212: a tenth counts as zoomed in, what a pinch leaves when it goes back to 1 does not
+  await zoom(1.1);
+  await swipe('Apricot');
+  await zoom(1.005);
   await swipe('Avocado');
+  await zoom(1);
   await cdp.detach();
 });
+
+// Wave 212: the second finger of a pinch may be on the path bar, where the page does not hear it.
+for (const [second, y] of [
+  ['the path bar', 20],
+  ['the page', 180],
+] as const)
+  test(`two fingers that zoom out, the second one on ${second}, are no swipe`, async ({
+    nav,
+    page,
+  }) => {
+    await nav.goto('start=a/a2');
+    await nav.expectOpen(true);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 });
+    const scale = () => page.evaluate(() => window.visualViewport!.scale);
+    await expect.poll(scale).toBeCloseTo(1.5, 2);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', way = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints:
+          type === 'touchEnd'
+            ? []
+            : [
+                { x: 60 + 100 * way, y: 100 + 20 * way, id: 0 },
+                { x: 230 - 20 * way, y: y + 10 * way, id: 1 },
+              ],
+      });
+    await send('touchStart');
+    for (let i = 1; i <= 10; i++) await send('touchMove', i / 10);
+    await expect.poll(scale).toBeCloseTo(1, 2); // before the fingers are lifted
+    await send('touchEnd');
+    await cdp.detach();
+    await nav.quiet(19);
+    await expect(nav.sheet).toContainText('Page Apricot');
+    // one finger swipes as before
+    await touchDrag(page, { x: 320, y: 300 }, { x: 120, y: 300 }, { quick: true });
+    await expect(nav.sheet).toContainText('Page Avocado');
+  });
 
 // Test DOMs and old browsers: nobody can tell whether the page is zoomed in, so a swipe counts.
 test('without `visualViewport` a swipe changes the page', async ({ nav, page }) => {

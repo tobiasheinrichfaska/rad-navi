@@ -17,6 +17,8 @@ import {
   stateAt,
   stepsAfter,
   stepsToUndo,
+  told,
+  toldBy,
   type NavigationLike,
   type OwnEntry,
 } from '../../src/ui/backEntry.ts';
@@ -200,6 +202,48 @@ describe('depthOf, stateAt', () => {
   it('a level that is no number above 0 counts as the page', () => {
     for (const level of [0, -1, NaN, '2', null])
       expect(depthOf({ radNavi: 'page', level })).toBe(1);
+  });
+});
+
+describe('told, toldBy: entries of the app between ours, for the time after a reload (wave 212)', () => {
+  const entry = (place: number, onOwn: boolean, spare?: boolean): OwnEntry => ({
+    key: `k${place}`,
+    href: `${BASE}&p=${place - 1}`,
+    onOwn,
+    place: place + 1,
+    ...(spare && { spare }),
+  });
+  // the page at 1, a list that has left its entry at 2, one of the app's at 3, a form at 4
+  const own = [entry(1, false), entry(2, true, true), entry(4, false)];
+  it('nothing where ours lie one above the other, whatever lies below the page', () => {
+    expect(told([])).toEqual({});
+    expect(told([entry(3, false)])).toEqual({});
+    expect(told([entry(1, false), entry(2, true, true), entry(3, true)])).toEqual({});
+  });
+  it('all of ours, without their shapes, as soon as one of the app lies between two', () => {
+    const state = told(own.map((e) => ({ ...e, shape: 'x' })));
+    expect(state).toEqual({ radNaviOwn: own });
+    for (const e of state.radNaviOwn!) expect(e).not.toHaveProperty('shape');
+  });
+  it('are read again after a reload, the last one with the key of the current entry', () => {
+    // when the state was written that one had no key yet
+    const { radNaviOwn } = told([own[0]!, own[1]!, { ...own[2]!, key: undefined }]);
+    const state = { ...stateAt(3), radNaviOwn };
+    expect(toldBy(state, nav(4))).toEqual(own);
+    expect(toldBy(state, undefined).map((e) => e.href)).toEqual(own.map((e) => e.href));
+    expect(toldBy(stateAt(3), nav(4))).toEqual([]);
+    expect(toldBy(stateAt(3), undefined)).toEqual([]);
+  });
+  it('not with keys that the browser does not know: it has given others after a restart', () => {
+    for (const i of [0, 1]) {
+      const other = own.map((e, j) => (i === j ? { ...e, key: 'gone' } : e));
+      expect(toldBy({ radNaviOwn: other }, nav(4))).toEqual([]);
+    }
+  });
+  it('do not go on to the next entry and are no change of the state', () => {
+    const state = { ...stateAt(3), radNaviOwn: own };
+    expect(stateAt(3, state)).toEqual(stateAt(3));
+    expect(shapeOf(state)).toBe(shapeOf(stateAt(3)));
   });
 });
 
