@@ -2824,14 +2824,13 @@ it('a page and a view open from the start of a prerendered document: both get th
 
 /**
  * An app that keeps the open state of its views in React, in the address or in the state of the entry (as `replace` of a
- * router does; 'entry with ours': the router keeps the other fields of that state). `hears`: its router is told of a step
+ * router does; 'entry with ours': the router keeps the other fields of that state; 'address alone': the app leaves the state). `hears`: its router is told of a step
  * before the wheel or after it; `tasks`: so long it takes to render.
  */
-type Router = [
-  'React' | 'address' | 'entry' | 'entry with ours' | 'entry of its own',
-  'before' | 'after',
-  number,
-];
+type Place =
+  'React' | 'address' | 'address alone' | 'entry' | 'entry with ours' | 'entry of its own';
+/** With an entry of its own a view closes with a step back, or with `replace`. One place for all views, or for each its own. */
+type Router = [Place | Record<string, Place | 'replaced entry'>, 'before' | 'after', number];
 const inReactOnly = ['editor', 'dialog'];
 let leaveApp = () => {};
 afterEach(() => {
@@ -2840,7 +2839,10 @@ afterEach(() => {
 });
 async function routed(
   [where, hears, tasks]: Router,
-  /** The views of the page: what Back calls. The state of an editor and of a dialog is always in React. */
+  /**
+   * The views of the page, in the order of its components: what Back calls. The state of an editor and of a dialog is
+   * always in React, unless each view has its place.
+   */
   backs: (set: (name: string, on: boolean) => void) => Record<string, () => void>,
   /** Each view has a component that is always there, or one that is mounted anew whenever the view opens. */
   stays = true,
@@ -2862,10 +2864,14 @@ async function routed(
   const { history } = b.api();
   let popped = 0;
   const inReact = new Set<string>();
+  const placeOf = (name: string) =>
+    typeof where === 'object' ? where[name]! : inReactOnly.includes(name) ? 'React' : where;
   const stored = (name: string) => {
-    if (where === 'React' || inReactOnly.includes(name)) return inReact.has(name);
-    if (where === 'address' || where === 'entry of its own') return b.cur.href.includes(`&${name}`);
-    return !!(b.cur.state as Record<string, unknown> | null)?.[name];
+    const place = placeOf(name);
+    if (place === 'React') return inReact.has(name);
+    if (place === 'entry' || place === 'entry with ours')
+      return !!(b.cur.state as Record<string, unknown> | null)?.[name];
+    return b.cur.href.includes(`&${name}`);
   };
   const shown = new Map<string, () => void>();
   /** Views that the app does not show any more. */
@@ -2884,22 +2890,31 @@ async function routed(
   };
   const set = (name: string, on: boolean) => {
     queueMicrotask(render);
-    if (where === 'React' || inReactOnly.includes(name))
-      return void inReact[on ? 'add' : 'delete'](name);
-    if (where === 'entry of its own')
-      return on
-        ? history.pushState(b.cur.state, '', `${b.cur.href}&${name}`)
-        : void setTimeout(() => history.back(), slowly);
-    if (where === 'entry with ours') {
+    const place = placeOf(name);
+    if (place === 'React') return void inReact[on ? 'add' : 'delete'](name);
+    if (on && (place === 'entry of its own' || place === 'replaced entry'))
+      return history.pushState(b.cur.state, '', `${b.cur.href}&${name}`);
+    if (place === 'entry of its own') return void setTimeout(() => history.back(), slowly);
+    if (place === 'entry with ours') {
       const { [name]: _, ...others } = b.cur.state as Record<string, unknown>;
       return history.replaceState(on ? { ...others, [name]: 1 } : others, '');
     }
-    if (where === 'entry') {
+    if (place === 'entry') {
       // the state is the router's own, the mark of ours is gone from it
       const names = Object.keys(views).filter((n) => (n === name ? on : stored(n)));
       return history.replaceState(Object.fromEntries(names.map((n) => [n, 1])), '');
     }
-    history.replaceState(null, '', b.cur.href.replace(`&${name}`, '') + (on ? `&${name}` : ''));
+    const to = b.cur.href.replace(`&${name}`, '') + (on ? `&${name}` : '');
+    if (place === 'address alone') return history.replaceState(b.cur.state, '', to);
+    // a route passes the state of the app on
+    const {
+      radNavi: _,
+      level: _1,
+      radNaviOwn: _2,
+      ...kept
+    } = stateAt(1, b.cur.state) as Record<string, unknown>;
+    const state = place === 'replaced entry' && Object.keys(kept).length > 0 ? kept : null;
+    history.replaceState(state, '', to);
   };
   const views = backs(set);
   const components: Record<string, () => () => void> = {};
@@ -3866,7 +3881,7 @@ it.each([true, false])(
   },
 );
 
-it('keys that the browser has given anew (a restored session): what the state tells of ours does not count (wave 212)', async () => {
+it('entries whose keys are others by now: what the state tells of ours does not count (wave 212)', async () => {
   const app = await routed(['entry of its own', 'before', 0], (set) => ({
     form: () => set('form', false),
   }));
@@ -3891,6 +3906,57 @@ it('a restored session: the page opens again at every Back, what stood in React 
   expect([shown(), b.n, b.idx]).toEqual(['', 4, 2]);
   expect(back).not.toHaveBeenCalled();
   expect(guard.ask).not.toHaveBeenCalled();
+});
+
+// WebKit throws a `SecurityError` at too many calls in a short time; thrown on from an effect, React took the whole tree down.
+it.each([true, false])(
+  'a `pushState` that throws: the page and its view stay, their entries come with the next input (wave 216, Navigation API: %s)',
+  async (nav) => {
+    const { b, setOpen, back } = setup(nav);
+    const base = b.idx;
+    const { pushState } = history;
+    history.pushState = () => {
+      throw new DOMException(
+        'Attempt to use history.pushState() more than 100 times',
+        'SecurityError',
+      );
+    };
+    expect(() => setOpen('a')).not.toThrow();
+    const closed = vi.fn(() => off());
+    const off = registerLevel(closed);
+    await tick();
+    expect(b.idx).toBe(base);
+    history.pushState = pushState;
+    b.touch();
+    await tick();
+    expect(b.idx).toBe(base + 2);
+    history.back();
+    await tick();
+    expect([closed, back].map((f) => f.mock.calls.length)).toEqual([1, 0]);
+    history.back();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+  },
+);
+
+// Known limit, also in `v0.2.0`: as many views as before, so nobody notices that it is another one.
+it('a form with a route of its own that takes the place of a list in React: it has no entry of its own and closes unasked (wave 216)', async () => {
+  const { press, set, shown, settled, steps, b } = await routed(
+    [{ list: 'React', form: 'entry of its own', question: 'React' }, 'before', 0],
+    (set) => ({
+      list: () => set('list', false),
+      form: () => set('question', true),
+      question: () => set('question', false),
+    }),
+  );
+  await press('list');
+  b.touch();
+  set('form', true);
+  set('list', false); // in one commit
+  await settled();
+  expect(shown()).toBe('form');
+  b.touch();
+  expect(await steps(-1)).toEqual(['']);
 });
 
 it('a wizard that opens again with the page: a step of a script between two of the user, none with a touch, goes one stage back like them (wave 212)', async () => {
@@ -4618,3 +4684,404 @@ it('the page keeps its entry when the app changes the address together with the 
   await settled();
   expect(b.n).toBe(n);
 });
+
+describe.each(
+  [true, 'untold' as const, false].flatMap((nav) =>
+    (['reload', 'another route'] as const).map((how) => [nav, how] as const),
+  ),
+)(
+  'which view lies on which entry when the page opens again (wave 216, Navigation API: %s, %s)',
+  (nav, how) => {
+    type Places = Extract<Router[0], object>;
+    type App = Awaited<ReturnType<typeof routed>>;
+    /** The views in the order of the page; one that asks opens `question`. `opened`: what opens with the page. */
+    const page = async (places: Places, opened: string[] = [], asks: string[] = []) => {
+      const app = await routed(
+        [{ ...places, question: 'React' }, 'before', 0],
+        (set) =>
+          Object.fromEntries(
+            [...Object.keys(places), 'question'].map((name) => [
+              name,
+              () => (asks.includes(name) ? set('question', true) : set(name, false)),
+            ]),
+          ),
+        true,
+        nav,
+      );
+      if (opened.length > 0) {
+        app.setOpen(null);
+        await app.settled();
+        app.b.touch();
+        for (const name of opened) app.set(name, true);
+        await Promise.resolve();
+        app.setOpen('a'); // in one commit
+        await app.settled();
+      }
+      return app;
+    };
+    /** The route of the form stands in the path, as a router has it. */
+    const inPath = ({ b }: App) => {
+      for (const e of b.entries)
+        Object.assign(e, JSON.parse(JSON.stringify(e).replace(/\/\?([^"]*&form)/g, '/form?$1')));
+    };
+    const routes = ['entry of its own', 'replaced entry'] as const;
+
+    describe.each(routes)('a form with a route of its own (%s)', (form) => {
+      it('that asks, and a tip after it in the page, open from the start: Back closes the tip, the next one asks', async () => {
+        const app = await page({ form, tip: 'React' }, ['tip'], ['form']);
+        await app.press('form');
+        await app.again(how, ['tip']);
+        expect(app.shown()).toBe('form+tip');
+        expect(await touched(app, 2)).toEqual(['form', 'form+question']);
+      });
+
+      it('the same when the tip is closed with its own button', async () => {
+        for (const order of [
+          { form, tip: 'React' },
+          { tip: 'React', form },
+        ] satisfies Places[]) {
+          const app = await page(order, ['tip'], ['form']);
+          await app.press('form');
+          await app.again(how, ['tip']);
+          await app.press('tip', false);
+          expect(await touched(app, 1)).toEqual(['form+question']);
+          leaveApp();
+        }
+      });
+
+      it('two tips after it: each Back closes one, the third asks', async () => {
+        const app = await page({ form, tip: 'React', hint: 'React' }, ['tip', 'hint'], ['form']);
+        await app.press('form');
+        await app.again(how, ['tip', 'hint']);
+        expect(await touched(app, 3)).toEqual(['form+tip', 'form', 'form+question']);
+      });
+
+      it('two tips after it, the first one closed with its own button, the other one by a Back: a menu opened then and the form have an entry each', async () => {
+        const app = await page(
+          { form, tip: 'React', hint: 'React', menu: 'React' },
+          ['tip', 'hint'],
+          ['form'],
+        );
+        await app.press('form');
+        await app.again(how, ['tip', 'hint']);
+        await app.press('tip', false);
+        expect(await touched(app, 1)).toEqual(['form']);
+        await app.press('menu');
+        for (const then of ['form', 'form+question']) {
+          app.b.api().history.back(); // no touch between them
+          await app.settled();
+          expect(app.shown()).toBe(then);
+        }
+      });
+
+      it('a second one inside it that asks, and a hint of the first after that: Back closes the hint, the next one asks', async () => {
+        const app = await page({ form, editor: form, hint: 'React' }, [], ['editor']);
+        app.set('form', true);
+        await app.press('hint');
+        await app.press('editor');
+        await app.again(how, ['hint']);
+        expect(app.shown()).toBe('form+editor+hint');
+        expect(await touched(app, 2)).toEqual(['form+editor', 'form+editor+question']);
+      });
+
+      it('a menu in React between two of them, gone, and a hint in the second whose entry a Back has taken: the second asks', async () => {
+        const app = await page(
+          { form, menu: 'React', editor: form, hint: 'React' },
+          [],
+          ['editor'],
+        );
+        await app.press('form');
+        await app.press('menu');
+        app.set('editor', true);
+        await app.press('hint');
+        expect(await touched(app, 1)).toEqual(['form+menu+editor']);
+        await app.again(how, ['hint']);
+        expect(app.shown()).toBe('form+editor+hint');
+        expect(await touched(app, 2)).toEqual(['form+editor', 'form+editor+question']);
+      });
+    });
+
+    describe.each(['address', 'address alone', 'entry with ours'] as const)(
+      'a list whose state stands in the %s',
+      (list) => {
+        it('under a form that closes with `replace`: nothing opens again, one Back does nothing', async () => {
+          const app = await page({ list, form: 'replaced entry' });
+          await app.press('list');
+          await app.press('form');
+          await app.again(how);
+          expect(app.shown()).toBe('list+form');
+          expect(await touched(app, 4)).toEqual(['list', 'list', '', '-']);
+        });
+
+        it('the same, and the form asks', async () => {
+          const app = await page({ list, form: 'replaced entry' }, [], ['form']);
+          await app.press('list');
+          await app.press('form');
+          await app.again(how);
+          expect(await touched(app, 1)).toEqual(['list+form+question']);
+          app.set('question', false);
+          await app.press('form', false);
+          expect(await touched(app, 3)).toEqual(['list', '', '-']);
+        });
+
+        it('under a tab of the app and a form above that: Back undoes the tab before it closes the list', async () => {
+          const app = await page({ list, form: 'entry of its own' });
+          await app.press('list');
+          app.b.touch();
+          app.b.api().history.pushState(app.b.cur.state, '', `${app.b.cur.href}&tab=2`);
+          await app.press('form');
+          await app.again(how);
+          expect(await touched(app, 2)).toEqual(['list', 'list']);
+          expect(app.b.cur.href).not.toContain('tab');
+          expect(await touched(app, 2)).toEqual(['', '-']);
+        });
+
+        it('over a tip that is there again and a view in React that is not: nothing opens again', async () => {
+          const app = await page({ tip: 'React', dialog: 'React', list, form: 'replaced entry' }, [
+            'tip',
+          ]);
+          for (const name of ['dialog', 'list', 'form']) await app.press(name);
+          await app.again(how, ['tip']);
+          expect(app.shown()).toBe('tip+list+form');
+          expect(await touched(app, 5)).toEqual(['tip+list', 'tip+list', 'tip', '', '-']);
+        });
+      },
+    );
+
+    it('known limit: a menu that a step forward has brought back goes with its entry, and the tip with the same Back', async () => {
+      const app = await page({ form: 'replaced entry', menu: 'entry', tip: 'React' }, ['tip']);
+      await app.press('form');
+      await app.press('menu');
+      await app.press('menu', false);
+      await app.again(how, ['tip']);
+      await app.press('tip', false);
+      await app.press('menu');
+      expect(await app.steps(-1, 1)).toEqual(['form', 'form+menu']); // now only its own entry has it
+      await app.again(how, ['tip']);
+      expect(app.shown()).toBe('form+menu+tip');
+      expect(await touched(app, 2)).toEqual(['form', '']);
+    });
+
+    it('the form changes its address after that: it still asks once the tip is closed', async () => {
+      for (const path of [false, true]) {
+        const app = await page({ form: 'entry of its own', tip: 'React' }, ['tip'], ['form']);
+        const { b, press } = app;
+        await press('form');
+        if (path) inPath(app);
+        await app.again(how, ['tip']);
+        b.api().history.replaceState(b.cur.state, '', `${b.cur.href}&step=2`);
+        // a route in the parameters: without the Navigation API nobody tells those of the address below, known limit
+        const then = nav || path ? 'form+question' : '';
+        expect(await touched(app, 2)).toEqual(['form', then]);
+        leaveApp();
+      }
+    });
+
+    // As many entries as views, and one touch for two Backs: only an entry that is known to be left over helps.
+    it.each([
+      ['a list in React', async (app: App) => app.press('list')],
+      [
+        'a list in React, opened after the app has changed the address',
+        async (app: App) => {
+          app.b.api().history.replaceState(app.b.cur.state, '', `${app.b.cur.href}&tab=2`);
+          await app.press('list');
+        },
+      ],
+      [
+        'a list in React that a reload has closed before, opened again,',
+        async (app: App) => {
+          await app.press('list');
+          await app.again(how);
+          const { length } = app.b.entries;
+          await app.press('list');
+          expect(app.b.entries.length).toBe(length); // in the entry it had
+        },
+      ],
+      [
+        'a list in React that opens a chat later by itself',
+        async (app: App) => {
+          await app.press('list');
+          app.set('chat', true);
+          await app.settled();
+        },
+      ],
+      [
+        'a list in React and a chat that opens with it',
+        async (app: App) => {
+          app.set('chat', true);
+          await app.press('list');
+        },
+      ],
+    ])(
+      '%s has gone from under a form whose hint has no entry: the second Back asks',
+      async (_, open) => {
+        const app = await page(
+          { list: 'React', chat: 'React', form: 'entry of its own', hint: 'React' },
+          [],
+          ['form'],
+        );
+        await open(app);
+        await app.press('form');
+        await app.press('hint');
+        const below = app.shown().replace('+hint', '');
+        expect(await touched(app, 1)).toEqual([below]);
+        await app.again(how, ['hint']);
+        expect(app.shown()).toBe('form+hint');
+        app.b.touch();
+        await app.settled();
+        for (const then of ['form', 'form+question']) {
+          app.b.api().history.back();
+          await app.settled();
+          expect(app.shown()).toBe(then);
+        }
+      },
+    );
+
+    it('a list in the address after the form in the page, the form in the path: each Back closes one, and the form asks', async () => {
+      const app = await page({ form: 'replaced entry', list: 'address alone' }, [], ['form']);
+      await app.press('list');
+      await app.press('form');
+      inPath(app);
+      await app.again(how);
+      expect(app.shown()).toBe('form+list');
+      expect(await touched(app, 2)).toEqual(['form', 'form+question']);
+    });
+
+    it('known limit: a list in the address after the form in the page closes first, and the entry below the form brings it back once', async () => {
+      const app = await page({ form: 'replaced entry', list: 'address' }, [], ['form']);
+      await app.press('list');
+      await app.press('form');
+      await app.again(how);
+      expect(app.shown()).toBe('form+list');
+      // without the Navigation API the router's `null` in the state of our entry (the list closes) looks like a step below it
+      if (!nav) return expect(await touched(app, 2)).toEqual(['form', 'list']);
+      expect(await touched(app, 2)).toEqual(['form', 'form+question']);
+      app.b.touch();
+      app.set('question', false);
+      await app.press('form', false);
+      expect(app.shown()).toBe('');
+      expect(await touched(app, 2)).toEqual(['list', '']);
+    });
+
+    it('the form leads to another address than it came from, over a tip and a list in React: it stays closed', async () => {
+      const app = await page({ list: 'React', tip: 'React', form: 'replaced entry' }, ['tip']);
+      await app.press('list');
+      await app.press('form');
+      await app.again(how, ['tip']);
+      expect(app.shown()).toBe('tip+form');
+      app.b.touch();
+      app.set('form', false);
+      app.b.api().history.replaceState(app.b.cur.state, '', `${app.b.cur.href}&saved`);
+      await app.settled();
+      expect(app.shown()).toBe('tip');
+      // without the Navigation API the entry counts as the app's then, and nothing is left over
+      expect(await touched(app, 2)).toEqual([nav ? 'tip' : '', '']);
+    });
+
+    it('two forms after each other, both closed with `replace`, the first one after a reload: the second asks as well', async () => {
+      const form = 'replaced entry';
+      const app = await page({ form, editor: form }, [], ['form', 'editor']);
+      await app.press('form');
+      await app.again(how);
+      expect(await touched(app, 2)).toEqual(['form+question', 'form']);
+      app.b.touch();
+      app.set('form', false);
+      await app.settled();
+      await app.press('editor');
+      await app.again(how);
+      expect(await touched(app, 1)).toEqual(['editor+question']);
+    });
+
+    it('a list in React that a reload has closed, opened again, then gone with the next one: the form with a question of its own asks', async () => {
+      const app = await page({ list: 'React', form: 'replaced entry' }, [], ['form']);
+      await app.press('list');
+      await app.again(how);
+      await app.press('list');
+      await app.press('form');
+      await app.again(how);
+      await app.press('question');
+      await app.again(how);
+      expect(app.shown()).toBe('form');
+      expect(await touched(app, 1)).toEqual(['form+question']);
+    });
+
+    it('the entry of a list in the address, closed in the app, is used again by the same list: it is still there under a form after a reload', async () => {
+      const app = await page({ list: 'address alone', form: 'replaced entry' });
+      await app.press('list');
+      await app.press('list', false);
+      const { length } = app.b.entries;
+      await app.press('list');
+      expect(app.b.entries.length).toBe(length);
+      await app.press('form');
+      await app.again(how);
+      expect(app.shown()).toBe('list+form');
+      expect(await touched(app, 4)).toEqual(['list', 'list', '', '-']);
+    });
+
+    it('a form with a hint is open at the reload, closes and opens again: what it had then is left over after the next one', async () => {
+      const app = await page({ form: 'replaced entry', menu: 'React', hint: 'React' });
+      const { history } = app.b.api();
+      const open = async () => {
+        app.set('hint', true);
+        await app.press('form');
+      };
+      await open();
+      history.replaceState({}, '', app.b.cur.href); // a router: none of our entries is known after this reload
+      await app.again(how, ['hint']);
+      app.b.touch();
+      app.set('hint', false);
+      await app.press('form', false);
+      await open();
+      await app.again(how, ['hint']);
+      app.b.touch();
+      history.replaceState({ ...(app.b.cur.state as object), x: 1 }, '', app.b.cur.href);
+      await app.press('menu');
+      expect(app.shown()).toBe('form+hint+menu');
+      expect(await touched(app, 3)).toEqual(['form+hint', 'form', '']);
+    });
+
+    it('a menu in the form opened after that and closed with its own button: its entry is the one left over', async () => {
+      const app = await page({ list: 'address', form: 'entry of its own', menu: 'React' });
+      await app.press('list');
+      await app.press('form');
+      await app.again(how);
+      await app.press('menu');
+      await app.press('menu', false);
+      const before = app.pops();
+      expect(await touched(app, 1)).toEqual(['list']);
+      expect(app.pops() - before).toBeLessThanOrEqual(3);
+      expect(await touched(app, 2)).toEqual(['', '-']);
+    });
+
+    it('a menu in React inside the form is gone, a list in the address under it is not: one step back for each', async () => {
+      const app = await page({ list: 'address', form: 'entry of its own', menu: 'React' });
+      for (const name of ['list', 'form', 'menu']) await app.press(name);
+      await app.again(how);
+      expect(app.shown()).toBe('list+form');
+      expect(await touched(app, 3)).toEqual(['list', '', '-']);
+    });
+
+    it('a route for each of two stages, `replace` leads back: a view that has opened with the first one is no reason to go on to it again', async () => {
+      const app = await page({ form: 'replaced entry', tip: 'React', menu: 'React' });
+      app.set('form', true);
+      await app.press('tip');
+      app.b.touch();
+      const { history } = app.b.api();
+      history.pushState(app.b.cur.state, '', `${app.b.cur.href}&step=2`);
+      await app.press('menu');
+      await app.again(how, ['tip']);
+      const { length } = app.b.entries;
+      expect(await touched(app, 1)).toEqual(['form']);
+      expect(app.b.entries.length).toBe(length);
+    });
+
+    it('a tip that was closed is there again under a form that closes with `replace`: the form stays closed', async () => {
+      const app = await page({ tip: 'React', form: 'replaced entry' }, ['tip']);
+      await app.press('tip', false);
+      await app.press('form');
+      await app.again(how, ['tip']);
+      expect(app.shown()).toBe('tip+form');
+      expect(await touched(app, 4)).toEqual(['tip', 'tip', '', '-']);
+    });
+  },
+);

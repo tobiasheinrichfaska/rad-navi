@@ -1,4 +1,5 @@
-import { expect, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, test, type Nav } from './fixtures.ts';
 
 declare global {
   interface Window {
@@ -308,4 +309,86 @@ for (const nonav of [false, true])
     expect(await page.evaluate(() => window.__popstates.length)).toBeLessThan(10);
     await page.goBack();
     await nav.expectOpen(false);
+  });
+
+// Wave 216: after a reload a tip that is open with the page and stands after the form in it closes first, and with the entry
+// that the form needs; or a list whose state stands in the address is there again, and its entry was taken for left over.
+for (const nonav of [false, true])
+  test.describe(`a form on a route of its own, loaded anew${nonav ? ' (no Navigation API)' : ''}`, () => {
+    test.beforeEach(async ({ page }) => {
+      if (nonav)
+        await page.addInitScript(() =>
+          Object.defineProperty(window, 'navigation', { value: undefined }),
+        );
+    });
+    const views = (page: Page) => ({
+      open: () =>
+        page
+          .locator('[data-view]')
+          .evaluateAll((all) => all.map((e) => e.getAttribute('data-view')).join('+')),
+      press: (name: string) => page.getByRole('button', { name, exact: true }).click(),
+      /** A Back after an input of the user. */
+      back: async () => {
+        await page.keyboard.press('F2');
+        await page.goBack();
+      },
+      loadAnew: async (nav: Nav) => {
+        await page.reload();
+        await nav.expectOpen(true);
+        await nav.entryReady();
+      },
+    });
+
+    for (const own of [false, true])
+      test(`a tip that opens with the page is closed by ${own ? 'its own button' : 'Back'}: the next Back asks`, async ({
+        nav,
+        page,
+      }) => {
+        const { open, press, back, loadAnew } = views(page);
+        await nav.goto('router=pushed-before-0&asks=react&tip=1&start=a/a2');
+        await press('Open form');
+        await expect.poll(open).toBe('form+tip');
+        await loadAnew(nav);
+        await expect.poll(open).toBe('form+tip');
+        if (own) await press('Close tip');
+        else await back();
+        await expect.poll(open).toBe('form');
+        await nav.quiet();
+        for (let i = 0; i < 2; i++) {
+          await back();
+          await expect.poll(open).toBe('form+discard');
+          if (i === 0) await press('Go on');
+          await expect.poll(open).toBe(i === 0 ? 'form' : 'form+discard');
+        }
+        await press('Discard');
+        await expect.poll(open).toBe('');
+        await nav.quiet(10);
+        await nav.expectOpen(true);
+        await page.goBack();
+        await nav.expectOpen(false);
+      });
+
+    test('over a list in the address, closed with `replace`: it does not open again', async ({
+      nav,
+      page,
+    }) => {
+      const { open, press, back, loadAnew } = views(page);
+      await nav.goto('router=replaced-before-0&asks=react&start=a/a2');
+      await press('Open list');
+      await press('Open form');
+      await expect.poll(open).toBe('list+form');
+      await loadAnew(nav);
+      await expect.poll(open).toBe('list+form');
+      await back();
+      await expect.poll(open).toBe('list+form+discard');
+      await press('Discard');
+      await expect.poll(open).toBe('list');
+      const seen: string[] = [];
+      for (let i = 0; i < 4 && (await nav.isOpen()); i++) {
+        await back();
+        await nav.quiet(20);
+        seen.push((await nav.isOpen()) ? await open() : '-');
+      }
+      expect(seen).toEqual(['list', '', '-']);
+    });
   });

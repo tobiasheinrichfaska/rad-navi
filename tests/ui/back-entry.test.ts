@@ -14,6 +14,7 @@ import {
   keyBelow,
   keyUnder,
   onTop,
+  onRoute,
   stateAt,
   stepsAfter,
   stepsToUndo,
@@ -259,7 +260,7 @@ describe('told, toldBy: entries of the app between ours, for the time after a re
     expect(toldBy(stateAt(3), at4)).toEqual([]);
     expect(toldBy(stateAt(3), undefined)).toEqual([]);
   });
-  it('those with an entry of the app above them are spare when their view was opened later than the one below (wave 214)', () => {
+  it('those below an entry of the app are spare unless their view is open again: it had opened with the one below, or its state stands in the address (waves 214 and 216)', () => {
     // the page at 1, its views at 2 and 3, one of the app's, a form at 5 with a view inside it at 6
     const at6 = { ...at4, currentEntry: { key: 'k6', index: 6 }, entries: () => keys };
     const keys = Array.from({ length: 7 }, (_, i) => ({
@@ -267,22 +268,27 @@ describe('told, toldBy: entries of the app between ours, for the time after a re
       index: i,
       url: 'https://x.example/',
     }));
-    const read = (page = false, view = false, form = false) => {
+    const read = (...facts: Partial<OwnEntry>[]) => {
       const own = [false, true, true, false, true].map((onOwn, i) => ({
         ...entry([1, 2, 3, 5, 6][i]!, onOwn),
-        more: [page, view, false, form, true][i]!,
+        ...facts[i],
       }));
       const lists = [undefined, at6].map((n) => toldBy(told(own, n), n));
-      expect(lists[1]!.map((e) => [e.spare, e.more])).toEqual(
-        lists[0]!.map((e) => [e.spare, e.more]),
-      );
-      return lists[0]!.map((e) => (e.spare ? 'spare' : '') + (e.more ? '+' : ''));
+      expect(lists[1]!.map((e) => e.spare)).toEqual(lists[0]!.map((e) => e.spare));
+      return lists[0]!.map((e) => (e.spare ? 'spare' : ''));
     };
     expect(read()).toEqual(['', 'spare', 'spare', '', '']);
-    expect(read(true)).toEqual(['+', '', 'spare', '', '']);
-    expect(read(true, true, true)).toEqual(['+', '+', '', '+', '+']);
-    // opened with one that has gone: gone as well
-    expect(read(false, true)).toEqual(['', 'spare', 'spare', '', '']);
+    expect(read({}, { again: true })).toEqual(['', '', 'spare', '', '']);
+    expect(read({}, { bound: true }, { bound: true })).toEqual(['', '', '', '', '']);
+    // closed before the reload: open again with the page; one in the address is not
+    const spare = { spare: true };
+    expect(read({}, { ...spare, again: true }, { ...spare, bound: true })).toEqual([
+      '',
+      '',
+      'spare',
+      '',
+      '',
+    ]);
   });
   it('not when the browser does not know one of the keys: that entry is gone', () => {
     for (const i of [0, 1]) {
@@ -417,5 +423,50 @@ describe('isTouch: what Chromium counts as an input of the user', () => {
     for (const type of ['pointerdown', 'pointerup', 'click', 'keydown'])
       for (const pointerType of ['mouse', 'touch'])
         expect(isTouch({ type, isTrusted: false, key: 'a', pointerType })).toBe(false);
+  });
+});
+
+describe('onRoute: is the view still there whose route has led from one address to another (wave 216)', () => {
+  const at = (path: string) => `https://app.example${path}`;
+  it.each([
+    ['its own address', '/p/form', '/p', '/p/form', true],
+    ['its state in the history, the address as before', '/p', '/p', '/p', true],
+    ['a tab inside it', '/p/form', '/p', '/p/form?tab=2', true],
+    ['its route in a parameter, another one added', '/p?form=1', '/p', '/p?form=1&tab=2', true],
+    ['its route in a parameter, with another value', '/p?form=1', '/p', '/p?form=2', true],
+    [
+      'its route in a parameter, a list that it took along closed',
+      '/p?form=1&l=1',
+      '/p',
+      '/p?form=1',
+      true,
+    ],
+    ['its route in the fragment, a filter added', '/p#/form', '/p#/', '/p?f=1#/form', true],
+    ['a list in the address that it took along, closed', '/p/form?l=1', '/p', '/p/form', true],
+    ['gone, with a list in the address still there', '/p/form?l=1', '/p', '/p?l=1', false],
+    ['back where it came from', '/p/form', '/p', '/p', false],
+    ['there with a word of the form', '/p/form', '/p', '/p?saved=1', false],
+    ['there with another filter', '/p?f=1&form=1', '/p?f=1', '/p?f=2', false],
+    ['a filter that it took along, gone', '/p/form?f=1', '/p?f=1', '/p', false],
+    ['the fragment it came from', '/p#/form', '/p#/', '/p?f=1#/', false],
+  ])('%s', (_, to, from, now, there) => {
+    expect(onRoute(at(now), at(to), at(from), false)).toBe(there);
+  });
+  it('without the address it came from only its own counts', () => {
+    expect(onRoute(at('/p/form'), at('/p/form'), undefined, false)).toBe(true);
+    expect(onRoute(at('/p/form?tab=2'), at('/p/form'), undefined, false)).toBe(false);
+  });
+  it.each([
+    ['a route in the path, a tab inside it', '/p/form', '/p/form?tab=2', true],
+    ['gone', '/p/form', '/p?l=1', false],
+    ['a route in a parameter, its own address', '/p?form=1', '/p?form=1', true],
+    [
+      'a route in a parameter, a tab inside it: nobody can tell',
+      '/p?form=1',
+      '/p?form=1&tab=2',
+      false,
+    ],
+  ])('the address below is a guess: %s', (_, to, now, there) => {
+    expect(onRoute(at(now), at(to), at('/p'), true)).toBe(there);
   });
 });
