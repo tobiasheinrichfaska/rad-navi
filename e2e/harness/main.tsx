@@ -26,6 +26,7 @@
 //                (`pushState`, a link), and one that closes goes back (`history.back()`); "discard" has the button "Go on".
 //                Wave 208: "Open form": a view whose `back` asks with "discard", and the button "Discard" of that closes both,
 //                as the README recommends for a view with a route of its own
+//                Wave 214: hint=1: the form has a view "hint" in it, which is open whenever the form appears
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -573,6 +574,12 @@ function RoutedView(view: RoutedViewProps) {
   return (!q.get('anew') || view.open) && <AlwaysThere {...view} />;
 }
 
+/** `hint=1`: a view that is open from the start of the one it stands in. */
+function Hint() {
+  const [open, setOpen] = useState(true);
+  return <RoutedView name="hint" open={open} back={() => setOpen(false)} />;
+}
+
 /** `router=…`: the views of every page. */
 function RoutedViews() {
   const [list, setList] = useRouted('list');
@@ -617,6 +624,7 @@ function RoutedViews() {
         open={form}
         back={() => (sure.current ? setForm(false) : setDiscard(true))}
       />
+      {form && q.get('hint') && <Hint />}
       <RoutedView name="discard" open={discard} back={() => setDiscard(false)}>
         <button type="button" onClick={() => setDiscard(false)}>
           Go on

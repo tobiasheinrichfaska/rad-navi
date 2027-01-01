@@ -260,3 +260,52 @@ for (const nonav of [false, true])
     await page.goBack();
     await nav.expectOpen(false);
   });
+
+// Wave 214: the same with a hint in the form that is open whenever the form appears: after the reload its entry was given up
+// instead of the editor's, and the second Back closed the form without a question.
+for (const nonav of [false, true])
+  test(`a form on a route of its own with a view in it that opens with it, over an editor, loaded anew: one Back closes one of them${nonav ? ' (no Navigation API)' : ''}`, async ({
+    nav,
+    page,
+  }) => {
+    if (nonav)
+      await page.addInitScript(() =>
+        Object.defineProperty(window, 'navigation', { value: undefined }),
+      );
+    await page.addInitScript(() => {
+      window.__popstates = [];
+      window.addEventListener('popstate', () => window.__popstates.push(performance.now()));
+    });
+    await nav.goto('router=pushed-before-0&asks=react&hint=1&start=a/a2');
+    const [form, hint, discard] = ['form', 'hint', 'discard'].map((n) =>
+      page.locator(`[data-view="${n}"]`),
+    );
+    const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await press('Open editor');
+    await press('Open form');
+    await expect(hint!).toBeAttached();
+    await page.reload();
+    await nav.expectOpen(true);
+    await expect(hint!).toBeAttached();
+    await nav.entryReady();
+    await page.keyboard.press('F2'); // an input of the user
+    await page.goBack();
+    await expect(hint!).not.toBeAttached();
+    await nav.quiet();
+    await expect(form!).toBeAttached();
+    await expect(discard!).not.toBeAttached();
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('F2');
+      await page.goBack();
+      await expect(discard!).toBeVisible();
+      await expect(form!).toBeAttached();
+      if (i === 0) await press('Go on');
+    }
+    await press('Discard');
+    await expect(form!).not.toBeAttached();
+    await nav.expectOpen(true);
+    await nav.quiet(10);
+    expect(await page.evaluate(() => window.__popstates.length)).toBeLessThan(10);
+    await page.goBack();
+    await nav.expectOpen(false);
+  });

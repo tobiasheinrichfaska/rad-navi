@@ -2991,6 +2991,37 @@ async function routed(
   };
 }
 
+/** What is open after each of so many Backs, with a touch before every one of them. */
+const touched = async ({ b, steps }: Awaited<ReturnType<typeof routed>>, times: number) => {
+  const seen: string[] = [];
+  for (let i = 0; i < times; i++) {
+    b.touch();
+    seen.push(...(await steps(-1)));
+  }
+  return seen;
+};
+
+/** Two views mounted in one commit, the second inside the first; what it returns closes both. */
+function nested(outer: () => void, inner: () => void) {
+  const both = [outer, inner].map((back) => {
+    const own: typeof runner = { ...runner, refs: [], effects: [], pending: [] };
+    const others = { ...runner };
+    Object.assign(runner, own, { ri: 0, ei: 0 });
+    useInnerLevel(true, back);
+    Object.assign(runner, others);
+    return own;
+  });
+  both.reverse(); // the effects of each kind run in the inner one first
+  for (const i of [0, 1, 2])
+    for (const own of both) {
+      const others = { ...runner };
+      Object.assign(runner, own);
+      own.pending[i]!();
+      Object.assign(runner, others);
+    }
+  return () => both.forEach((own) => own.effects.forEach((e) => e.cleanup?.()));
+}
+
 /** A mounted component with one view; the call opens that, and what it returns closes it again. */
 function mounted(back: () => void) {
   const own = { ...runner, refs: [], effects: [] };
@@ -3413,15 +3444,6 @@ describe.each(
 )(
   'entries of the app between ours when the page opens again (wave 212, Navigation API: %s, %s, components always there: %s)',
   (nav, how, stays) => {
-    const touched = async ({ b, steps }: Awaited<ReturnType<typeof routed>>, times: number) => {
-      const seen: string[] = [];
-      for (let i = 0; i < times; i++) {
-        b.touch();
-        seen.push(...(await steps(-1)));
-      }
-      return seen;
-    };
-
     it.each([0, 1, 2])(
       'a form of three stages over %i views that were closed in the app: each Back goes one stage back, the last one closes the page',
       async (closed) => {
@@ -3494,6 +3516,353 @@ describe.each(
       await app.again(how);
       expect(await touched(app, 3)).toEqual(['one', '', '-']);
     });
+
+    /** A list in React, a form of two stages on a route of its own over it, and a view inside that which opens with it. */
+    const form = async () => {
+      const app = await routed(
+        ['entry of its own', 'before', 0],
+        (set) => {
+          let stage = 2;
+          return {
+            editor: () => set('editor', false),
+            form: () => void (--stage === 0 && set('form', false)),
+            dialog: () => set('dialog', false),
+          };
+        },
+        stays,
+        nav,
+      );
+      await app.press('editor');
+      app.set('form', true);
+      await app.press('dialog');
+      expect(app.shown()).toBe('editor+form+dialog');
+      return app;
+    };
+
+    it('a view in the form that is open from its start: each Back closes that or goes one stage back (wave 214)', async () => {
+      const app = await form();
+      await app.again(how, ['dialog']);
+      expect(app.shown()).toBe('form+dialog');
+      expect(await touched(app, 4)).toEqual(['form', 'form', '', '-']);
+    });
+
+    it('the same when a Back had closed that view before: as many entries as views, but not theirs (wave 214)', async () => {
+      const app = await form();
+      expect(await touched(app, 1)).toEqual(['editor+form']);
+      await app.again(how, ['dialog']);
+      expect(await touched(app, 4)).toEqual(['form', 'form', '', '-']);
+    });
+
+    it('a list that opens with the page under the form, and again after: its entry is used again, so one step of ours follows at most (wave 214)', async () => {
+      const app = await routed(
+        ['entry of its own', 'before', 0],
+        (set) => ({
+          editor: () => set('editor', false),
+          form: () => set('form', false),
+        }),
+        stays,
+        nav,
+      );
+      app.setOpen(null);
+      await app.settled();
+      app.b.touch();
+      app.set('editor', true);
+      await Promise.resolve();
+      app.setOpen('a'); // in one commit
+      await app.settled();
+      await app.press('form');
+      await app.again(how, ['editor']);
+      expect(app.shown()).toBe('editor+form');
+      const before = app.pops();
+      expect(await touched(app, 1)).toEqual(['editor']);
+      expect(app.pops() - before).toBe(2);
+      expect(await touched(app, 2)).toEqual(['', '-']);
+    });
+  },
+);
+
+describe.each([true, false])(
+  'the entries after a reload with one of the app between ours (wave 214, Navigation API: %s)',
+  (nav) => {
+    /** A list in React, closed or not at the reload, and a form on a route of its own over it with a view inside that. */
+    const views = (on: (name: string, open: boolean) => void) => ({
+      editor: () => on('editor', false),
+      form: () => on('form', false),
+      dialog: () => on('dialog', false),
+    });
+    it.each([
+      ['a view inside the form, whose entry a Back has taken', ['dialog'], ['form']],
+      ['that and the list', ['editor', 'dialog'], ['editor+form']],
+    ])(
+      'what is missing waits for a touch, a Back closes a view without: %s',
+      async (_, open, then) => {
+        // an entry added now, without an input since the reload, would make Chromium's Back button leave the app
+        const { b, press, again, steps, shown, set } = await routed(
+          ['entry of its own', 'before', 0],
+          views,
+          true,
+          nav,
+        );
+        await press('editor');
+        set('form', true);
+        await press('dialog');
+        b.touch();
+        await steps(-1);
+        const added = b.n;
+        await again('reload', open);
+        expect(shown()).toBe(`${then[0]}+dialog`);
+        expect(b.n - added).toBe(nav ? 0 : open.length); // other browsers skip nothing
+        expect(await steps(-1)).toEqual(then);
+      },
+    );
+
+    it.each(['has closed with an earlier reload', 'has opened with the page and was closed'])(
+      'the entry of a list that %s is left over when the next list, which used it, has gone as well',
+      async (how) => {
+        let stage = 2;
+        const app = await routed(
+          ['entry of its own', 'before', 0],
+          (on) => ({ ...views(on), form: () => void (--stage === 0 && on('form', false)) }),
+          true,
+          nav,
+        );
+        app.setOpen(null);
+        await app.settled();
+        app.b.touch();
+        app.set('editor', true);
+        await Promise.resolve();
+        app.setOpen('a');
+        await app.settled();
+        if (how.includes('reload')) await app.again('reload');
+        else await app.press('editor', false);
+        await app.press('editor');
+        await app.press('form');
+        await app.press('dialog');
+        await app.again('reload', ['dialog']);
+        expect(await touched(app, 4)).toEqual(['form', 'form', '', '-']);
+      },
+    );
+
+    it('a view that waited for its entry after a reload was there before the next one', async () => {
+      const app = await routed(
+        ['entry of its own', 'before', 0],
+        (on) => ({ ...views(on), second: () => on('second', false) }),
+        true,
+        nav,
+      );
+      await app.press('form');
+      await app.press('dialog');
+      app.b.touch();
+      await app.steps(-1);
+      await app.again('reload', ['dialog']);
+      await app.press('second'); // the touch brings the entry of the dialog
+      await app.again('reload', ['dialog']);
+      const before = app.pops();
+      expect(await app.steps(-1)).toEqual(['form+dialog']);
+      expect(app.pops() - before).toBe(2);
+    });
+
+    it('a jump over the entry of a view that has gone with the reload closes the form only, also with a list closed before', async () => {
+      const app = await routed(['entry of its own', 'before', 0], views, true, nav);
+      await app.press('editor');
+      await app.press('editor', false);
+      await app.press('form');
+      await app.press('dialog');
+      await app.again('reload');
+      // over the entry of the dialog, which is left over, and that of the form
+      expect(await app.steps(-2)).toEqual(['']);
+    });
+
+    it('a list that has opened with the page and is not there again keeps its entry to itself', async () => {
+      const { b, press, again, steps, set, setOpen, settled } = await routed(
+        ['entry of its own', 'before', 0],
+        views,
+        true,
+        nav,
+      );
+      setOpen(null);
+      await settled();
+      b.touch();
+      set('editor', true);
+      await Promise.resolve();
+      setOpen('a');
+      await settled();
+      await press('form');
+      await again('reload');
+      const added = b.n;
+      await press('dialog');
+      expect(b.n - added).toBe(1);
+      expect(await steps(-1)).toEqual(['form']);
+    });
+  },
+);
+
+/** The first stage of a form stands in the address already when the page opens; each stage has an entry of its own. */
+describe.each([
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, false],
+])(
+  'the entries of stages with routes, the first one loaded by its address (wave 214, Navigation API: %s, touched: %s)',
+  (nav, touched) => {
+    const start = async () => {
+      const app = await routed(
+        ['entry of its own', 'before', 0],
+        (set) => ({
+          first: () => set('first', false),
+          second: () => set('second', false),
+          dialog: () => set('dialog', false),
+        }),
+        true,
+        nav,
+      );
+      app.setOpen(null);
+      await app.settled();
+      if (touched) app.b.touch();
+      app.set('first', true);
+      await Promise.resolve();
+      app.setOpen('a');
+      await app.settled();
+      if (!touched) app.b.touch();
+      await app.settled();
+      return app;
+    };
+    /** What a Back closes after a reload, and how many `popstate` it takes: one step, and one of the view itself. */
+    const back = async ({ b, steps, pops }: Awaited<ReturnType<typeof start>>) => {
+      b.touch();
+      const before = pops();
+      return [...(await steps(-1)), pops() - before];
+    };
+
+    it('the entry of the first one is its own after a reload, too', async () => {
+      const app = await start();
+      await app.press('second');
+      await app.again('reload');
+      expect(await back(app)).toEqual(['first', 2]);
+      const added = app.b.n;
+      await app.press('dialog');
+      expect(app.b.n - added).toBe(1); // it has found none left over
+    });
+
+    it('also when the page was loaded anew on the first one before', async () => {
+      const app = await start();
+      await app.again('reload');
+      await app.press('second');
+      await app.again('reload');
+      expect(await back(app)).toEqual(['first', 2]);
+      const added = app.b.n;
+      await app.press('dialog');
+      expect(app.b.n - added).toBe(1);
+    });
+
+    it('also with a dialog in React over the second one, which has gone: it is the entry of that which is left over', async () => {
+      const app = await start();
+      await app.press('second');
+      await app.press('dialog');
+      await app.again('reload');
+      const added = app.b.n;
+      await app.press('dialog');
+      expect(app.b.n - added).toBe(0);
+      expect(await back(app)).toEqual(['first+second', 1]);
+      expect(await back(app)).toEqual(['first', 2]);
+    });
+  },
+);
+
+it.each([true, false])(
+  'a list that has opened with the page is closed, and the app adds an entry: the next view gets one of its own above that (wave 214, Navigation API: %s)',
+  async (nav) => {
+    const { b, setOpen } = setup(nav);
+    b.touch();
+    const list = registerLevel(() => {});
+    setOpen('a');
+    await tick();
+    expect(b.cur.state).toMatchObject({ level: 1 });
+    list();
+    await tick();
+    b.push('https://app.example/?r=app&tab=2');
+    b.touch();
+    const added = b.n;
+    const chat = registerLevel(() => chat());
+    await tick();
+    expect(b.n - added).toBe(1);
+    chat();
+  },
+);
+
+it.each([true, false])(
+  'the state of an entry tells the addresses of ours only without the Navigation API (wave 214, %s)',
+  async (nav) => {
+    const { b, press } = await routed(
+      ['entry of its own', 'before', 0],
+      (set) => ({ form: () => set('form', false) }),
+      true,
+      nav,
+    );
+    await press('form');
+    const { radNaviOwn } = b.cur.state as { radNaviOwn: object[] };
+    expect(radNaviOwn).toHaveLength(2);
+    expect(JSON.stringify(radNaviOwn).includes('https:')).toBe(!nav);
+    for (const e of radNaviOwn) expect('href' in e).toBe(!nav);
+  },
+);
+
+// The hook reads the open views when it is mounted, before they are in their order: those inside a view come first.
+it.each([true, false])(
+  'a form and a view inside it open from the start, and the first step takes a list in the address away: the inner one closes (wave 214, Navigation API: %s)',
+  async (nav) => {
+    const closed: string[] = [];
+    const list = registerLevel(() => closed.push('list'));
+    leaveApp = nested(
+      () => closed.push('form'),
+      () => closed.push('inner'),
+    );
+    const { b, setOpen } = setup(nav);
+    setOpen('a');
+    await tick();
+    b.of('popstate').unshift(list);
+    b.pop = () => {
+      const event = { type: 'popstate', isTrusted: true, state: b.cur.state };
+      for (const l of [...b.of('popstate')]) (Object.assign(window, { event }), l(event));
+      Object.assign(window, { event: undefined });
+    };
+    b.touch();
+    b.api().history.back();
+    await tick();
+    expect(closed).toEqual(['inner']);
+  },
+);
+
+// One view of many stages in the address, each set with `replace`; the page opens again with it (a reload).
+it.each([true, false])(
+  'a folder in the address, Back after a reload without a touch (wave 214, Navigation API: %s)',
+  async (nav) => {
+    const { b, press, again, steps } = await routed(
+      ['address', 'before', 0],
+      (set) => ({
+        'dir=': () => {
+          const { href } = b.cur;
+          if (href.endsWith('=a')) set('dir=a', false);
+          else b.api().history.replaceState(null, '', href.slice(0, -1));
+        },
+      }),
+      true,
+      nav,
+    );
+    const dir = () => b.cur.href.split('dir=')[1] ?? '';
+    await press('dir=');
+    for (const name of 'abc') b.api().history.replaceState(null, '', b.cur.href + name);
+    await again('reload');
+    const back = async () => (await steps(-1), dir());
+    expect(dir()).toBe('abc');
+    // known limit without it: `back` changes the address of the new entry, and the next step shows that of the one below
+    expect([await back(), await back(), await back()]).toEqual(
+      nav ? ['ab', 'a', ''] : ['ab', 'ab', 'ab'],
+    );
+    if (nav) return;
+    b.touch();
+    expect(await back()).toBe('a');
   },
 );
 
@@ -3505,6 +3874,23 @@ it('keys that the browser has given anew (a restored session): what the state te
   app.b.entries.forEach((e) => (e.key = `new ${e.key}`));
   await app.again('reload');
   expect(await app.steps(-1, -1)).toEqual(['', '-']);
+});
+
+// Known limit: Chromium loads the document again at every step onto an entry of a restored session, without a popstate, and
+// tells of these entries the same as when the user comes back from another site, where they have to be taken over.
+it('a restored session: the page opens again at every Back, what stood in React is gone and nobody is asked (wave 214)', async () => {
+  const { b, press, again, guard, shown, back } = await routed(['React', 'before', 0], (set) => ({
+    dialog: () => set('dialog', false),
+  }));
+  guard.ask = vi.fn();
+  await press('dialog');
+  await again('reload', ['dialog']);
+  expect([shown(), b.n, b.idx]).toEqual(['dialog', 4, 3]);
+  b.idx--;
+  await again('reload');
+  expect([shown(), b.n, b.idx]).toEqual(['', 4, 2]);
+  expect(back).not.toHaveBeenCalled();
+  expect(guard.ask).not.toHaveBeenCalled();
 });
 
 it('a wizard that opens again with the page: a step of a script between two of the user, none with a touch, goes one stage back like them (wave 212)', async () => {

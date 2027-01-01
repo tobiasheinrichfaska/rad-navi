@@ -118,8 +118,13 @@ export function useBackGesture(
   /** Adds an entry. */
   const push = () => {
     const nav = browserNavigation();
-    const entry: OwnEntry = { key: undefined, href: location.href, onOwn: onTop(own, nav) };
-    const state = { ...stateAt(own.length + 1, history.state), ...told([...own, entry]) };
+    const entry: OwnEntry = {
+      key: undefined,
+      href: location.href,
+      onOwn: onTop(own, nav),
+      more: true,
+    };
+    const state = { ...stateAt(own.length + 1, history.state), ...told([...own, entry], nav) };
     // nuqs drops the updates it has not written yet at every `pushState` that it hears of in the App Router of Next.js
     const { nuqs } = history as { nuqs?: { adapters?: string[] } };
     const from = nuqs?.adapters?.includes('next/app') ? History.prototype : history;
@@ -182,9 +187,10 @@ export function useBackGesture(
       return goTo(nav, keyUnder(nav, lowest!.key), 1 + others.length);
     }
     // an entry of ours that has survived (a reload, a step forward) is taken over with those below it
-    const survived = depthOf(history.state);
-    const known = own.length < survived ? toldBy(history.state, nav) : [];
-    for (let i = own.length; i < survived; i++)
+    const [had, survived] = [own.length, depthOf(history.state)];
+    const known = had < survived ? toldBy(history.state, nav) : [];
+    if (nav && known.length > 0) stepped(); // an input from before the reload or the way back no longer counts
+    for (let i = had; i < survived; i++)
       own.push({
         key: keyBelow(nav, survived - 1 - i),
         href: urlBelow(nav, survived - i) ?? location.href,
@@ -199,9 +205,13 @@ export function useBackGesture(
     const fits = (e: OwnEntry) => e.href === location.href || own.length >= MOST;
     const kept = () => own.at(-1)!.shape === shapeOf(history.state) || own.length >= MOST;
     let used = inUse().length;
-    // The topmost; after a reload first those without an entry of the app's below them: its views have gone, the others stand there.
-    const lost = known.length > 0 ? inUse().filter((e) => e.onOwn) : [];
-    for (; used > wanted; used--) (lost.pop() ?? inUse().at(-1)!).spare = true;
+    // The topmost; after a reload first, from below, those opened later than the one below them, then those opened with it:
+    // a view with a route of its own, which lies on an entry of the app's, is there again.
+    const sure = (e: OwnEntry) => !!own[own.indexOf(e) - 1]?.more;
+    const ours = known.length > 0 ? inUse().filter((e) => e.onOwn) : [];
+    const lost = [...ours.filter((e) => !sure(e)), ...ours.filter(sure)];
+    for (; used > wanted; used--) (lost.shift() ?? inUse().at(-1)!).spare = true;
+    for (let i = had; i < survived; i++) own[i]!.more = true;
     for (; used < wanted; used++) {
       let i = onTop(own, nav) && kept() && fits(own.at(-1)!) ? own.length - 1 : -1;
       while (own[i]?.onOwn && own[i - 1]?.spare && fits(own[i - 1]!)) i--;
@@ -209,6 +219,7 @@ export function useBackGesture(
       else if (track.untouched && (own.length > 0 || track.ended)) return;
       else push();
     }
+    inUse().at(-1)!.more = false; // all have one: a view that appears from now on was opened later
   };
 
   useEffect(() => {
@@ -228,6 +239,7 @@ export function useBackGesture(
     // The views open before a popstate: a router that listens earlier may have closed one whose state stands in the address.
     let views = openLevels();
     let before = { event: undefined as Event | undefined, views };
+    queueMicrotask(() => (views = openLevels())); // in their order by then
     // What the last step back was to close, what of it is left, and the newest component when one of these was last seen to
     // go: one that stands in for it is newer.
     let last = { asked: [] as number[], left: [] as number[], newest: 0 };

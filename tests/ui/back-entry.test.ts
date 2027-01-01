@@ -215,29 +215,79 @@ describe('told, toldBy: entries of the app between ours, for the time after a re
   });
   // the page at 1, a list that has left its entry at 2, one of the app's at 3, a form at 4
   const own = [entry(1, false), entry(2, true, true), entry(4, false)];
+  /** The browser on the form; it knows the address of every entry. */
+  const at4 = {
+    ...nav(4),
+    entries: () =>
+      [0, 1, 2, 3, 4, 5].map((i) => ({ key: `k${i}`, index: i, url: `${BASE}&p=${i}` })),
+  };
   it('nothing where ours lie one above the other, whatever lies below the page', () => {
-    expect(told([])).toEqual({});
-    expect(told([entry(3, false)])).toEqual({});
-    expect(told([entry(1, false), entry(2, true, true), entry(3, true)])).toEqual({});
+    for (const n of [undefined, at4]) {
+      expect(told([], n)).toEqual({});
+      expect(told([entry(3, false)], n)).toEqual({});
+      expect(told([entry(1, false), entry(2, true, true), entry(3, true)], n)).toEqual({});
+    }
   });
   it('all of ours, without their shapes, as soon as one of the app lies between two', () => {
-    const state = told(own.map((e) => ({ ...e, shape: 'x' })));
+    const state = told(
+      own.map((e) => ({ ...e, shape: 'x' })),
+      undefined,
+    );
     expect(state).toEqual({ radNaviOwn: own });
     for (const e of state.radNaviOwn!) expect(e).not.toHaveProperty('shape');
   });
+  it('with the Navigation API without the addresses, which the browser knows: an app may have taken something out of one (wave 214)', () => {
+    const { radNaviOwn } = told(own, at4);
+    expect(radNaviOwn).toEqual(own.map(({ href: _, ...e }) => e));
+    for (const e of radNaviOwn!) expect(e).not.toHaveProperty('href');
+    expect(toldBy({ radNaviOwn }, at4)).toEqual(own);
+  });
+  it('an address that the browser does not tell is that of the state, or else the current one (wave 214)', () => {
+    const silent = { ...at4, entries: () => at4.entries().map((e) => ({ ...e, url: null })) };
+    vi.stubGlobal('location', { href: 'here' });
+    expect(toldBy({ radNaviOwn: own }, silent)).toEqual(own);
+    expect(toldBy(told(own, at4), silent).map((e) => e.href)).toEqual(['here', 'here', 'here']);
+    vi.unstubAllGlobals();
+  });
   it('are read again after a reload, the last one with the key of the current entry', () => {
     // when the state was written that one had no key yet
-    const { radNaviOwn } = told([own[0]!, own[1]!, { ...own[2]!, key: undefined }]);
-    const state = { ...stateAt(3), radNaviOwn };
-    expect(toldBy(state, nav(4))).toEqual(own);
-    expect(toldBy(state, undefined).map((e) => e.href)).toEqual(own.map((e) => e.href));
-    expect(toldBy(stateAt(3), nav(4))).toEqual([]);
+    const unkeyed = [own[0]!, own[1]!, { ...own[2]!, key: undefined }];
+    const state = { ...stateAt(3), ...told(unkeyed, at4) };
+    expect(toldBy(state, at4)).toEqual(own);
+    const without = { ...stateAt(3), ...told(unkeyed, undefined) };
+    expect(toldBy(without, undefined).map((e) => e.href)).toEqual(own.map((e) => e.href));
+    expect(toldBy(stateAt(3), at4)).toEqual([]);
     expect(toldBy(stateAt(3), undefined)).toEqual([]);
   });
-  it('not with keys that the browser does not know: it has given others after a restart', () => {
+  it('those with an entry of the app above them are spare when their view was opened later than the one below (wave 214)', () => {
+    // the page at 1, its views at 2 and 3, one of the app's, a form at 5 with a view inside it at 6
+    const at6 = { ...at4, currentEntry: { key: 'k6', index: 6 }, entries: () => keys };
+    const keys = Array.from({ length: 7 }, (_, i) => ({
+      key: `k${i}`,
+      index: i,
+      url: 'https://x.example/',
+    }));
+    const read = (page = false, view = false, form = false) => {
+      const own = [false, true, true, false, true].map((onOwn, i) => ({
+        ...entry([1, 2, 3, 5, 6][i]!, onOwn),
+        more: [page, view, false, form, true][i]!,
+      }));
+      const lists = [undefined, at6].map((n) => toldBy(told(own, n), n));
+      expect(lists[1]!.map((e) => [e.spare, e.more])).toEqual(
+        lists[0]!.map((e) => [e.spare, e.more]),
+      );
+      return lists[0]!.map((e) => (e.spare ? 'spare' : '') + (e.more ? '+' : ''));
+    };
+    expect(read()).toEqual(['', 'spare', 'spare', '', '']);
+    expect(read(true)).toEqual(['+', '', 'spare', '', '']);
+    expect(read(true, true, true)).toEqual(['+', '+', '', '+', '+']);
+    // opened with one that has gone: gone as well
+    expect(read(false, true)).toEqual(['', 'spare', 'spare', '', '']);
+  });
+  it('not when the browser does not know one of the keys: that entry is gone', () => {
     for (const i of [0, 1]) {
       const other = own.map((e, j) => (i === j ? { ...e, key: 'gone' } : e));
-      expect(toldBy({ radNaviOwn: other }, nav(4))).toEqual([]);
+      expect(toldBy({ radNaviOwn: other }, at4)).toEqual([]);
     }
   });
   it('do not go on to the next entry and are no change of the state', () => {
