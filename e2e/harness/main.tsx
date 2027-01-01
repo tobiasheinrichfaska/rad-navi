@@ -27,6 +27,8 @@
 //                Wave 208: "Open form": a view whose `back` asks with "discard", and the button "Discard" of that closes both,
 //                as the README recommends for a view with a route of its own
 //                Wave 214: hint=1: the form has a view "hint" in it, which is open whenever the form appears
+//                Wave 216: tip=1: a view "tip" after the form, in React and open whenever the page appears (button
+//                "Close tip"); where `replaced`: as `address`, but the form adds an entry of its own and closes with `replace`
 //   keys=1 keyboardEscape + keyboardArrows   (window.__app.navigate(node) = navigateTo)
 //   start=<node id>   startNode (a page open from the start), e.g. start=b/b2
 //   noreal=1          pageFor returns nothing: an open page shows the package's placeholder
@@ -522,11 +524,12 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
     routed.add(setEntry);
     return () => void routed.delete(setEntry);
   }, []);
-  const pushed = routerWhere === 'pushed';
+  const pushed = routerWhere === 'pushed' || (routerWhere === 'replaced' && name === 'form');
+  const inAddress = ['address', 'pushed', 'replaced'].includes(routerWhere!);
   const set = (on: boolean) => {
-    if (pushed && !on) return history.back();
+    if (routerWhere === 'pushed' && !on) return history.back();
     const url = new URL(location.href);
-    if (routerWhere === 'address' || pushed) {
+    if (inAddress) {
       if (on) url.searchParams.set(name, '1');
       else url.searchParams.delete(name);
     }
@@ -535,12 +538,12 @@ function useRouted(name: string): [boolean, (on: boolean) => void] {
       history.replaceState(on ? { ...others, [name]: 1 } : others, '', url);
     }
     // else the state is the router's own: the mark of the wheel is gone from it
-    else if (pushed) history.pushState(null, '', url);
+    else if (pushed && on) history.pushState(null, '', url);
     else history.replaceState(routerWhere === 'entry' && on ? { [name]: 1 } : null, '', url);
     renderRouted();
   };
   return [
-    routerWhere === 'address' || pushed
+    inAddress
       ? new URLSearchParams(entry.search).has(name)
       : !!(entry.state as Record<string, unknown> | null)?.[name],
     set,
@@ -574,10 +577,16 @@ function RoutedView(view: RoutedViewProps) {
   return (!q.get('anew') || view.open) && <AlwaysThere {...view} />;
 }
 
-/** `hint=1`: a view that is open from the start of the one it stands in. */
-function Hint() {
+/** `hint=1`, `tip=1`: a view that is open from the start of the one it stands in, or of the page. */
+function Hint({ name }: { name: string }) {
   const [open, setOpen] = useState(true);
-  return <RoutedView name="hint" open={open} back={() => setOpen(false)} />;
+  return (
+    <RoutedView name={name} open={open} back={() => setOpen(false)}>
+      <button type="button" onClick={() => setOpen(false)}>
+        {`Close ${name}`}
+      </button>
+    </RoutedView>
+  );
 }
 
 /** `router=…`: the views of every page. */
@@ -624,7 +633,8 @@ function RoutedViews() {
         open={form}
         back={() => (sure.current ? setForm(false) : setDiscard(true))}
       />
-      {form && q.get('hint') && <Hint />}
+      {form && q.get('hint') && <Hint name="hint" />}
+      {q.get('tip') && <Hint name="tip" />}
       <RoutedView name="discard" open={discard} back={() => setDiscard(false)}>
         <button type="button" onClick={() => setDiscard(false)}>
           Go on

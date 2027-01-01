@@ -36,8 +36,10 @@ export interface OwnEntry {
   href: string;
   /** The entry below it is one of ours, too. */
   onOwn: boolean;
-  /** The view above it was there already when it was added or taken over: it opens with this one, after a reload, too. */
-  more?: boolean;
+  /** Its view opened together with the one below: after a reload it is open again if that one is, closed before or not. */
+  again?: boolean;
+  /** The address or the state changed as its view opened: a reload brings it back. */
+  bound?: boolean;
   /** Its place in the history: it was the newest entry when it was added (undefined: it has survived a reload). */
   place?: number;
   /** Its view was closed in the app; the entry has stayed and is there for the next one. */
@@ -181,8 +183,8 @@ export const told = (
 
 /**
  * The entries that the state of the current one tells of; none when one of them is gone or its key another by now. Spare
- * are those with an entry of the app's above them whose view was opened later than the one below (`more`): it stood in
- * React and has gone with the reload.
+ * are those below an entry of the app's whose view stood in React and was opened later than the one below: it has gone
+ * with the reload.
  */
 export function toldBy(state: unknown, nav: NavigationLike | undefined): OwnEntry[] {
   const { radNaviOwn: list = [] } = state as { radNaviOwn?: OwnEntry[] };
@@ -193,14 +195,15 @@ export function toldBy(state: unknown, nav: NavigationLike | undefined): OwnEntr
     if (nav && steps === undefined) return [];
     own.push({ ...e, key, href: urlBelow(nav, steps! + 1) ?? e.href ?? location.href });
   }
-  const app = own.map((e) => e.onOwn).lastIndexOf(false);
+  const app = topmostOfApp(own);
   for (const [i, e] of own.entries())
-    if (e.onOwn && !own[i - 1]!.more) {
-      if (i < app) e.spare = true;
-      delete e.more; // nor is it certain that the view opened with this one is there
-    }
+    if (i < app && e.onOwn && !e.bound) e.spare = !e.again || !!own[i - 1]!.spare;
   return own;
 }
+
+/** The place among ours of the topmost one that lies on an entry of the app's. */
+export const topmostOfApp = (own: readonly OwnEntry[]) =>
+  own.map((e) => e.onOwn).lastIndexOf(false);
 
 /**
  * How many entries the current one lies after the one with this key (negative: before it). Undefined without the
@@ -234,4 +237,22 @@ export function depthNow(
   if (depthOf(state) > 0) return depthOf(state);
   for (let i = own.length - 1; i >= 0; i--) if (!own[i]!.onOwn && own[i]!.href === href) return i;
   return withoutHash(own.at(-1)!.href) === withoutHash(href) ? own.length : 0;
+}
+
+const partsOf = (url: string) => {
+  const { pathname, hash, searchParams } = new URL(url);
+  return new Map([['', pathname + hash], ...searchParams]);
+};
+
+/**
+ * Is the view still there whose route has led `from` one address `to` another? Only what differs between the two counts,
+ * the path or else the parameters: a tab inside the view, a filter of the page or what the view adds when it closes
+ * (`?saved=1`) changes something else.
+ * `guess`: nobody tells the address below (no Navigation API), so its parameters may be others.
+ */
+export function onRoute(now: string, to: string, from: string | undefined, guess: boolean) {
+  if (now === to || !from) return now === to;
+  const [here, there, before] = [partsOf(now), partsOf(to), partsOf(from)];
+  const led = [...there.keys()].filter((k) => there.get(k) !== before.get(k));
+  return (led.includes('') || guess ? [''] : led).some((k) => here.get(k) !== before.get(k));
 }

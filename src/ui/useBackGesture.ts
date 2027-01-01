@@ -29,6 +29,8 @@ import {
   onTop,
   keyBelow,
   keyUnder,
+  onRoute,
+  topmostOfApp,
   shapeOf,
   stateAt,
   stepsToUndo,
@@ -100,6 +102,13 @@ export function useBackGesture(
     ended: false,
     /** The user has gone a step back or forward and not touched the page since. */
     untouched: false,
+    /** Address and state at the last input, or when the last entry was added. */
+    seen: '',
+    /** After a reload: the place among ours of the topmost one on an entry of the app's, with the address there and the one
+     * below. While a view with that route is there nobody can tell which view lies on which entry. */
+    route: undefined as { depth: number; to: string; from: string | undefined } | undefined,
+    /** The views, each with the run of `balance` that saw it first. */
+    since: new Map<number, object>(),
     /** From this time on, an activation that the browser tells of is newer than that step. */
     settled: 0,
     listening: false,
@@ -115,22 +124,30 @@ export function useBackGesture(
     guarding.current = guard;
   });
 
-  /** Adds an entry. */
-  const push = () => {
+  const spot = () => location.href + shapeOf(history.state);
+  const moved = () => track.seen !== spot();
+  /** Adds an entry. When the browser does not let it (WebKit throws at too many calls), the next input tries again. */
+  const push = (again: boolean) => {
     const nav = browserNavigation();
     const entry: OwnEntry = {
       key: undefined,
       href: location.href,
       onOwn: onTop(own, nav),
-      more: true,
+      again,
+      bound: moved(),
     };
     const state = { ...stateAt(own.length + 1, history.state), ...told([...own, entry], nav) };
     // nuqs drops the updates it has not written yet at every `pushState` that it hears of in the App Router of Next.js
     const { nuqs } = history as { nuqs?: { adapters?: string[] } };
     const from = nuqs?.adapters?.includes('next/app') ? History.prototype : history;
-    from.pushState.call(history, state, '');
+    try {
+      from.pushState.call(history, state, '');
+    } catch {
+      return; // thrown on, React would take the whole tree of the app down
+    }
     const [key, place, shape] = [keyBelow(nav), history.length, shapeOf(history.state)];
     own.push({ ...entry, key, place, shape });
+    track.seen = spot();
   };
   /** Our entries whose level is open; the others have stayed when a view was closed in the app. */
   const inUse = () => own.filter((e) => !e.spare);
@@ -178,7 +195,8 @@ export function useBackGesture(
   /** Gives the open page and every view open inside it an entry; without a page takes all of them away. */
   const balance = () => {
     if (!track.listening || track.target) return;
-    const wanted = track.page === null ? 0 : 1 + openLevels().length;
+    const levels = [0, ...openLevels()]; // 0: the page
+    const wanted = track.page === null ? 0 : levels.length;
     const nav = browserNavigation();
     if (wanted === 0) {
       if (own.length === 0) return;
@@ -195,6 +213,7 @@ export function useBackGesture(
         key: keyBelow(nav, survived - 1 - i),
         href: urlBelow(nav, survived - i) ?? location.href,
         onOwn: i > 0,
+        again: true,
         ...known[i],
         shape: shapeOf(stateAt(i + 1, history.state)),
       });
@@ -205,21 +224,35 @@ export function useBackGesture(
     const fits = (e: OwnEntry) => e.href === location.href || own.length >= MOST;
     const kept = () => own.at(-1)!.shape === shapeOf(history.state) || own.length >= MOST;
     let used = inUse().length;
-    // The topmost; after a reload first, from below, those opened later than the one below them, then those opened with it:
-    // a view with a route of its own, which lies on an entry of the app's, is there again.
-    const sure = (e: OwnEntry) => !!own[own.indexOf(e) - 1]?.more;
-    const ours = known.length > 0 ? inUse().filter((e) => e.onOwn) : [];
-    const lost = [...ours.filter((e) => !sure(e)), ...ours.filter(sure)];
-    for (; used > wanted; used--) (lost.shift() ?? inUse().at(-1)!).spare = true;
-    for (let i = had; i < survived; i++) own[i]!.more = true;
+    if (known.length > 0) {
+      const depth = topmostOfApp(own);
+      const from = urlBelow(nav, survived - depth + 1) ?? own[depth - 1]?.href;
+      track.route = { depth, to: own[depth]!.href, from };
+    }
+    const { depth = 0, to, from } = track.route ?? {};
+    const there = to !== undefined && onRoute(location.href, to, from, !nav);
+    if (!there) track.route = undefined;
+    // Too many: the topmost becomes spare. After a reload, while a view with a route of its own is there, one of ours below
+    // that route, and that also when nothing of ours lies above it any more: the view needs an entry up there, or the next
+    // step back takes it along unasked.
+    for (; ; used--) {
+      const alone = there && own.slice(depth + 1).every((e) => e.spare); // else one opened since then has gone
+      const lost = own.find((e) => alone && e.onOwn && !e.spare);
+      if (used < wanted || (used === wanted && !(lost && own.length <= depth))) break;
+      (lost ?? inUse().at(-1)!).spare = true;
+    }
+    // those that have come since the last time came together
+    const now = {};
+    track.since = new Map(levels.map((view) => [view, track.since.get(view) ?? now]));
+    const since = (level: number) => track.since.get(levels[level]!);
     for (; used < wanted; used++) {
       let i = onTop(own, nav) && kept() && fits(own.at(-1)!) ? own.length - 1 : -1;
       while (own[i]?.onOwn && own[i - 1]?.spare && fits(own[i - 1]!)) i--;
-      if (own[i]?.spare) own[i]!.spare = false;
+      const again = since(used) === since(used - 1);
+      if (own[i]?.spare) Object.assign(own[i]!, { spare: false, again, bound: moved() });
       else if (track.untouched && (own.length > 0 || track.ended)) return;
-      else push();
+      else push(again);
     }
-    inUse().at(-1)!.more = false; // all have one: a view that appears from now on was opened later
   };
 
   useEffect(() => {
@@ -329,12 +362,13 @@ export function useBackGesture(
           own.length = depthNow(own, location.href, history.state, nav); // or a Back came meanwhile
         });
       }
-      if (at === 0) push();
+      if (at === 0) push(false);
       closing(true);
     };
     const onTouch = (e: Event) => {
       // a `back` may click its own button; happy-dom does not tell, so there the limit of all steps stays
       if (e.isTrusted !== false) [steps, repeats] = [e.isTrusted ? 0 : steps, -1];
+      track.seen = spot();
       if (!isTouch(e)) return;
       track.untouched = false;
       if (openLevels().length === 0) touched = track.page;
@@ -376,6 +410,7 @@ export function useBackGesture(
   }, []);
   useEffect(() => {
     track.page = page;
+    track.since.clear();
     track.late = undefined;
     balance();
     close('closing');
