@@ -36,6 +36,8 @@ export interface OwnEntry {
   href: string;
   /** The entry below it is one of ours, too. */
   onOwn: boolean;
+  /** The view above it was there already when it was added or taken over: it opens with this one, after a reload, too. */
+  more?: boolean;
   /** Its place in the history: it was the newest entry when it was added (undefined: it has survived a reload). */
   place?: number;
   /** Its view was closed in the app; the entry has stayed and is there for the next one. */
@@ -167,17 +169,37 @@ export const isTouch = (e: {
 /**
  * What the state of a new entry has to tell besides where entries of the app's lie between ours, the new one the last:
  * which are ours. After a reload the browser shows the current state only, and that counts ours as if nothing lay between.
+ * Their addresses only without the Navigation API: an app may have taken something private out of one since.
  */
-export const told = (own: readonly OwnEntry[]): { radNaviOwn?: OwnEntry[] } =>
+export const told = (
+  own: readonly OwnEntry[],
+  nav: NavigationLike | undefined,
+): { radNaviOwn?: Partial<OwnEntry>[] } =>
   own.slice(1).every((e) => e.onOwn)
     ? {}
-    : { radNaviOwn: own.map(({ shape: _, ...entry }) => entry) };
+    : { radNaviOwn: own.map(({ shape: _, href, ...e }) => (nav ? e : { ...e, href })) };
 
-/** The entries that the state of the current one tells of; none when their keys are others by now (a restored session). */
+/**
+ * The entries that the state of the current one tells of; none when one of them is gone or its key another by now. Spare
+ * are those with an entry of the app's above them whose view was opened later than the one below (`more`): it stood in
+ * React and has gone with the reload.
+ */
 export function toldBy(state: unknown, nav: NavigationLike | undefined): OwnEntry[] {
-  const { radNaviOwn: own = [] } = state as { radNaviOwn?: OwnEntry[] };
-  const now = own.map((e, i) => (i < own.length - 1 ? e : { ...e, key: keyBelow(nav) }));
-  return !nav || now.every((e) => stepsAfter(nav, e.key) !== undefined) ? now : [];
+  const { radNaviOwn: list = [] } = state as { radNaviOwn?: OwnEntry[] };
+  const own: OwnEntry[] = [];
+  for (const [i, e] of list.entries()) {
+    const key = i < list.length - 1 ? e.key : keyBelow(nav);
+    const steps = stepsAfter(nav, key);
+    if (nav && steps === undefined) return [];
+    own.push({ ...e, key, href: urlBelow(nav, steps! + 1) ?? e.href ?? location.href });
+  }
+  const app = own.map((e) => e.onOwn).lastIndexOf(false);
+  for (const [i, e] of own.entries())
+    if (e.onOwn && !own[i - 1]!.more) {
+      if (i < app) e.spare = true;
+      delete e.more; // nor is it certain that the view opened with this one is there
+    }
+  return own;
 }
 
 /**
